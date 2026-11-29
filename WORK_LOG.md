@@ -8,6 +8,10 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-11-29
+
+- **PR #824**: chore: resync installed Loom surfaces
+
 ### 2026-11-26
 
 - **Issue #812** (closed): Resync Loom so large private defaults no longer abort create-pr.sh and create-issue.sh
@@ -577,25 +581,4 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 - **PR #223**: signoff: correlate each paired citation to its own pin, by file
 - **PR #128**: layout: klt erc supply spec + evidence for T1 item 11 (power delivery, structural)
 - **PR #102**: fix(ratification): remove unwrapped private-repo reference from market-key/SKILL.md
-
-### 2026-09-27
-
-- **Issue #220** (closed): Wire build_characterization_report.py --check into a gate (decide the PDK-dependence first)
-- **Issue #217** (closed): sim/bin/mc-run.py and yield-run.py's new negative-control helpers have no PDK-free unit tests
-- **Issue #215** (closed): build_characterization_report.py crashes on main: latest_sim_record picks the newest file, which is now a klt yield record with no netlist snapshot
-- **Issue #211** (closed): signoff item 6 is met, but the campaign it cites declares no deterministic negative control
-- **Issue #207** (closed): docs(signoff): item 5 still says 'FAIL on 7 of the 12 graded rows' — Line regulation's PASS makes it 6
-- **Issue #203** (closed): signoff item 6: the Monte Carlo campaign passes but there is no `klt yield` report, so it grades wrong_kind
-- **Issue #201** (closed): sim(psrr-dc): EN is an AC ground while VIN carries the 1 V perturbation — is the supply-rejection number measured with an off-contract enable?
-- **Issue #173** (closed): Convert sim/iq's .op chain to a seeded initial condition, folding in #133's regulation gate
-- **Issue #168** (closed): Generalize #164's initial-condition contract across sim/, and fold in #133's regulation gate: all 45 line-regulation corner logs carry solver warnings at the same resistor instances
-- **Issue #133** (closed): sim/iq scores negative (non-physical) Iq at non-regulating corners as PASS — max-only bound has no floor or regulation gate
-- **PR #221**: ci: gate measurements/characterization.md with a PDK-free structural --check
-- **PR #219**: test: add PDK-free unit coverage for mc-run.py and yield-run.py helpers
-- **PR #218**: fix: build_characterization_report.py must select campaign records, not klt yield records
-- **PR #216**: sim(negctl): run the seeded known-bad variant — item 6's negative control is `detected` (#211)
-- **PR #214**: sim(iq): seed the .op chain to the #171 IC contract, fold in #133's regulation gate
-- **PR #212**: signoff item 6: mint a `klt yield` report over the MC campaign — unmet/wrong_kind -> met (T1 3/11 -> 4/11)
-- **PR #210**: docs(signoff): item 5 FAIL count 7 -> 6 after Line regulation moved to PASS
-- **PR #209**: sim(psrr-dc): settle the AC-grounded EN question — measured over 45 corners, ≤0.0017 dB, bench unchanged
 
