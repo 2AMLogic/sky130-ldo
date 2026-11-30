@@ -49,13 +49,19 @@ from _record_common import (  # noqa: E402
     at,
     bisect,
     cold_enable_temps,
-    load_corner_run_module,
     read_dat,  # noqa: F401 -- pinned shared by sim/tests/test_thermal_helpers.py
     thermal_deck_frame,
     tripped,
 )
-
-cr = load_corner_run_module(REPO_ROOT / "sim" / "bin")
+from _corner_model import detect_solver_diagnostic  # noqa: E402
+from _pdk_env import (  # noqa: E402
+    git_state,
+    load_pin,
+    netlist_body,
+    netlist_with_xschem,
+    resolve_pdk,
+    tool_versions,
+)
 
 SCHEMATIC = HERE / "testbench" / "tb_thermal_regen_cmp.sch"
 VSUP = 3.30
@@ -88,7 +94,7 @@ class Runner(rc.ThermalRunner):
     T_COLD, T_FORCED, T_HOLD, T_EN_LOW, T_REEN = 19, 39, 59, 70, 105
 
     def __init__(self, out: Path, pdk, body):
-        super().__init__(out, pdk, body, VSUP, cr.detect_solver_diagnostic, "thermal-regen-cmp-")
+        super().__init__(out, pdk, body, VSUP, detect_solver_diagnostic, "thermal-regen-cmp-")
 
     def rid_suffix(self, amp: float) -> str:
         return f"_vx{amp:+g}" if amp else ""
@@ -114,16 +120,16 @@ def main() -> int:
     ap.add_argument("--tol", type=float, default=0.3125, help="bisection bracket width (C)")
     args = ap.parse_args()
 
-    pdk = cr.resolve_pdk(cr.load_pin())
-    git = cr.git_state()
+    pdk = resolve_pdk(load_pin())
+    git = git_state()
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
     rec_id = f"{stamp}-{git['sha']}" + (f"-{args.tag}" if args.tag else "")
     out = args.out or (HERE / "records" / rec_id)
     out.mkdir(parents=True, exist_ok=False)  # append-only: never reuse a record directory
 
     with tempfile.TemporaryDirectory(prefix="thermal-regen-nl-") as nl:
-        net = cr.netlist_with_xschem(SCHEMATIC, Path(nl), pdk)
-        body = cr.netlist_body(net)
+        net = netlist_with_xschem(SCHEMATIC, Path(nl), pdk)
+        body = netlist_body(net)
         (out / "netlist.spice").write_text("\n".join(body) + "\n")
 
     r = Runner(out, pdk, body)
@@ -182,7 +188,7 @@ def main() -> int:
         "n_runs": len(r.runs),
         "runs_with_solver_diagnostic": diag_runs,
         "runs": r.runs,
-        "tools": cr.tool_versions(),
+        "tools": tool_versions(),
         "pdk": {"variant": pdk.variant, "installed_commit": pdk.installed_commit,
                 "pinned_commit": pdk.pin["open_pdks_commit"], "lib": str(pdk.lib_file)},
         "repo": git,

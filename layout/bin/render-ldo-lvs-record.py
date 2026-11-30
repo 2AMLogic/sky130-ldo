@@ -24,7 +24,7 @@ import collections
 import sys
 from pathlib import Path
 
-from _record_common import _load, provenance
+from _layout_record_common import _load, provenance
 
 #: Schematic elements with no drawn counterpart, and why. Capacitors have no
 #: `klt gen` generator at this repo's pinned `klt` commit (filed upstream as

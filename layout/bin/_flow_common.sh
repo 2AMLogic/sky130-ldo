@@ -1,6 +1,6 @@
 # layout/bin/_flow_common.sh -- the shared preamble every layout/bin/run-*-flow.sh
 # driver repeated (issue #599), the shell-side counterpart to this tree's
-# layout/bin/_record_common.py.
+# layout/bin/_layout_record_common.py.
 #
 # Source me from the driver's own directory, right after `set -euo pipefail`:
 #

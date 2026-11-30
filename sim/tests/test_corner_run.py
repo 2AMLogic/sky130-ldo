@@ -1,6 +1,6 @@
 """Unit coverage for sim/bin/corner-run.py's pure helper functions.
 
-PDK-free by design (no ngspice/xschem/volare required) so this runs on every
+PDK-free by design (no ngspice/xschem/ciel required) so this runs on every
 `npm run check:ci` invocation, including in CI where the sky130 PDK is not
 installed -- see sim/selftest.sh stage 1/3.
 
@@ -14,6 +14,7 @@ from __future__ import annotations
 import datetime
 import hashlib
 import math
+import os
 import re
 import subprocess
 import sys
@@ -25,6 +26,7 @@ from unittest import mock
 SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import _batch_backend  # noqa: E402  # the batch backend is its own module (issue #580)
+import _pdk_env  # noqa: E402  # PDK/toolchain/netlisting helpers are their own module (issue #827)
 import _evidence_store  # noqa: E402  # corner-run.py imports _record_common (issue #46)
 from _sim_script_loader import load_script  # noqa: E402
 corner_run = load_script("corner_run", SIM_DIR / "bin" / "corner-run.py", register=True)
@@ -53,12 +55,12 @@ class TestToolVersionPin(unittest.TestCase):
         self.assertEqual(set(corner_run.declared_tool_versions(corner_run.load_pin())), {"ngspice", "xschem"})
 
     def _check_env(self, require_pdk, xschem_line):
-        lines = {"ngspice": "ngspice-42 : x", "xschem": xschem_line, "volare": "1.0"}
+        lines = {"ngspice": "ngspice-42 : x", "xschem": xschem_line, "ciel": "2.6.1"}
         pdk = mock.Mock(matches_pin=True, installed_commit="c", dir="d", lib_file="l")
         with mock.patch.object(corner_run.shutil, "which", return_value="/bin/x"), \
-             mock.patch.object(corner_run, "first_line", side_effect=lambda cmd: lines[cmd[0]]), \
-             mock.patch.object(corner_run, "load_pin", return_value={"tools": {"ngspice": "42", "xschem": "3.4.4"}}), \
-             mock.patch.object(corner_run, "resolve_pdk", return_value=pdk), \
+             mock.patch.object(_pdk_env, "first_line", side_effect=lambda cmd: lines[cmd[0]]), \
+             mock.patch.object(_pdk_env, "load_pin", return_value={"tools": {"ngspice": "42", "xschem": "3.4.4"}}), \
+             mock.patch.object(_pdk_env, "resolve_pdk", return_value=pdk), \
              mock.patch("builtins.print") as pr:
             rc = corner_run.check_env(require_pdk=require_pdk)
         return rc, "\n".join(str(c.args[0]) for c in pr.call_args_list if c.args)
@@ -516,6 +518,69 @@ import shutil
 SMOKE_NETLIST = "** sch_path: x\nV1 VDD 0 'vsup'\nR1 VDD vg 1Meg\nXM1 vg vg 0 0 sky130_fd_pr__nfet_01v8\n.end\n"
 
 
+class TestPdkResolution(unittest.TestCase):
+    def setUp(self):
+        self.stack = contextlib.ExitStack()
+        self.addCleanup(self.stack.close)
+        self.home = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        self.pin = corner_run.load_pin()
+        self.stack.enter_context(mock.patch.dict(os.environ, HOME=str(self.home)))
+        os.environ.pop("PDK_ROOT", None)
+        os.environ.pop("PDK", None)
+        self.store = Path(self.pin["default_pdk_root"]).expanduser()
+        self.pinned = self.store / "versions" / self.pin["open_pdks_commit"]
+
+    def install_variant(self, root, variant):
+        library = root / variant / self.pin["ngspice_lib"]
+        library.parent.mkdir(parents=True)
+        library.touch()
+
+    def test_missing_requested_variant_allows_deliberate_off_pin_run(self):
+        # Ciel can report the pin's path even if only another variant exists there.
+        self.install_variant(self.pinned, "sky130A")
+        os.environ["PDK"] = "sky130B"
+        enabled = self.store / "versions" / "other-build"
+        self.install_variant(enabled, "sky130B")
+        (self.store / "sky130B").symlink_to(enabled / "sky130B")
+        self.stack.enter_context(mock.patch.object(_pdk_env, "ciel_path", return_value=self.pinned))
+
+        netlist = self.home / "smoke.spice"
+        netlist.write_text(SMOKE_NETLIST)
+        self.stack.enter_context(mock.patch.object(corner_run, "BUILD_DIR", self.home / "build"))
+        netlister = self.stack.enter_context(
+            mock.patch.object(corner_run, "netlist_with_xschem", return_value=netlist)
+        )
+        args = [str(SIM_DIR / "pdk-smoke"), "--dry-run"]
+        with self.assertRaisesRegex(corner_run.HarnessError, "--allow-pdk-mismatch"):
+            corner_run.main(args)
+        netlister.assert_not_called()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(corner_run.main([*args, "--allow-pdk-mismatch"]), 0)
+        pdk = netlister.call_args.args[2]
+        self.assertEqual(pdk.dir, self.store / "sky130B")
+        self.assertEqual(pdk.installed_commit, "other-build")
+
+    def test_installed_pin_and_explicit_root_precedence(self):
+        variant = self.pin["variant"]
+        self.install_variant(self.pinned, variant)
+        with mock.patch.object(_pdk_env, "ciel_path", return_value=self.pinned):
+            self.assertTrue(corner_run.resolve_pdk(self.pin).matches_pin)
+        os.environ["PDK_ROOT"] = str(self.home / "explicit")
+        with mock.patch.object(_pdk_env, "ciel_path") as lookup:
+            with self.assertRaisesRegex(corner_run.HarnessError, "no PDK at .*explicit"):
+                corner_run.resolve_pdk(self.pin)
+            lookup.assert_not_called()
+
+    @unittest.skipUnless(shutil.which("tclsh"), "requires tclsh")
+    def test_xschemrc_sources_the_configured_default_with_no_environment(self):
+        pdk_rc = self.store / self.pin["variant"] / self.pin["xschem_pdk_rc"]
+        pdk_rc.parent.mkdir(parents=True)
+        pdk_rc.write_text("puts [info script]\n")
+        project_rc = shutil.copy(SIM_DIR / "xschemrc", self.home)
+        result = subprocess.run(["tclsh", project_rc], capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout.strip(), str(pdk_rc))
+
+
 class FakeKlt:
     """Stands in for subprocess.run: answers `klt sim` from the request, fails the
     test if ngspice (or anything else) is launched."""
@@ -524,6 +589,16 @@ class FakeKlt:
         self.test, self.pin, self.mutate, self.rc = test, pin, mutate, rc
         self.stdout, self.raise_exc = stdout, raise_exc
         self.calls = []
+
+    def finish_response(self, resp, req):
+        env = resp["environment"]
+        env["engine_host"] = "worker"
+        env["remote"]["worker_environment"] = {
+            "pdk": {"stamp_scope": "executed", "stamp_text": "open_pdks " + self.pin["open_pdks_commit"]},
+            "pdk_stamp_comparison": {"status": "match"},
+        }
+        if self.mutate:
+            self.mutate(resp, req)
 
     def __call__(self, cmd, **kw):
         self.calls.append((cmd, kw))
@@ -556,8 +631,7 @@ class FakeKlt:
                             "remote": {"provider": "aws-batch-fleet", "job_id": f"klt-sim-{abs(hash(str(req_path))) % 10**6:06x}"}},
             "provenance": {"klt_version": "0.7.0", "pdk": {"version": self.pin["open_pdks_commit"]}},
         }
-        if self.mutate:
-            self.mutate(resp, req)
+        self.finish_response(resp, req)
         out = self.stdout if self.stdout is not None else json.dumps(resp)
         return subprocess.CompletedProcess(cmd, self.rc, stdout=out, stderr="")
 
@@ -633,8 +707,7 @@ class FakeSingleStepKlt(FakeKlt):
                                        "runner_compatibility": "match"}},
             "provenance": {"klt_version": "0.7.0", "pdk": {"version": self.pin["open_pdks_commit"]}},
         }
-        if self.mutate:
-            self.mutate(resp, req)
+        self.finish_response(resp, req)
         out = self.stdout if self.stdout is not None else json.dumps(resp)
         return subprocess.CompletedProcess(cmd, self.rc, stdout=out, stderr="")
 
@@ -710,6 +783,10 @@ class BatchHarness(unittest.TestCase):
             # not reach it -- patch both, or a batch run escapes the fixture.
             mock.patch.object(_batch_backend, "SPICEINIT_FILE", sim / "spiceinit"),
             mock.patch.object(_batch_backend, "klt_binary", return_value="/fake/klt"),
+            # Same for the PDK/toolchain/netlisting helpers (issue #827): the
+            # record's .spiceinit provenance is computed in _pdk_env.
+            mock.patch.object(_pdk_env, "SPICEINIT_FILE", sim / "spiceinit"),
+            mock.patch.object(_pdk_env, "REPO_ROOT", self.tmp),
             mock.patch.object(corner_run, "load_pin", return_value=self.pin),
             mock.patch.object(corner_run, "resolve_pdk", side_effect=lambda pin: self.pdk),
             mock.patch.object(corner_run, "netlist_with_xschem", side_effect=fake_netlist),
@@ -1081,6 +1158,45 @@ class TestBatchGrading(BatchHarness):
         rec = json.loads(self.records()[0].read_text())
         self.assertFalse(rec["execution"]["requests"][0]["klt_pdk_names_pin"])
         self.assertIn("does NOT name", self.records()[0].with_suffix(".md").read_text())
+
+    def test_worker_only_mismatch_in_second_request(self):
+        pin = self.pin["open_pdks_commit"]
+        other = ("1" if pin.startswith("0") else "0") + pin[1:]
+
+        def report_worker(resp, req):
+            if req["corners"]["process"] == ["ss"]:
+                worker = resp["environment"]["remote"]["worker_environment"]
+                worker["pdk"]["stamp_text"] = "open_pdks " + other
+                worker["pdk_stamp_comparison"]["status"] = "mismatch"
+
+        self.fake = FakeKlt(self, self.pin, mutate=report_worker)
+        err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
+        self.assertEqual(len(self.klt_calls()), 2)
+        self.assertIn(other, str(err))
+        self.assertIn(pin, str(err))
+        self.assertFalse(self.records())
+        self.assertFalse((self.tmp / "manifests").exists())
+
+        rc, _, warnings = self.run_main("--backend", "batch", *QUICK, "--allow-pdk-mismatch")
+        self.assertEqual(rc, 0)
+        self.assertIn("WARNING", warnings)
+        self.assertIn(other, warnings)
+        (path,) = self.records()
+        requests = json.loads(path.read_text())["execution"]["requests"]
+        header, *sections = path.with_suffix(".md").read_text().split("  - request `")
+        self.assertIn("submitter", header.lower())
+        self.assertEqual(len(requests), 3)
+        self.assertEqual(len(sections), len(requests))
+        self.assertIn(requests[1]["job_id"], warnings)
+        expected = [(pin, "match"), (other, "mismatch"), (pin, "match")]
+        for rq, section, (revision, status) in zip(requests, sections, expected):
+            self.assertTrue(section.startswith(rq["key"] + "`"))
+            evidence = rq["remote"]["worker_environment"]
+            stamp = "open_pdks " + revision
+            self.assertEqual(evidence["pdk"]["stamp_text"], stamp)
+            self.assertEqual(evidence["pdk_stamp_comparison"]["status"], status)
+            self.assertIn(stamp, section)
+            self.assertIn(f"`{status}`", section)
 
 
 class TestLocalPathUnchangedByBatchWork(BatchHarness):
@@ -1697,8 +1813,7 @@ class FakeStepKlt(FakeKlt):
                             "remote": {"provider": "aws-batch-fleet", "job_id": "klt-sim-0000aa"}},
             "provenance": {"klt_version": "0.7.0", "pdk": {"version": self.pin["open_pdks_commit"]}},
         }
-        if self.mutate:
-            self.mutate(resp, req)
+        self.finish_response(resp, req)
         return subprocess.CompletedProcess(cmd, self.rc, stdout=json.dumps(resp), stderr="")
 
 

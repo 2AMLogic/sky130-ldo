@@ -62,15 +62,19 @@ HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 from _record_common import (  # noqa: E402
-    assert_klt_read_the_pinned_pdk, at, bisect, cold_enable_temps, klt_binary, load_corner_run_module,
+    assert_klt_read_the_pinned_pdk, at, bisect, cold_enable_temps, klt_binary,
     read_dat,  # noqa: F401 -- pinned shared by sim/tests/test_thermal_helpers.py
     thermal_deck_frame, tripped, write_new_text,
 )
+from _batch_backend import spiceinit_lines  # noqa: E402
+from _corner_model import XSCHEMRC_FILE, detect_solver_diagnostic  # noqa: E402
+from _pdk_env import (  # noqa: E402
+    git_state, load_pin, netlist_body, resolve_pdk, tool_versions,
+)
+from xschem_exprs import eval_xschem_exprs  # noqa: E402
 import _record_common as rc  # noqa: E402
 import batch_dropout  # noqa: E402
 import batch_thermal_staircase as bts  # noqa: E402
-
-cr = load_corner_run_module(REPO_ROOT / "sim" / "bin")
 
 SCHEMATIC = HERE / "testbench" / "tb_thermal_trip.sch"
 VSUP = 3.30
@@ -80,9 +84,6 @@ TSTEP = "400n"
 IX_HOT, IX_COLD = +0.5e-6, -0.5e-6  # sink on TS_SNS (hotter) / injection (colder), amperes
 VECTORS = ["xldo.ts_cmp", "xldo.rc_a", "xldo.rc_b", "xldo.ea_out", "vout", "en", "xldo.ts_sns", "xldo.ts_ref"]
 KEYS = ["ts_cmp", "rc_a", "rc_b", "ea_out", "vout", "en", "ts_sns", "ts_ref"]
-
-
-eval_xschem_exprs = cr.eval_xschem_exprs
 
 
 def deck_text(netlist_body: list[str], pdk, temp_c: float, ix_amp: float, en_dip: str, dat: str) -> str:
@@ -113,7 +114,7 @@ class Runner(rc.ThermalRunner):
     LOG_DROP_PREFIXES = ("option SCALE",)
 
     def __init__(self, out: Path, pdk, body):
-        super().__init__(out, pdk, body, VSUP, cr.detect_solver_diagnostic, "thermal-hyst-")
+        super().__init__(out, pdk, body, VSUP, detect_solver_diagnostic, "thermal-hyst-")
 
     def rid_suffix(self, amp: float) -> str:
         return f"_ix{amp*1e6:+g}uA" if amp else ""
@@ -160,12 +161,12 @@ def netlist_body_for_staircase(pdk, nl: Path) -> tuple[list[str], int]:
     dest = nl / (SCHEMATIC.stem + ".spice")
     proc = subprocess.run(
         [klt_binary("netlist the testbench"), "netlist", str(SCHEMATIC), "-o", str(dest), "--rcfile",
-         str(cr.XSCHEMRC_FILE), "--pdk-root", str(pdk.root), "--pdk", pdk.variant],
+         str(XSCHEMRC_FILE), "--pdk-root", str(pdk.root), "--pdk", pdk.variant],
         capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL,
     )
     if proc.returncode != 0 or not dest.is_file():
         raise RuntimeError(f"klt netlist failed (rc {proc.returncode})\n{proc.stdout[-800:]}\n{proc.stderr[-800:]}")
-    text, n_expr = eval_xschem_exprs("\n".join(cr.netlist_body(dest, eval_exprs=False)) + "\n")
+    text, n_expr = eval_xschem_exprs("\n".join(netlist_body(dest, eval_exprs=False)) + "\n")
     # ngspice 42 honours `.nodeset` as an initial condition under `tran ... uic`
     # (it pre-charged VOUT to 1.8 V in the first draft), which would make the
     # "cold start" a seeded one.  Drop it so every node starts at 0.
@@ -193,12 +194,30 @@ def append_jsonl(path: Path, obj: dict) -> None:
         fh.write(json.dumps(obj, sort_keys=True) + "\n")
 
 
+def worker_pdk_evidence(remote: dict) -> dict:
+    """The executed worker's PDK stamp, copied verbatim from klt's
+    `environment.remote.worker_environment` (issue #795): `pdk.stamp_scope` /
+    `pdk.stamp_text` and `pdk_stamp_comparison.status`, so a stored staircase
+    point names the open_pdks build behind it.  A missing block yields None
+    fields, not a crash; the guard has already refused such a report."""
+    worker = remote.get("worker_environment")
+    worker = worker if isinstance(worker, dict) else {}
+    stamp = worker.get("pdk")
+    stamp = stamp if isinstance(stamp, dict) else {}
+    comparison = worker.get("pdk_stamp_comparison")
+    comparison = comparison if isinstance(comparison, dict) else {}
+    return {
+        "pdk": {"stamp_scope": stamp.get("stamp_scope"), "stamp_text": stamp.get("stamp_text")},
+        "pdk_stamp_comparison": {"status": comparison.get("status")},
+    }
+
+
 def ingest_report(out, report_dir: Path, report: dict, proc, vsup, scen, temps, pdk, pin, req_name):
     """Record each successful point; return (n_recorded, [failure strings])."""
     problem = batch_dropout.remote_completion_problem(report)
     if problem:
         return 0, [f"{req_name}: {problem}"]
-    assert_klt_read_the_pinned_pdk(report, pdk, pin, False)
+    assert_klt_read_the_pinned_pdk(report, pdk, pin, False, backend="batch")
     remote = (report.get("environment") or {}).get("remote") or {}
     by_t = {float(c["temperature_c"]): c for c in report.get("corners", []) if isinstance(c, dict)}
     n, fails = 0, []
@@ -218,7 +237,7 @@ def ingest_report(out, report_dir: Path, report: dict, proc, vsup, scen, temps, 
         if isinstance(log_ref, str) and log_ref:
             lp = Path(log_ref) if Path(log_ref).is_absolute() else report_dir / log_ref
             try:
-                diag = cr.detect_solver_diagnostic(lp.read_text(errors="replace"))
+                diag = detect_solver_diagnostic(lp.read_text(errors="replace"))
             except OSError as exc:
                 reasons.append(f"engine log unreadable: {exc}")
         else:
@@ -234,7 +253,10 @@ def ingest_report(out, report_dir: Path, report: dict, proc, vsup, scen, temps, 
             "forced_tripped": bts.tripped(vals[f"ts_cmp_{bts.T_FORCED}"], vsup),
             "hold_tripped": bts.tripped(vals[f"ts_cmp_{bts.T_HOLD}"], vsup),
             "solver_diagnostic": None, "klt_request": req_name,
-            "remote": {k: remote.get(k) for k in ("provider", "job_id", "state", "runner_compatibility")},
+            "remote": {
+                **{k: remote.get(k) for k in ("provider", "job_id", "state", "runner_compatibility")},
+                "worker_environment": worker_pdk_evidence(remote),
+            },
         }
         if params["base"] in bts.SCENARIOS:  # staircase and amplitude points: the monotone hold predicate
             rec["held"] = bts.held(params["base"], vals[f"ts_cmp_{bts.T_FORCED}"], vals[f"ts_cmp_{bts.T_HOLD}"], vsup)
@@ -271,7 +293,7 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corn
     (out / "points").mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="thermal-batch-"))
     model = {"pdk": pdk.variant, "lib": str(pdk.lib_file.relative_to(pdk.dir))}
-    init = cr.spiceinit_lines()
+    init = spiceinit_lines()
     klt = klt_binary("run batch PVT grids")
     failed_pts: set = set()  # points that failed this invocation (never retried in-process)
     corner_err: dict[tuple, str] = {}
@@ -404,7 +426,7 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corn
         "jobs": sorted({v["remote"]["job_id"] for v in points.values() if v["remote"].get("job_id")}),
         "complete": ok,
         "note": "development evidence; staircase (hot/cold_exc) plus dependent cold-start, EN re-enable (DR-005) and amplitude-robustness rounds planned from each corner's recorded bracket; states are recorded, no threshold is applied or relaxed",
-        "tools": cr.tool_versions(),
+        "tools": tool_versions(),
         "pdk": {"variant": pdk.variant, "installed_commit": pdk.installed_commit,
                 "pinned_commit": pin["open_pdks_commit"], "lib": str(pdk.lib_file)},
         "repo": git, "command": "python3 sim/thermal/run_hysteresis.py " + " ".join(sys.argv[1:]),
@@ -443,9 +465,9 @@ def main() -> int:
     if args.backend == "local":
         PROCESS, VSUP = corners[0]
 
-    pin = cr.load_pin()
-    pdk = cr.resolve_pdk(pin)
-    git = cr.git_state()
+    pin = load_pin()
+    pdk = resolve_pdk(pin)
+    git = git_state()
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
     rec_id = f"{stamp}-{git['sha']}" + (f"-{args.tag}" if args.tag else "")
     if args.resume:
@@ -527,7 +549,7 @@ def main() -> int:
         "xschem_expr_substitutions": n_expr,
         "nodeset_card_dropped_for_tran_uic": True,
         "runs": r.runs,
-        "tools": cr.tool_versions(),
+        "tools": tool_versions(),
         "pdk": {"variant": pdk.variant, "installed_commit": pdk.installed_commit,
                 "pinned_commit": pdk.pin["open_pdks_commit"], "lib": str(pdk.lib_file)},
         "repo": git,

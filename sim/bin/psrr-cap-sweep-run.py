@@ -40,22 +40,34 @@ BIN_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(BIN_DIR))
 
 import psrr_cap_sweep as pcs  # noqa: E402
+from _batch_backend import batch_remote_info, klt_binary, spiceinit_lines  # noqa: E402
+from _corner_model import (  # noqa: E402
+    BUILD_DIR,
+    HarnessError,
+    REPO_ROOT,
+    SIM_DIR,
+    detect_solver_diagnostic,
+)
+from _pdk_env import (  # noqa: E402
+    git_state,
+    load_pin,
+    netlist_body,
+    netlist_with_xschem,
+    resolve_pdk,
+    tool_versions,
+)
 from _record_common import (  # noqa: E402
     assert_klt_read_the_pinned_pdk,
     is_finite_number,
-    load_corner_run_module,
     reserve_record_id,
     run_klt_sim,
+    WorkerPdkStamp,
     write_new_text,
 )
 
-cr = load_corner_run_module(BIN_DIR)
-SIM_DIR = cr.SIM_DIR
-REPO_ROOT = cr.REPO_ROOT
 EXP_DIR = SIM_DIR / "psrr-dc"
 MANIFEST = EXP_DIR / "cap-esr-sweep.json"
 REFERENCE_RECORD = "20260926-033606-4a9ec09"
-HarnessError = cr.HarnessError
 
 
 def sha256_text(text: str) -> str:
@@ -71,7 +83,7 @@ def run_klt(request_path: Path, outdir: Path, backend: str, pdk_root: Path) -> t
     """One `klt sim` call; never retried, never replaced by a local run."""
     return run_klt_sim(
         request_path, outdir, backend, pdk_root,
-        klt_exe=cr.klt_binary(), error_cls=HarnessError, resolve_paths=True,
+        klt_exe=klt_binary(), error_cls=HarnessError, resolve_paths=True,
         extra_args=("--wait-for-capacity", "600") if backend == "batch" else (),
     )
 
@@ -128,18 +140,19 @@ def render_md(rec: dict) -> str:
         f"- **Manifest**: `{m['path']}` (sha256 `{m['sha256'][:16]}…`)",
         f"- **Testbench**: `sim/psrr-dc/testbench/tb_psrr_dc.sch`, netlist snapshot "
         f"`sim/psrr-dc/netlist-snapshots/{rec['record_id']}.spice` (with the added `CDIR` branch)",
-        f"- **PDK**: {rec['pdk']['variant']} @ `{rec['pdk']['installed_commit']}` "
+        f"- **Submitter PDK**: {rec['pdk']['variant']} @ `{rec['pdk']['installed_commit']}` "
         f"(pin `{rec['pdk']['pin']}`, matches: {rec['pdk']['matches_pin']})",
         f"- **Execution**: `klt sim --backend {rec['backend']}`, one request per corner",
         "",
         "## Execution backend", "",
-        "| corner | job id | reported backend | engine | klt | klt PDK names pin | corner status |",
-        "|---|---|---|---|---|---|---|",
+        "| corner | job id | reported backend | engine | klt | submitter klt PDK names pin | worker PDK evidence | corner status |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for e in rec["execution"]:
         L.append(f"| `{e['corner_id']}` | `{e.get('job_id')}` | {e.get('reported_backend')} | "
                  f"{e.get('engine')} {e.get('engine_version')} | {e.get('klt_version')} | "
-                 f"{e.get('klt_pdk_names_pin')} | {e.get('klt_corner_status')} |")
+                 f"{e.get('klt_pdk_names_pin')} | {WorkerPdkStamp(e.get('remote') or {}).describe()} | "
+                 f"{e.get('klt_corner_status')} |")
     L += ["", "## Results (dB; VOUT of the seeded operating point in V)", "",
           "| corner | C_eff (uF) | ESR (ohm) | 1k/1mA | 100k/1mA | 1k/50mA | 100k/50mA | "
           "VOUT 1mA | VOUT 50mA | ok |",
@@ -219,20 +232,20 @@ def main(argv: list[str]) -> int:
     full = len(corners) == len(manifest["corners"])
     write = full and args.backend == "batch" and not args.no_write and not args.dry_run
 
-    pin = cr.load_pin()
-    pdk = cr.resolve_pdk(pin)
-    git = cr.git_state()
+    pin = load_pin()
+    pdk = resolve_pdk(pin)
+    git = git_state()
     now = datetime.now(timezone.utc)
     record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git['sha']}"
-    run_dir = (cr.BUILD_DIR / "psrr-cap-sweep" / record_id).resolve()
+    run_dir = (BUILD_DIR / "psrr-cap-sweep" / record_id).resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
     if write:
-        reserve_record_id(cr.BUILD_DIR, EXP_DIR.name, record_id, HarnessError)
+        reserve_record_id(BUILD_DIR, EXP_DIR.name, record_id, HarnessError)
 
-    netlist = cr.netlist_with_xschem(EXP_DIR / "testbench" / "tb_psrr_dc.sch", run_dir / "xschem", pdk)
-    body = pcs.add_direct_cap(cr.netlist_body(netlist))
+    netlist = netlist_with_xschem(EXP_DIR / "testbench" / "tb_psrr_dc.sch", run_dir / "xschem", pdk)
+    body = pcs.add_direct_cap(netlist_body(netlist))
     options = list((exp.get("deck") or {}).get("options") or [])
-    init = cr.spiceinit_lines()
+    init = spiceinit_lines()
     lib_rel = str(pdk.lib_file.relative_to(pdk.dir))
 
     prepared = []
@@ -256,7 +269,9 @@ def main(argv: list[str]) -> int:
         print(f"submitting {cid} ({args.backend}) ...", flush=True)
         try:
             response, meta = run_klt(rpath, outdir, args.backend, pdk.root)
-            assert_klt_read_the_pinned_pdk(response, pdk, pin, args.allow_pdk_mismatch, error_cls=HarnessError)
+            assert_klt_read_the_pinned_pdk(
+                response, pdk, pin, args.allow_pdk_mismatch, error_cls=HarnessError, backend=args.backend
+            )
         except HarnessError as exc:
             done = [e["job_id"] for e in execution]
             raise HarnessError(f"{exc}\n  corner {cid} failed: NO record written, NO local fallback, "
@@ -271,16 +286,16 @@ def main(argv: list[str]) -> int:
         if not_run:
             raise HarnessError(
                 f"{cid}: the simulation did not run ({not_run}); job "
-                f"{cr.batch_remote_info(response).get('job_id')}. NO record written, NO local "
+                f"{batch_remote_info(response).get('job_id')}. NO record written, NO local "
                 f"fallback; response kept in {outdir / 'response.json'}")
         res, rep = pcs.parse_corner(manifest, cid, rc)
         results += res
         repeats += rep
         log = engine_log(rc, outdir)
-        diags[cid] = None if log is None else cr.detect_solver_diagnostic(log)
+        diags[cid] = None if log is None else detect_solver_diagnostic(log)
         if log is None:
             diags[cid] = "engine log not retrieved"
-        info = cr.batch_remote_info(response)
+        info = batch_remote_info(response)
         execution.append({"corner_id": cid, **info, "returncode": meta["returncode"],
                           "job_ids_seen": meta["job_ids_seen"], "klt_corner_status": rc.get("status"),
                           "klt_pdk_names_pin": pin["open_pdks_commit"] in (info["pdk_version"] or ""),
@@ -348,7 +363,7 @@ def main(argv: list[str]) -> int:
                      "c_eff_uf": manifest["c_eff_uf"], "esr_ohm": manifest["esr_ohm"]},
         "pdk": {"variant": pdk.variant, "installed_commit": pdk.installed_commit,
                 "pin": pin["open_pdks_commit"], "matches_pin": pdk.matches_pin},
-        "tools": cr.tool_versions(),
+        "tools": tool_versions(),
         "netlist_snapshot": str(snap.relative_to(REPO_ROOT)),
         "netlist_snapshot_sha256": sha256_text(snap.read_text()),
         "limits_of_claim": limits,
