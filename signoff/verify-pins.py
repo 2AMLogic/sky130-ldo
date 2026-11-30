@@ -54,8 +54,10 @@ import sys
 # hasher every write side used. This stage is the verdict of record, so it
 # must not carry a second, weaker opinion about either -- the `norm` that used
 # to live here passed `"sha256:TBD"` through as `"TBD"` and compared an
-# uppercase or whitespace-padded digest verbatim. Appended to sys.path, so
-# layout/bin's `_record_common` cannot shadow another tree's.
+# uppercase or whitespace-padded digest verbatim. Appended to sys.path, never
+# inserted, so layout/bin's helpers stay behind any tree the calling process
+# already put on sys.path (its former `_record_common`, which could shadow
+# another tree's, is `_layout_record_common`, #829).
 sys.path.append(str(pathlib.Path(__file__).resolve().parents[1] / "layout" / "bin"))
 from _digest import normalize_sha256, sha256_file  # noqa: E402
 from _store_manifest import manifest_entries  # noqa: E402 -- one manifest-read contract (#671)

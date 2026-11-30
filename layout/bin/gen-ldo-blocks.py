@@ -70,7 +70,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from _record_common import run_klt_json
+from _layout_record_common import run_klt_json
 from _netlist_common import _merge_continuations, parse_x_card
 from _spec_constants import read_spec_constants
 from _ldo_router import CHANNEL_TOP_UM, TRACK_PITCH_UM, route_composed_cell

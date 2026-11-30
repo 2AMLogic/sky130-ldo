@@ -69,8 +69,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "measurements"))
 import build_characterization_report as _report  # noqa: E402
 
-# The repo's one content-digest contract (issue #589). Appended, so neither
-# tree's `_record_common` can shadow the other's.
+# The repo's one content-digest contract (issue #589). Appended, never
+# inserted, so layout/bin's helpers stay behind the sim/bin modules the report
+# import above put on sys.path (its former `_record_common` is
+# `_layout_record_common`, #829).
 sys.path.append(str(REPO_ROOT / "layout" / "bin"))
 from _digest import SHA256_HEX_RE, sha256_file_prefixed  # noqa: E402
 from _store_manifest import (  # noqa: E402 -- the one store-manifest contract (issue #671)

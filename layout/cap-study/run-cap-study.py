@@ -51,6 +51,9 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 
 import _cap_study as cs  # noqa: E402
+from _batch_backend import batch_remote_info, klt_binary, spiceinit_lines  # noqa: E402
+from _pdk_env import load_pin, netlist_body, netlist_with_xschem, resolve_pdk  # noqa: E402
+from _record_common import JOB_ID_RE  # noqa: E402
 
 TESTBENCH = REPO_ROOT / "sim" / "load-regulation" / "testbench" / "tb_load_regulation.sch"
 SCHEMATIC = "design/ldo_3v3in_1v8out.sch"
@@ -81,11 +84,7 @@ VPP_PIN_RE = re.compile(r'\.include\s+"([^"]*sky130_fd_pr__cap_vpp_[^"]+)"', re.
 
 
 def pdk_ctx():
-    """(pin, pdk) of the pinned PDK. The sim/bin helpers are imported on use,
-    not at module level: the layout test process already holds
-    ``layout/bin/_record_common.py`` under the ``_record_common`` name every
-    ``sim/bin`` module imports."""
-    from _pdk_env import load_pin, resolve_pdk  # noqa: E402
+    """(pin, pdk) of the pinned PDK."""
     pin = load_pin()
     pdk = resolve_pdk(pin)
     return pin, pdk
@@ -121,7 +120,6 @@ def op_meas_nodes(caps: list[dict]) -> list[str]:
 
 
 def op_request(netlist_path: Path, pdk, process: list[str], temps: list[float], nodes: list[str]) -> dict:
-    from _batch_backend import spiceinit_lines  # noqa: E402
     meas = []
     for n in nodes:
         meas.append({
@@ -174,7 +172,6 @@ def cv_netlist(flavors=CV_FLAVORS, geoms=CV_GEOMS, step=CV_STEP_V, soa=2.301) ->
 
 def cv_request(netlist_path: Path, pdk, process: list[str], temps: list[float], points: list[dict],
                freqs: list[float]) -> dict:
-    from _batch_backend import spiceinit_lines  # noqa: E402
     meas = []
     for p in points:
         for i, f in enumerate(freqs):
@@ -202,7 +199,6 @@ def cv_request(netlist_path: Path, pdk, process: list[str], temps: list[float], 
 
 
 def cmd_prepare(args) -> int:
-    from _pdk_env import netlist_body, netlist_with_xschem  # noqa: E402
     pin, pdk = pdk_ctx()
     rec = Path(args.record).resolve()
     if (rec / "op" / "netlist.spice").exists():
@@ -279,7 +275,6 @@ def job_failed(summary: dict, outdir: Path) -> bool:
 def run_klt(request: dict, req_path: Path, outdir: Path, backend: str, pdk_root: Path) -> dict:
     """One ``klt sim`` call, never retried and never replaced by another backend.
     Returns a summary dict that is written next to the raw stdout/stderr."""
-    from _batch_backend import batch_remote_info, klt_binary  # noqa: E402
     outdir = outdir.resolve()
     outdir.mkdir(parents=True, exist_ok=True)
     req_path.write_text(json.dumps(request, indent=2, sort_keys=True) + "\n")
@@ -289,7 +284,6 @@ def run_klt(request: dict, req_path: Path, outdir: Path, backend: str, pdk_root:
     proc = subprocess.run(cmd, capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
     stdout, stderr = scrub(proc.stdout or "", pdk_root), scrub(proc.stderr or "", pdk_root)
     (outdir / "klt.stderr").write_text(stderr)
-    from _record_common import JOB_ID_RE  # noqa: E402
     ids = sorted(set(JOB_ID_RE.findall(stdout + stderr)))
     summary = {"cmd": [Path(cmd[0]).name] + [scrub(c, pdk_root) for c in cmd[1:]], "returncode": proc.returncode,
                "backend": backend, "job_ids_seen": ids}

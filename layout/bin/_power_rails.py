@@ -5,7 +5,7 @@ Everything here is pure Python over the schematic's own device list, the
 ratified `spec/target-spec.md` rows, and `klt`'s own parasitics/DRC decks --
 no `klayout.db`, no GDS. It lives in its own hyphenless sibling module
 (matching `_netlist_common.py` / `_spec_constants.py` /
-`_record_common.py`) so the other consumer of these constants and helpers
+`_layout_record_common.py`) so the other consumer of these constants and helpers
 (`layout/bin/gen-cap-rail-demo.py`) can do a plain ``import _power_rails``
 instead of exec'ing the whole generator through an ``importlib`` shim.
 
