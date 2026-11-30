@@ -35,7 +35,7 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _folded_res_analysis as fra  # noqa: E402
 import _folded_res_pvt as pvt  # noqa: E402
-from _record_common import git as _repo_git  # noqa: E402
+from _layout_record_common import git as _repo_git  # noqa: E402
 
 LAYOUT_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = LAYOUT_DIR.parent

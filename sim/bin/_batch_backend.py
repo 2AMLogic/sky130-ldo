@@ -8,10 +8,15 @@ banner-delimited section there, and four non-test modules
 `_record_common.load_corner_run_module()`'s importlib-by-path shim. This module
 has an importable filename, so they can reach it with a plain `import`.
 
-`corner-run.py` re-exports every public name below, so `corner_run.<name>`
-keeps resolving for the `load_corner_run_module()` consumers unchanged. The
-shared types and graders both modules need live in `_corner_model.py`; neither
-this module nor the runner imports the other.
+Since issue #831 the backend is an acyclic chain of three importable siblings:
+`_batch_allowlist.py` (the declarative manifest pins and refusal text) ->
+`_batch_adapters.py` (the per-adapter predicates, deck translators and shape /
+netlist gates) -> this module (request preparation, remote execution, and the
+response normalizers / finalizers). This module re-exports every public name
+of both, so `corner_run.<name>` and `_batch_backend.<name>` keep resolving for
+the `load_corner_run_module()` consumers unchanged. The shared types and
+graders all of them need live in `_corner_model.py`; no sibling imports the
+runner, and the runner imports only this module's names.
 
 Standard library only, matching every `sim/bin/*.py` script's own convention.
 """
@@ -19,20 +24,47 @@ Standard library only, matching every `sim/bin/*.py` script's own convention.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
 from pathlib import Path
 
-import batch_current_limit as bcl
 import batch_dropout
-import batch_enable_shutdown as bes
-import batch_iq as biq
-import batch_loop_gain as blg
-import batch_psrr_dc as bpd
 import batch_line_regulation as blr
-import batch_load_regulation as bld
+import batch_loop_gain as blg
 import batch_startup_ramp as bsr
-from batch_window_grid import TranslationError, leg_step, parse_leg_template
 from ramp_monotonicity import ramp_check
+from _batch_allowlist import (  # noqa: F401  (re-exported: _batch_backend.<name> is a public surface)
+    BATCH_ALLOWLIST,
+    BATCH_REFUSAL_HINT,
+    BatchGroup,
+)
+from _batch_adapters import (  # noqa: F401  (re-exported: _batch_backend.<name> is a public surface)
+    _check_pinned_netlist,
+    _vector_adapter,
+    ac_grid_deck,
+    batch_legs,
+    chained_deck,
+    chained_request_shape,
+    check_ac_leg_grid_batch_shape,
+    check_batch_supported,
+    check_chained_batch_shape,
+    check_cold_start_batch_shape,
+    check_endpoint_batch_shape,
+    check_window_grid_batch_shape,
+    cold_start_step,
+    endpoint_deck,
+    endpoint_module,
+    endpoint_step,
+    is_ac_leg_grid,
+    is_chained_steps,
+    is_cold_start_crossing,
+    is_enable_shutdown,
+    is_endpoint_adapter,
+    is_psrr_dc,
+    is_ramp_trace_grid,
+    leg_template_name,
+    loop_gain_adapter_info,
+    startup_ramp_adapter_info,
+    window_grid_step,
+)
 from _corner_model import (
     Corner,
     Experiment,
@@ -43,618 +75,21 @@ from _corner_model import (
     compare_tool_versions,
     detect_solver_diagnostic,
     grade_check,
-    leg_values,
     unique_in_order,
-    window_legs,
 )
 from _record_common import (
     assert_klt_read_the_pinned_pdk as _shared_assert_pdk,
     CAPACITY_RETRY_BUDGET_S,
     is_finite_number as _finite_number,
     klt_binary as _shared_klt_binary,
-    pvt_input_sections,
     run_klt_sim,
 )
-
-#
-# BOUNDED on purpose: only the unchanged `pdk-smoke` shape (one `op` analysis,
-# two scalar measurements), the `load-transient` COUT/ESR window grid
-# (issue #326: one single-step `tran` request per supply x leg, see
-# sim/bin/batch_window_grid.py), the `dropout-vs-load` cold-start crossing
-# (issue #374: one single-step `tran ... uic` request per supply, see
-# sim/bin/batch_dropout.py) and the `startup` ramp-trace grid (issue #336:
-# one scalar-`tran` request per supply x leg with `options.waveforms`, the
-# ramp traces returned as waveform artifacts and graded locally, see
-# sim/bin/batch_startup_ramp.py) may use it. Every other manifest is refused
-# before any netlisting, submission or local ngspice -- see sim/README.md
-# "Batch backend". The local path above is untouched; this section only adds a
-# second way to obtain the same per-corner result dicts.
-
-BATCH_ALLOWLIST = {
-    "pdk-smoke": {
-        "analyses": ["op"],
-        "measurements": [("vgs", "v(vg)"), ("isup", "-i(v1)")],
-    },
-    # Shape: a `window_grid` whose leg_analyses translate to a klt step, every
-    # measurement per-leg, and no deck-level analysis (comments only).
-    "load-transient": {"window_grid": True},
-    # Shape (issue #336): a `window_grid` + `ramp_monotonicity` whose leg
-    # block translates to a scalar per-leg `tran` request (one request per
-    # supply x leg; leg element values baked into the request netlist, the
-    # leg's wrdata trace returned as the corner's waveform artifact via
-    # `options.waveforms` and rebuilt/graded locally by
-    # sim/bin/ramp_monotonicity.py). The manifest shape the translation
-    # relies on is pinned by `check_ramp_trace_shape`, not by digests: the
-    # wrdata signal, the leg ids and the checker settings must match the
-    # ramp block exactly, or the backend refuses before any submission.
-    "startup": {"window_grid": True, "ramp_traces": True},
-    # Shape (issue #374): one cold-start `tran ... uic`, td-delayed crossing /
-    # window-avg `meas tran` cards, graded expressions over those cards, and
-    # the stimulus below sent verbatim in the netlist. RENEWAL: the manifest
-    # is pinned by the record input-fingerprint digests of its execution
-    # sections (analyses, measurements incl. bounds/inclusivity, matrix), so
-    # ANY intentional change to them refuses the batch backend until the
-    # translation is re-validated (sim/tests/test_batch_dropout_374.py) and
-    # these digests are updated deliberately.
-    "dropout-vs-load": {
-        "cold_start_crossing": True,
-        "manifest_sections": {
-            "analyses": "bce00b423fb13bf2c527284fcf14780e6bcbfbc0417eaf652f54f538407a71c8",
-            "measurements": "9c84c875c74b59ddf3bd20af49497817d30c0c250ade790ca1778949f22d7b19",
-            "matrix": "639e50d5a920cef70120de11fefa3ffc5bf53f0446c56a853f87c39e95976b21",
-        },
-        "stimulus": [
-            "VVIN VIN 0 PWL(0 0 100u 'vsup' 6m 'vsup' 14m 'vsup-2.13')",
-            "VEN EN 0 PULSE(0 'vsup' 100u 1u 1u 100 200)",
-            "ILOAD VOUT 0 PWL(0 0 2.5m 0 2.6m 50m)",
-        ],
-    },
-    # Shape (issue #379): four independent cold-start endpoint points, each its
-    # own single-step `tran ... uic` request (the per-point VIN / EN PWL / load
-    # state travels in the request netlist; see sim/bin/batch_line_regulation.py).
-    # RENEWAL: pinned exactly like dropout-vs-load, by the record
-    # input-fingerprint digests (sim/tests/test_batch_line_regulation_379.py).
-    "line-regulation": {
-        "endpoint_adapter": True,
-        "manifest_sections": {
-            "analyses": "0cfeeac0f4e21500b2c5cca10b68e5d15ebc0e8a1c70a24fb917bd99d9938c48",
-            "measurements": "6eae44b4f597147dc34d973ba0c061c5418708fef80a14a43d525dac2ed300fb",
-            "matrix": "639e50d5a920cef70120de11fefa3ffc5bf53f0446c56a853f87c39e95976b21",
-        },
-        # the baseline (pre-`alter`) source lines each request rewrites
-        "stimulus": [
-            "VVIN VIN 0 3.3",
-            "VEN EN 0 dc 0 pwl(0 0 100u 0 101u 3.3 10 3.3)",
-            "ILOAD VOUT 0 1m",
-        ],
-        "baseline_iload": "1m",
-    },
-    # Shape (issue #381): TWO independent cold-start endpoints (no load, then
-    # 50 mA), each its own single-step `tran ... uic` request. VIN and full-rail
-    # EN stay the corner supply (`'vsup'`); only the load differs per request
-    # (see sim/bin/batch_load_regulation.py). RENEWAL: pinned like
-    # line-regulation, by the record input-fingerprint digests
-    # (sim/tests/test_batch_load_regulation_381.py).
-    "load-regulation": {
-        "endpoint_adapter": True,
-        "adapter_kind": "load-regulation",
-        "manifest_sections": {
-            "analyses": "e9064e2b26967ccb49de8a1b37e684c2a3cc4c44b0f83d12f01559ad04f7cfdb",
-            "measurements": "1637b3f8f570b4f7cc458b2d82d3cdb8268cf1fea8f7db7a3dbbccf64ef25f76",
-            "matrix": "639e50d5a920cef70120de11fefa3ffc5bf53f0446c56a853f87c39e95976b21",
-        },
-        # the baseline (pre-`alter`) source lines each request rewrites
-        "stimulus": [
-            "VVIN VIN 0 'vsup'",
-            "VEN EN 0 dc 0 pwl(0 0 100u 0 101u 'vsup' 10 'vsup')",
-            "ILOAD VOUT 0 0",
-        ],
-        "baseline_iload": "0",
-    },
-    # Shape (issue #213): the same TWO cold-start endpoints as load-regulation
-    # (no load, then 50 mA; VIN and full-rail EN on the corner supply), each
-    # with an `avg v(vout)` and an `avg i(vvin)` card (sim/bin/batch_iq.py).
-    # RENEWAL: pinned like load-regulation (sim/tests/test_batch_iq_213.py).
-    "iq": {
-        "endpoint_adapter": True,
-        "adapter_kind": "iq",
-        "manifest_sections": {
-            "analyses": "f3dba2c7ad5486123fbfddb60fcc5d731eb31a72dc4545cbbd699c239c3a263a",
-            "measurements": "b9fb2b2a0068ef936c8b669deb20ec0ce4878f51fffcd8aefb766aa0d1fe2dc1",
-            "matrix": "639e50d5a920cef70120de11fefa3ffc5bf53f0446c56a853f87c39e95976b21",
-        },
-        "stimulus": [
-            "VVIN VIN 0 'vsup'",
-            "VEN EN 0 dc 0 pwl(0 0 100u 0 101u 'vsup' 10 'vsup')",
-            "ILOAD VOUT 0 0",
-        ],
-        "baseline_iload": "0",
-    },
-    # Shape (issue #177, reordered by #647): the THREE chained legs of the
-    # current-limit bench as ONE three-step `analysis_steps[]` request per
-    # supply group (sim/bin/batch_current_limit.py) -- leg 2 FIRST (the
-    # seeded dc leg leads the deck, issue #647): `alter rload = 1e12` +
-    # `alter rforce = 1m` + the `dc vforce 0 1.75 0.125` sweep + find cards;
-    # then leg 1, `alter rload = 36` + `alter rforce = 1e12` (baseline
-    # restored) + cold-start `tran 5u 1.0m uic` + window cards; then leg 3,
-    # `alter rforce = 1m` (the short is applied through the forcing branch)
-    # + cold-start `tran 500n 3.0m uic` whose VFORCE PWL applies and holds
-    # the short -- the alters are cumulative, which is why the legs are one
-    # request, not three. The manifest's graded expressions are already
-    # plot-qualified (`tran1.vout_50ma`, `1000*dc1.ilim_short`, ...) and
-    # travel verbatim as klt derived measurements; step names follow content
-    # (dc1, tran1, tran2), not position. RENEWAL: pinned like the endpoint
-    # adapters, by the record input-fingerprint digests
-    # (sim/tests/test_batch_current_limit_177.py).
-    "current-limit": {
-        "chained_steps": True,
-        "manifest_sections": {
-            "analyses": "cf6ad58bd847ff0db131daf23d6a2ed644a1ec54723054fd82472c57e2589789",
-            "measurements": "356180bb130fc6adbb882cfce66ffa7d021e5fc3854eb9cf4894001275c92eb5",
-            "matrix": "639e50d5a920cef70120de11fefa3ffc5bf53f0446c56a853f87c39e95976b21",
-        },
-        # the stimulus / load elements each request's netlist must declare
-        # (leg 1 runs at exactly these baseline values; legs 2/3 alter from
-        # here -- leg 2 first, then leg 1 restores, then leg 3 re-alters
-        # rforce, issue #647). The IC_SEED `.nodeset` card the seeded dc leg
-        # depends on is pinned separately by the adapter
-        # (batch_current_limit.NODESET_CARD), verbatim like these lines.
-        "stimulus": [
-            "VVIN VIN 0 'vsup'",
-            "VEN EN 0 dc 'vsup' pwl(0 0 100u 0 101u 'vsup' 10 'vsup')",
-            "RLOAD VOUT 0 36 m=1",
-            "RFORCE VOUT VF 1e12 m=1",
-            "VFORCE VF 0 dc 1.8 pwl(0 1.8 1m 1.8 1.001m 0 10 0)",
-        ],
-    },
-    # Shape (issue #755): the enable -> shutdown cycle plus three EN = 0
-    # operating points as ONE four-step `analysis_steps[]` request per supply
-    # group (sim/bin/batch_enable_shutdown.py): `tran 5u 4.5m` + four
-    # `meas tran` cards (tran1), then op1 (output free), op2 (`alter rforce =
-    # 1m`) and op3 (`alter vforce = 1.8`, rforce kept). The manifest's op
-    # plot-vector expressions travel as op-step `expr` measurements with
-    # `meas_<name>` derived rows over them. RENEWAL: pinned like the other
-    # adapters (sim/tests/test_batch_enable_shutdown_755.py).
-    "enable-shutdown": {
-        "chained_steps": True,
-        "adapter_kind": "enable-shutdown",
-        "manifest_sections": {
-            "analyses": "d6150860fa2d9794127310ccd6a971ce484092f72674030d8b826ba05cae2ef9",
-            "measurements": "167b59c9baf58ce4562520f114444ca6599ee9d4392762cc7c0aa5d1ea93bc33",
-            "matrix": "639e50d5a920cef70120de11fefa3ffc5bf53f0446c56a853f87c39e95976b21",
-        },
-        "stimulus": [
-            "VVIN VIN 0 'vsup'",
-            "VEN EN 0 dc 0 pwl(0 0 100u 0 101u 'vsup' 2m 'vsup' 2.001m 0 10 0)",
-            "VVREF VREF 0 1.2",
-            "COUT VOUT VESR 1u m=1",
-            "RESR VESR 0 10m m=1",
-            "RLOAD VOUT 0 1e12 m=1",
-            "RFORCE VOUT VF 1e12 m=1",
-            "VFORCE VF 0 0",
-        ],
-    },
-    # Shape (issue #754): the 18-leg closed-loop-injection `ac_leg_grid`,
-    # translated to ONE `analysis_steps[]` request per supply x ESR group
-    # (`esr10m` / `esr500m` / `esr0`, six legs each; sim/bin/batch_loop_gain.py).
-    # `HESR` (a CCVS klt's step `alter` cannot retarget) is rewritten in each
-    # group's request netlist; C_out and R_load are explicit step `alter`s; PM /
-    # GM / fc / dcgain / vout_seed are graded locally from the returned step
-    # cards. RENEWAL: pinned like the other adapters, by the record
-    # input-fingerprint digests -- which do NOT hash `ac_leg_grid`, so the
-    # adapter additionally replays the deck against it
-    # (sim/tests/test_batch_loop_gain_754.py).
-    "loop-gain": {
-        "ac_leg_grid": True,
-        "manifest_sections": {
-            "analyses": "11991d09a5e99ac6fe50988a4fc82b7185821841524d538e8e23ca2aa7fd8b38",
-            "measurements": "23e68cf3de6b78e431d8325d3c276936f3355ac2f1d7cc106fe5c035b2ec95cc",
-            "matrix": "639e50d5a920cef70120de11fefa3ffc5bf53f0446c56a853f87c39e95976b21",
-        },
-        # the baseline top-level cards each request starts from (HESR's gain is
-        # rewritten per ESR group; the `.nodeset` seed is pinned verbatim by
-        # batch_loop_gain.NODESET_CARD)
-        "stimulus": [
-            "VVIN VIN 0 'vsup'",
-            "VEN EN 0 'vsup'",
-            "VVREF VREF 0 DC 1.2 AC 1",
-            "COUT VOUT VESR 0.33u m=1",
-            "VESRSENSE VESR VESRS 0",
-            "HESR VESRS 0 VESRSENSE 10m",
-            "RLOAD VOUT 0 36 m=1",
-        ],
-    },
-    # Shape (issue #786): the graded two-load PSRR campaign as ONE four-step
-    # `analysis_steps[]` request per supply group (sim/bin/batch_psrr_dc.py):
-    # `op1` + `ac1` (`ac lin 3 1e3 1e5`) at the schematic's 1.8 kOhm load, then
-    # `alter rload = 36` with `op2` + `ac2`. The deck's `let` vectors travel as
-    # ac-step `expr` measurements; the six manifest rows are `meas_<name>`
-    # derived results, graded locally. The AC stimulus (VVIN AC 1; EN carries
-    # none), the output network and the IC_SEED `.nodeset` are pinned in the
-    # netlist. RENEWAL: pinned like the other chained adapters, by the record
-    # input-fingerprint digests (sim/tests/test_batch_psrr_dc_786.py).
-    "psrr-dc": {
-        "chained_steps": True,
-        "adapter_kind": "psrr-dc",
-        "manifest_sections": {
-            "analyses": "d551358174b77f05918cca07ca2e0d266c6bc48aea26c1fe513c0e4498c1b38a",
-            "measurements": "76b7faf3b26ef53e9e52a223e5fff63a3e044ab1d3c3a005a18652d631f67a0e",
-            "matrix": "639e50d5a920cef70120de11fefa3ffc5bf53f0446c56a853f87c39e95976b21",
-        },
-        "stimulus": [
-            "VVIN VIN 0 DC 'vsup' AC 1",
-            "VEN EN 0 'vsup'",
-            "VVREF VREF 0 1.2",
-            "COUT VOUT VESR 1u m=1",
-            "RESR VESR 0 10m m=1",
-            "RLOAD VOUT 0 1.8k m=1",
-        ],
-    },
-}
-
-BATCH_REFUSAL_HINT = (
-    "the batch backend is bounded to the unchanged sim/pdk-smoke shape (one `op` "
-    "analysis, scalar measurements), the sim/load-transient COUT/ESR window "
-    "grid (one `tran` step per leg) and the validated sim/dropout-vs-load "
-    "cold-start crossing (one `tran ... uic` step per supply) and the validated "
-    "sim/line-regulation endpoints (four single-step `tran ... uic` requests per "
-    "supply) and the validated sim/load-regulation endpoints (two single-step "
-    "`tran ... uic` requests per supply) and sim/iq's two cold-start endpoints "
-    "(two single-step `tran ... uic` requests per supply) and sim/current-limit's "
-    "three chained legs (one three-step `analysis_steps[]` request per supply) "
-    "and sim/enable-shutdown's enable cycle + three EN = 0 operating points "
-    "(one four-step `analysis_steps[]` request per supply) "
-    "and the sim/startup ramp-trace grid "
-    "(one scalar `tran` request per leg with `options.waveforms`, issue #336) "
-    "and the sim/loop-gain 18-leg AC grid (one `analysis_steps[]` request per "
-    "supply x ESR group, issue #754) "
-    "and sim/psrr-dc's two-load op + AC pairs "
-    "(one four-step `analysis_steps[]` request per supply, issue #786); "
-    "every other "
-    "experiment, including the other transient/AC/DC-sweep and mc-* manifests, "
-    "stays on the local backend (see sim/README.md, \"Batch backend\")"
-)
-
-
-def is_cold_start_crossing(exp: Experiment) -> bool:
-    """Whether the experiment runs through the issue #374 dropout adapter."""
-    return bool(BATCH_ALLOWLIST.get(exp.slug, {}).get("cold_start_crossing"))
-
-
-def cold_start_step(exp: Experiment) -> dict:
-    """The klt `analysis_steps[]` entry for the cold-start crossing deck."""
-    deck = batch_dropout.parse_deck((exp.raw.get("deck") or {}).get("analyses") or [])
-    return batch_dropout.dropout_step(deck, [(m.name, m.expr, m.unit) for m in exp.measurements])
-
-
-def _check_pinned_batch_shape(
-    exp: Experiment, *, inner_shape: str, outer_shape: str, translate, err_types, step_noun: str,
-) -> None:
-    """The shared pinned-adapter manifest shape gate (issues #374 / #177 /
-    #379): the structural translation must succeed AND the execution
-    sections must still digest to the pinned values -- an intentional
-    manifest change requires renewed validation, never a silent pass-through.
-    `inner_shape` / `outer_shape` name the shape in the why-strings / the
-    refusal, `translate` + `err_types` run and catch the adapter's deck
-    translation, `step_noun` names what the deck fails to translate to."""
-    allowed = BATCH_ALLOWLIST[exp.slug]
-    why = None
-    if exp.raw.get("window_grid") or any(m.leg is not None for m in exp.measurements):
-        why = f"a window_grid / per_leg measurement is not part of the {inner_shape} shape"
-    elif exp.raw.get("spread_checks"):
-        why = f"spread_checks are not part of the validated {inner_shape} shape"
-    else:
-        try:
-            translate(exp)
-        except err_types as exc:
-            why = f"deck does not translate to {step_noun} ({exc})"
-    if why is None:
-        got = pvt_input_sections(exp.raw, None)
-        changed = [k for k, v in allowed["manifest_sections"].items() if got.get(k) != v]
-        extra = sorted(set(got) - set(allowed["manifest_sections"]))
-        if changed or extra:
-            why = (
-                f"manifest section(s) {changed + extra} changed since the adapter was validated "
-                "(pinned digests in BATCH_ALLOWLIST); re-validate the translation and update "
-                "the pins deliberately"
-            )
-    if why:
-        raise HarnessError(
-            f"--backend batch: {exp.slug!r} no longer has the validated {outer_shape} "
-            f"shape ({why}): {BATCH_REFUSAL_HINT}"
-        )
-
-
-def check_cold_start_batch_shape(exp: Experiment) -> None:
-    """Refuse a dropout manifest whose shape is not the validated one: the
-    structural translation must succeed AND the execution sections must still
-    digest to the pinned values (issue #374: an intentional manifest change
-    requires renewed validation, never a silent pass-through)."""
-    _check_pinned_batch_shape(
-        exp,
-        inner_shape="cold-start", outer_shape="cold-start crossing",
-        translate=cold_start_step, err_types=batch_dropout.DropoutTranslationError,
-        step_noun="a cold-start klt step",
-    )
-
-
-def is_endpoint_adapter(exp: Experiment) -> bool:
-    """Whether the experiment runs through the issue #379 line-regulation
-    endpoint adapter."""
-    return bool(BATCH_ALLOWLIST.get(exp.slug, {}).get("endpoint_adapter"))
-
-
-def is_chained_steps(exp: Experiment) -> bool:
-    """Whether the experiment runs through the issue #177 current-limit
-    chained-steps adapter."""
-    return bool(BATCH_ALLOWLIST.get(exp.slug, {}).get("chained_steps"))
-
-
-def is_enable_shutdown(exp: Experiment) -> bool:
-    """Whether the chained-steps experiment is the issue #755 enable/shutdown
-    bench (four steps, op-vector expressions) rather than #177's current-limit."""
-    return BATCH_ALLOWLIST.get(exp.slug, {}).get("adapter_kind") == "enable-shutdown"
-
-
-def is_psrr_dc(exp: Experiment) -> bool:
-    """Whether the chained-steps experiment is the issue #786 PSRR bench."""
-    return BATCH_ALLOWLIST.get(exp.slug, {}).get("adapter_kind") == "psrr-dc"
-
-
-def _vector_adapter(exp: Experiment):
-    """The chained adapter that splits op/ac vector expressions into step
-    measurements (enable-shutdown #755, psrr-dc #786), or None (current-limit)."""
-    if is_psrr_dc(exp):
-        return bpd
-    return bes if is_enable_shutdown(exp) else None
-
-
-def chained_deck(exp: Experiment) -> list:
-    """The chained steps of the deck, parsed and with every graded
-    expression checked against them (raises the adapter's translation error)."""
-    mod = _vector_adapter(exp) or bcl
-    legs = mod.parse_deck((exp.raw.get("deck") or {}).get("analyses") or [])
-    mod.check_measurements(legs, [(m.name, m.expr, m.unit) for m in exp.measurements])
-    return legs
-
-
-def chained_request_shape(exp: Experiment) -> dict:
-    """The `analysis_steps[]` + derived-`measurements[]` shape of a chained
-    request: the manifest's graded rows travel as `meas_<name>` results."""
-    legs = chained_deck(exp)
-    mod = _vector_adapter(exp)
-    if mod is not None:
-        meas = [(m.name, m.expr, m.unit) for m in exp.measurements]
-        return {
-            "analysis_steps": mod.chained_steps(legs),
-            "measurements": mod.request_measurements(legs, meas),
-        }
-    return {
-        "analysis_steps": bcl.chained_steps(legs),
-        "measurements": [
-            {"name": f"meas_{m.name}", "expr": m.expr, "unit": m.unit} for m in exp.measurements
-        ],
-    }
-
-
-def check_chained_batch_shape(exp: Experiment) -> None:
-    """Refuse a current-limit manifest whose shape is not the validated one:
-    the structural translation must succeed AND the execution sections must
-    still digest to the pinned values (issue #177, same discipline as the
-    endpoint adapters)."""
-    _check_pinned_batch_shape(
-        exp,
-        inner_shape="chained-steps", outer_shape="chained-steps",
-        translate=chained_deck,
-        err_types=(bcl.CurrentLimitTranslationError, bes.EnableShutdownTranslationError,
-                   bpd.PsrrDcTranslationError, blr.EndpointTranslationError),
-        step_noun="the chained klt steps",
-    )
-
-
-def is_ac_leg_grid(exp: Experiment) -> bool:
-    """Whether the experiment runs through the issue #754 loop-gain adapter."""
-    return bool(BATCH_ALLOWLIST.get(exp.slug, {}).get("ac_leg_grid"))
-
-
-def ac_grid_deck(exp: Experiment) -> list[blg.Leg]:
-    """The eighteen legs of the loop-gain deck, replayed against the
-    manifest's `ac_leg_grid` and with every graded expression checked against
-    them (raises LoopGainTranslationError)."""
-    grid = exp.raw.get("ac_leg_grid")
-    legs = blg.parse_deck((exp.raw.get("deck") or {}).get("analyses") or [], grid)
-    blg.check_measurements(legs, [(m.name, m.expr, m.unit) for m in exp.measurements], grid)
-    return legs
-
-
-def check_ac_leg_grid_batch_shape(exp: Experiment) -> None:
-    """Refuse a loop-gain manifest whose shape is not the validated one: the
-    structural translation (deck replayed against `ac_leg_grid`) must succeed
-    AND the execution sections must still digest to the pinned values (issue
-    #754, same discipline as the other pinned adapters)."""
-    _check_pinned_batch_shape(
-        exp,
-        inner_shape="ac-leg-grid", outer_shape="ac-leg-grid",
-        translate=ac_grid_deck, err_types=blg.LoopGainTranslationError,
-        step_noun="the 18-leg AC klt steps",
-    )
-
-
-def endpoint_module(exp: Experiment):
-    """The endpoint-adapter module for the experiment: load-regulation (issue
-    #381) or, by default, line-regulation (issue #379). Both raise
-    blr.EndpointTranslationError."""
-    kind = BATCH_ALLOWLIST.get(exp.slug, {}).get("adapter_kind")
-    if kind == "iq":
-        return biq
-    return bld if kind == "load-regulation" else blr
-
-
-def endpoint_deck(exp: Experiment) -> list[blr.Endpoint]:
-    """The endpoints of the deck (four line-regulation, two load-regulation),
-    parsed and with every graded expression checked against them (raises
-    EndpointTranslationError)."""
-    endpoints = endpoint_module(exp).parse_deck(
-        (exp.raw.get("deck") or {}).get("analyses") or [], BATCH_ALLOWLIST[exp.slug]["baseline_iload"]
-    )
-    blr.check_measurements(endpoints, [(m.name, m.expr, m.unit) for m in exp.measurements])
-    return endpoints
-
-
-def endpoint_step(exp: Experiment, endpoint_id: str) -> dict:
-    """The klt `analysis_steps[]` entry for one endpoint request."""
-    endpoints = endpoint_deck(exp)
-    units = blr.check_measurements(endpoints, [(m.name, m.expr, m.unit) for m in exp.measurements])
-    ep = next(e for e in endpoints if e.step_name == endpoint_id)
-    return blr.endpoint_step(ep, units)
-
-
-def check_endpoint_batch_shape(exp: Experiment) -> None:
-    """Refuse a line-regulation manifest whose shape is not the validated one:
-    the structural translation must succeed AND the execution sections must
-    still digest to the pinned values (issue #379)."""
-    _check_pinned_batch_shape(
-        exp,
-        inner_shape="endpoint", outer_shape=f"{exp.slug} endpoint",
-        translate=endpoint_deck, err_types=blr.EndpointTranslationError,
-        step_noun="cold-start endpoint steps",
-    )
-
-
-def batch_legs(exp: Experiment) -> list[str] | None:
-    """Per-request leg ids a batch run splits into: window-grid legs, or the
-    line-regulation endpoint ids; None for any other allowlisted experiment."""
-    if is_endpoint_adapter(exp):
-        return [e.step_name for e in endpoint_deck(exp)]
-    if is_ac_leg_grid(exp):
-        return list(blg.GROUP_KEYS)
-    if not BATCH_ALLOWLIST.get(exp.slug, {}).get("window_grid"):
-        return None
-    return [leg["id"] for leg in window_legs(exp.raw)]
-
-
-def is_ramp_trace_grid(exp: Experiment) -> bool:
-    """A window-grid experiment whose per-leg ramp traces must come back from
-    the batch run (issue #336 startup): each leg is a scalar-`tran` request
-    with `options.waveforms`, and the ramp condition is graded locally from
-    the returned waveform artifact."""
-    return bool(
-        BATCH_ALLOWLIST.get(exp.slug, {}).get("ramp_traces") and exp.raw.get("ramp_monotonicity")
-    )
-
-
-def leg_template_name(m: Measurement) -> str:
-    """The manifest template name of an expanded per-leg measurement."""
-    suffix = "__" + str(m.leg)
-    return m.name[: -len(suffix)] if m.name.endswith(suffix) else m.name
-
-
-def window_grid_step(exp: Experiment, leg_id: str) -> dict:
-    """The klt `analysis_steps[]` entry for one window-grid leg (issue #326)."""
-    grid = exp.raw["window_grid"]
-    leg = next(x for x in grid["legs"] if x["id"] == leg_id)
-    template = parse_leg_template(grid["leg_analyses"])
-    meas = [(leg_template_name(m), m.expr, m.unit) for m in exp.measurements if m.leg == leg_id]
-    return leg_step(template, leg_id, leg_values(grid, leg), meas)
-
-
-def check_window_grid_batch_shape(exp: Experiment) -> None:
-    grid = exp.raw.get("window_grid")
-    why = None
-    if not grid or not window_legs(exp.raw):
-        why = "no window_grid legs declared"
-    elif any(
-        ln.strip() and not ln.strip().startswith("*")
-        for ln in (exp.raw.get("deck") or {}).get("analyses") or []
-    ):
-        why = "deck.analyses carries commands outside the leg block"
-    elif any(m.leg is None for m in exp.measurements):
-        why = "a measurement is not per-leg (it would need a deck-level analysis)"
-    elif exp.raw.get("spread_checks"):
-        why = "spread_checks are not defined for per-leg batch requests"
-    else:
-        try:
-            for leg in window_legs(exp.raw):
-                window_grid_step(exp, leg["id"])
-        except (TranslationError, KeyError, StopIteration) as exc:
-            why = f"window_grid leg block does not translate to a klt step ({exc})"
-    if why:
-        raise HarnessError(
-            f"--backend batch: {exp.slug!r} no longer has the supported window-grid "
-            f"shape ({why}): {BATCH_REFUSAL_HINT}"
-        )
-
-
-def klt_binary() -> str:
-    return _shared_klt_binary("run batch PVT grids", error_cls=HarnessError)
-
-
-def check_batch_supported(exp: Experiment) -> None:
-    """Refuse an experiment outside the batch allowlist, before any work."""
-    allowed = BATCH_ALLOWLIST.get(exp.slug)
-    if allowed is None:
-        raise HarnessError(
-            f"--backend batch does not support experiment {exp.slug!r}: {BATCH_REFUSAL_HINT}"
-        )
-    deck = exp.raw.get("deck") or {}
-    if exp.raw.get("ramp_monotonicity") and not allowed.get("ramp_traces"):
-        raise HarnessError(
-            f"--backend batch does not support {exp.slug!r}: waveform post-processing "
-            f"(ramp_monotonicity) is local-only: {BATCH_REFUSAL_HINT}"
-        )
-    if allowed.get("ramp_traces") and not exp.raw.get("ramp_monotonicity"):
-        # The ratified startup method grades a ramp condition on every leg;
-        # a startup manifest without the block would qualify nothing.
-        raise HarnessError(
-            f"--backend batch: {exp.slug!r} declares no ramp_monotonicity block; "
-            f"the trace-returning shape requires it: {BATCH_REFUSAL_HINT}"
-        )
-    if allowed.get("window_grid"):
-        check_window_grid_batch_shape(exp)
-        if allowed.get("ramp_traces"):
-            try:
-                bsr.check_ramp_trace_shape(exp)
-            except bsr.StartupRampError as exc:
-                raise HarnessError(
-                    f"--backend batch: {exp.slug!r} does not have the supported "
-                    f"ramp-trace shape ({exc}): {BATCH_REFUSAL_HINT}"
-                ) from exc
-        return
-    if allowed.get("cold_start_crossing"):
-        check_cold_start_batch_shape(exp)
-        return
-    if allowed.get("endpoint_adapter"):
-        check_endpoint_batch_shape(exp)
-        return
-    if allowed.get("chained_steps"):
-        check_chained_batch_shape(exp)
-        return
-    if allowed.get("ac_leg_grid"):
-        check_ac_leg_grid_batch_shape(exp)
-        return
-    analyses = list(deck.get("analyses") or ["op"])
-    meas = [(m.name, m.expr) for m in exp.measurements]
-    if analyses != allowed["analyses"] or meas != allowed["measurements"]:
-        raise HarnessError(
-            f"--backend batch: {exp.slug!r} no longer has the supported smoke shape "
-            f"(analyses {analyses}, measurements {meas}): {BATCH_REFUSAL_HINT}"
-        )
 
 
 def spiceinit_lines() -> list[str]:
     """`sim/spiceinit` as request `ngspice_init` lines: empty lines dropped,
     comments, order and command text retained."""
     return [ln for ln in SPICEINIT_FILE.read_text().splitlines() if ln.strip()]
-
-
-@dataclass
-class BatchGroup:
-    key: str
-    supply_v: float
-    corners: list[Corner]  # the selected points this request covers
-    process: list[str]
-    temperature_c: list[float]
-    leg: str | None = None  # window-grid leg this request runs (issue #326)
 
 
 def group_batch_requests(
@@ -781,69 +216,6 @@ def build_batch_request(
     }
 
 
-def _check_pinned_netlist(exp: Experiment, body: list[str]) -> None:
-    """The shared stimulus-pin netlist gate for every pinned batch adapter:
-    `blr.check_netlist` (issue #379), whose `error_cls` / `context` only
-    select the exception type and the message's noun, plus -- for the
-    current-limit chained steps -- the IC_SEED `.nodeset` card pinned verbatim
-    (issue #647, `pinned_extra`)."""
-    allowed = BATCH_ALLOWLIST[exp.slug]
-    if is_cold_start_crossing(exp):
-        try:
-            blr.check_netlist(body, allowed["stimulus"],
-                              batch_dropout.DropoutTranslationError, "a cold-start crossing request")
-        except batch_dropout.DropoutTranslationError as exc:
-            raise HarnessError(
-                f"--backend batch: {exp.slug!r} netlist is not the validated cold-start "
-                f"shape ({exc}): {BATCH_REFUSAL_HINT}"
-            ) from exc
-    if is_endpoint_adapter(exp):
-        try:
-            blr.check_netlist(body, allowed["stimulus"])
-        except blr.EndpointTranslationError as exc:
-            raise HarnessError(
-                f"--backend batch: {exp.slug!r} netlist is not the validated {exp.slug} "
-                f"endpoint baseline ({exc}): {BATCH_REFUSAL_HINT}"
-            ) from exc
-    if is_ac_leg_grid(exp):
-        try:
-            blr.check_netlist(body, allowed["stimulus"], blg.LoopGainTranslationError,
-                              "an AC leg-grid request", pinned_extra=(blg.NODESET_CARD,))
-        except blg.LoopGainTranslationError as exc:
-            raise HarnessError(
-                f"--backend batch: {exp.slug!r} netlist is not the validated ac-leg-grid "
-                f"baseline ({exc}): {BATCH_REFUSAL_HINT}"
-            ) from exc
-    if is_psrr_dc(exp):
-        try:
-            blr.check_netlist(body, allowed["stimulus"], bpd.PsrrDcTranslationError,
-                              "a psrr-dc chained-step request", pinned_extra=(bpd.NODESET_CARD,))
-        except bpd.PsrrDcTranslationError as exc:
-            raise HarnessError(
-                f"--backend batch: {exp.slug!r} netlist is not the validated chained-steps "
-                f"baseline ({exc}): {BATCH_REFUSAL_HINT}"
-            ) from exc
-    elif is_chained_steps(exp) and is_enable_shutdown(exp):
-        try:
-            blr.check_netlist(body, allowed["stimulus"], bes.EnableShutdownTranslationError,
-                              "an enable/shutdown chained-step request")
-        except bes.EnableShutdownTranslationError as exc:
-            raise HarnessError(
-                f"--backend batch: {exp.slug!r} netlist is not the validated chained-steps "
-                f"baseline ({exc}): {BATCH_REFUSAL_HINT}"
-            ) from exc
-    elif is_chained_steps(exp):
-        try:
-            blr.check_netlist(body, allowed["stimulus"], bcl.CurrentLimitTranslationError,
-                              "a current-limit chained-step request",
-                              pinned_extra=(bcl.NODESET_CARD,))
-        except bcl.CurrentLimitTranslationError as exc:
-            raise HarnessError(
-                f"--backend batch: {exp.slug!r} netlist is not the validated chained-steps "
-                f"baseline ({exc}): {BATCH_REFUSAL_HINT}"
-            ) from exc
-
-
 def prepare_batch_requests(
     exp: Experiment, pdk: Pdk, matrix: list[Corner], is_quick: bool, body: list[str],
     run_dir: Path, timeout: int,
@@ -863,6 +235,10 @@ def prepare_batch_requests(
         request_path.write_text(json.dumps(request, indent=2, sort_keys=True) + "\n")
         out.append((group, request_path, request))
     return out
+
+
+def klt_binary() -> str:
+    return _shared_klt_binary("run batch PVT grids", error_cls=HarnessError)
 
 
 def run_klt_batch(request_path: Path, outdir: Path, pdk_root: Path) -> tuple[dict, dict]:
@@ -917,6 +293,18 @@ def _index_response_corners(
     return want, seen
 
 
+def _gate_response(group: BatchGroup, response: dict) -> tuple[dict, dict]:
+    """The entry gate every batch normalizer applies to a response (issue
+    #831): an unfinished / incompatible / unidentified remote job is never a
+    result (issue #374 -- abort, no record, no fallback), then the response's
+    corners are matched to the request's points. Returns
+    `_index_response_corners`' (want, seen)."""
+    problem = batch_dropout.remote_completion_problem(response)
+    if problem:
+        raise HarnessError(f"request {group.key}: {problem}")
+    return _index_response_corners(group, response)
+
+
 def _engine_log_check(rc: dict, outdir: Path, prefix: str) -> tuple[str | None, str | None, list[str]]:
     """Read one remote corner's engine log artifact and check its text for a
     solver diagnostic (a relative artifact path resolves against `outdir`).
@@ -944,6 +332,45 @@ def _engine_log_check(rc: dict, outdir: Path, prefix: str) -> tuple[str | None, 
         if solver_diagnostic is not None:
             reasons.append(f"{prefix}solver diagnostic: {solver_diagnostic}")
     return log_text, solver_diagnostic, reasons
+
+
+def _corner_part(
+    corner: Corner, rc: dict, outdir: Path, tag: str, logs: dict[str, str], request: str,
+    extract=None, *, diagnostics: bool = True,
+) -> dict:
+    """One corner's gated entry: the per-corner bookkeeping every batch
+    normalizer shares (issue #831), so the status, diagnostic, log and runtime
+    gates have one source of truth. A klt status other than pass/fail is not a
+    completed result; the klt error diagnostics are reasons unless
+    `diagnostics` is off; `extract(raw corner response) -> (values, reasons)`
+    contributes the adapter's own raw values and already-prefixed reasons (or
+    None); the retained engine log goes into `logs` with its solver-diagnostic
+    reasons; the runtime is normalized. The reasons keep that order, so the
+    result's `batch_reasons` read: status, diagnostics, the adapter's, the
+    log's. `normalize_batch_response` / `normalize_startup_response` grade
+    from the part directly; `_collect_corner_parts` also keeps it as the
+    finalizers' input."""
+    reasons: list[str] = []
+    status = rc["status"]
+    if status not in ("pass", "fail"):
+        reasons.append(f"{tag}klt sim corner status {status!r} (not a completed result)")
+    if diagnostics:
+        reasons.extend(f"{tag}{r}" for r in batch_dropout.corner_diagnostic_problems(rc))
+    values = None
+    if extract is not None:
+        values, vreasons = extract(rc)
+        reasons.extend(vreasons)
+    log_text, solver_diagnostic, log_reasons = _engine_log_check(rc, outdir, tag)
+    if log_text is not None:
+        logs[corner.id] = log_text
+    reasons.extend(log_reasons)
+    runtime = rc.get("runtime_s")
+    return {
+        "corner": corner, "values": values, "reasons": reasons,
+        "solver_diagnostic": solver_diagnostic,
+        "elapsed_s": runtime if _finite_number(runtime) else None,
+        "klt_request": request, "klt_corner_id": rc.get("corner_id"), "klt_status": status,
+    }
 
 
 def _batch_corner_result(
@@ -1011,11 +438,11 @@ def normalize_batch_response(
     cold_start = group.leg is None and is_cold_start_crossing(exp)
     if cold_start:
         # An unfinished / incompatible / unidentified remote job is never a
-        # result (issue #374): abort, no record, no fallback.
-        problem = batch_dropout.remote_completion_problem(response)
-        if problem:
-            raise HarnessError(f"request {group.key}: {problem}")
-    want, seen = _index_response_corners(group, response)
+        # result (issue #374): abort, no record, no fallback. Only that
+        # adapter also reads the klt error diagnostics per corner.
+        want, seen = _gate_response(group, response)
+    else:
+        want, seen = _index_response_corners(group, response)
     if cold_start:
         wanted = [(m, batch_dropout.klt_result_name(m.name)) for m in exp.measurements]
     elif group.leg is None:
@@ -1025,18 +452,12 @@ def normalize_batch_response(
         wanted = [(m, f"{group.leg}.{leg_template_name(m)}") for m in exp.measurements
                   if m.leg == group.leg]
     tag = "" if group.leg is None else f"[leg {group.leg}] "
+    extra = None if corner_reasons is None else (lambda rc: (None, corner_reasons(rc)))
 
     results, logs = [], {}
     for key, corner in want.items():
         rc = seen[key]
-        reasons: list[str] = []
-        status = rc["status"]
-        if status not in ("pass", "fail"):
-            reasons.append(f"{tag}klt sim corner status {status!r} (not a completed result)")
-        if cold_start:
-            reasons.extend(batch_dropout.corner_diagnostic_problems(rc))
-        if corner_reasons is not None:
-            reasons.extend(corner_reasons(rc))
+        part = _corner_part(corner, rc, outdir, tag, logs, group.key, extra, diagnostics=cold_start)
         by_name: dict[str, list] = {}
         for rm in rc["measurements"]:
             if isinstance(rm, dict) and isinstance(rm.get("name"), str):
@@ -1054,23 +475,7 @@ def normalize_batch_response(
                 value = float(entries[0]["value"])
             checks.append(grade_check(m, value, missing_reason=reason))
 
-        log_text, solver_diagnostic, log_reasons = _engine_log_check(rc, outdir, tag)
-        if log_text is not None:
-            logs[corner.id] = log_text
-        reasons.extend(log_reasons)
-
-        runtime = rc.get("runtime_s")
-        results.append(_batch_corner_result(
-            corner,
-            elapsed_s=runtime if _finite_number(runtime) else None,
-            timeout_s=timeout,
-            measurements=checks,
-            solver_diagnostic=solver_diagnostic,
-            klt_request=group.key,
-            klt_corner_id=rc.get("corner_id"),
-            klt_status=status,
-            batch_reasons=reasons,
-        ))
+        results.append(_result_from_part(part, checks, timeout))
     return results, logs
 
 
@@ -1082,49 +487,27 @@ def normalize_startup_response(
 
     Structure problems raise HarnessError (an unfinished/incompatible remote
     job is never a result; there is no trustworthy record to write). Per-point
-    problems (errored corner, absent log, solver diagnostic, missing/non-finite
-    `.meas` card) become recorded FAIL reasons. The manifest's per-leg
-    measurements are evaluated over the leg's raw card values with the
-    manifest's own expressions, and the ramp-monotonicity condition is graded
-    from the returned waveform artifact (a missing/unusable trace is an
-    INVALID condition with its reasons — it can only lower the verdict).
-    Returns (results in request point order, {corner id: engine log text}).
+    problems (errored corner, absent log, solver diagnostic, or a
+    missing/duplicated/errored/non-finite/unexpected `.meas` card, as judged
+    by the shared `extract_step_values` validator) become recorded FAIL
+    reasons. The manifest's per-leg measurements are evaluated over the leg's
+    raw card values with the manifest's own expressions, and the
+    ramp-monotonicity condition is graded from the returned waveform artifact
+    (a missing/unusable trace is an INVALID condition with its reasons — it
+    can only lower the verdict). Returns (results in request point order,
+    {corner id: engine log text}).
     """
-    problem = batch_dropout.remote_completion_problem(response)
-    if problem:
-        raise HarnessError(f"request {group.key}: {problem}")
-    want, seen = _index_response_corners(group, response)
+    want, seen = _gate_response(group, response)
     template_cards = [name for name, _ in bsr._leg_template(exp).meas_cards]
     tag = f"[leg {group.leg}] "
     results, logs = [], {}
     for key, corner in want.items():
         rc = seen[key]
-        reasons: list[str] = []
-        status = rc["status"]
-        if status not in ("pass", "fail"):
-            reasons.append(f"{tag}klt sim corner status {status!r} (not a completed result)")
-        reasons.extend(f"{tag}{r}" for r in batch_dropout.corner_diagnostic_problems(rc))
-        by_name: dict[str, dict] = {}
-        for rm_ in rc["measurements"]:
-            if isinstance(rm_, dict) and isinstance(rm_.get("name"), str):
-                name = rm_["name"]
-                if name in by_name:
-                    reasons.append(f"{tag}measurement {name!r} reported more than once")
-                by_name[name] = rm_
-        card_values: dict[str, float | None] = {}
-        for name in template_cards:
-            entry = by_name.get(name)
-            if entry is None:
-                reasons.append(f"{tag}measurement {name!r} not found in klt sim response")
-                card_values[name] = None
-            elif not _finite_number(entry.get("value")):
-                reasons.append(
-                    f"{tag}measurement {name!r} value is missing or non-finite "
-                    f"({entry.get('value')!r}, klt status {entry.get('status')!r})"
-                )
-                card_values[name] = None
-            else:
-                card_values[name] = float(entry["value"])
+        part = _corner_part(
+            corner, rc, outdir, tag, logs, group.key,
+            lambda rc: blr.extract_step_values(group.leg, template_cards, rc["measurements"]),
+        )
+        reasons, card_values = part["reasons"], part["values"]
 
         checks = []
         for m in exp.measurements:
@@ -1136,11 +519,6 @@ def normalize_startup_response(
                 missing_reason=f"measurement not computable: {m.expr} over missing card value(s)",
             ))
 
-        log_text, solver_diagnostic, log_reasons = _engine_log_check(rc, outdir, tag)
-        if log_text is not None:
-            logs[corner.id] = log_text
-        reasons.extend(log_reasons)
-
         leg_result, trace_path, structural = bsr.leg_ramp_condition(
             exp, group.leg, corner.id, rc.get("artifacts"), outdir
         )
@@ -1149,20 +527,26 @@ def normalize_startup_response(
         if trace_path is not None:
             leg_result["_trace_path"] = str(trace_path)
 
-        runtime = rc.get("runtime_s")
-        results.append(_batch_corner_result(
-            corner,
-            elapsed_s=runtime if _finite_number(runtime) else None,
-            timeout_s=timeout,
-            measurements=checks,
-            solver_diagnostic=solver_diagnostic,
-            klt_request=group.key,
-            klt_corner_id=rc.get("corner_id"),
-            klt_status=status,
-            batch_reasons=reasons,
-            ramp_monotonicity=[leg_result],
-        ))
+        results.append(_result_from_part(part, checks, timeout, ramp_monotonicity=[leg_result]))
     return results, logs
+
+
+def _result_from_part(part: dict, checks: list[dict], timeout: int, **extra) -> dict:
+    """The corner result of a single-request adapter from its gated part
+    (`ramp_monotonicity` rides in `extra`); `_corner_from_parts` is the
+    multi-request counterpart."""
+    return _batch_corner_result(
+        part["corner"],
+        elapsed_s=part["elapsed_s"],
+        timeout_s=timeout,
+        measurements=checks,
+        solver_diagnostic=part["solver_diagnostic"],
+        klt_request=part["klt_request"],
+        klt_corner_id=part["klt_corner_id"],
+        klt_status=part["klt_status"],
+        batch_reasons=part["reasons"],
+        **extra,
+    )
 
 
 def _collect_corner_parts(
@@ -1170,38 +554,18 @@ def _collect_corner_parts(
 ) -> tuple[list[dict], dict[str, str]]:
     """Per-response bookkeeping the endpoint (issue #379) and loop-gain
     (issue #754) adapters share (issue #770): gate the response on remote
-    completion, index its corners and, per corner, collect the status and klt
-    diagnostic reasons, that adapter's raw card values -- `extract(corner
-    response)` returns them plus their reasons in final, already-prefixed form
-    -- the retained engine log, and the normalized runtime and request
-    identifiers, as one part dict. `label_key`/`label` carry the coverage
-    identity ("endpoint"/step name, "group"/ESR key) that adapter's finalizer
-    counts parts by. Returns (parts in request corner order, {corner id:
-    engine log text})."""
-    problem = batch_dropout.remote_completion_problem(response)
-    if problem:
-        raise HarnessError(f"request {group.key}: {problem}")
-    want, seen = _index_response_corners(group, response)
+    completion, index its corners and, per corner, collect `_corner_part` with
+    that adapter's raw card values -- `extract(corner response)` returns them
+    plus their reasons in final, already-prefixed form. `label_key`/`label`
+    carry the coverage identity ("endpoint"/step name, "group"/ESR key) that
+    adapter's finalizer counts parts by. Returns (parts in request corner
+    order, {corner id: engine log text})."""
+    want, seen = _gate_response(group, response)
     parts, logs = [], {}
     for key, corner in want.items():
-        rc = seen[key]
-        reasons: list[str] = []
-        if rc["status"] not in ("pass", "fail"):
-            reasons.append(f"{tag}klt sim corner status {rc['status']!r} (not a completed result)")
-        reasons.extend(f"{tag}{r}" for r in batch_dropout.corner_diagnostic_problems(rc))
-        values, vreasons = extract(rc)
-        reasons.extend(vreasons)
-        log_text, solver_diagnostic, log_reasons = _engine_log_check(rc, outdir, tag)
-        if log_text is not None:
-            logs[corner.id] = log_text
-        reasons.extend(log_reasons)
-        runtime = rc.get("runtime_s")
-        parts.append({
-            "corner": corner, label_key: label, "values": values, "reasons": reasons,
-            "solver_diagnostic": solver_diagnostic,
-            "elapsed_s": runtime if _finite_number(runtime) else None,
-            "klt_request": group.key, "klt_corner_id": rc.get("corner_id"), "klt_status": rc["status"],
-        })
+        part = _corner_part(corner, seen[key], outdir, tag, logs, group.key, extract)
+        part[label_key] = label
+        parts.append(part)
     return parts, logs
 
 
@@ -1249,6 +613,34 @@ def normalize_endpoint_response(
     )
 
 
+def _finalize_corner_parts(
+    matrix: list[Corner], parts: dict[str, list[dict]], timeout: int, measurements: list[Measurement],
+    coverage_reason, evaluate, missing_reason: str,
+) -> list[dict]:
+    """The grading loop the endpoint (issue #379) and loop-gain (issue #754)
+    finalizers share (issue #831): per corner, its parts' reasons come first,
+    then `coverage_reason(mine)`'s report over the expected labels; the
+    parts' raw card values are merged and each measurement is evaluated over
+    them with `evaluate(expr, values)` and `grade_check` (`missing_reason`
+    names a value the adapter's results did not carry); the result is
+    assembled by `_corner_from_parts`. The two callers differ only in their
+    coverage rule, evaluator and that noun."""
+    results = []
+    for corner in matrix:
+        mine = parts.get(corner.id, [])
+        reasons = [r for p in mine for r in p["reasons"]]
+        reasons.extend(coverage_reason(mine))
+        values: dict[str, float | None] = {}
+        for p in mine:
+            values.update(p["values"])
+        checks = [
+            grade_check(m, evaluate(m.expr, values), missing_reason=missing_reason)
+            for m in measurements
+        ]
+        results.append(_corner_from_parts(corner, mine, checks, reasons, timeout))
+    return results
+
+
 def finalize_endpoint_results(
     exp: Experiment, matrix: list[Corner], parts: dict[str, list[dict]], timeout: int
 ) -> list[dict]:
@@ -1257,22 +649,18 @@ def finalize_endpoint_results(
     backend's grading). A corner missing an endpoint part cannot PASS."""
     endpoints = endpoint_deck(exp)
     refs = blr.card_refs(endpoints)
-    results = []
-    for corner in matrix:
-        mine = parts.get(corner.id, [])
-        reasons = [r for p in mine for r in p["reasons"]]
-        for ep in endpoints:
-            if not any(p["endpoint"] == ep.step_name for p in mine):
-                reasons.append(f"[{ep.step_name}] no result for this endpoint")
-        values: dict[str, float | None] = {}
-        for p in mine:
-            values.update(p["values"])
-        checks = []
-        for m in exp.measurements:
-            value = blr.evaluate(m.expr, values, refs)
-            checks.append(grade_check(m, value, missing_reason="measurement not found in endpoint results"))
-        results.append(_corner_from_parts(corner, mine, checks, reasons, timeout))
-    return results
+
+    def coverage(mine: list[dict]) -> list[str]:
+        return [
+            f"[{ep.step_name}] no result for this endpoint"
+            for ep in endpoints if not any(p["endpoint"] == ep.step_name for p in mine)
+        ]
+
+    return _finalize_corner_parts(
+        matrix, parts, timeout, exp.measurements, coverage,
+        lambda expr, values: blr.evaluate(expr, values, refs),
+        missing_reason="measurement not found in endpoint results",
+    )
 
 
 def normalize_chained_response(
@@ -1298,9 +686,9 @@ def normalize_chained_response(
     corner's diagnostics onto whichever entry came last). The worker id is
     still recorded, as provenance only.
     """
-    problem = batch_dropout.remote_completion_problem(response)
-    if problem:
-        raise HarnessError(f"request {group.key}: {problem}")
+    # The completion gate at entry; normalize_batch_response indexes the
+    # corners itself (it gates completion only for the cold-start crossing).
+    _gate_response(group, response)
     legs = chained_deck(exp)
     if _vector_adapter(exp) is not None:
         expected = _vector_adapter(exp).step_result_names(legs)
@@ -1368,29 +756,19 @@ def finalize_ac_grid_results(
     twice, cannot PASS."""
     legs = ac_grid_deck(exp)
     refs = blg.card_refs(legs)
-    results = []
-    for corner in matrix:
-        mine = parts.get(corner.id, [])
-        reasons = [r for p in mine for r in p["reasons"]]
+
+    def coverage(mine: list[dict]) -> list[str]:
+        out = []
         for key in blg.GROUP_KEYS:
             n = sum(1 for p in mine if p["group"] == key)
             if n != 1:
-                reasons.append(f"[{key}] {n} result(s) for this ESR group (expected exactly one)")
-        values: dict[str, float | None] = {}
-        for p in mine:
-            values.update(p["values"])
-        checks = []
-        for m in exp.measurements:
-            value = blg.evaluate(m.expr, values, refs)
-            checks.append(grade_check(m, value, missing_reason="measurement not found in AC-grid results"))
-        results.append(_corner_from_parts(corner, mine, checks, reasons, timeout))
-    return results
+                out.append(f"[{key}] {n} result(s) for this ESR group (expected exactly one)")
+        return out
 
-
-def loop_gain_adapter_info(exp: Experiment) -> dict:
-    """Provenance of the issue #754 adapter for a batch record / dry run."""
-    return blg.adapter_info(
-        exp.raw, ac_grid_deck(exp), BATCH_ALLOWLIST[exp.slug], [m.name for m in exp.measurements]
+    return _finalize_corner_parts(
+        matrix, parts, timeout, exp.measurements, coverage,
+        lambda expr, values: blg.evaluate(expr, values, refs),
+        missing_reason="measurement not found in AC-grid results",
     )
 
 
@@ -1518,11 +896,6 @@ def run_batch(
         for cid, entries in traces.items()
     }
     return results, logs, {"requests": requests_meta, **({"traces": traces_meta} if traces_meta else {})}
-
-
-def startup_ramp_adapter_info(exp: Experiment) -> dict:
-    """Provenance of the issue #336 trace-return adapter for a batch record."""
-    return bsr.adapter_info(exp)
 
 
 def batch_tools(base: dict, execution: dict) -> dict:

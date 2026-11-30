@@ -118,8 +118,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 # The repo's one content-digest contract (issue #589). APPENDED, never
-# inserted ahead of sim/bin: layout/bin carries its own `_record_common`, and
-# shadowing this tree's module with it would be a silent wrong-module import.
+# inserted ahead of sim/bin: layout/bin is a sibling tree of hyphenless helper
+# modules, and keeping it behind sim/bin means none of them can shadow this
+# tree's (its former `_record_common` is `_layout_record_common`, #829).
 sys.path.append(str(Path(__file__).resolve().parents[2] / "layout" / "bin"))
 
 from _digest import sha256_file_prefixed  # noqa: E402

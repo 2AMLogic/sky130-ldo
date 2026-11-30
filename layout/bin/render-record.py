@@ -19,7 +19,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from _record_common import _load, provenance
+from _layout_record_common import _load, provenance
 
 
 def trivial_cell_checks(

@@ -51,6 +51,9 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 
 import _cap_study as cs  # noqa: E402
+from _batch_backend import batch_remote_info, klt_binary, spiceinit_lines  # noqa: E402
+from _pdk_env import load_pin, netlist_body, netlist_with_xschem, resolve_pdk  # noqa: E402
+from _record_common import JOB_ID_RE  # noqa: E402
 
 TESTBENCH = REPO_ROOT / "sim" / "load-regulation" / "testbench" / "tb_load_regulation.sch"
 SCHEMATIC = "design/ldo_3v3in_1v8out.sch"
@@ -80,16 +83,11 @@ VPP_PIN_RE = re.compile(r'\.include\s+"([^"]*sky130_fd_pr__cap_vpp_[^"]+)"', re.
 # --------------------------------------------------------------------------
 
 
-def corner_run():
-    from _record_common import load_corner_run_module  # noqa: E402
-    return load_corner_run_module(REPO_ROOT / "sim" / "bin")
-
-
 def pdk_ctx():
-    cr = corner_run()
-    pin = cr.load_pin()
-    pdk = cr.resolve_pdk(pin)
-    return cr, pin, pdk
+    """(pin, pdk) of the pinned PDK."""
+    pin = load_pin()
+    pdk = resolve_pdk(pin)
+    return pin, pdk
 
 
 def pdk_ref(pdk_dir: Path, p: Path) -> str:
@@ -138,7 +136,7 @@ def op_request(netlist_path: Path, pdk, process: list[str], temps: list[float], 
         "analysis": {"kind": "tran", "args": OP_TRAN},
         "measurements": meas,
         "options": {"timeout_s": OP_TIMEOUT_S, "keep_artifacts": True,
-                    "ngspice_init": corner_run().spiceinit_lines()},
+                    "ngspice_init": spiceinit_lines()},
     }
 
 
@@ -196,19 +194,19 @@ def cv_request(netlist_path: Path, pdk, process: list[str], temps: list[float], 
         "analysis": {"kind": "ac", "args": fargs},
         "measurements": meas,
         "options": {"timeout_s": CV_TIMEOUT_S, "keep_artifacts": True,
-                    "ngspice_init": corner_run().spiceinit_lines()},
+                    "ngspice_init": spiceinit_lines()},
     }
 
 
 def cmd_prepare(args) -> int:
-    cr, pin, pdk = pdk_ctx()
+    pin, pdk = pdk_ctx()
     rec = Path(args.record).resolve()
     if (rec / "op" / "netlist.spice").exists():
         raise SystemExit(f"{rec} already prepared (append-only; mint a new record directory)")
     (rec / "op" / "requests").mkdir(parents=True, exist_ok=True)
     scratch = REPO_ROOT / "sim" / "build" / "cap-study" / rec.name
-    nl = cr.netlist_with_xschem(TESTBENCH, scratch / "xschem", pdk)
-    body = cr.netlist_body(nl)
+    nl = netlist_with_xschem(TESTBENCH, scratch / "xschem", pdk)
+    body = netlist_body(nl)
     text = "\n".join(body) + "\n"
     (rec / "op" / "netlist.spice").write_text(text)
     caps = cs.netlist_caps(text)
@@ -277,17 +275,15 @@ def job_failed(summary: dict, outdir: Path) -> bool:
 def run_klt(request: dict, req_path: Path, outdir: Path, backend: str, pdk_root: Path) -> dict:
     """One ``klt sim`` call, never retried and never replaced by another backend.
     Returns a summary dict that is written next to the raw stdout/stderr."""
-    cr = corner_run()
     outdir = outdir.resolve()
     outdir.mkdir(parents=True, exist_ok=True)
     req_path.write_text(json.dumps(request, indent=2, sort_keys=True) + "\n")
-    cmd = [cr.klt_binary(), "sim", str(req_path.resolve()), "-o", str(outdir), "--backend", backend,
+    cmd = [klt_binary(), "sim", str(req_path.resolve()), "-o", str(outdir), "--backend", backend,
            "--format", "json"]
     env = dict(os.environ, PDK_ROOT=str(pdk_root))
     proc = subprocess.run(cmd, capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
     stdout, stderr = scrub(proc.stdout or "", pdk_root), scrub(proc.stderr or "", pdk_root)
     (outdir / "klt.stderr").write_text(stderr)
-    from _record_common import JOB_ID_RE  # noqa: E402
     ids = sorted(set(JOB_ID_RE.findall(stdout + stderr)))
     summary = {"cmd": [Path(cmd[0]).name] + [scrub(c, pdk_root) for c in cmd[1:]], "returncode": proc.returncode,
                "backend": backend, "job_ids_seen": ids}
@@ -298,7 +294,7 @@ def run_klt(request: dict, req_path: Path, outdir: Path, backend: str, pdk_root:
     if isinstance(resp, dict) and isinstance(resp.get("corners"), list):
         (outdir / "response.json").write_text(stdout)  # klt's own JSON, verbatim (scrubbed)
         summary["response"] = "response.json"
-        summary["remote"] = cr.batch_remote_info(resp)
+        summary["remote"] = batch_remote_info(resp)
         summary["status"] = resp.get("status")
     else:
         (outdir / "klt.stdout").write_text(stdout)
@@ -311,7 +307,7 @@ def run_klt(request: dict, req_path: Path, outdir: Path, backend: str, pdk_root:
 
 
 def cmd_op(args) -> int:
-    cr, pin, pdk = pdk_ctx()
+    pin, pdk = pdk_ctx()
     rec = Path(args.record).resolve()
     reqs = sorted((rec / "op" / "requests").glob("*.json"))
     if not reqs:
@@ -337,7 +333,7 @@ def cmd_op(args) -> int:
 
 
 def cmd_op_local(args) -> int:
-    cr, pin, pdk = pdk_ctx()
+    pin, pdk = pdk_ctx()
     rec = Path(args.record).resolve()
     proc, temp, vs, load = args.point.split(",")
     lval = dict(LOADS)
@@ -357,7 +353,7 @@ def cmd_op_local(args) -> int:
 
 
 def cmd_cv(args) -> int:
-    cr, pin, pdk = pdk_ctx()
+    pin, pdk = pdk_ctx()
     rec = Path(args.record).resolve()
     meta = json.loads((rec / "cv" / "points.json").read_text())
     npath = (rec / "cv" / "netlist.spice").resolve()
@@ -604,7 +600,7 @@ def budget(rec: Path) -> list[dict]:
 
 
 def build_matrix(rec: Path) -> dict:
-    cr, pin, pdk = pdk_ctx()
+    pin, pdk = pdk_ctx()
     caps = budget(rec)
     total = sum(c["value_f"] for c in caps)
     a246 = json.loads(AREA_STUDY.read_text())

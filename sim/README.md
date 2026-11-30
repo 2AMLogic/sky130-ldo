@@ -184,7 +184,7 @@ per-topic sections below were moved verbatim to `sim/docs/`:
 
 ```bash
 # 1. install the pinned PDK (~1 min; see sim/pdk.json for the pin)
-volare enable --pdk sky130 c6d73a35f524070e85faff4a6a9eef49553ebc2b
+pip install ciel==2.6.1 && ciel enable --pdk-family sky130 -l sky130_fd_pr f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7
 
 # 2. sanity-check the toolchain and PDK resolution
 python3 sim/bin/corner-run.py --check-env
@@ -197,7 +197,7 @@ python3 sim/bin/corner-run.py sim/pdk-smoke
 ```
 
 Prerequisites, all machine-level (not vendored here): `ngspice`, `xschem`,
-`volare`, `python3` (3.9+, standard library only). See
+`ciel`, `python3` (3.9+, standard library only). See
 `docs/environment-setup.md` for the full reproducible bring-up.
 
 ### Driving the tools by hand
@@ -230,9 +230,10 @@ interactive sessions and the runner resolve the PDK identically.
 | unit tests | `sim/tests/` | PDK-free coverage of the runner's pure helper functions |
 | experiment | `sim/<slug>/experiment.json` | what is being claimed, which corners, which measurements and their limits |
 
-**PDK resolution order**: `$PDK_ROOT` → `volare path` → `default_pdk_root` from
+**PDK resolution order**: `$PDK_ROOT` → `ciel path --pdk-family <family>
+<pinned commit>` → `default_pdk_root` from
 `sim/pdk.json`; variant from `$PDK` → `variant` in `sim/pdk.json`. The runner
-resolves the PDK directory symlink back to its volare version hash and
+resolves the PDK directory symlink back to its open_pdks build hash and
 **refuses to run against a version other than the pin** unless
 `--allow-pdk-mismatch` is passed — in which case the record says so.
 
@@ -499,7 +500,7 @@ mutation tables, card lists and grading maths stay in its own file (issue #587).
 
 | Flag | Effect |
 |---|---|
-| `--check-env` | check ngspice/xschem/volare/PDK are usable and exit (0 if all OK) |
+| `--check-env` | check ngspice/xschem/ciel/PDK are usable and exit (0 if all OK) |
 | `--print-env` | print PDK env exports and exit |
 | `--process tt,ss` / `--temp 27` / `--supply 1.8` | override a matrix axis (marks the run a subset) |
 | `--quick` | run the manifest's `quick_subset` only |
@@ -727,6 +728,36 @@ and graders the runner and the backend share — `Experiment`, `Corner`,
 `Measurement`, `Pdk`, `HarnessError`, `grade_bounds()`, `window_legs()`,
 `leg_values()`, `detect_solver_diagnostic()` — live in `sim/bin/_corner_model.py`;
 neither of those two modules imports the other.
+
+**The backend's two inner modules (issue #831).** `_batch_backend.py` is itself
+an acyclic chain of three siblings. The declarative side — `BATCH_ALLOWLIST`
+(the pinned manifest digests and stimulus per experiment), `BATCH_REFUSAL_HINT`
+and `BatchGroup` — lives in `sim/bin/_batch_allowlist.py`, so a manifest pin
+rotation never touches execution logic. The adapter layer — the per-adapter
+predicates (`is_*`), the deck / step translators (`cold_start_step()`,
+`endpoint_step()`, `window_grid_step()`, `chained_request_shape()`, ...), the
+manifest shape gates (`check_batch_supported()`, `check_*_batch_shape()`) and
+the shared stimulus-pin netlist gate — lives in `sim/bin/_batch_adapters.py`,
+which depends only on the allowlist, `_corner_model.py`, `_record_common.py` and
+the `batch_*.py` adapters. `_batch_backend.py` keeps request preparation,
+remote execution and the response normalizers / finalizers, and re-exports
+every public name of both, so `corner_run.<name>` and `_batch_backend.<name>`
+still resolve; `_corner_report.py` imports the two directly. Nothing in the
+chain imports `_batch_backend.py` back.
+
+**The other two sibling modules (issue #827).** PDK resolution, the
+`--check-env` toolchain check, `.spiceinit` / git provenance and xschem
+netlisting — `load_pin()`, `resolve_pdk()`, `tool_versions()`, `git_state()`,
+`default_author()`, `netlist_with_xschem()`, `netlist_body()` and friends — live
+in `sim/bin/_pdk_env.py`, and the pure Markdown record renderers
+(`render_record()`, `render_window_grid()`, `render_batch_execution()`) in
+`sim/bin/_corner_report.py`. `corner-run.py` re-exports both, so
+`corner_run.<name>` still resolves, but a consumer that needs only those helpers
+(`mc-run.py`, `psrr-cap-sweep-run.py`, `sim/thermal/run_hysteresis.py`,
+`sim/thermal-regen-cmp/run_demo.py`, `layout/cap-study/run-cap-study.py`) imports
+the sibling directly instead of executing the whole runner through
+`load_corner_run_module()`. `_pdk_env.py` depends on nothing beyond the standard
+library, `_corner_model.py`, `_record_common.py` and `xschem_exprs.py`.
 
 - **Requests.** The supply is the netlist's `.param vsup`, not a klt corner
   axis (klt's supply override alters sources, which is not this harness's

@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 from _official_drc import official_result, overall_pass
-from _record_common import _load, provenance
+from _layout_record_common import _load, provenance
 
 #: `klt gen`'s `voltage_flavor` name -> the sky130 marker layer it draws, for
 #: rendering only (issue #142). Transcribed from the curated sky130 deck's own

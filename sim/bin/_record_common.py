@@ -7,8 +7,11 @@ experiment identity, PDK/tool/repo state header; timestamp/supersedes
 footer) was byte-identical modulo one Tools-line clause between the two
 scripts before this module existed -- pure extraction, no behavior change.
 
-Mirrors the `layout/bin/_record_common.py` convention from issue #41/#44
-(PR #42/#45), one directory over.
+Mirrors the `layout/bin/_layout_record_common.py` convention from issue
+#41/#44 (PR #42/#45), one directory over. The two modules hold different
+schemas and record formats and do not share an import name (#829): layout/bin's
+helper is `_layout_record_common`, so a process that has imported both trees'
+helpers resolves every `from _record_common import ...` to this module.
 
 Also home to `git()` (issue #51), a `-C <repo_root>` git subprocess helper
 shared by `corner-run.py` and `measurements/build_characterization_report.py`
