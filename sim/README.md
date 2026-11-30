@@ -729,6 +729,20 @@ and graders the runner and the backend share — `Experiment`, `Corner`,
 `leg_values()`, `detect_solver_diagnostic()` — live in `sim/bin/_corner_model.py`;
 neither of those two modules imports the other.
 
+**The other two sibling modules (issue #827).** PDK resolution, the
+`--check-env` toolchain check, `.spiceinit` / git provenance and xschem
+netlisting — `load_pin()`, `resolve_pdk()`, `tool_versions()`, `git_state()`,
+`default_author()`, `netlist_with_xschem()`, `netlist_body()` and friends — live
+in `sim/bin/_pdk_env.py`, and the pure Markdown record renderers
+(`render_record()`, `render_window_grid()`, `render_batch_execution()`) in
+`sim/bin/_corner_report.py`. `corner-run.py` re-exports both, so
+`corner_run.<name>` still resolves, but a consumer that needs only those helpers
+(`mc-run.py`, `psrr-cap-sweep-run.py`, `sim/thermal/run_hysteresis.py`,
+`sim/thermal-regen-cmp/run_demo.py`, `layout/cap-study/run-cap-study.py`) imports
+the sibling directly instead of executing the whole runner through
+`load_corner_run_module()`. `_pdk_env.py` depends on nothing beyond the standard
+library, `_corner_model.py`, `_record_common.py` and `xschem_exprs.py`.
+
 - **Requests.** The supply is the netlist's `.param vsup`, not a klt corner
   axis (klt's supply override alters sources, which is not this harness's
   parameter). A full or CLI-overridden Cartesian matrix is therefore split

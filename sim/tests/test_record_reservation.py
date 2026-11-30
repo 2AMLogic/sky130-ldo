@@ -159,12 +159,12 @@ class RunnerCollisionTests(unittest.TestCase):
         netlist = mock.Mock(side_effect=AssertionError("netlisted"))
         patches = [
             mock.patch.object(mc_run, "BUILD_DIR", self.build),
-            mock.patch.object(mc_run.corner_run, "load_pin", return_value={}),
-            mock.patch.object(mc_run.corner_run, "resolve_pdk", return_value=pdk),
+            mock.patch.object(mc_run, "load_pin", return_value={}),
+            mock.patch.object(mc_run, "resolve_pdk", return_value=pdk),
             mock.patch.object(mc_run, "load_mc_experiment", return_value=exp),
             mock.patch.object(mc_run, "klt_binary", return_value="klt"),
-            mock.patch.object(mc_run.corner_run, "git_state", return_value={"sha": "abc1234"}),
-            mock.patch.object(mc_run.corner_run, "netlist_with_xschem", netlist),
+            mock.patch.object(mc_run, "git_state", return_value={"sha": "abc1234"}),
+            mock.patch.object(mc_run, "netlist_with_xschem", netlist),
             self._fake_dt(mc_run),
         ]
         with contextlib_stack(patches):

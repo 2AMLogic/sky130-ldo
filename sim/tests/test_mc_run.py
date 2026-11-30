@@ -32,6 +32,7 @@ from _sim_script_loader import load_script  # noqa: E402
 
 SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))  # mc-run.py imports _record_common (issue #46)
+import _corner_model  # noqa: E402  # mc-run.py imports the shared model directly (issue #827)
 mc_run = load_script("mc_run", SIM_DIR / "bin" / "mc-run.py", register=True)
 
 MANIFEST = Path("sim/mc-fixture/experiment.json")
@@ -301,7 +302,7 @@ PIN = {"open_pdks_commit": "cd1748bb197f9b7af62a5507a29b6a6a1b7b3b1e"}
 
 def _pdk(installed_commit: str = PIN["open_pdks_commit"]):
     """A resolve_pdk()-shaped Pdk with no PDK on disk (nothing reads it)."""
-    return mc_run.corner_run.Pdk(
+    return _corner_model.Pdk(
         pin=PIN,
         root=Path("/tmp/pdk-root"),
         variant="sky130A",

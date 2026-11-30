@@ -52,7 +52,6 @@ from _record_common import (
     mc_input_sections,
     assert_klt_read_the_pinned_pdk as _shared_assert_pdk,
     klt_binary as _shared_klt_binary,
-    load_corner_run_module,
     render_record_footer,
     render_record_header,
     WorkerPdkStamp,
@@ -60,14 +59,18 @@ from _record_common import (
     run_klt_sim as _shared_run_klt_sim,
     write_new_text,
 )
+from _corner_model import BUILD_DIR, HarnessError, REPO_ROOT
+from _pdk_env import (
+    default_author,
+    git_state,
+    load_pin,
+    netlist_body,
+    netlist_with_xschem,
+    resolve_pdk,
+    tool_versions,
+)
 
 import _evidence_store
-
-corner_run = load_corner_run_module(Path(__file__).resolve().parent)
-
-HarnessError = corner_run.HarnessError
-REPO_ROOT = corner_run.REPO_ROOT
-BUILD_DIR = corner_run.BUILD_DIR
 
 
 # --------------------------------------------------------------------------
@@ -224,7 +227,7 @@ def build_klt_netlist(exp: dict, netlist: Path) -> list[str]:
     silently dropping v(vout) -- the same reason corner-run.py's own deck
     always opens with `save all`).
     """
-    body = corner_run.netlist_body(netlist)
+    body = netlist_body(netlist)
     vsup_default = exp["mc_corner"].get("vsup")
     prefix = [".save all"]
     if vsup_default is not None:
@@ -652,8 +655,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
-    pin = corner_run.load_pin()
-    pdk = corner_run.resolve_pdk(pin)
+    pin = load_pin()
+    pdk = resolve_pdk(pin)
 
     if not pdk.matches_pin and not args.allow_pdk_mismatch:
         raise HarnessError(
@@ -673,7 +676,7 @@ def main(argv: list[str]) -> int:
 
     klt_binary()  # fail fast if klt is missing
 
-    git_info = corner_run.git_state()
+    git_info = git_state()
     now = datetime.now(timezone.utc)
     record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
 
@@ -713,7 +716,7 @@ def main(argv: list[str]) -> int:
         run_dir = BUILD_DIR / exp["slug"] / f"{record_id}.dry-{os.getpid()}"
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    netlist = corner_run.netlist_with_xschem(exp["_schematic"], run_dir, pdk)
+    netlist = netlist_with_xschem(exp["_schematic"], run_dir, pdk)
     body = build_klt_netlist(exp, netlist)
     prepped_netlist_text = "\n".join(body) + "\n"
     prepped_netlist_text, patch_report = apply_netlist_patch(
@@ -771,7 +774,7 @@ def main(argv: list[str]) -> int:
     record = {
         "record_id": record_id,
         "timestamp": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "author": args.author or corner_run.default_author(),
+        "author": args.author or default_author(),
         "supersedes": args.supersedes,
         "experiment": {
             "slug": exp["slug"],
@@ -790,7 +793,7 @@ def main(argv: list[str]) -> int:
             "matches_pin": pdk.matches_pin,
             "lib_file": str(pdk.lib_file),
         },
-        "tools": corner_run.tool_versions(),
+        "tools": tool_versions(),
         # Versioned fingerprint of the effective experiment inputs (issue
         # #237). No solver section: the klt backend is not shown to consume
         # sim/spiceinit, so it is not claimed as an MC input.
