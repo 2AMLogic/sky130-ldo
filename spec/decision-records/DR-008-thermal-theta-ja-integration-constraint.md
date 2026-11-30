@@ -271,10 +271,10 @@ all stand as written, and DR-005's nominal targets — 150 °C trip / 135 °C
 reset, 15 °C interval — are preserved unchanged. What this append adds is the
 restart evidence issue #805 routed into this record for the fresh EE and
 market review owed under #301, so the ratifying PR links one dated place
-instead of a scattered set of `sim/` records. Every figure below was
-re-derived from the committed `result.json` files at repo state `aa5d06ff`
-(2026-11-26); #805's curation verified the same values against `e64fc01e`
-(2026-11-25).
+instead of a scattered set of `sim/` records. The integrated staircase
+figures were checked at `aa5d06ff` (2026-11-26) and `e64fc01e`
+(2026-11-25). The 2026-11-30 review also compared the historical DC
+records and estimated the short-circuit equilibria below.
 
 ### What the market escalation actually measured (historical DUT and method)
 
@@ -295,6 +295,15 @@ above.
 
 [mk1]: https://github.com/2AMLogic/sky130-ldo/pull/735#issuecomment-7077566952
 [mk2]: https://github.com/2AMLogic/sky130-ldo/pull/735#issuecomment-7077768812
+
+The August run had solver diagnostics at 14 of 15 corners. The #178
+rerun reduced that count to two. After #189 corrected the error-amplifier
+tail-node seed, the [September DC record](../../sim/thermal/records/20260926-095154-f6ab418.md)
+superseded the #178 run. On the same pre-#230 comparator and 2 °C sweep,
+all 15 corners passed without solver diagnostics. Trip and reset coincided
+at every corner (155.0–171.0 °C), clearing the bench's zero-width bound.
+The record attributes the coincident crossings to DC continuation and
+calls for independent temperature staircases prepared in each state.
 
 ### What the integrated DUT and the staircase evidence show
 
@@ -321,9 +330,10 @@ step, every thermal limitation inherited identically.
 
 The fine-grid and modified-gmin checks in [DR-005](DR-005-thermal-shutdown-trip.md)
 (#91) found near-zero loop gain at the flat corners for the sizing tested.
-Both the comparator and the measurement changed between August and November,
-so the comparison leaves open why the August sweep measured zero width at
-12 corners.
+The September solve removed the negative values but still gave zero
+width. The November staircase resolves both states of a different
+comparator. These runs cannot apportion the August result between
+marginal loop gain and the DC method at any individual corner.
 
 ### Figures for both review keys, alongside the original vendor comparisons
 
@@ -333,10 +343,12 @@ so the comparison leaves open why the August sweep measured zero width at
 | This block, integrated — nominal corner `tt/3.30V`, midpoints | 172.34 °C | 159.22 °C | 13.125 °C | measured |
 | This block, integrated — full 15-corner range, midpoints | 162.03–181.41 °C | 148.91–168.91 °C | 12.5–13.44 °C (bracket 12.1875–13.75) | measured |
 | DR-005 nominal target (unchanged) | 150 °C | 135 °C | 15 °C | spec target |
-| Historical DUT (pre-#230, DC continuation) | 138.8–163.0 °C | equal to trip at 12 corners, above it at 3 | 0.0 °C ×12, −2.0/−2.4/−8.0 °C ×3 | measured, FAIL |
+| Historical DUT, August DC run cited on #735 | 138.8–163.0 °C | equal to trip at 12 corners, above it at 3 | 0.0 °C ×12, −2.0/−2.4/−8.0 °C ×3 | VOUT, FAIL |
+| Same historical DUT, September DC run after #189 | 155.0–171.0 °C | equal to trip at all 15 corners | 0.0 °C ×15 | VOUT, PASS against the DC bounds |
 | TI TLV700 (SLVSA00E §§6.5, 10.3) | ~160 °C | ~140 °C | ~20 °C | typical, datasheet |
 | TI TPS7A02 (SBVS277C §§6.5, 7.3.8) | ~170 °C | ~145 °C | ~25 °C | typical, datasheet |
 | TI TLV755P (SBVS320D, formal escalation) | ~165 °C | ~155 °C | ~10 °C | typical, datasheet |
+| onsemi NCP161 (November 30 market review) | ~160 °C | ~140 °C | ~20 °C | typical, datasheet |
 
 **Three claims that must not be conflated** — the distinction both review
 keys need:
@@ -346,13 +358,13 @@ keys need:
    failing corners as failing only "the backstop's auto-restart
    hysteresis-sign bound (`hysteresis_c`)". The row also carries the
    150/135 °C nominals, which this claim does not address. The
-   staircase demonstrates a positive interval at all 15 corners with a
-   conservative floor of 12.1875 °C. That is the escalation's functional gap
-   — "no demonstrated cooling before restart" — and it is now evidenced.
-   The row's auto-restart wording is operationalised through
-   `hysteresis_c`, and that is what the graded record grades.
-   **The figures in the table above are comparator-state figures, not output
-   figures.** The staircase predicate is `tripped()` in
+   staircase demonstrates a positive interval **at the comparator** at
+   all 15 corners, with a conservative floor of 12.1875 °C.
+   The [characterization report](../../measurements/characterization.md)
+   marks Thermal **PASS** because the complete staircase meets both
+   manifest bounds at every corner (trip lower edge ≥ 125 °C and
+   interval lower edge ≥ 0 °C). Neither bound grades the nominal interval
+   or the output restarting. The staircase predicate is `tripped()` in
    `sim/bin/_record_common.py` (`TS_CMP < VIN/2`), and the committed point
    records of the graded record carry `ts_cmp_v` samples only, with no
    VOUT. `sim/thermal/experiment.json` defines the historical bench's
@@ -361,21 +373,22 @@ keys need:
    the same node. The trip direction is a defensible proxy (`XM_TSHUT` is a
    PMOS from VIN, gated by `TS_CMP`, onto `EA_OUT`, so a low `TS_CMP`
    turns the pass device off). The reset direction runs through the error
-   amplifier re-acquiring the pass gate, which this evidence does not
-   exercise, and the Startup/soft-start row is itself a measured FAIL in
-   `measurements/characterization.md`. No cited record demonstrates the
-   output turning off and re-energizing: that needs a graded VOUT leg, which
-   would be a new run, and the EN-re-enable and cold-start states are
-   recorded, not threshold-graded.
+   amplifier re-acquiring the pass gate. The separate Startup / soft-start
+   row failed at all 45 corners. The dependent EN-re-enable and cold-start
+   tests record state only. Demonstrating thermal recovery at the output
+   requires a graded VOUT turn-off and re-energization measurement on the
+   integrated DUT across all 15 corners.
 2. **Meeting the nominal values.** Not met: the 15 °C nominal interval is
    short by 1.6–2.5 °C at midpoints (2.8 °C at the worst conservative edge).
    Trip and reset sit *above* their 150/135 °C nominals at every corner, as
    DR-005 predicts for the untrimmed circuit. DR-005's #69 append, as carried in
    Finding 1 (lines 78-81 of this record), reads the guard band as requiring
    trip ≥ 150 °C at every corner; Finding 1 itself leaves that reading unruled
-   (lines 85-87). The historical DUT fell
-   below that floor at 6 of 15 corners. The integrated DUT clears it at all
-   15, with a lowest trip bracket edge of 161.875 °C. Issue #1 closed after
+   (lines 85-87). Six August DC corners fell below that floor. Zero
+   September DC corners did. The integrated DUT clears it at all 15,
+   with a lowest trip bracket edge of 161.875 °C. Five integrated trip
+   midpoints exceed the 175 °C upper end of DR-005's #69 as-built window,
+   reaching 181.41 °C at `fs/2.97V`. Issue #1 closed after
    the operator chose to ratify the targets as written.
    [Operator ruling](https://github.com/2AMLogic/sky130-ldo/issues/1#issuecomment-5673311328),
    [ratification record](DR-006-spec-ratification.md).
@@ -384,17 +397,35 @@ keys need:
 3. **Matching a vendor's typical interval.** The vendor datasheets give
    *typical* intervals ranging from 10 to 25 °C across the comparable parts.
    A typical value alone establishes no guaranteed minimum. The integrated
-   DUT's 15 corner midpoints span 12.5–13.4375 °C, below the TLV700 and
-   TPS7A02 typical intervals and above the TLV755P typical interval. The
-   market key assesses competitiveness.
+   DUT's 15 interval midpoints span 12.5–13.4375 °C, below the TLV700,
+   TPS7A02 and NCP161 typicals and above the TLV755P typical. Absolute
+   thresholds also matter. Nine trip midpoints exceed the highest of the
+   four typical trips (170 °C), and all 15 exceed the TLV700's 150 °C
+   absolute-maximum junction temperature. All reset midpoints exceed
+   145 °C and 11 exceed the highest typical reset (155 °C). The four
+   vendors describe disabling and re-enabling the regulator at the output.
+   [TLV700 §§6.1, 6.5, 10.3](https://www.ti.com/lit/ds/symlink/tlv700.pdf),
+   [TPS7A02 §§6.5, 7.3.8](https://www.ti.com/lit/ds/symlink/tps7a02.pdf),
+   [TLV755P §6.3.4](https://www.ti.com/lit/ds/symlink/tlv755p.pdf),
+   [NCP161 electrical characteristics and Thermal Shutdown](https://www.onsemi.com/download/data-sheet/pdf/ncp161-d.pdf).
 
 ### Qualification limits that survive
 
 - **Model extrapolation.** Every trip/reset point (bracket edges
-  148.75–181.56 °C) runs the pinned BSIM models above DR-004's characterized
+  148.75–181.56 °C) runs the BSIM models above DR-004's characterized
   125 °C axis — the caveat DR-005's own records and the paired campaign
   carry. The simulated fault temperatures exceed the characterized model
   range.
+- **PDK revision.** The graded and dependent staircase records both list
+  open_pdks `c6d73a35f524070e85faff4a6a9eef49553ebc2b` (volare) as
+  installed and pinned. The Decision's phrase “the `sim/pdk.json` pin”
+  refers to that earlier build. [The current pin](../../sim/pdk.json) is
+  `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (ciel) following
+  [DR-015 / #767](DR-015-pdk-pin-migration.md). DR-015 compared FET
+  model content and loop-gain results across builds. The cited thermal
+  records do not establish trip or reset on the new pin. In #706 the
+  submitter resolved the volare build. Only sibling jobs reported the
+  ciel worker stamp, leaving the thermal workers' revision unverified.
 - **ff search ceiling.** The ff bisection upper bound is 180 °C (190 °C
   aborts with `timestep_too_small`); the `ff/2.97V` trip bracket
   [179.6875, 180] touches that cap — trip found, no margin above it.
@@ -406,18 +437,13 @@ keys need:
   (`on_baseline: False`, recorded not gated; the paired campaign ran
   ngspice-47 on remote executors); it carries no input fingerprint, so
   `measurements/characterization.md` reports its experiment/solver inputs
-  and netlist freshness as `unverified`; and the paired campaign's executed
-  worker PDK is unverified for the thermal legs (sibling legs of the same
-  fleet reported a stamp mismatch).
-- **Run provenance of the cited hysteresis records.** Both were produced on
-  the unmerged branch `feature/issue-231` (graded record at `9d3e4fca`,
-  dependent record at `16b7450c`), not from a merged main state. The
-  dependent record (`sim/thermal/hysteresis/20261112-095143-16b7450c-qual-15corner-dependent/result.json`)
-  ran from a dirty working tree (`repo.dirty: true`), so its committed source
-  is not established to be what executed; it is the record cited above for
-  the cold-start, EN-re-enable and amplitude-robustness states. The graded
-  record is `dirty: false`, and every headline figure in this append comes
-  from it.
+  and netlist freshness as `unverified`.
+- **Run provenance.** Both records name `feature/issue-231`. The graded
+  run used a clean tree at `9d3e4fca`, which landed on main via #542.
+  The dependent run names `16b7450c`, the #545 merge commit on main.
+  Its `repo.dirty: true` flag means the commit alone cannot reproduce
+  the exact source used for its additional scenarios. The integrated
+  threshold figures come from the clean graded run.
 - **The historical FAIL itself** stays as an artifact on its own DUT and
   method, per the append-only convention.
 - **Device mismatch / local variation (unexamined).** The 15-corner record
@@ -443,27 +469,41 @@ keys need:
 
 Decision (B) above says a sustained short drives Tj past 125 °C "until the
 DR-005 backstop trips (≥ 138.8 °C measured …)". That figure is the
-**historical DUT's** lowest trip (`sf_27c_3.63v`) and is left as written. On
-the integrated DUT the trip floor is higher: ≥ 161.875 °C at the worst
-corner's conservative bracket edge, with midpoints of 162.03–181.41 °C
-(comparator-state figures, per claim 1, and under the model-extrapolation
-caveat below). The consequence for an integrator who exceeds (B) but meets
-(A) is in the unsafe direction: a sustained short heats the die to at least
-about 162 °C, roughly 37 °C above the 125 °C rated ceiling, before the
-backstop acts, rather than about 139 °C. Neither inequality changes, since
-(A) and (B) are derived from rated-operation and short-circuit dissipation
-and not from the trip temperature. Read Decision (B)'s sentence on the
-cycle with this paragraph. The cycle itself (trip, cool by the interval,
-restart) is evidenced only at the comparator node, as claim 1 states.
+August DC minimum (`sf_27c_3.63v`). A package that meets (A) but exceeds
+(B) can sustain a short above 125 °C **without reaching the trip**.
+If the powered die settles below the trip, the comparator stays untripped
+for as long as the short persists. The comparator can assert shutdown
+only if the junction reaches that corner's trip temperature.
+
+For the two illustrative ambients, use Decision (B)'s
+[current-limit record](../../sim/current-limit/records/20260825-105322-933dfdd.md).
+At `ss/3.63V`, sustained short current falls from 221.488 mA at 27 °C to
+204.137 mA at 125 °C. Extending that slope (−0.17705 mA/°C) gives the
+resistance for an equilibrium at temperature T as
+`θJA = (T − Ta) / (3.63 V × I_short(T))`, with current in amperes.
+
+| Ambient | θJA giving an equilibrium above 125 °C but below the integrated trip floor (161.875 °C) | Portion above the August 138.8 °C floor | Portion above the September 155.0 °C floor |
+|---|---|---|---|
+| 85 °C | 54–107 °C/W | 73–107 °C/W | 97–107 °C/W |
+| 25 °C | 135–191 °C/W | 155–191 °C/W | 180–191 °C/W |
+
+Endpoints are rounded. Each right-hand column shows how much the
+above-rating, no-trip band widens when the higher floor replaces that
+historical floor in the same calculation. For example, at 85 °C ambient
+and 90 °C/W the estimated equilibrium is about 150 °C. That clears the
+August floor but falls below both the September and integrated floors.
+These estimates extrapolate the historical short-current curve beyond
+125 °C. The floor comparison holds that curve fixed and uses minima across
+corners. It estimates the powered steady state only. Cooling after a trip
+and VOUT recovery are unmeasured. Decisions (A) and (B) use dissipation
+at rated load and under short, respectively, independently of the trip
+temperature.
 
 ### Dispositions owed
 
-DR-008 stays `proposed` (see Status and Ratification path above, which
-alone state what ratifies it). This append changes no status word and does
-not itself flip it. The EE and
-market dispositions for this evidence are owed by the fresh review on the
-ratifying PR that carries this append, coordinated under #301; their
-outcomes must be linked back to #805, and if a reviewer finds an unresolved
-shortfall, the specific evidence gap — or the explicit operator decision
-that accepts it — must be identified or linked before ratification. This
-append records evidence; it grants neither key's verdict.
+DR-008 stays `proposed` under the Status and Ratification path above. Link
+the fresh EE and market reviews of the ratifying PR back to #805 at the
+revision they assessed. For #301 the open market questions are whether to
+accept comparator-only evidence for output restart and the measured
+interval short of 15 °C. If either shortfall remains, identify the missing
+qualification or link the operator's explicit acceptance before ratification.
