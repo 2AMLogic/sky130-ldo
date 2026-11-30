@@ -350,9 +350,23 @@ keys need:
    conservative floor of 12.1875 °C. That is the escalation's functional gap
    — "no demonstrated cooling before restart" — and it is now evidenced.
    The row's auto-restart wording is operationalised through
-   `hysteresis_c`, and that is what the graded record grades. No cited
-   record demonstrates the output re-energizing: the EN-re-enable and
-   cold-start states are recorded, not threshold-graded.
+   `hysteresis_c`, and that is what the graded record grades.
+   **The figures in the table above are comparator-state figures, not output
+   figures.** The staircase predicate is `tripped()` in
+   `sim/bin/_record_common.py` (`TS_CMP < VIN/2`), and the committed point
+   records of the graded record carry `ts_cmp_v` samples only, with no
+   VOUT. `sim/thermal/experiment.json` defines the historical bench's
+   `trip_temp_c`/`reset_temp_c` as V(VOUT) crossing 0.9 V, so the graded
+   table and the historical FAIL it is compared against are not measured at
+   the same node. The trip direction is a defensible proxy (`XM_TSHUT` is a
+   PMOS from VIN, gated by `TS_CMP`, onto `EA_OUT`, so a low `TS_CMP`
+   turns the pass device off). The reset direction runs through the error
+   amplifier re-acquiring the pass gate, which this evidence does not
+   exercise, and the Startup/soft-start row is itself a measured FAIL in
+   `measurements/characterization.md`. No cited record demonstrates the
+   output turning off and re-energizing: that needs a graded VOUT leg, which
+   would be a new run, and the EN-re-enable and cold-start states are
+   recorded, not threshold-graded.
 2. **Meeting the nominal values.** Not met: the 15 °C nominal interval is
    short by 1.6–2.5 °C at midpoints (2.8 °C at the worst conservative edge).
    Trip and reset sit *above* their 150/135 °C nominals at every corner, as
@@ -400,16 +414,36 @@ keys need:
   sweeps global process (tt/ff/ss/fs/sf) × supply (2.97/3.30/3.63 V) only;
   it contains no device-mismatch or Monte-Carlo leg, and no other record cited
   here bounds one. The cooling interval is set by a device pair (the
-  cross-coupled load against its diode load), which is where local V_th
-  mismatch lands, so mismatch is an open axis on the interval. It bears most
-  on the absolute-trip claim, including the 150 °C guard-band floor (trip
-  bracket edge ≥ 161.875 °C): a common-mode V_th shift largely cancels in the
-  interval (trip − reset on the same latch) but moves both absolute
-  thresholds, so the guard-band margin is the mismatch-sensitive claim. It is
-  also material against the interval figures above: the nominal `tt/3.30V` interval is 13.125 °C
-  against the 15 °C target (1.875 °C short) and the worst-corner floor is
-  12.1875 °C at 0.3125 °C bisection tolerance. No margin claim in this append
-  extends to mismatch.
+  cross-coupled load against its diode load, β ratio 1.7 by geometry), and
+  local V_th mismatch is a difference between devices in that pair, which
+  is exactly the quantity that sets the width of a latch window. A
+  common-mode V_th shift largely cancels in the interval (trip − reset on
+  the same latch) and moves both absolute thresholds. Mismatch is therefore
+  open on **both** claims, and this append does not rank them. For the
+  interval it is the direct term: the nominal `tt/3.30V` interval is
+  13.125 °C against the 15 °C target (1.875 °C short) and the worst-corner
+  floor is 12.1875 °C at 0.3125 °C bisection tolerance, so a pair-mismatch
+  shift of the window is not a second-order effect on those figures. For the
+  absolute trip it moves the 150 °C guard-band margin (trip bracket edge
+  ≥ 161.875 °C). No margin claim in this append extends to mismatch, and
+  none is quantified here.
+
+### Decision (B) fault-cycle narrative, read against the integrated DUT
+
+Decision (B) above says a sustained short drives Tj past 125 °C "until the
+DR-005 backstop trips (≥ 138.8 °C measured …)". That figure is the
+**historical DUT's** lowest trip (`sf_27c_3.63v`) and is left as written. On
+the integrated DUT the trip floor is higher: ≥ 161.875 °C at the worst
+corner's conservative bracket edge, with midpoints of 162.03–181.41 °C
+(comparator-state figures, per claim 1, and under the model-extrapolation
+caveat below). The consequence for an integrator who exceeds (B) but meets
+(A) is in the unsafe direction: a sustained short heats the die to at least
+about 162 °C, roughly 37 °C above the 125 °C rated ceiling, before the
+backstop acts, rather than about 139 °C. Neither inequality changes, since
+(A) and (B) are derived from rated-operation and short-circuit dissipation
+and not from the trip temperature. Read Decision (B)'s sentence on the
+cycle with this paragraph. The cycle itself (trip, cool by the interval,
+restart) is evidenced only at the comparator node, as claim 1 states.
 
 ### Dispositions owed
 
