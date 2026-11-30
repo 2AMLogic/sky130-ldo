@@ -10,6 +10,8 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-11-30
 
+- **PR #832**: refactor: rename layout _record_common to avoid sim/bin import clash
+- **Issue #829** (closed): Two different _record_common.py modules share one import name, so layout/ and sim/ modules cannot coexist in one test process
 - **PR #828**: refactor(sim): split corner-run.py into _pdk_env.py and _corner_report.py
 - **Issue #827** (closed): Split sim/bin/corner-run.py into PDK/netlist environment and record-rendering modules
 
