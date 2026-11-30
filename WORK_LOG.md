@@ -8,8 +8,15 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-11-30
+
+- **PR #828**: refactor(sim): split corner-run.py into _pdk_env.py and _corner_report.py
+- **Issue #827** (closed): Split sim/bin/corner-run.py into PDK/netlist environment and record-rendering modules
+
 ### 2026-11-29
 
+- **PR #777**: migrate sky130 PDK pin from volare c6d73a35 to ciel f6eeac7 (DR-015)
+- **Issue #767** (closed): sim/pdk.json pins a volare sky130A build while every worker run uses the ciel store (--allow-pdk-mismatch on every record)
 - **PR #824**: chore: resync installed Loom surfaces
 
 ### 2026-11-26
