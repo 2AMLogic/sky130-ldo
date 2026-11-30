@@ -390,23 +390,21 @@ keys need:
   method, per the append-only convention.
 - **Device mismatch / local variation (unexamined).** The 15-corner record
   (`sim/thermal/hysteresis/20261105-202028-97cd9a9e-qual-15corner/result.json`)
-  sweeps global process (tt/ff/ss/fs/sf) x supply (2.97/3.30/3.63 V) only;
+  sweeps global process (tt/ff/ss/fs/sf) × supply (2.97/3.30/3.63 V) only;
   it contains no device-mismatch or Monte-Carlo leg, and no other record cited
   here bounds one. The cooling interval is set by a device pair (the
   cross-coupled load against its diode load), which is where local V_th
   mismatch lands, so mismatch is an open axis on the interval. It is material
-  against the figures above: the nominal `tt/3.30V` interval is 13.125 C
-  against the 15 C target (1.875 C short) and the worst-corner floor is
-  12.1875 C at 0.3125 C bisection tolerance. No margin claim in this append
+  against the figures above: the nominal `tt/3.30V` interval is 13.125 °C
+  against the 15 °C target (1.875 °C short) and the worst-corner floor is
+  12.1875 °C at 0.3125 °C bisection tolerance. No margin claim in this append
   extends to mismatch.
 
 ### Dispositions owed
 
-DR-008 stays `proposed` (see Status and Ratification path above). This
-append changes no status word and does not itself flip it: this PR is the
-fresh ratification PR the Status amendment names, so a merge lands the
-evidence append, and the `proposed` -> ratified change is a separate operator
-decision under #301, to be recorded by its own amendment. The EE and
+DR-008 stays `proposed` (see Status and Ratification path above, which
+alone state what ratifies it). This append changes no status word and does
+not itself flip it. The EE and
 market dispositions for this evidence are owed by the fresh review on the
 ratifying PR that carries this append, coordinated under #301; their
 outcomes must be linked back to #805, and if a reviewer finds an unresolved
