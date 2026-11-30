@@ -28,7 +28,7 @@ import json
 import sys
 from pathlib import Path
 
-from _record_common import _load, provenance
+from _layout_record_common import _load, provenance
 
 #: The four falsification controls run-ldo-erc-flow.sh mutates out of the
 #: committed spec, and the rule each one MUST report for the corresponding

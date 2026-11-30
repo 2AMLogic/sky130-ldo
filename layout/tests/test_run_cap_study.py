@@ -235,10 +235,9 @@ class ReadCvTests(unittest.TestCase):
 class RequestTests(unittest.TestCase):
     def setUp(self):
         self.pdk = SimpleNamespace(variant="sky130A", dir=Path("/p"), lib_file=Path("/p/libs.tech/s.lib"))
-        # the request builders import the sim/bin helper on use (see pdk_ctx),
-        # so the stand-in goes in sys.modules rather than on the script
-        fake = SimpleNamespace(spiceinit_lines=lambda: ["set x"])
-        patcher = mock.patch.dict(sys.modules, {"_batch_backend": fake})
+        # the request builders read `spiceinit_lines` off the script module, so
+        # a plain attribute patch stands in for the real .spiceinit reader
+        patcher = mock.patch.object(rcs, "spiceinit_lines", lambda: ["set x"])
         patcher.start()
         self.addCleanup(patcher.stop)
 

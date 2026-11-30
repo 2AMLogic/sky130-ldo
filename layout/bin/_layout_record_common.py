@@ -5,6 +5,11 @@ Standard library only, matching every `render-*.py` script's own convention.
 byte-identical across `render-record.py`, `render-ldo-record.py`, and
 `render-ldo-lvs-record.py` before this module existed -- pure extraction, no
 behavior change.
+
+Named per tree (issue #829): `sim/bin/_record_common.py` is an unrelated
+module that every `sim/bin` script imports by the bare name `_record_common`,
+and both trees' helpers load in one process under `layout/tests` discovery, so
+this one must never answer to that name.
 """
 
 from __future__ import annotations
