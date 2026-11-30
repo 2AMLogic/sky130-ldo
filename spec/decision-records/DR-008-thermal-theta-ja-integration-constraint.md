@@ -370,8 +370,10 @@ keys need:
 2. **Meeting the nominal values.** Not met: the 15 °C nominal interval is
    short by 1.6–2.5 °C at midpoints (2.8 °C at the worst conservative edge).
    Trip and reset sit *above* their 150/135 °C nominals at every corner, as
-   DR-005 predicts for the untrimmed circuit. Finding 1 interpreted the guard
-   band as requiring trip ≥ 150 °C at every corner. The historical DUT fell
+   DR-005 predicts for the untrimmed circuit. DR-005's #69 append, as carried in
+   Finding 1 (lines 78-81 of this record), reads the guard band as requiring
+   trip ≥ 150 °C at every corner; Finding 1 itself leaves that reading unruled
+   (lines 85-87). The historical DUT fell
    below that floor at 6 of 15 corners. The integrated DUT clears it at all
    15, with a lowest trip bracket edge of 161.875 °C. Issue #1 closed after
    the operator chose to ratify the targets as written.
@@ -407,6 +409,15 @@ keys need:
   and netlist freshness as `unverified`; and the paired campaign's executed
   worker PDK is unverified for the thermal legs (sibling legs of the same
   fleet reported a stamp mismatch).
+- **Run provenance of the cited hysteresis records.** Both were produced on
+  the unmerged branch `feature/issue-231` (graded record at `9d3e4fca`,
+  dependent record at `16b7450c`), not from a merged main state. The
+  dependent record (`sim/thermal/hysteresis/20261112-095143-16b7450c-qual-15corner-dependent/result.json`)
+  ran from a dirty working tree (`repo.dirty: true`), so its committed source
+  is not established to be what executed; it is the record cited above for
+  the cold-start, EN-re-enable and amplitude-robustness states. The graded
+  record is `dirty: false`, and every headline figure in this append comes
+  from it.
 - **The historical FAIL itself** stays as an artifact on its own DUT and
   method, per the append-only convention.
 - **Device mismatch / local variation (unexamined).** The 15-corner record
