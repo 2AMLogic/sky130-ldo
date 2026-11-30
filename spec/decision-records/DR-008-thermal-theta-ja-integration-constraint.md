@@ -341,11 +341,18 @@ so the comparison leaves open why the August sweep measured zero width at
 **Three claims that must not be conflated** — the distinction both review
 keys need:
 
-1. **A demonstrated positive interval.** The spec row's binding backstop
-   bound is the hysteresis *sign* (the paired campaign's own framing); the
+1. **A demonstrated positive interval.** The bound the recorded failures
+   violate is the hysteresis *sign*: `spec/target-spec.md:93` itself names
+   failing corners as failing only "the backstop's auto-restart
+   hysteresis-sign bound (`hysteresis_c`)". The row also carries the
+   150/135 °C nominals, which this claim does not address. The
    staircase demonstrates a positive interval at all 15 corners with a
    conservative floor of 12.1875 °C. That is the escalation's functional gap
    — "no demonstrated cooling before restart" — and it is now evidenced.
+   The row's auto-restart wording is operationalised through
+   `hysteresis_c`, and that is what the graded record grades. No cited
+   record demonstrates the output re-energizing: the EN-re-enable and
+   cold-start states are recorded, not threshold-graded.
 2. **Meeting the nominal values.** Not met: the 15 °C nominal interval is
    short by 1.6–2.5 °C at midpoints (2.8 °C at the worst conservative edge).
    Trip and reset sit *above* their 150/135 °C nominals at every corner, as
@@ -394,8 +401,12 @@ keys need:
   it contains no device-mismatch or Monte-Carlo leg, and no other record cited
   here bounds one. The cooling interval is set by a device pair (the
   cross-coupled load against its diode load), which is where local V_th
-  mismatch lands, so mismatch is an open axis on the interval. It is material
-  against the figures above: the nominal `tt/3.30V` interval is 13.125 °C
+  mismatch lands, so mismatch is an open axis on the interval. It bears most
+  on the absolute-trip claim, including the 150 °C guard-band floor (trip
+  bracket edge ≥ 161.875 °C): a common-mode V_th shift largely cancels in the
+  interval (trip − reset on the same latch) but moves both absolute
+  thresholds, so the guard-band margin is the mismatch-sensitive claim. It is
+  also material against the interval figures above: the nominal `tt/3.30V` interval is 13.125 °C
   against the 15 °C target (1.875 °C short) and the worst-corner floor is
   12.1875 °C at 0.3125 °C bisection tolerance. No margin claim in this append
   extends to mismatch.
