@@ -12,6 +12,15 @@ PDK, same pin, same harness convention -- issue #2), with two additions:
 `--no-write` (run every corner for real but skip persisting the evidence
 record, so a CI selftest run does not mint new evidence on every push).
 
+The reusable library layers live in importable sibling modules, because this
+file's name has a hyphen and cannot be `import`ed: PDK resolution, toolchain
+checks, provenance and xschem netlisting in `_pdk_env.py`, the Markdown record
+renderers in `_corner_report.py` (both issue #827), the `klt sim` batch
+backend in `_batch_backend.py` (issue #580) and the shared types and graders
+in `_corner_model.py`. This module re-exports every public name from all four,
+so `corner_run.<name>` keeps resolving for `load_corner_run_module()`
+consumers.
+
 Usage
 -----
     sim/bin/corner-run.py sim/pdk-smoke                     # full PVT matrix
@@ -30,7 +39,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import platform
 import re
 import shutil
 import signal
@@ -41,22 +49,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import batch_line_regulation as blr  # noqa: F401  (re-exported; tests call corner_run.blr)
-import batch_load_regulation as bld
-import batch_iq as biq
 from ramp_monotonicity import evaluate_legs, ramp_check
 from xschem_exprs import eval_xschem_exprs  # noqa: F401  (re-exported; tests call corner_run.eval_xschem_exprs)
 from _record_common import (
     build_input_fingerprint,
     CAPACITY_RETRY_BACKOFF_S,  # noqa: F401  (re-exported for tests)
     CAPACITY_RETRY_BUDGET_S,  # noqa: F401  (re-exported for tests)
-    git,
     is_finite_number as _finite_number,
     pvt_input_sections,
     reserve_record_id,
-    render_record_footer,
-    render_record_header,
-    WorkerPdkStamp,
-    spiceinit_sha256,
     write_new_text,
 )
 import _evidence_store
@@ -75,6 +76,7 @@ from _corner_model import (  # noqa: F401  (re-exported: corner_run.<name> is a 
     XSCHEMRC_FILE,
     compare_tool_versions,
     detect_solver_diagnostic,
+    fmt_temp,
     grade_bounds,
     grade_check,
     leg_values,
@@ -123,246 +125,30 @@ from _batch_backend import (  # noqa: F401  (re-exported: corner_run.<name> is a
     startup_ramp_adapter_info,
     window_grid_step,
 )
-
-
-# --------------------------------------------------------------------------
-# PDK resolution
-# --------------------------------------------------------------------------
-
-
-def load_pin() -> dict:
-    if not PDK_PIN_FILE.exists():
-        raise HarnessError(f"missing PDK pin file: {PDK_PIN_FILE}")
-    return json.loads(PDK_PIN_FILE.read_text())
-
-
-def ciel_path(pin: dict) -> Path | None:
-    """Ask Ciel where the pinned build would live, even if it hasn't been fetched."""
-    exe = shutil.which("ciel")
-    if not exe:
-        return None
-    try:
-        out = subprocess.run(
-            [exe, "path", "--pdk-family", pin["family"], pin["open_pdks_commit"]],
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=True,
-        ).stdout.strip()
-    except (subprocess.SubprocessError, OSError, KeyError):
-        return None
-    return Path(out) if out else None
-
-
-def resolve_pdk(pin: dict) -> Pdk:
-    variant = os.environ.get("PDK", "").strip() or pin["variant"]
-    root_env = os.environ.get("PDK_ROOT", "").strip()
-    if root_env:
-        root = Path(root_env).expanduser()
-    else:
-        root = ciel_path(pin)
-        if root is None or not (root / variant).is_dir():
-            root = Path(pin["default_pdk_root"]).expanduser()
-    pdk_dir = root / variant
-    if not pdk_dir.is_dir():
-        raise HarnessError(
-            f"no PDK at {pdk_dir}\n"
-            f"  install the pinned version with: {pin['install_command']}\n"
-            f"  (or set PDK_ROOT / PDK to an existing install)"
-        )
-    lib_file = pdk_dir / pin["ngspice_lib"]
-    if not lib_file.is_file():
-        raise HarnessError(f"no ngspice model library at {lib_file}")
-    return Pdk(
-        pin=pin,
-        root=root,
-        variant=variant,
-        dir=pdk_dir,
-        installed_commit=installed_commit(pdk_dir),
-        lib_file=lib_file,
-    )
-
-
-def installed_commit(pdk_dir: Path) -> str:
-    """Recover the open_pdks build hash (ciel- or volare-layout store) by
-    resolving the PDK symlink."""
-    parts = pdk_dir.resolve().parts
-    if "versions" in parts:
-        idx = parts.index("versions")
-        if idx + 1 < len(parts):
-            return parts[idx + 1]
-    return "unknown"
-
-
-def print_env(pdk: Pdk) -> None:
-    print(f"export PDK_ROOT={pdk.root}")
-    print(f"export PDK={pdk.variant}")
-    print(f"export SKY130_MODEL_LIB={pdk.lib_file}")
-    print(f"export XSCHEM_RCFILE={XSCHEMRC_FILE}")
-
-
-# --------------------------------------------------------------------------
-# tool versions / --check-env
-# --------------------------------------------------------------------------
-
-
-def first_line(cmd: list[str]) -> str:
-    exe = shutil.which(cmd[0])
-    if not exe:
-        return "not found"
-    try:
-        proc = subprocess.run(
-            [exe, *cmd[1:]], capture_output=True, text=True, timeout=60
-        )
-    except (subprocess.SubprocessError, OSError) as exc:  # pragma: no cover
-        return f"error: {exc}"
-    for line in (proc.stdout + "\n" + proc.stderr).splitlines():
-        line = line.strip().lstrip("*").strip()
-        if line:
-            return line
-    return "unknown"
-
-
-def declared_tool_versions(pin: dict) -> dict:
-    """The `tools` block of sim/pdk.json (empty if the pin does not declare one)."""
-    return dict(pin.get("tools") or {})
-
-
-def tool_versions() -> dict:
-    versions = {
-        "ngspice": first_line(["ngspice", "-v"]),
-        "xschem": first_line(["xschem", "--version"]),
-        "platform": f"{platform.system()} {platform.release()} {platform.machine()}",
-        "python": platform.python_version(),
-    }
-    # issue #291: say whether this run is on the declared baseline, so a reader
-    # can tell "recorded on baseline" from "recorded on drifted tools".
-    try:
-        declared = declared_tool_versions(load_pin())
-    except (HarnessError, ValueError):
-        declared = {}
-    if declared:
-        versions["declared"] = declared
-        versions["on_baseline"] = not compare_tool_versions(declared, versions)
-    return versions
-
-
-# --------------------------------------------------------------------------
-# ngspice init settings (the deck is only half the input -- issue #190)
-# --------------------------------------------------------------------------
-
-
-def spiceinit_provenance() -> dict:
-    """Identify the `.spiceinit` this run puts in front of ngspice.
-
-    ngspice reads `.spiceinit` from its working directory at startup, so the
-    deck is not the whole input: `sim/spiceinit` sets `option klu` (the KLU
-    direct linear solver) among other settings, and a corner's solver
-    diagnostics do not necessarily reproduce without it (issue #190). The
-    hash lets a reader tell whether the settings a record was produced under
-    are still the ones in the tree.
-    """
-    return {
-        "spiceinit_file": str(SPICEINIT_FILE.relative_to(REPO_ROOT)),
-        "spiceinit_sha256": spiceinit_sha256(SPICEINIT_FILE.read_text()),
-    }
-
-
-def spiceinit_log_section(run_dir: Path) -> list[str]:
-    """The corner log's `.spiceinit` block: the second input, verbatim.
-
-    Embeds the file that was actually in the run directory (not the one in
-    the tree), so the log stays self-contained and honest even if
-    `sim/spiceinit` changes later or never got copied.
-    """
-    header = "# ==== .spiceinit (2nd input: ngspice reads it from the run directory) ===="
-    path = run_dir / ".spiceinit"
-    if not path.is_file():
-        return [
-            header,
-            "# NOT PRESENT in the run directory for this run — ngspice fell back to",
-            "# whatever it found elsewhere (e.g. ~/.spiceinit) or to its built-in",
-            "# defaults, so this corner's solver settings are NOT pinned by this log.",
-        ]
-    text = path.read_text()
-    return [
-        header,
-        f"# sha256: {spiceinit_sha256(text)}",
-        *[f"| {ln}" for ln in text.splitlines()],
-    ]
-
-
-TOOL_VERSION_FLAGS = {
-    "ngspice": "-v",
-    "xschem": "--version",
-    "ciel": "--version",
-}
-
-
-def check_env(require_pdk: bool = False) -> int:
-    """Print a short toolchain/PDK liveness report. 0 if everything is usable.
-
-    A tool version that differs from sim/pdk.json's `tools` block is a named
-    WARN (exit unchanged) -- or a FAIL when `require_pdk` is set (issue #291).
-    """
-    status = 0
-    versions: dict = {}
-    for tool, flag in TOOL_VERSION_FLAGS.items():
-        exe = shutil.which(tool)
-        if exe:
-            versions[tool] = first_line([tool, flag])
-            print(f"{tool:<8}: OK   {versions[tool]}")
-        else:
-            print(f"{tool:<8}: MISSING (not on PATH)")
-            status = 1
-    try:
-        pin = load_pin()
-    except HarnessError as exc:
-        print(f"PDK     : MISSING\n{exc}")
-        return 1
-    declared = declared_tool_versions(pin)
-    for tool, want, got in compare_tool_versions(
-        {t: v for t, v in declared.items() if t in versions}, versions
-    ):
-        level = "FAIL" if require_pdk else "WARN"
-        print(f"{tool:<8}: {level} {tool} drifted from declared {want} to {got} "
-              "(sim/pdk.json tools)")
-        if require_pdk:
-            status = 1
-    try:
-        pdk = resolve_pdk(pin)
-    except HarnessError as exc:
-        print(f"PDK     : MISSING\n{exc}")
-        return 1
-    match_note = "matches sim/pdk.json pin" if pdk.matches_pin else "MISMATCH vs sim/pdk.json pin"
-    print(f"PDK     : OK   {pdk.dir} (open_pdks {pdk.installed_commit}, {match_note})")
-    print(f"  models: {pdk.lib_file}")
-    if not pdk.matches_pin:
-        status = 1
-    return status
-
-
-# --------------------------------------------------------------------------
-# git provenance
-# --------------------------------------------------------------------------
-
-
-def git_state() -> dict:
-    sha = git(REPO_ROOT, "rev-parse", "--short", "HEAD") or "nogit"
-    dirty = bool(git(REPO_ROOT, "status", "--porcelain"))
-    return {
-        "sha": sha,
-        "branch": git(REPO_ROOT, "rev-parse", "--abbrev-ref", "HEAD") or "unknown",
-        "dirty": dirty,
-    }
-
-
-def default_author() -> str:
-    for var in ("SIM_AUTHOR", "LOOM_AGENT"):
-        val = os.environ.get(var, "").strip()
-        if val:
-            return val
-    return git(REPO_ROOT, "config", "user.email") or "unknown"
+from _pdk_env import (  # noqa: F401  (re-exported: corner_run.<name> is a public surface)
+    TOOL_VERSION_FLAGS,
+    check_env,
+    declared_tool_versions,
+    default_author,
+    first_line,
+    git_state,
+    installed_commit,
+    load_pin,
+    netlist_body,
+    netlist_with_xschem,
+    print_env,
+    resolve_pdk,
+    spiceinit_log_section,
+    spiceinit_provenance,
+    tool_versions,
+)
+from _corner_report import (  # noqa: F401  (re-exported: corner_run.<name> is a public surface)
+    cold_start_adapter_info,
+    endpoint_adapter_info,
+    render_batch_execution,
+    render_record,
+    render_window_grid,
+)
 
 
 # --------------------------------------------------------------------------
@@ -423,10 +209,6 @@ def load_experiment(path: Path) -> Experiment:
 # --------------------------------------------------------------------------
 
 
-def fmt_temp(value: float) -> str:
-    return f"{value:g}"
-
-
 def build_matrix(exp: Experiment, args: argparse.Namespace, pin: dict) -> tuple[list[Corner], bool]:
     corners = exp.raw["corners"]
     if args.quick:
@@ -460,59 +242,6 @@ def build_matrix(exp: Experiment, args: argparse.Namespace, pin: dict) -> tuple[
         or [float(v) for v in supplies] != [float(v) for v in corners["supply_v"]]
     )
     return matrix, is_subset
-
-
-# --------------------------------------------------------------------------
-# netlisting
-# --------------------------------------------------------------------------
-
-
-def netlist_with_xschem(schematic: Path, out_dir: Path, pdk: Pdk) -> Path:
-    if not shutil.which("xschem"):
-        raise HarnessError("xschem not found on PATH; cannot netlist the testbench")
-    out_dir.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ)
-    env["PDK_ROOT"] = str(pdk.root)
-    env["PDK"] = pdk.variant
-    cmd = [
-        "xschem",
-        "-n",  # netlist
-        "-q",  # quit when done
-        "-x",  # no X11 / no GUI
-        "-s",  # spice netlist format
-        "-o",
-        str(out_dir),
-        "--rcfile",
-        str(XSCHEMRC_FILE),
-        str(schematic),
-    ]
-    proc = subprocess.run(
-        cmd, capture_output=True, text=True, env=env, timeout=300, stdin=subprocess.DEVNULL
-    )
-    produced = out_dir / (schematic.stem + ".spice")
-    if proc.returncode != 0 or not produced.is_file():
-        raise HarnessError(
-            "xschem netlisting failed\n"
-            f"  cmd: {' '.join(cmd)}\n"
-            f"  rc: {proc.returncode}\n"
-            f"  stdout: {proc.stdout.strip()}\n"
-            f"  stderr: {proc.stderr.strip()}"
-        )
-    return produced
-
-
-def netlist_body(netlist: Path, eval_exprs: bool = True) -> list[str]:
-    """Strip the trailing .end so the deck can wrap the netlist.
-
-    Also rewrites the absolute path xschem stamps into its `** sch_path:`
-    comment to a repo-relative one, so netlist snapshots are byte-comparable
-    across machines and checkouts, and (unless eval_exprs=False) evaluates
-    un-evaluated `expr('...')` parameters from older xschem releases.
-    """
-    text = netlist.read_text().replace(str(REPO_ROOT) + os.sep, "")
-    if eval_exprs:
-        text, _ = eval_xschem_exprs(text)
-    return [ln for ln in text.splitlines() if ln.strip().lower() != ".end"]
 
 
 # --------------------------------------------------------------------------
@@ -948,322 +677,6 @@ def spread_checks(exp: Experiment, results: list[dict]) -> list[dict]:
 # local path untouched -- see `_batch_backend.py`'s own header and sim/README.md
 # "Batch backend".
 # --------------------------------------------------------------------------
-# record rendering
-# --------------------------------------------------------------------------
-
-
-def cold_start_adapter_info(exp: Experiment) -> dict:
-    """Provenance of the issue #374 adapter for a batch record / dry run."""
-    allowed = BATCH_ALLOWLIST[exp.slug]
-    step = cold_start_step(exp)
-    return {
-        "name": "cold-start-crossing",
-        "issue": 374,
-        "step": step["name"],
-        "analysis": f"{step['analysis']['kind']} {step['analysis']['args']}",
-        "cards": [m["spice"] for m in step["measurements"] if "spice" in m],
-        "graded": [m.name for m in exp.measurements],
-        "validated_manifest_sections": dict(allowed["manifest_sections"]),
-        "validated_stimulus": list(allowed["stimulus"]),
-    }
-
-
-def endpoint_adapter_info(exp: Experiment) -> dict:
-    """Provenance of the issue #379 adapter for a batch record / dry run."""
-    allowed = BATCH_ALLOWLIST[exp.slug]
-    endpoints = endpoint_deck(exp)
-    mod = endpoint_module(exp)
-    name, issue = {
-        biq: ("iq-endpoints", 213), bld: ("load-regulation-endpoints", 381),
-    }.get(mod, ("line-regulation-endpoints", 379))
-    return {
-        "name": name,
-        "issue": issue,
-        "endpoints": [
-            {
-                "step": e.step_name, "vin": e.vin, "iload": e.iload,
-                "analysis": f"tran {e.tran_args}",
-                "sources": endpoint_module(exp).endpoint_source_lines(e),
-                "cards": [text for _, _, text in e.cards],
-            }
-            for e in endpoints
-        ],
-        "graded": [{"name": m.name, "expr": m.expr} for m in exp.measurements],
-        "validated_manifest_sections": dict(allowed["manifest_sections"]),
-        "validated_baseline_stimulus": list(allowed["stimulus"]),
-    }
-
-
-def _vin_label(vin) -> str:
-    """A fixed VIN literal gets a unit; the load-regulation corner-supply
-    parameter (`'vsup'`) is shown as is."""
-    return str(vin) if str(vin).startswith("'") else f"{vin} V"
-
-
-def render_batch_execution(record: dict) -> list[str]:
-    """Requested vs klt-reported execution environment of a batch record."""
-    ex = record["execution"]
-    lines = [
-        f"- **Execution backend**: requested `{ex['requested_backend']}` via `klt sim` "
-        f"({len(ex['requests'])} request(s), one per fixed supply value unless `--quick`, "
-        "and one per COUT/ESR window-grid leg where the manifest declares a grid); "
-        "ngspice ran **on the remote executor, not this machine** and no local ngspice "
-        "exit code exists for these corners"
-    ]
-    for rq in ex["requests"]:
-        remote = rq.get("remote") or {}
-        detail = ", ".join(
-            f"{k}=`{remote[k]}`"
-            for k in ("provider", "job_id", "instance_type", "lifecycle", "region", "elapsed_seconds")
-            if remote.get(k) is not None
-        )
-        lines.append(
-            f"  - request `{rq['key']}` ({rq['supply_v']:g} V, {rq['n_points']} point(s)): "
-            f"reported backend `{rq.get('reported_backend') or 'not reported'}`, "
-            f"engine {rq.get('engine') or '?'} {rq.get('engine_version') or '?'}, "
-            f"klt {rq.get('klt_version') or '?'}, job `{rq.get('job_id') or 'not reported'}`"
-            + (f" ({detail})" if detail else "")
-        )
-        lines.append(
-            f"    - submitter klt provenance.pdk.version `{rq.get('pdk_version') or 'not reported'}` — "
-            + ("names" if rq.get("klt_pdk_names_pin") else "**does NOT name**")
-            + " the pinned open_pdks commit"
-        )
-        lines.append(f"    - {WorkerPdkStamp(remote).describe()}")
-    if ex.get("adapter") and ex["adapter"].get("name") in (
-        "line-regulation-endpoints", "load-regulation-endpoints", "iq-endpoints",
-    ):
-        ad = ex["adapter"]
-        lines.append(
-            f"- **Batch adapter**: `{ad['name']}` (issue #{ad['issue']}): one single-step "
-            "`analysis_steps` request per supply group x endpoint ("
-            + "; ".join(
-                f"`{e['step']}` = `tran {e['analysis'].split(' ', 1)[1]}` at VIN {_vin_label(e['vin'])}, "
-                f"I_LOAD {e['iload']}"
-                for e in ad["endpoints"]
-            )
-            + "); each request's netlist carries that endpoint's complete VIN / EN-PWL / load "
-            "state, EN's high level equal to VIN; raw endpoint values come back as "
-            "`tran<N>.<card>` and the slopes/deltas, windows and bounds are graded locally "
-            "(offline translation checks do not establish local/fleet numerical equivalence)"
-        )
-    elif ex.get("adapter") and ex["adapter"].get("name") == "loop-gain-ac-leg-grid":
-        ad = ex["adapter"]
-        lines.append(
-            f"- **Batch adapter**: `{ad['name']}` (issue #{ad['issue']}): one `analysis_steps` "
-            "request per supply group x ESR group ("
-            + "; ".join(f"`{g['key']}` = `{g['hesr_line']}`, {len(g['legs'])} legs" for g in ad["esr_groups"])
-            + f"), each leg an `op` + `ac` step pair (`{ad['analysis']}`), the `HESR` gain rewritten "
-            "in the request netlist and C_out / R_load carried as step `alter`s; cards "
-            + ", ".join(f"`{c}`" for c in ad["cards"])
-            + f"; `{'`, `'.join(ad['ngspice_init_extra'])}` is sent as an extra `options.ngspice_init` "
-            "line; PM / GM / fc / dcgain / vout_seed are graded locally from the returned step cards "
-            "with the manifest's own expressions and bounds (a `not_reached` crossing is a FAIL, "
-            "never a pass)"
-        )
-    elif ex.get("adapter"):
-        ad = ex["adapter"]
-        if "waveform_signal" in ad:
-            # issue #336 startup: scalar per-leg tran requests with waveforms
-            lines.append(
-                f"- **Batch adapter**: `{ad['name']}` (issue #{ad['issue']}): one scalar "
-                f"`tran` request per supply x leg running `{ad['analysis']}`, cards "
-                + ", ".join(f"`{c}`" for c in ad["cards"])
-                + f"; the `{ad['waveform_signal']}` trace comes back as each corner's "
-                "waveform artifact (`options.waveforms`), is rebuilt locally as "
-                "`<corner>.<leg>.trace.dat` and graded by `ramp_monotonicity.py` at "
-                f"tolerance {ad['ramp_tolerance_v']} V (strict, unchanged); a missing or "
-                "unusable artifact is an INVALID condition, never a pass"
-            )
-        else:
-            lines.append(
-                f"- **Batch adapter**: `{ad['name']}` (issue #{ad['issue']}): one `analysis_steps` "
-                f"step `{ad['step']}` running `{ad['analysis']}` (no operating-point solve), cards "
-                + ", ".join(f"`{c}`" for c in ad["cards"])
-                + "; stimulus sent verbatim in the request netlist and checked against the "
-                "validated lines; graded locally with the manifest's own bounds"
-            )
-    lines.append(
-        f"- **ngspice init settings**: `{record['tools'].get('spiceinit_file', 'sim/spiceinit')}` "
-        f"(sha256 `{record['tools'].get('spiceinit_sha256', '?')}`) sent as the request's "
-        "`options.ngspice_init` lines (empty lines dropped, order kept)"
-    )
-    return lines
-
-
-def render_window_grid(g: dict) -> list[str]:
-    """Markdown block for a record's COUT/ESR window-grid verdict (issue #313)."""
-
-    def eng(v: float) -> str:
-        return f"{v:g}"
-
-    out = [
-        "- **COUT/ESR window grid** (separate from the PVT matrix above): "
-        + ("COMPLETE" if g["complete"] else "INCOMPLETE")
-        + f" -- {g['conditions_passing']}/{g['conditions_expected']} declared "
-        "(corner x COUT x ESR x direction) conditions present, finite and passing; "
-        f"grid verdict **{'PASS' if g['pass'] else 'FAIL'}**.",
-        "  - Declared legs (COUT F / ESR ohm): "
-        + ", ".join(f"`{x['id']}` ({eng(x['cout_f'])} / {eng(x['esr_ohm'])})" for x in g["legs"])
-        + "; directions: "
-        + ", ".join(g["directions"])
-        + ".",
-        f"  - {g['coverage_note']}",
-        f"  - {g['sampling_statement']}",
-    ]
-    if not g["pass"]:
-        out.append(
-            f"  - A missing leg, an unparsable/NaN value or any failed condition makes the "
-            f"grid FAIL: {g['n_failing_or_missing']} condition(s) failed or are missing"
-            + (
-                f" (first {len(g['failures'])} itemised; the rest are in the JSON record's "
-                "per-corner measurements)"
-                if g["failures_truncated"]
-                else ""
-            )
-            + "."
-        )
-        for f in g["failures"][:20]:
-            val = "n/a" if f["value"] is None else f"{f['value']:.6g}"
-            out.append(
-                f"    - {f['corner_id']} (process {f['process']}, {fmt_temp(f['temperature_c'])} C, "
-                f"{f['supply_v']:.2f} V) COUT={eng(f['cout_f'])} F ESR={eng(f['esr_ohm'])} ohm "
-                f"{f['direction']}: `{f['measurement']}` {f['status']} ({val}"
-                + (f"; {f['reason']}" if f["reason"] else "")
-                + ")"
-            )
-    return out
-
-
-def render_record(record: dict) -> str:
-    r = record
-    tools = r["tools"]
-    tools_line = f"{tools['ngspice']}; {tools['xschem']}; {tools['platform']}"
-    lines = render_record_header(r, tools_line)
-
-    # issue #190: the deck is not the whole ngspice input. Name the
-    # `.spiceinit` that was in force, so the record says which solver
-    # configuration produced these numbers. `.get()` because records minted
-    # before #190 have no such field.
-    if tools.get("declared"):
-        decl = ", ".join(f"{t} {v}" for t, v in tools["declared"].items())
-        lines.append(
-            f"- **toolchain baseline** (`sim/pdk.json` tools): {decl} — "
-            + ("recorded ON baseline" if tools.get("on_baseline") else "recorded on DRIFTED tools")
-        )
-    if r.get("backend") == "batch":
-        lines.extend(render_batch_execution(r))
-    elif tools.get("spiceinit_sha256"):
-        lines.append(
-            f"- **ngspice init settings**: `{tools.get('spiceinit_file', 'sim/spiceinit')}` "
-            f"(sha256 `{tools['spiceinit_sha256']}`), copied into the run directory as "
-            "`.spiceinit` and read by ngspice alongside each deck; it selects the linear "
-            "solver, so reproducing a corner by hand requires it (each corner log embeds "
-            "its own copy)"
-        )
-
-    matrix = r["matrix"]
-    lines.append("- **Corner matrix run**:")
-    lines.append(f"  - Process: {', '.join(matrix['process'])}")
-    lines.append(
-        "  - Temperature: " + ", ".join(f"{fmt_temp(t)} °C" for t in matrix["temperature_c"])
-    )
-    lines.append("  - Supply: " + ", ".join(f"{v:.2f} V" for v in matrix["supply_v"]))
-    lines.append(f"  - {matrix['n_points']} corner point(s) executed")
-    axes_product = (
-        len(matrix["process"]) * len(matrix["temperature_c"]) * len(matrix["supply_v"])
-    )
-    if matrix["n_points"] != axes_product:
-        lines.append(
-            "  - Explicit point list (not the full cross product of the axes above): "
-            + ", ".join(f"`{p}`" for p in matrix["point_ids"])
-        )
-    if matrix["is_subset"]:
-        lines.append(f"  - **Subset of the full PVT matrix.** Reason: {matrix['subset_reason']}")
-    else:
-        lines.append(
-            "  - Full PVT matrix declared in `experiment.json` "
-            "(−40/27/125 °C × supply corners × process corners)"
-        )
-    lines.append(f"- **Statistical convention**: {r['experiment']['statistical_convention']}")
-    if r.get("window_grid"):
-        lines.extend(render_window_grid(r["window_grid"]))
-
-    lines.append("- **Result**:")
-    for res in r["corners"]:
-        parts = []
-        for c in res["measurements"]:
-            value = "n/a" if c["value"] is None else f"{c['value']:.6g}{c['unit']}"
-            parts.append(f"{c['name']}={value}")
-        verdict = "PASS" if res["pass"] else "FAIL"
-        detail = "; ".join(parts)
-        why = ""
-        fails = [c["reason"] for c in res["measurements"] if not c["pass"] and c["reason"]]
-        if res.get("solver_diagnostic"):
-            fails.append(f"solver diagnostic: {res['solver_diagnostic']}")
-        if res.get("execution") == "batch":
-            # remote result: no local ngspice exit code exists to report
-            fails.extend(res.get("batch_reasons") or [])
-        elif res["timed_out"]:
-            fails.append(
-                "ngspice TIMED OUT — the harness killed it after "
-                f"--timeout {res.get('timeout_s', '?')}s"
-            )
-        elif res.get("killed_by_signal") is not None:
-            fails.append(
-                f"ngspice was KILLED BY {res['killed_by_signal_name']} "
-                f"(exit {res['ngspice_exit']}) after {res.get('elapsed_s', '?')}s — a signal "
-                "from OUTSIDE the harness, not a harness timeout; investigate the machine "
-                "(OOM killer, session reaper, operator), not --timeout"
-            )
-        elif res["ngspice_exit"] != 0:
-            fails.append(f"ngspice exit {res['ngspice_exit']} (clean nonzero exit, no signal)")
-        if fails:
-            why = f" — {'; '.join(fails)}"
-        lines.append(f"  - {res['corner_id']}: {verdict} ({detail}){why}")
-    if r.get("ramp_monotonicity_settings"):
-        cfg = r["ramp_monotonicity_settings"]
-        lines.append(
-            "- **Ramp-monotonicity checker settings** (issue #309; `sim/README.md`, "
-            f"\"Startup ramp monotonicity\"): `{json.dumps(cfg, sort_keys=True)}`. Raw "
-            "`<corner>.<leg>.trace.dat` files (time, V(VOUT)) are retained beside the "
-            "per-corner logs; per-leg sha256, drawdown, worst interval and sampling "
-            "resolution are in the machine-readable record."
-        )
-        for res in r["corners"]:
-            for leg in res.get("ramp_monotonicity") or []:
-                iv = leg.get("worst_interval_s")
-                lines.append(
-                    f"  - {res['corner_id']} leg `{leg['leg']}`: {leg['status']}, drawdown "
-                    f"{'n/a' if leg['max_drawdown_v'] is None else format(leg['max_drawdown_v'], '.6g') + ' V'}"
-                    + (f", worst interval {iv[0]:.6g}-{iv[1]:.6g} s" if iv else "")
-                    + ", worst sample gap "
-                    + ("n/a" if leg["resolution_s"] is None else f"{leg['resolution_s']:.3g} s")
-                )
-    for sc in r["spread_checks"]:
-        verdict = "PASS" if sc["pass"] else "FAIL"
-        lines.append(
-            f"  - corner-sensitivity check on `{sc['measurement']}`: {verdict} "
-            f"(observed spread {sc['observed_spread']:.6g} over {sc['n']} points, "
-            f"required ≥ {sc['min_spread']:g})"
-            + (f" — {sc['reason']}" if sc["reason"] else "")
-        )
-    lines.append(f"  - **Overall: {'PASS' if r['overall_pass'] else 'FAIL'}**")
-
-    lines.append("- **Links**:")
-    lines.append(f"  - Testbench: `{r['links']['testbench']}`")
-    lines.append(f"  - Netlist snapshot: `{r['links']['netlist_snapshot']}`")
-    lines.append(f"  - Raw per-corner logs: `{r['links']['corners_dir']}`")
-    for key, path in (r["links"].get("klt_requests") or {}).items():
-        lines.append(f"  - klt sim request `{key}`: `{path}`")
-    for key, path in (r["links"].get("klt_responses") or {}).items():
-        lines.append(f"  - klt sim response `{key}` (raw): `{path}`")
-    for key, path in (r["links"].get("request_netlists") or {}).items():
-        lines.append(f"  - Request netlist `{key}`: `{path}`")
-    lines.append(f"  - Machine-readable record: `{r['links']['json']}`")
-    lines.append(f"  - Experiment manifest: `{r['links']['manifest']}`")
-    lines.extend(render_record_footer(r, "corner-run.py"))
-    return "\n".join(lines)
 
 
 # --------------------------------------------------------------------------

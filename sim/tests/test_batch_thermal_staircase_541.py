@@ -91,7 +91,7 @@ class TestIngest(unittest.TestCase):
         with mock.patch.object(rh.batch_dropout, "remote_completion_problem", return_value=None), \
              mock.patch.object(rh, "assert_klt_read_the_pinned_pdk"), \
              mock.patch.object(rh.batch_dropout, "corner_diagnostic_problems", return_value=[]), \
-             mock.patch.object(rh.cr, "detect_solver_diagnostic", return_value=None), \
+             mock.patch.object(rh, "detect_solver_diagnostic", return_value=None), \
              mock.patch.object(Path, "read_text", return_value=""):
             n, fails = rh.ingest_report(Path(d), Path(d), rep, "tt", 3.3, label, list(temps), None, None, "r")
         return Path(d), n, fails
@@ -142,7 +142,7 @@ class TestWorkerPdkStampRetention(unittest.TestCase):
         with mock.patch.object(rh.batch_dropout, "remote_completion_problem", return_value=None), \
              mock.patch.object(rh, "assert_klt_read_the_pinned_pdk") as guard, \
              mock.patch.object(rh.batch_dropout, "corner_diagnostic_problems", return_value=[]), \
-             mock.patch.object(rh.cr, "detect_solver_diagnostic", return_value=None), \
+             mock.patch.object(rh, "detect_solver_diagnostic", return_value=None), \
              mock.patch.object(Path, "read_text", return_value=""):
             n, fails = rh.ingest_report(Path(d), Path(d), rep, "tt", 3.3, "hot", [160], None, None, "r")
         self.assertEqual((n, fails), (1, []))

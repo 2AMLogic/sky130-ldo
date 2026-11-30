@@ -26,6 +26,7 @@ from unittest import mock
 SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import _batch_backend  # noqa: E402  # the batch backend is its own module (issue #580)
+import _pdk_env  # noqa: E402  # PDK/toolchain/netlisting helpers are their own module (issue #827)
 import _evidence_store  # noqa: E402  # corner-run.py imports _record_common (issue #46)
 from _sim_script_loader import load_script  # noqa: E402
 corner_run = load_script("corner_run", SIM_DIR / "bin" / "corner-run.py", register=True)
@@ -57,9 +58,9 @@ class TestToolVersionPin(unittest.TestCase):
         lines = {"ngspice": "ngspice-42 : x", "xschem": xschem_line, "ciel": "2.6.1"}
         pdk = mock.Mock(matches_pin=True, installed_commit="c", dir="d", lib_file="l")
         with mock.patch.object(corner_run.shutil, "which", return_value="/bin/x"), \
-             mock.patch.object(corner_run, "first_line", side_effect=lambda cmd: lines[cmd[0]]), \
-             mock.patch.object(corner_run, "load_pin", return_value={"tools": {"ngspice": "42", "xschem": "3.4.4"}}), \
-             mock.patch.object(corner_run, "resolve_pdk", return_value=pdk), \
+             mock.patch.object(_pdk_env, "first_line", side_effect=lambda cmd: lines[cmd[0]]), \
+             mock.patch.object(_pdk_env, "load_pin", return_value={"tools": {"ngspice": "42", "xschem": "3.4.4"}}), \
+             mock.patch.object(_pdk_env, "resolve_pdk", return_value=pdk), \
              mock.patch("builtins.print") as pr:
             rc = corner_run.check_env(require_pdk=require_pdk)
         return rc, "\n".join(str(c.args[0]) for c in pr.call_args_list if c.args)
@@ -541,7 +542,7 @@ class TestPdkResolution(unittest.TestCase):
         enabled = self.store / "versions" / "other-build"
         self.install_variant(enabled, "sky130B")
         (self.store / "sky130B").symlink_to(enabled / "sky130B")
-        self.stack.enter_context(mock.patch.object(corner_run, "ciel_path", return_value=self.pinned))
+        self.stack.enter_context(mock.patch.object(_pdk_env, "ciel_path", return_value=self.pinned))
 
         netlist = self.home / "smoke.spice"
         netlist.write_text(SMOKE_NETLIST)
@@ -562,10 +563,10 @@ class TestPdkResolution(unittest.TestCase):
     def test_installed_pin_and_explicit_root_precedence(self):
         variant = self.pin["variant"]
         self.install_variant(self.pinned, variant)
-        with mock.patch.object(corner_run, "ciel_path", return_value=self.pinned):
+        with mock.patch.object(_pdk_env, "ciel_path", return_value=self.pinned):
             self.assertTrue(corner_run.resolve_pdk(self.pin).matches_pin)
         os.environ["PDK_ROOT"] = str(self.home / "explicit")
-        with mock.patch.object(corner_run, "ciel_path") as lookup:
+        with mock.patch.object(_pdk_env, "ciel_path") as lookup:
             with self.assertRaisesRegex(corner_run.HarnessError, "no PDK at .*explicit"):
                 corner_run.resolve_pdk(self.pin)
             lookup.assert_not_called()
@@ -782,6 +783,10 @@ class BatchHarness(unittest.TestCase):
             # not reach it -- patch both, or a batch run escapes the fixture.
             mock.patch.object(_batch_backend, "SPICEINIT_FILE", sim / "spiceinit"),
             mock.patch.object(_batch_backend, "klt_binary", return_value="/fake/klt"),
+            # Same for the PDK/toolchain/netlisting helpers (issue #827): the
+            # record's .spiceinit provenance is computed in _pdk_env.
+            mock.patch.object(_pdk_env, "SPICEINIT_FILE", sim / "spiceinit"),
+            mock.patch.object(_pdk_env, "REPO_ROOT", self.tmp),
             mock.patch.object(corner_run, "load_pin", return_value=self.pin),
             mock.patch.object(corner_run, "resolve_pdk", side_effect=lambda pin: self.pdk),
             mock.patch.object(corner_run, "netlist_with_xschem", side_effect=fake_netlist),

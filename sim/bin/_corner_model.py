@@ -199,6 +199,10 @@ def unique_in_order(values) -> list:
     return out
 
 
+def fmt_temp(value: float) -> str:
+    return f"{value:g}"
+
+
 def leg_values(grid: dict, leg: dict) -> dict[str, float]:
     """Numeric values of a leg's `{placeholder}`s in `leg_analyses`, shared by
     the local deck walk and the klt-batch step request (issue #326) so the two
