@@ -10,6 +10,11 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-11-30
 
+- **PR #836**: fix(ratification): front-load key-review verdict and requested changes ahead of the 4000-char clamp
+- **Issue #835** (closed): ratify:key reviews post truncated and pinned to a stale head, blocking DR ratification review
+- **PR #834**: refactor(sim): split _batch_backend.py into _batch_allowlist.py and _batch_adapters.py
+- **Issue #831** (closed): Simplify and split sim/bin/_batch_backend.py: deduplicate netlist/normalizer/finalizer boilerplate and extract allowlist and adapter-shape modules
+- **PR #826**: chore(loom): resync installed Loom to v0.20.59
 - **PR #832**: refactor: rename layout _record_common to avoid sim/bin import clash
 - **Issue #829** (closed): Two different _record_common.py modules share one import name, so layout/ and sim/ modules cannot coexist in one test process
 - **PR #828**: refactor(sim): split corner-run.py into _pdk_env.py and _corner_report.py
