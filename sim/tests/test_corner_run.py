@@ -899,6 +899,16 @@ class BatchHarness(unittest.TestCase):
     def klt_calls(self):
         return [c for c in self.fake.calls if c[0][0] == "/fake/klt"]
 
+    def requests(self):
+        return [json.loads(Path(c[0][2]).read_text()) for c in self.klt_calls()]
+
+    def write_manifest(self, raw):
+        (self.exp_dir / "experiment.json").write_text(json.dumps(raw))
+
+    def quick(self, **fake_kw):
+        self.fake = self.make_fake(**fake_kw)
+        return self.run_main("--backend", "batch", *QUICK, "--no-write")
+
 
 HarnessErr = object()
 QUICK = ["--quick", "--subset-reason", "test"]
@@ -1892,9 +1902,6 @@ class TestBatchWindowGrid(BatchHarness):
 
     def legs(self):
         return [leg["id"] for leg in corner_run.window_legs(json.loads((SIM_DIR / self.SLUG / "experiment.json").read_text()))]
-
-    def requests(self):
-        return [json.loads(Path(c[0][2]).read_text()) for c in self.klt_calls()]
 
     def test_full_matrix_is_one_request_per_supply_and_leg(self):
         rc, out, _ = self.run_main("--backend", "batch", "--dry-run")

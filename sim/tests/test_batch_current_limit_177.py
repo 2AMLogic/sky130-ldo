@@ -17,7 +17,6 @@ from __future__ import annotations
 import json
 import sys
 import unittest
-from pathlib import Path
 
 from test_corner_run import QUICK, SIM_DIR, BatchHarness, FakeChainedKlt, HarnessErr, corner_run
 from _endpoint_adapter_contract import (
@@ -71,16 +70,6 @@ class CurrentLimitHarness(BatchHarness):
             self, self.pin, expected_steps=["dc1", "tran1", "tran2"],
             values_of=values_of or healthy_values, job_id="klt-sim-00ca17", runtime_s=41.0, **kw,
         )
-
-    def requests(self):
-        return [json.loads(Path(c[0][2]).read_text()) for c in self.klt_calls()]
-
-    def write_manifest(self, raw):
-        (self.exp_dir / "experiment.json").write_text(json.dumps(raw))
-
-    def quick(self, **fake_kw):
-        self.fake = self.make_fake(**fake_kw)
-        return self.run_main("--backend", "batch", *QUICK, "--no-write")
 
 
 class TestCurrentLimitAdapter(

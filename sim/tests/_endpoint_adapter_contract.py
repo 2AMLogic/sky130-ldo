@@ -111,6 +111,34 @@ class EndpointShapeGate:
         self.assertEqual(pvt_input_sections(manifest(self.SLUG), None), want)
 
 
+class NetlistGate:
+    """The netlist-shape gate: a netlist that is not the validated baseline is
+    refused before anything is netlisted or submitted.
+
+    Mix into a `BatchHarness` subclass whose class attribute `NETLIST` is the
+    validated baseline netlist, and set `NETLIST_REFUSAL_TEXT` to the
+    adapter's own netlist-shape refusal phrase. `refused_netlist()` swaps the
+    netlist the fixture hands to xschem for `netlist`; the shared forbidden-card
+    test starts every card from `type(self).NETLIST`, which that instance-level
+    swap never touches, so cards never accumulate across the loop.
+    """
+
+    NETLIST_REFUSAL_TEXT: str = ""
+
+    def refused_netlist(self, netlist):
+        self.NETLIST = netlist
+        err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
+        self.assertIn(self.NETLIST_REFUSAL_TEXT, str(err))
+        self.assertEqual(self.fake.calls, [])
+        return str(err)
+
+    def test_initial_condition_and_control_cards_are_refused(self):
+        for card in (".ic v(vout)=1.8", ".nodeset v(vout)=1.8", ".control", ".tran 1u 1m",
+                     ".meas tran x avg v(vout)", ".temp 50"):
+            msg = self.refused_netlist(type(self).NETLIST.replace(".end\n", card + "\n.end\n"))
+            self.assertIn(card.split()[0], msg)
+
+
 class SiblingBenchGate:
     """The sibling-regulation benches stay off the batch allowlist.
 
