@@ -28,6 +28,7 @@ sys.path.insert(0, str(SIM_DIR / "bin"))
 import _batch_backend  # noqa: E402  # the batch backend is its own module (issue #580)
 import _pdk_env  # noqa: E402  # PDK/toolchain/netlisting helpers are their own module (issue #827)
 import _evidence_store  # noqa: E402  # corner-run.py imports _record_common (issue #46)
+from batch_line_regulation import evaluate  # noqa: E402
 from _sim_script_loader import load_script  # noqa: E402
 corner_run = load_script("corner_run", SIM_DIR / "bin" / "corner-run.py", register=True)
 
@@ -706,6 +707,71 @@ class FakeSingleStepKlt(FakeKlt):
                                        "state": "done", "exit_code": "0",
                                        "runner_compatibility": "match"}},
             "provenance": {"klt_version": "0.7.0", "pdk": {"version": self.pin["open_pdks_commit"]}},
+        }
+        self.finish_response(resp, req)
+        out = self.stdout if self.stdout is not None else json.dumps(resp)
+        return subprocess.CompletedProcess(cmd, self.rc, stdout=out, stderr="")
+
+
+class FakeChainedKlt(FakeKlt):
+    """Answer a chained request with the bench's raw readings and the request's derived rows."""
+
+    def __init__(self, test, pin, *, expected_steps, values_of, job_id, runtime_s, log_text=None, **kw):
+        super().__init__(test, pin, **kw)
+        self.expected_steps = expected_steps
+        self.values_of = values_of
+        self.job_id = job_id
+        self.runtime_s = runtime_s
+        self.log_text = log_text
+
+    def __call__(self, cmd, **kw):
+        self.calls.append((cmd, kw))
+        if cmd[0] != "/fake/klt":
+            self.test.fail(f"unexpected launch: {cmd}")
+        if self.raise_exc:
+            raise self.raise_exc
+        req = json.loads(Path(cmd[2]).read_text())
+        self.test.assertNotIn("analysis", req)
+        steps = req["analysis_steps"]
+        self.test.assertEqual([step["name"] for step in steps], self.expected_steps)
+        # A declared reading remains a valid reference even when a corner omits its value.
+        refs = {
+            f"{step['name']}.{measurement['name']}".lower()
+            for step in steps for measurement in step.get("measurements") or []
+        }
+        vsup = float(Path(req["netlist"]).read_text().splitlines()[0].split("=")[1])
+        outdir = Path(cmd[cmd.index("-o") + 1])
+        outdir.mkdir(parents=True, exist_ok=True)
+        corners = []
+        for process in req["corners"]["process"]:
+            for temp in req["corners"]["temperature_c"]:
+                readings = self.values_of(process, temp, vsup)
+                ok = readings is not None
+                log_path = outdir / f"{process}_{temp}.log"
+                log_path.write_text(self.log_text or f"triangle waveform {process} {temp}\n")
+                measurements = [
+                    {"name": name, "value": value, "status": "pass"}
+                    for name, value in (readings or {}).items()
+                ]
+                for row in req.get("measurements") or []:
+                    value = evaluate(row["expr"], readings, refs) if ok else None
+                    measurements.append({"name": row["name"], "value": value,
+                                         "status": "pass" if value is not None else "error"})
+                corners.append({
+                    "corner_id": f"{process}/novdd/{temp:g}C", "process": process, "temperature_c": temp,
+                    "status": "pass" if ok else "error", "runtime_s": self.runtime_s,
+                    "diagnostics": [] if ok else [
+                        {"severity": "error", "code": "measurement", "message": "no value"}],
+                    "artifacts": {"log": str(log_path)}, "measurements": measurements,
+                })
+        resp = {
+            "status": "pass", "corners": corners,
+            "environment": {"engine": "ngspice", "engine_version": "46",
+                            "remote": {"provider": "aws-batch-fleet", "job_id": self.job_id,
+                                       "state": "done", "exit_code": "0",
+                                       "runner_compatibility": "match"}},
+            "provenance": {"klt_version": "0.9.3.dev614+g32005e5ebde1",
+                           "pdk": {"version": self.pin["open_pdks_commit"]}},
         }
         self.finish_response(resp, req)
         out = self.stdout if self.stdout is not None else json.dumps(resp)
