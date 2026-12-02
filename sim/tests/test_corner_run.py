@@ -28,7 +28,7 @@ sys.path.insert(0, str(SIM_DIR / "bin"))
 import _batch_backend  # noqa: E402  # the batch backend is its own module (issue #580)
 import _pdk_env  # noqa: E402  # PDK/toolchain/netlisting helpers are their own module (issue #827)
 import _evidence_store  # noqa: E402  # corner-run.py imports _record_common (issue #46)
-from batch_line_regulation import evaluate  # noqa: E402
+from batch_line_regulation import evaluate, extract_step_values  # noqa: E402
 from _sim_script_loader import load_script  # noqa: E402
 corner_run = load_script("corner_run", SIM_DIR / "bin" / "corner-run.py", register=True)
 
@@ -602,7 +602,6 @@ class FakeKlt:
 
     ENGINE_VERSION = "42"
     KLT_VERSION = "0.7.0"
-    JOB_ID = None  # None: a per-request id hashed from the request path
     RUNTIME_S = 1.5
     CORNER_ID = "{p}/{t:g}C"
     ERROR_CODE = "measurement"
@@ -671,8 +670,8 @@ class FakeKlt:
                         {"severity": "error", "code": self.ERROR_CODE, "message": self.ERROR_MESSAGE}],
                     "artifacts": {"log": str(log_path), **artifacts}, "measurements": measurements,
                 })
-        remote = {"provider": "aws-batch-fleet",
-                  "job_id": self.JOB_ID or f"klt-sim-{abs(hash(str(req_path))) % 10**6:06x}"}
+        job_id = self.JOB_ID if hasattr(self, "JOB_ID") else f"klt-sim-{abs(hash(str(req_path))) % 10**6:06x}"
+        remote = {"provider": "aws-batch-fleet", "job_id": job_id}
         if self.REMOTE_STATE:
             remote.update({"state": "done", "exit_code": "0", "runner_compatibility": "match"})
         resp = {"status": "pass", "corners": corners}
@@ -708,8 +707,13 @@ class FakeSingleStepKlt(FakeKlt):
     def check_request(self, req):
         self.test.assertNotIn("analysis", req)
 
-    def prepare(self, req):
+    @staticmethod
+    def single_step(req):
         (step,) = req["analysis_steps"]
+        return step
+
+    def prepare(self, req):
+        step = self.single_step(req)
         lines = Path(req["netlist"]).read_text().splitlines()
         return step, self.point_input(req, lines)
 
@@ -1877,17 +1881,18 @@ class FakeStepKlt(FakeSingleStepKlt):
         super().__init__(test, pin, **kw)
         self.value_of = value_of or (lambda step, name, p, t: 1.8 if name == "vout_pre_v" else 0.01)
 
-    def point_input(self, req, lines):
-        return req["analysis_steps"][0]  # the leg is what varies per request
+    def prepare(self, req):
+        return self.single_step(req)
 
-    def values(self, p, t, leg):
-        return {m["name"]: self.value_of(leg["name"], m["name"], p, t) for m in leg["measurements"]}
+    def engine_log(self, p, t, step):
+        return f"ngspice log {step['name']} {p} {t}\n"
 
-    def measurement_value(self, vals, m):
-        return vals[m["name"]]
-
-    def engine_log(self, p, t, ctx):
-        return f"ngspice log {ctx[0]['name']} {p} {t}\n"
+    def corner(self, p, t, step, log_path):
+        leg = step["name"]
+        return True, [
+            {"name": f"{leg}.{m['name']}", "status": "pass", "value": self.value_of(leg, m["name"], p, t)}
+            for m in step["measurements"]
+        ], {}
 
 
 class TestFakeKltHooks(unittest.TestCase):
@@ -1910,12 +1915,14 @@ class TestFakeKltHooks(unittest.TestCase):
         return [(FakeKlt, "steps"), (self.Probe, "steps"), (chained_klt, "steps"), (FakeStepKlt, "steps"),
                 (loop_gain.FakeLoopGainKlt, "steps"), (startup.FakeScalarKlt, "analysis")]
 
-    def launch(self, kind):
+    def launch(self, kind, deck=".param vsup=1.8\n"):
         """A `/fake/klt sim` command whose request satisfies a `kind` of fake."""
         d = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, d, True)
-        (d / "deck.spice").write_text(".param vsup=1.8\n")
-        req = {"netlist": str(d / "deck.spice"), "corners": {"process": ["tt"], "temperature_c": [27]}}
+        req = {"corners": {"process": ["tt"], "temperature_c": [27]}}
+        if deck is not None:
+            (d / "deck.spice").write_text(deck)
+            req["netlist"] = str(d / "deck.spice")
         if kind == "steps":
             req["analysis_steps"] = [
                 {"name": "op1", "measurements": [{"name": "v", "spice": ".meas tran v avg v(out)"}]}]
@@ -1936,6 +1943,39 @@ class TestFakeKltHooks(unittest.TestCase):
                 self.assertEqual(len(raising.calls), 1)
                 answered = make(self, self.PIN, stdout="RAW STDOUT")(cmd, capture_output=True)
                 self.assertEqual(answered.stdout, "RAW STDOUT")
+
+    def test_scalar_answers_without_smoke_netlist_parameters(self):
+        from test_batch_startup_ramp_336 import FakeScalarKlt
+
+        fake = FakeScalarKlt(self, self.PIN)
+        for deck in ("VIN VIN 0 3.3\n", None):
+            with self.subTest(deck=deck):
+                response = json.loads(fake(self.launch("analysis", deck=deck)).stdout)
+                corner, = response["corners"]
+                self.assertEqual(corner["status"], "pass")
+                self.assertEqual([m["name"] for m in corner["measurements"]], ["vpk", "vfloor", "tset"])
+                self.assertEqual(json.loads(Path(corner["artifacts"]["waveform"]).read_text()), fake.waveform)
+
+    def test_window_grid_answers_without_a_netlist(self):
+        fake = FakeStepKlt(self, self.PIN)
+        response = json.loads(fake(self.launch("steps", deck=None)).stdout)
+        corner, = response["corners"]
+        self.assertEqual(corner["measurements"], [{"name": "op1.v", "status": "pass", "value": 0.01}])
+
+    def test_window_grid_null_reading_reaches_missing_value_diagnostic(self):
+        fake = FakeStepKlt(self, self.PIN, value_of=lambda step, name, p, t: None)
+        corner, = json.loads(fake(self.launch("steps")).stdout)["corners"]
+        self.assertEqual(corner["measurements"], [{"name": "op1.v", "status": "pass", "value": None}])
+        _, reasons = extract_step_values("op1", ["op1.v"], corner["measurements"])
+        self.assertEqual(reasons, ["[op1] op1.v value is missing or non-finite (None)"])
+
+    def test_chained_job_id_preserves_an_explicit_empty_value(self):
+        for job_id in ("", None):
+            with self.subTest(job_id=job_id):
+                fake = FakeChainedKlt(self, self.PIN, expected_steps=["op1"], values_of=lambda p, t, vsup: {},
+                                      job_id=job_id, runtime_s=1.5)
+                response = json.loads(fake(self.launch("steps")).stdout)
+                self.assertEqual(response["environment"]["remote"]["job_id"], job_id)
 
 
 class TestBatchWindowGrid(BatchHarness):

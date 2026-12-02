@@ -78,16 +78,18 @@ class FakeScalarKlt(FakeKlt):
         self.test.assertNotIn("analysis_steps", req)
         self.test.assertEqual(req["analysis"]["kind"], "tran")
 
+    def prepare(self, req):
+        return {"vpk": self.vpk, "vfloor": self.vfloor, "tset": self.tset}
+
     def engine_log(self, p, t, ctx):
         return f"ngspice log {p} {t}\n"
 
-    def corner(self, p, t, ctx, log_path):
+    def corner(self, p, t, values, log_path):
         artifacts = {}
         if not self.drop_waveform:
             wpath = log_path.with_name(f"{p}_{t}.waveform.json")
             wpath.write_text(json.dumps(self.waveform))
             artifacts["waveform"] = str(wpath)
-        values = {"vpk": self.vpk, "vfloor": self.vfloor, "tset": self.tset}
         return True, [{"name": n, "status": "pass", "value": v} for n, v in values.items()], artifacts
 
 
