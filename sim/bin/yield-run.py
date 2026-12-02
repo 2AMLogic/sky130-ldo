@@ -33,7 +33,7 @@ record JSON and, with `--negative-control`, the derived sample-set document --
 are staged and stored via `klt artifact put` under `sim/<experiment>/...`, not
 committed in the experiment checkout. Only `sim/<experiment>/records/<yield-record-id>.md`
 and `manifests/artifacts/<experiment>-<yield-record-id>.manifest.json` are
-committed; follow the Markdown summary's `artifact manifest` link to retrieve
+committed; follow the Markdown summary's `artifact manifest` path to retrieve
 the exact limits or any other object a run minted (convention: `sim/README.md`,
 "Evidence bytes go to the artifact store", issue #436).
 
@@ -52,7 +52,7 @@ pairs the nominal campaign with a seeded, known-bad variant's committed response
 `negative_control` block to its own response (2AMLogic/klayout-tools#2563) and
 committed responses are append-only, this runner extracts both campaigns'
 samples (`extract_sim_report_samples`, cross-checked against direct analysis of
-the nominal response) into a derived sample-set document stored in the yield
+the nominal response) into a derived sample-set document listed in the yield
 run's artifact manifest and runs `klt yield` against that. Because `klt signoff`
 hashes the artifact `samples` names, with `--negative-control` the hashed input
 is that derived sample-set document rather than the nominal campaign response;
@@ -832,7 +832,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         help=(
             "path to an explicit `klt yield` spec-limits document (default: "
             "derive from experiment.json's mc_measurements[].limits); the "
-            "limits used are stored in the yield run's artifact manifest"
+            "limits used are listed in the yield run's artifact manifest"
         ),
     )
     p.add_argument("--confidence", type=float, default=None, help="klt yield --confidence")
@@ -853,7 +853,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
             "path to a seeded, known-bad campaign's committed "
             "sim/<experiment>/klt-responses/<control-record-id>.json "
             "(docs/cli/yield.md#negative-control); switches the analysed input "
-            "to a derived sample-set document stored in the yield run's "
+            "to a derived sample-set document listed in the yield run's "
             "artifact manifest (see the module docstring)"
         ),
     )
@@ -1104,7 +1104,7 @@ def main(argv: list[str]) -> int:
                         "it was built from is pinned under `source_campaign` and its "
                         "statistics are cross-checked against a direct analysis of it. "
                         "This document is stored, not committed: its sha256 is in this "
-                        "yield run's artifact manifest (the `artifact manifest` link)."
+                        "yield run's artifact manifest (the `artifact manifest` path)."
                     )
                     if negative_control
                     else (
