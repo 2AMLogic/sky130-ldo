@@ -18,7 +18,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_corner_run import SIM_DIR, corner_run, _batch_backend
+from _batch_test_harness import SIM_DIR, corner_run, _batch_backend
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_current_limit as bcl  # noqa: E402
@@ -124,7 +124,7 @@ class TestModuleLayout(unittest.TestCase):
             self.assertIs(getattr(corner_run, name), getattr(_batch_backend, name), name)
 
     def test_execution_symbols_stay_in_the_backend(self):
-        # The existing monkeypatch targets (`sim/tests/test_corner_run.py`,
+        # The existing monkeypatch targets (`sim/tests/_batch_test_harness.py`,
         # `sim/tests/test_batch_capacity_retry_345.py`) patch these on
         # `_batch_backend` itself, so they must be defined there, not imported
         # from a sibling (a patch would not reach the caller's globals).

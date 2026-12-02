@@ -2,7 +2,7 @@
 batch backend.
 
 PDK-free and headless: klt, xschem, git and the PDK are mocked by
-test_corner_run.BatchHarness, so nothing is submitted and no ngspice runs.
+_batch_test_harness.BatchHarness, so nothing is submitted and no ngspice runs.
 The fake answers each ESR-group `analysis_steps[]` request the way klt does
 (step cards reported as `<step>.<name>`, intermediates unreported, an
 unreached `.meas` crossing reported `not_reached` with a null value, a
@@ -18,7 +18,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from test_corner_run import QUICK, SIM_DIR, BatchHarness, FakeKlt, HarnessErr, corner_run
+from _batch_test_harness import QUICK, SIM_DIR, BatchHarness, FakeKlt, HarnessErr, corner_run
 from _endpoint_adapter_contract import (
     BackendContract,
     EndpointShapeGate,

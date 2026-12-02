@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import sys
 import unittest
+from pathlib import Path
 
 from _paired_compare_contract import (
     CliContractMixin,
     EndpointRemoteEngineContractMixin,
     write_endpoint_responses,
 )
-from test_corner_run import SIM_DIR
+SIM_DIR = Path(__file__).resolve().parent.parent
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import compare_line_regulation_paired as cmp

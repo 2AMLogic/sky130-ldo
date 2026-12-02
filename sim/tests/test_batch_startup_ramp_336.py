@@ -19,7 +19,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from test_corner_run import SIM_DIR, BatchHarness, FakeKlt, HarnessErr
+from _batch_test_harness import SIM_DIR, BatchHarness, FakeKlt, HarnessErr
 
 from _sim_script_loader import load_script
 

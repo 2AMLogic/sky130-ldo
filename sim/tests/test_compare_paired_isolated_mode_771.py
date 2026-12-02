@@ -22,7 +22,7 @@ import unittest
 from pathlib import Path
 
 from test_compare_loop_gain_paired_757 import write_pair as write_loop_gain_pair
-from test_corner_run import SIM_DIR
+SIM_DIR = Path(__file__).resolve().parent.parent
 
 BIN = SIM_DIR / "bin"
 
