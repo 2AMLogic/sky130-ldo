@@ -8,6 +8,10 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-12-02
+
+- **Issue #841** (closed): Guide docs tick hand-writes the WORK_PLAN check receipt line, so every plan-body PR misses the docs-only fast path
+
 ### 2026-11-30
 
 - **PR #836**: fix(ratification): front-load key-review verdict and requested changes ahead of the 4000-char clamp
