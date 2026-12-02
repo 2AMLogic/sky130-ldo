@@ -95,9 +95,11 @@ class EndpointRemoteEngineContractMixin(RemoteEngineContractMixin):
                 self.assertIsNone(self.load_engines(envs))
 
     def test_conflicting_versions_are_none(self):
-        envs = [self.KNOWN] * len(self.CMP.ENDPOINT_CARDS)
-        envs[-1] = {"engine_version": "47"}
-        self.assertIsNone(self.load_engines(envs))
+        for idx in range(len(self.CMP.ENDPOINT_CARDS)):
+            envs = [self.KNOWN] * len(self.CMP.ENDPOINT_CARDS)
+            envs[idx] = {"engine_version": "47"}
+            with self.subTest(conflicting_index=idx):
+                self.assertIsNone(self.load_engines(envs))
 
 
 class CliRunnerMixin:
