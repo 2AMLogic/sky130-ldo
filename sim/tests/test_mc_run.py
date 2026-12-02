@@ -21,10 +21,12 @@ happy path.
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import hashlib
 import io
 import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -456,6 +458,86 @@ class TestWorkerPdk(unittest.TestCase):
                 mc_run.assert_klt_read_the_pinned_pdk(self.response, _pdk(), self.pin, False, backend=backend)
         for backend in ("local", "local-parallel"):
             mc_run.assert_klt_read_the_pinned_pdk(self.response, _pdk(), self.pin, False, backend=backend)
+
+
+class TestMcReportModule(unittest.TestCase):
+    """Issue #880: Markdown formatting lives in sibling module `_mc_report`."""
+
+    EXPORTED_FUNCTIONS = (
+        "nominal_vs_spread",
+        "render_nominal_vs_spread",
+        "render_execution_backend",
+        "fmt_or_na",
+        "render_record",
+    )
+
+    COMMITTED_RECORDS = (
+        (
+            "nominal",
+            SIM_DIR / "mc-output-accuracy" / "records" / "20260925-131502-808cece.json",
+            6440,
+            "7ae9e890b641bd03db5ceb4691b7bf3b42562ce12c982c7fb6c68ed445de746e",
+        ),
+        (
+            "negative_control",
+            SIM_DIR / "mc-output-accuracy-negctl" / "records" / "20260927-092313-227be3e.json",
+            10292,
+            "9d89041f56644e7fea430191f35c1e5f7fd08d52ba0e317f22c3351a11199a8d",
+        ),
+        (
+            "ic_screen",
+            SIM_DIR / "mc-ic-screen-a" / "records" / "20260925-145526-5168438.json",
+            12489,
+            "81707f27ca7de64b8f8f5378112cb111ba7136034f2d2ff2c0fdff1377ba8bae",
+        ),
+    )
+
+    def test_module_imports_only_statistics_and_record_common(self):
+        import _mc_report
+
+        tree = ast.parse(Path(_mc_report.__file__).read_text(encoding="utf-8"))
+        imported_modules = set()
+        record_common_names = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported_modules.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported_modules.add(node.module)
+                if node.module == "_record_common":
+                    record_common_names.update(alias.name for alias in node.names)
+        self.assertEqual(imported_modules - {"__future__"}, {"statistics", "_record_common"})
+        self.assertEqual(
+            record_common_names,
+            {"WorkerPdkStamp", "render_record_footer", "render_record_header"},
+        )
+
+    def test_mc_run_reexports_functions_from_mc_report(self):
+        import _mc_report
+
+        for name in self.EXPORTED_FUNCTIONS:
+            with self.subTest(name=name):
+                self.assertIs(getattr(mc_run, name), getattr(_mc_report, name))
+                self.assertEqual(getattr(_mc_report, name).__module__, "_mc_report")
+
+    def test_renders_committed_records_byte_for_byte(self):
+        import _mc_report
+
+        for mode, record_path, expected_bytes, expected_sha256 in self.COMMITTED_RECORDS:
+            with self.subTest(mode=mode):
+                record = json.loads(record_path.read_text(encoding="utf-8"))
+                rendered = _mc_report.render_record(record).encode("utf-8")
+                self.assertEqual(len(rendered), expected_bytes)
+                self.assertEqual(hashlib.sha256(rendered).hexdigest(), expected_sha256)
+
+    def test_cli_help_exercises_script_imports(self):
+        proc = subprocess.run(
+            [sys.executable, str(SIM_DIR / "bin" / "mc-run.py"), "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("usage: mc-run.py", proc.stdout)
 
 
 if __name__ == "__main__":
