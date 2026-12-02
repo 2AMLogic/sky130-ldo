@@ -128,16 +128,6 @@ class LoopGainHarness(BatchHarness):
     def make_fake(self, **kw):
         return FakeLoopGainKlt(self, self.pin, **kw)
 
-    def requests(self):
-        return [json.loads(Path(c[0][2]).read_text()) for c in self.klt_calls()]
-
-    def write_manifest(self, raw):
-        (self.exp_dir / "experiment.json").write_text(json.dumps(raw))
-
-    def quick(self, **fake_kw):
-        self.fake = self.make_fake(**fake_kw)
-        return self.run_main("--backend", "batch", *QUICK, "--no-write")
-
 
 def deck_of(edit):
     raw = json.loads(json.dumps(manifest(SLUG)))

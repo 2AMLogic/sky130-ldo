@@ -117,9 +117,6 @@ class StartupBatchHarness(BatchHarness):
     def make_fake(self, **kw):
         return FakeScalarKlt(self, self.pin, **kw)
 
-    def requests(self):
-        return [json.loads(Path(c[0][2]).read_text()) for c in self.klt_calls()]
-
     def run_batch_subset(self, *extra, expect_exit=None):
         return self.run_main("--backend", "batch", *SUBSET, *extra, expect_exit=expect_exit)
 
