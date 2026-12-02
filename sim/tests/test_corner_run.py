@@ -584,7 +584,31 @@ class TestPdkResolution(unittest.TestCase):
 
 class FakeKlt:
     """Stands in for subprocess.run: answers `klt sim` from the request, fails the
-    test if ngspice (or anything else) is launched."""
+    test if ngspice (or anything else) is launched.
+
+    `__call__` is the one request/response skeleton every batch fake shares:
+    the `/fake/klt` launch guard, `raise_exc`, the request load, the `-o`
+    directory, the process x temperature corner loop with its per-corner
+    `.log`, the response envelope, `finish_response`, the `stdout` override
+    and the CompletedProcess. The defaults answer the pdk-smoke `meas_vgs` /
+    `meas_isup` bench; a subclass sets the class attributes (ENGINE_VERSION,
+    KLT_VERSION, JOB_ID, RUNTIME_S, CORNER_ID, ERROR_CODE / ERROR_MESSAGE,
+    REMOTE_STATE, CORNER_COUNT) and overrides the hooks:
+      check_request(req)              request-shape assertions
+      prepare(req) -> ctx             per-request reads; `ctx` reaches the corner hooks
+      engine_log(p, t, ctx)           the corner's engine log text
+      corner(p, t, ctx, log_path)     (ok, measurements, extra artifacts)
+    """
+
+    ENGINE_VERSION = "42"
+    KLT_VERSION = "0.7.0"
+    JOB_ID = None  # None: a per-request id hashed from the request path
+    RUNTIME_S = 1.5
+    CORNER_ID = "{p}/{t:g}C"
+    ERROR_CODE = "measurement"
+    ERROR_MESSAGE = "no value"
+    REMOTE_STATE = False  # environment.remote carries state / exit_code / runner_compatibility
+    CORNER_COUNT = True  # the envelope carries corner_count
 
     def __init__(self, test, pin, mutate=None, rc=0, stdout=None, raise_exc=None):
         self.test, self.pin, self.mutate, self.rc = test, pin, mutate, rc
@@ -601,6 +625,27 @@ class FakeKlt:
         if self.mutate:
             self.mutate(resp, req)
 
+    def check_request(self, req):
+        pass
+
+    def prepare(self, req):
+        return float(re.search(r"\.param vsup=(\S+)", Path(req["netlist"]).read_text()).group(1))
+
+    @staticmethod
+    def vgs(p, t):
+        return 0.6 + {"tt": 0, "ss": -0.03, "ff": 0.03, "sf": 0.01, "fs": -0.01}[p] + 0.0004 * t
+
+    def engine_log(self, p, t, ctx):
+        return f"ngspice log {p} {t}\nmeas_vgs = {self.vgs(p, t)}\n"
+
+    def corner(self, p, t, ctx, log_path):
+        """(ok, measurements, extra artifacts) of one corner; its log is already written."""
+        vsup, vgs = ctx, self.vgs(p, t)
+        return True, [
+            {"name": "meas_vgs", "value": vgs, "unit": "V", "status": "pass"},
+            {"name": "meas_isup", "value": (vsup - vgs) / 1e6, "unit": "A", "status": "pass"},
+        ], {}
+
     def __call__(self, cmd, **kw):
         self.calls.append((cmd, kw))
         if cmd[0] != "/fake/klt":
@@ -608,52 +653,65 @@ class FakeKlt:
         if self.raise_exc:
             raise self.raise_exc
         req_path = Path(cmd[2])
-        outdir = Path(cmd[cmd.index("-o") + 1])
         req = json.loads(req_path.read_text())
-        vsup = float(re.search(r"\.param vsup=(\S+)", Path(req["netlist"]).read_text()).group(1))
+        self.check_request(req)
+        ctx = self.prepare(req)
+        outdir = Path(cmd[cmd.index("-o") + 1])
+        outdir.mkdir(parents=True, exist_ok=True)
         corners = []
-        for i, (p, t) in enumerate((p, t) for p in req["corners"]["process"] for t in req["corners"]["temperature_c"]):
-            vgs = 0.6 + {"tt": 0, "ss": -0.03, "ff": 0.03, "sf": 0.01, "fs": -0.01}[p] + 0.0004 * t
-            logp = outdir / f"{p}_{t}.log"
-            outdir.mkdir(parents=True, exist_ok=True)
-            logp.write_text(f"ngspice log {p} {t}\nmeas_vgs = {vgs}\n")
-            corners.append({
-                "corner_id": f"{p}/{t:g}C", "process": p, "temperature_c": t, "status": "pass",
-                "runtime_s": 1.5, "diagnostics": [],
-                "artifacts": {"log": str(logp)},
-                "measurements": [
-                    {"name": "meas_vgs", "value": vgs, "unit": "V", "status": "pass"},
-                    {"name": "meas_isup", "value": (vsup - vgs) / 1e6, "unit": "A", "status": "pass"},
-                ],
-            })
-        resp = {
-            "status": "pass", "corners": corners, "corner_count": len(corners),
-            "environment": {"engine": "ngspice", "engine_version": "42",
-                            "remote": {"provider": "aws-batch-fleet", "job_id": f"klt-sim-{abs(hash(str(req_path))) % 10**6:06x}"}},
-            "provenance": {"klt_version": "0.7.0", "pdk": {"version": self.pin["open_pdks_commit"]}},
-        }
+        for p in req["corners"]["process"]:
+            for t in req["corners"]["temperature_c"]:
+                log_path = outdir / f"{p}_{t}.log"
+                log_path.write_text(self.engine_log(p, t, ctx))
+                ok, measurements, artifacts = self.corner(p, t, ctx, log_path)
+                corners.append({
+                    "corner_id": self.CORNER_ID.format(p=p, t=t), "process": p, "temperature_c": t,
+                    "status": "pass" if ok else "error", "runtime_s": self.RUNTIME_S,
+                    "diagnostics": [] if ok else [
+                        {"severity": "error", "code": self.ERROR_CODE, "message": self.ERROR_MESSAGE}],
+                    "artifacts": {"log": str(log_path), **artifacts}, "measurements": measurements,
+                })
+        remote = {"provider": "aws-batch-fleet",
+                  "job_id": self.JOB_ID or f"klt-sim-{abs(hash(str(req_path))) % 10**6:06x}"}
+        if self.REMOTE_STATE:
+            remote.update({"state": "done", "exit_code": "0", "runner_compatibility": "match"})
+        resp = {"status": "pass", "corners": corners}
+        if self.CORNER_COUNT:
+            resp["corner_count"] = len(corners)
+        resp["environment"] = {"engine": "ngspice", "engine_version": self.ENGINE_VERSION, "remote": remote}
+        resp["provenance"] = {"klt_version": self.KLT_VERSION, "pdk": {"version": self.pin["open_pdks_commit"]}}
         self.finish_response(resp, req)
         out = self.stdout if self.stdout is not None else json.dumps(resp)
         return subprocess.CompletedProcess(cmd, self.rc, stdout=out, stderr="")
 
 
 class FakeSingleStepKlt(FakeKlt):
-    """Shared `klt sim` fake for single-step (`analysis_steps`) batch adapters.
-
-    Owns the launch guard, request parse, process x temperature corner loop,
-    log write, `<step>.<name>` measurement records and the response envelope.
-    Subclasses set JOB_ID (and optionally RUNTIME_S / ERROR_MESSAGE) and supply:
+    """Shared `klt sim` fake for single-step (`analysis_steps`) batch adapters:
+    owns the `analysis_steps` unpacking and the `<step>.<name>` measurement
+    records. Subclasses set JOB_ID (and optionally RUNTIME_S / ERROR_MESSAGE)
+    and supply:
       point_input(req, lines)      -> tuple of per-request inputs from the netlist
       values(p, t, point)          -> per-corner result object (None = corner error)
     and may override measurement_value(vals, m) / corner_ok(vals)."""
 
     JOB_ID = "klt-sim-000000"
     RUNTIME_S = 9.0
-    ERROR_MESSAGE = "no value"
+    ENGINE_VERSION = "46"
+    CORNER_ID = "{p}/novdd/{t:g}C"
+    REMOTE_STATE = True
+    CORNER_COUNT = False
 
     def __init__(self, test, pin, log_text=None, **kw):
         super().__init__(test, pin, **kw)
         self.log_text = log_text
+
+    def check_request(self, req):
+        self.test.assertNotIn("analysis", req)
+
+    def prepare(self, req):
+        (step,) = req["analysis_steps"]
+        lines = Path(req["netlist"]).read_text().splitlines()
+        return step, self.point_input(req, lines)
 
     def point_input(self, req, lines):
         raise NotImplementedError
@@ -668,114 +726,67 @@ class FakeSingleStepKlt(FakeKlt):
         """Default: vals is an (avg, min, max) tuple picked by the .meas kind."""
         return vals[{"avg": 0, "min": 1, "max": 2}[m["spice"].split()[3]]]
 
-    def __call__(self, cmd, **kw):
-        self.calls.append((cmd, kw))
-        if cmd[0] != "/fake/klt":
-            self.test.fail(f"unexpected launch: {cmd}")
-        if self.raise_exc:
-            raise self.raise_exc
-        req = json.loads(Path(cmd[2]).read_text())
-        self.test.assertNotIn("analysis", req)
-        (step,) = req["analysis_steps"]
-        lines = Path(req["netlist"]).read_text().splitlines()
-        point = self.point_input(req, lines)
-        outdir = Path(cmd[cmd.index("-o") + 1])
-        outdir.mkdir(parents=True, exist_ok=True)
-        corners = []
-        for p in req["corners"]["process"]:
-            for t in req["corners"]["temperature_c"]:
-                vals = self.values(p, t, point)
-                ok = self.corner_ok(vals)
-                logp = outdir / f"{p}_{t}.log"
-                logp.write_text(self.log_text or f"Operating point simulation skipped by 'uic'\n{p} {t}\n")
-                meas = []
-                for m in step["measurements"]:
-                    v = None if vals is None else self.measurement_value(vals, m)
-                    meas.append({"name": f"{step['name']}.{m['name']}", "value": v,
+    def engine_log(self, p, t, ctx):
+        return self.log_text or f"Operating point simulation skipped by 'uic'\n{p} {t}\n"
+
+    def corner(self, p, t, ctx, log_path):
+        step, point = ctx
+        vals = self.values(p, t, point)
+        ok = self.corner_ok(vals)
+        measurements = []
+        for m in step["measurements"]:
+            v = None if vals is None else self.measurement_value(vals, m)
+            measurements.append({"name": f"{step['name']}.{m['name']}", "value": v,
                                  "status": "pass" if v is not None else "error"})
-                corners.append({
-                    "corner_id": f"{p}/novdd/{t:g}C", "process": p, "temperature_c": t,
-                    "status": "pass" if ok else "error", "runtime_s": self.RUNTIME_S,
-                    "diagnostics": [] if ok else [
-                        {"severity": "error", "code": "measurement", "message": self.ERROR_MESSAGE}],
-                    "artifacts": {"log": str(logp)}, "measurements": meas,
-                })
-        resp = {
-            "status": "pass", "corners": corners,
-            "environment": {"engine": "ngspice", "engine_version": "46",
-                            "remote": {"provider": "aws-batch-fleet", "job_id": self.JOB_ID,
-                                       "state": "done", "exit_code": "0",
-                                       "runner_compatibility": "match"}},
-            "provenance": {"klt_version": "0.7.0", "pdk": {"version": self.pin["open_pdks_commit"]}},
-        }
-        self.finish_response(resp, req)
-        out = self.stdout if self.stdout is not None else json.dumps(resp)
-        return subprocess.CompletedProcess(cmd, self.rc, stdout=out, stderr="")
+        return ok, measurements, {}
 
 
 class FakeChainedKlt(FakeKlt):
     """Answer a chained request with the bench's raw readings and the request's derived rows."""
 
+    ENGINE_VERSION = "46"
+    KLT_VERSION = "0.9.3.dev614+g32005e5ebde1"
+    CORNER_ID = "{p}/novdd/{t:g}C"
+    REMOTE_STATE = True
+    CORNER_COUNT = False
+
     def __init__(self, test, pin, *, expected_steps, values_of, job_id, runtime_s, log_text=None, **kw):
         super().__init__(test, pin, **kw)
         self.expected_steps = expected_steps
         self.values_of = values_of
-        self.job_id = job_id
-        self.runtime_s = runtime_s
+        self.JOB_ID = job_id
+        self.RUNTIME_S = runtime_s
         self.log_text = log_text
 
-    def __call__(self, cmd, **kw):
-        self.calls.append((cmd, kw))
-        if cmd[0] != "/fake/klt":
-            self.test.fail(f"unexpected launch: {cmd}")
-        if self.raise_exc:
-            raise self.raise_exc
-        req = json.loads(Path(cmd[2]).read_text())
+    def check_request(self, req):
         self.test.assertNotIn("analysis", req)
+        self.test.assertEqual([step["name"] for step in req["analysis_steps"]], self.expected_steps)
+
+    def prepare(self, req):
         steps = req["analysis_steps"]
-        self.test.assertEqual([step["name"] for step in steps], self.expected_steps)
         # A declared reading remains a valid reference even when a corner omits its value.
         refs = {
             f"{step['name']}.{measurement['name']}".lower()
             for step in steps for measurement in step.get("measurements") or []
         }
         vsup = float(Path(req["netlist"]).read_text().splitlines()[0].split("=")[1])
-        outdir = Path(cmd[cmd.index("-o") + 1])
-        outdir.mkdir(parents=True, exist_ok=True)
-        corners = []
-        for process in req["corners"]["process"]:
-            for temp in req["corners"]["temperature_c"]:
-                readings = self.values_of(process, temp, vsup)
-                ok = readings is not None
-                log_path = outdir / f"{process}_{temp}.log"
-                log_path.write_text(self.log_text or f"triangle waveform {process} {temp}\n")
-                measurements = [
-                    {"name": name, "value": value, "status": "pass"}
-                    for name, value in (readings or {}).items()
-                ]
-                for row in req.get("measurements") or []:
-                    value = evaluate(row["expr"], readings, refs) if ok else None
-                    measurements.append({"name": row["name"], "value": value,
-                                         "status": "pass" if value is not None else "error"})
-                corners.append({
-                    "corner_id": f"{process}/novdd/{temp:g}C", "process": process, "temperature_c": temp,
-                    "status": "pass" if ok else "error", "runtime_s": self.runtime_s,
-                    "diagnostics": [] if ok else [
-                        {"severity": "error", "code": "measurement", "message": "no value"}],
-                    "artifacts": {"log": str(log_path)}, "measurements": measurements,
-                })
-        resp = {
-            "status": "pass", "corners": corners,
-            "environment": {"engine": "ngspice", "engine_version": "46",
-                            "remote": {"provider": "aws-batch-fleet", "job_id": self.job_id,
-                                       "state": "done", "exit_code": "0",
-                                       "runner_compatibility": "match"}},
-            "provenance": {"klt_version": "0.9.3.dev614+g32005e5ebde1",
-                           "pdk": {"version": self.pin["open_pdks_commit"]}},
-        }
-        self.finish_response(resp, req)
-        out = self.stdout if self.stdout is not None else json.dumps(resp)
-        return subprocess.CompletedProcess(cmd, self.rc, stdout=out, stderr="")
+        return req.get("measurements") or [], refs, vsup
+
+    def engine_log(self, p, t, ctx):
+        return self.log_text or f"triangle waveform {p} {t}\n"
+
+    def corner(self, p, t, ctx, log_path):
+        rows, refs, vsup = ctx
+        readings = self.values_of(p, t, vsup)
+        ok = readings is not None
+        measurements = [
+            {"name": name, "value": value, "status": "pass"} for name, value in (readings or {}).items()
+        ]
+        for row in rows:
+            value = evaluate(row["expr"], readings, refs) if ok else None
+            measurements.append({"name": row["name"], "value": value,
+                                 "status": "pass" if value is not None else "error"})
+        return ok, measurements, {}
 
 
 def _fake_commit(self):
@@ -1852,45 +1863,79 @@ LT_NETLIST = (
 )
 
 
-class FakeStepKlt(FakeKlt):
+class FakeStepKlt(FakeSingleStepKlt):
     """Answers a single-step (`analysis_steps`) request: every step measurement
     is reported as `<step>.<name>` with `value_of(step, name, process, temp)`."""
+
+    JOB_ID = "klt-sim-0000aa"
+    RUNTIME_S = 40.0
+    ENGINE_VERSION = "42"
+    CORNER_ID = "{p}/{t:g}C"
+    REMOTE_STATE = False
 
     def __init__(self, test, pin, value_of=None, **kw):
         super().__init__(test, pin, **kw)
         self.value_of = value_of or (lambda step, name, p, t: 1.8 if name == "vout_pre_v" else 0.01)
 
-    def __call__(self, cmd, **kw):
-        self.calls.append((cmd, kw))
-        if cmd[0] != "/fake/klt":
-            self.test.fail(f"unexpected launch: {cmd}")
-        req = json.loads(Path(cmd[2]).read_text())
-        self.test.assertNotIn("analysis", req)
-        (step,) = req["analysis_steps"]
-        outdir = Path(cmd[cmd.index("-o") + 1])
-        outdir.mkdir(parents=True, exist_ok=True)
-        corners = []
-        for p in req["corners"]["process"]:
-            for t in req["corners"]["temperature_c"]:
-                logp = outdir / f"{p}_{t}.log"
-                logp.write_text(f"ngspice log {step['name']} {p} {t}\n")
-                corners.append({
-                    "corner_id": f"{p}/{t:g}C", "process": p, "temperature_c": t, "status": "pass",
-                    "runtime_s": 40.0, "diagnostics": [], "artifacts": {"log": str(logp)},
-                    "measurements": [
-                        {"name": f"{step['name']}.{m['name']}", "status": "pass",
-                         "value": self.value_of(step["name"], m["name"], p, t)}
-                        for m in step["measurements"]
-                    ],
-                })
-        resp = {
-            "status": "pass", "corners": corners,
-            "environment": {"engine": "ngspice", "engine_version": "42",
-                            "remote": {"provider": "aws-batch-fleet", "job_id": "klt-sim-0000aa"}},
-            "provenance": {"klt_version": "0.7.0", "pdk": {"version": self.pin["open_pdks_commit"]}},
-        }
-        self.finish_response(resp, req)
-        return subprocess.CompletedProcess(cmd, self.rc, stdout=json.dumps(resp), stderr="")
+    def point_input(self, req, lines):
+        return req["analysis_steps"][0]  # the leg is what varies per request
+
+    def values(self, p, t, leg):
+        return {m["name"]: self.value_of(leg["name"], m["name"], p, t) for m in leg["measurements"]}
+
+    def measurement_value(self, vals, m):
+        return vals[m["name"]]
+
+    def engine_log(self, p, t, ctx):
+        return f"ngspice log {ctx[0]['name']} {p} {t}\n"
+
+
+class TestFakeKltHooks(unittest.TestCase):
+    """Every batch fake rides `FakeKlt.__call__`, so each one honors the
+    `raise_exc` and `stdout` hooks (`FakeStepKlt` once dropped both)."""
+
+    PIN = {"open_pdks_commit": "deadbeef"}
+
+    class Probe(FakeSingleStepKlt):
+        point_input = staticmethod(lambda req, lines: ())
+        values = staticmethod(lambda p, t, point: (1.0, 0.9, 1.1))
+
+    def fakes(self):
+        import test_batch_loop_gain_754 as loop_gain
+        import test_batch_startup_ramp_336 as startup
+
+        def chained_klt(test, pin, **kw):
+            return FakeChainedKlt(test, pin, expected_steps=["op1"], values_of=lambda p, t, vsup: {},
+                                  job_id="klt-sim-test", runtime_s=1.0, **kw)
+        return [(FakeKlt, "steps"), (self.Probe, "steps"), (chained_klt, "steps"), (FakeStepKlt, "steps"),
+                (loop_gain.FakeLoopGainKlt, "steps"), (startup.FakeScalarKlt, "analysis")]
+
+    def launch(self, kind):
+        """A `/fake/klt sim` command whose request satisfies a `kind` of fake."""
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        (d / "deck.spice").write_text(".param vsup=1.8\n")
+        req = {"netlist": str(d / "deck.spice"), "corners": {"process": ["tt"], "temperature_c": [27]}}
+        if kind == "steps":
+            req["analysis_steps"] = [
+                {"name": "op1", "measurements": [{"name": "v", "spice": ".meas tran v avg v(out)"}]}]
+        else:
+            req["analysis"] = {"kind": "tran"}
+        (d / "req.json").write_text(json.dumps(req))
+        return ["/fake/klt", "sim", str(d / "req.json"), "-o", str(d / "out"),
+                "--backend", "batch", "--format", "json"]
+
+    def test_every_fake_honors_raise_exc_and_stdout(self):
+        boom = RuntimeError("klt vanished")
+        for make, kind in self.fakes():
+            with self.subTest(fake=make.__name__):
+                cmd = self.launch(kind)
+                raising = make(self, self.PIN, raise_exc=boom)
+                with self.assertRaises(RuntimeError):
+                    raising(cmd, capture_output=True)
+                self.assertEqual(len(raising.calls), 1)
+                answered = make(self, self.PIN, stdout="RAW STDOUT")(cmd, capture_output=True)
+                self.assertEqual(answered.stdout, "RAW STDOUT")
 
 
 class TestBatchWindowGrid(BatchHarness):
@@ -2108,7 +2153,7 @@ class TestLoadTransientBaselineGate(BatchHarness):
 
     def test_batch_requests_carry_per_leg_baseline_and_bounds(self):
         rc, _, _ = self.run_main("--backend", "batch", *QUICK, "--no-write")
-        reqs = [json.loads(Path(c[0][2]).read_text()) for c in self.klt_calls()]
+        reqs = self.requests()
         self.assertEqual(len(reqs), 18)
         for r in reqs:
             (step,) = r["analysis_steps"]
