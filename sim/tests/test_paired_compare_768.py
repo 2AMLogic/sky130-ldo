@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import sys
 import unittest
+from pathlib import Path
 
-from test_corner_run import SIM_DIR
+SIM_DIR = Path(__file__).resolve().parent.parent
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import _paired_compare as pc

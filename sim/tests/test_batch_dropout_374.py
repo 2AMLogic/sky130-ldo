@@ -2,7 +2,7 @@
 `klt sim` batch backend.
 
 PDK-free and headless: klt, xschem, git and the PDK are mocked by
-test_corner_run.BatchHarness, so nothing is submitted and no ngspice runs.
+_batch_test_harness.BatchHarness, so nothing is submitted and no ngspice runs.
 Two fixtures under fixtures/issue-374/ are REAL `klt sim --backend local`
 responses (klt 0.7.0, ngspice-46) captured once while building the adapter:
 `tt27-3v30` is the harness-generated request for tt / 27 C / 3.30 V (its
@@ -22,7 +22,7 @@ from pathlib import Path
 from unittest import mock
 
 from _endpoint_adapter_contract import EndpointShapeGate, NetlistGate, RecordProvenance, baseline_netlist
-from test_corner_run import QUICK, SIM_DIR, BatchHarness, FakeSingleStepKlt, HarnessErr, corner_run
+from _batch_test_harness import QUICK, SIM_DIR, BatchHarness, FakeSingleStepKlt, HarnessErr, corner_run
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_dropout as bd  # noqa: E402

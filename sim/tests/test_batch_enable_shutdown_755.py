@@ -2,7 +2,7 @@
 `klt sim` batch backend.
 
 PDK-free and headless: klt, xschem, git and the PDK are mocked by
-test_corner_run.BatchHarness, so nothing is submitted and no ngspice runs.
+_batch_test_harness.BatchHarness, so nothing is submitted and no ngspice runs.
 The fake answers each four-step request the way klt's `analysis_steps[]`
 runner is assumed to (step cards and step `expr` measurements reported as
 `<step>.<name>`, the request's top-level `meas_<name>` rows evaluated over
@@ -17,7 +17,7 @@ import json
 import sys
 import unittest
 
-from test_corner_run import QUICK, SIM_DIR, BatchHarness, FakeChainedKlt, HarnessErr, corner_run
+from _batch_test_harness import QUICK, SIM_DIR, BatchHarness, FakeChainedKlt, HarnessErr, corner_run
 from _endpoint_adapter_contract import BackendContract, EndpointShapeGate, RecordProvenance, manifest
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
