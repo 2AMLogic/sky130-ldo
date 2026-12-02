@@ -16,7 +16,7 @@ from _paired_compare_contract import (
     CliRunnerMixin,
     RemoteEngineContractMixin,
 )
-from test_corner_run import SIM_DIR
+SIM_DIR = Path(__file__).resolve().parent.parent
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import compare_dropout_paired as cmp

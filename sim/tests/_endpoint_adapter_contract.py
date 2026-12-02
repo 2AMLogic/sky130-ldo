@@ -28,7 +28,7 @@ from __future__ import annotations
 import json
 import sys
 
-from test_corner_run import QUICK, SIM_DIR, HarnessErr, corner_run
+from _batch_test_harness import QUICK, SIM_DIR, HarnessErr, corner_run
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 from _record_common import pvt_input_sections  # noqa: E402

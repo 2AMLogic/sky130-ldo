@@ -2,7 +2,7 @@
 batch backend.
 
 PDK-free and headless: klt, xschem, git and the PDK are mocked by
-test_corner_run.BatchHarness, so nothing is submitted and no ngspice runs.
+_batch_test_harness.BatchHarness, so nothing is submitted and no ngspice runs.
 These tests are OFFLINE translation/grading checks. They are not evidence of
 remote (fleet) execution or of local/fleet numerical equivalence; that is the
 separate paired-validation stage described in sim/README.md.
@@ -17,7 +17,7 @@ from pathlib import Path
 
 from _endpoint_adapter_contract import (BackendContract, EndpointShapeGate, NetlistGate,
                                         RecordProvenance, SiblingBenchGate, baseline_netlist, manifest)
-from test_corner_run import SIM_DIR, BatchHarness, FakeSingleStepKlt, corner_run
+from _batch_test_harness import SIM_DIR, BatchHarness, FakeSingleStepKlt, corner_run
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_load_regulation as bld  # noqa: E402
