@@ -10,6 +10,14 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-02
 
+- **PR #861**: docs(sim): make the --negative-control yield example reproducible from a clean checkout
+- **PR #860**: refactor(sim): share BatchHarness helpers and a NetlistGate mixin across batch adapter tests
+- **PR #858**: docs(sim): show yield-run outputs as stored objects pinned by the artifact manifest
+- **PR #855**: docs: point yield-run storage wording at the artifact manifest
+- **Issue #859** (closed): Document how to supply a fresh MC campaign to the negative-control example
+- **Issue #856** (closed): Promote shared BatchHarness helpers and NetlistGate mixin across batch adapter tests
+- **Issue #854** (closed): monte-carlo-mismatch.md still shows yield-run outputs in the committed experiment tree
+- **Issue #853** (closed): Shorten yield-run guidance and point readers to the artifact manifest
 - **PR #852**: refactor(sim): share paired-comparator engine and CLI test scaffolding
 - **PR #850**: docs: point paired-comparator docstrings at --help
 - **PR #848**: refactor(sim): share the chained KLT response fixture across batch tests
