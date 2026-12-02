@@ -11,6 +11,10 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-02
 
+- **PR #875**: refactor(sim): extract _batch_test_harness.py and split test_corner_run.py into focused suites
+- **Issue #837** (closed): Confirm the front-loaded ratify:key template actually takes effect on the next lane run (pin re-point + posted-review check)
+- **Issue #871** (closed): Extract BatchHarness/FakeKlt into _batch_test_harness.py and split test_corner_run.py
+- **Issue #131** (closed): Thermal shutdown: track regenerative auto-restart hysteresis design, integration, and qualification
 - **PR #870**: refactor: share the thermal single-corner staircase campaign across both local drivers
 - **PR #866**: Bump Repo Skills 0.26.1 -> 0.27.3
 - **PR #867**: refactor(sim): share one FakeKlt response skeleton across the batch test fakes
