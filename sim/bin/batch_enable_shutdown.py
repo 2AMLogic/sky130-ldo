@@ -38,10 +38,23 @@ ngspice. The stimulus lives in the netlist (sent verbatim) and is pinned by
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
 
 import _meas_expr
+import batch_current_limit as bcl
 import batch_line_regulation as blr
+from batch_current_limit import (  # re-exported: callers reach these as `bes.<name>`
+    Leg,
+    _ALTER_RE,
+    card_refs,
+    chained_steps,
+    step_result_names,
+)
+
+__all__ = [
+    "EnableShutdownTranslationError", "Leg", "OP2_ALTERS", "OP3_ALTERS",
+    "OP_STEP_NAMES", "TRAN_STEP_NAME", "card_refs", "chained_steps",
+    "check_measurements", "parse_deck", "split_measurements", "step_result_names",
+]
 
 TRAN_STEP_NAME = "tran1"
 OP_STEP_NAMES = ("op1", "op2", "op3")
@@ -55,13 +68,12 @@ class EnableShutdownTranslationError(ValueError):
     """The deck, a measurement or the netlist has no faithful step form."""
 
 
-_IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
+_IDENT = blr._IDENT
 _NUM = blr._NUM
-_PROBE = r"[vi]\([A-Za-z0-9_.]+\)"
+_PROBE = bcl._PROBE
 # No `uic`: EN starts low, so the pre-transient operating point is the
 # disabled state and the leg is a genuine enable -> shutdown cycle.
 _TRAN_RE = re.compile(rf"^tran\s+({_NUM})\s+({_NUM})$", re.IGNORECASE)
-_ALTER_RE = re.compile(rf"^alter\s+({_IDENT})\s*=\s*({_NUM})$", re.IGNORECASE)
 _OP_RE = re.compile(r"^op$", re.IGNORECASE)
 _MEAS_FIND_RE = re.compile(
     rf"^meas\s+tran\s+({_IDENT})\s+find\s+({_PROBE})\s+at=\s*{_NUM}$", re.IGNORECASE
@@ -74,19 +86,6 @@ _MEAS_WIN_RE = re.compile(
 _OP_EXPR_RE = re.compile(
     rf"^(?P<scale>(?:{_NUM})\s*\*\s*)?(?P<step>op[1-3])\.(?P<vec>{_PROBE})$", re.IGNORECASE
 )
-
-
-@dataclass
-class Leg:
-    """One translated step: its fixed name, alters, analysis and cards."""
-
-    step_name: str
-    kind: str  # "tran" | "op"
-    analysis_args: str
-    alters: list[tuple[str, float]]
-    cards: list[tuple[str, str]] = field(default_factory=list)  # (name, deck line)
-    # step measurements with an `expr` (op quantities): (name, expr, unit)
-    exprs: list[tuple[str, str, str]] = field(default_factory=list)
 
 
 def _tran_card(line: str) -> str | None:
@@ -105,14 +104,9 @@ def parse_deck(lines: list[str]) -> list[Leg]:
         raise EnableShutdownTranslationError("deck.analyses declares no analysis")
     pos = 0
 
-    def take(what: str, rx: re.Pattern[str]):
+    def take(what: str, rx: re.Pattern[str]) -> re.Match[str]:
         nonlocal pos
-        if pos >= len(body):
-            raise EnableShutdownTranslationError(f"deck ends where {what} was expected")
-        m = rx.match(body[pos])
-        if m is None:
-            raise EnableShutdownTranslationError(f"expected {what}; got {body[pos]!r}")
-        pos += 1
+        m, pos = bcl.expect_deck_line(body, pos, what, EnableShutdownTranslationError, rx)
         return m
 
     m = take("`tran <tstep> <tstop>` (enable -> shutdown cycle)", _TRAN_RE)
@@ -160,7 +154,7 @@ def split_measurements(
     by_step = {leg.step_name: leg for leg in legs}
     for leg in legs:
         leg.exprs = []
-    card_refs = {f"{leg.step_name}.{n}".lower() for leg in legs for n, _ in leg.cards}
+    refs = card_refs(legs)
     derived: list[tuple[str, str, str]] = []
     for name, expr, unit in measurements:
         if not re.fullmatch(_IDENT, name):
@@ -174,7 +168,7 @@ def split_measurements(
             by_step[step].exprs.append((name, f"{scale}{m.group('vec')}", unit))
             derived.append((f"meas_{name}", f"{step}.{name}", unit))
         else:
-            blr.evaluate(expr, {}, card_refs)
+            blr.evaluate(expr, {}, refs)
             derived.append((f"meas_{name}", expr, unit))
     return derived
 
@@ -182,33 +176,3 @@ def split_measurements(
 def check_measurements(legs: list[Leg], measurements: list[tuple[str, str, str]]) -> None:
     """Every graded expression must translate (see `split_measurements`)."""
     split_measurements(legs, measurements)
-
-
-def chained_steps(legs: list[Leg]) -> list[dict]:
-    """The `analysis_steps[]` sequence (call `check_measurements` first so op
-    step expressions are attached)."""
-    steps = []
-    for leg in legs:
-        step: dict = {"name": leg.step_name}
-        if leg.alters:
-            step["alter"] = {elem: value for elem, value in leg.alters}
-        step["analysis"] = {"kind": leg.kind, "args": leg.analysis_args}
-        step["measurements"] = [{"name": n, "spice": "." + ln} for n, ln in leg.cards] + [
-            {"name": n, "expr": e, "unit": u} for n, e, u in leg.exprs
-        ]
-        steps.append(step)
-    return steps
-
-
-def request_measurements(legs: list[Leg], measurements: list[tuple[str, str, str]]) -> list[dict]:
-    """The request's top-level derived measurements (all eight manifest rows)."""
-    return [
-        {"name": n, "expr": e, "unit": u} for n, e, u in split_measurements(legs, measurements)
-    ]
-
-
-def step_result_names(legs: list[Leg]) -> list[str]:
-    """Every `<step>.<name>` result the steps themselves report."""
-    return [f"{leg.step_name}.{n}" for leg in legs for n, _ in leg.cards] + [
-        f"{leg.step_name}.{n}" for leg in legs for n, _, _ in leg.exprs
-    ]

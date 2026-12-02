@@ -38,6 +38,7 @@ __all__ = [
     "ac_grid_deck",
     "batch_legs",
     "chained_deck",
+    "chained_module",
     "chained_request_shape",
     "check_ac_leg_grid_batch_shape",
     "check_batch_supported",
@@ -148,18 +149,19 @@ def is_psrr_dc(exp: Experiment) -> bool:
     return BATCH_ALLOWLIST.get(exp.slug, {}).get("adapter_kind") == "psrr-dc"
 
 
-def _vector_adapter(exp: Experiment):
-    """The chained adapter that splits op/ac vector expressions into step
-    measurements (enable-shutdown #755, psrr-dc #786), or None (current-limit)."""
+def chained_module(exp: Experiment):
+    """The chained-steps adapter module for the experiment: psrr-dc (issue
+    #786), enable-shutdown (issue #755), or, by default, current-limit (issue
+    #177)."""
     if is_psrr_dc(exp):
         return bpd
-    return bes if is_enable_shutdown(exp) else None
+    return bes if is_enable_shutdown(exp) else bcl
 
 
-def chained_deck(exp: Experiment) -> list:
+def chained_deck(exp: Experiment) -> list[bcl.Leg]:
     """The chained steps of the deck, parsed and with every graded
     expression checked against them (raises the adapter's translation error)."""
-    mod = _vector_adapter(exp) or bcl
+    mod = chained_module(exp)
     legs = mod.parse_deck((exp.raw.get("deck") or {}).get("analyses") or [])
     mod.check_measurements(legs, [(m.name, m.expr, m.unit) for m in exp.measurements])
     return legs
@@ -168,19 +170,12 @@ def chained_deck(exp: Experiment) -> list:
 def chained_request_shape(exp: Experiment) -> dict:
     """The `analysis_steps[]` + derived-`measurements[]` shape of a chained
     request: the manifest's graded rows travel as `meas_<name>` results."""
+    mod = chained_module(exp)
     legs = chained_deck(exp)
-    mod = _vector_adapter(exp)
-    if mod is not None:
-        meas = [(m.name, m.expr, m.unit) for m in exp.measurements]
-        return {
-            "analysis_steps": mod.chained_steps(legs),
-            "measurements": mod.request_measurements(legs, meas),
-        }
+    meas = [(m.name, m.expr, m.unit) for m in exp.measurements]
     return {
-        "analysis_steps": bcl.chained_steps(legs),
-        "measurements": [
-            {"name": f"meas_{m.name}", "expr": m.expr, "unit": m.unit} for m in exp.measurements
-        ],
+        "analysis_steps": mod.chained_steps(legs),
+        "measurements": bcl.request_measurements(legs, meas, split=mod.split_measurements),
     }
 
 

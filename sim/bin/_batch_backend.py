@@ -38,10 +38,10 @@ from _batch_allowlist import (  # noqa: F401  (re-exported: _batch_backend.<name
 )
 from _batch_adapters import (  # noqa: F401  (re-exported: _batch_backend.<name> is a public surface)
     _check_pinned_netlist,
-    _vector_adapter,
     ac_grid_deck,
     batch_legs,
     chained_deck,
+    chained_module,
     chained_request_shape,
     check_ac_leg_grid_batch_shape,
     check_batch_supported,
@@ -690,11 +690,9 @@ def normalize_chained_response(
     # corners itself (it gates completion only for the cold-start crossing).
     _gate_response(group, response)
     legs = chained_deck(exp)
-    if _vector_adapter(exp) is not None:
-        expected = _vector_adapter(exp).step_result_names(legs)
-    else:
-        expected = [f"{leg.step_name}.{name}" for leg in legs for name, _ in leg.cards]
-    expected += [f"meas_{m.name}" for m in exp.measurements]
+    expected = chained_module(exp).step_result_names(legs) + [
+        f"meas_{m.name}" for m in exp.measurements
+    ]
     expected_lower = {e.lower() for e in expected}
 
     def chained_corner_reasons(rc: dict) -> list[str]:

@@ -29,10 +29,24 @@ ngspice.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
 
 import _meas_expr
+import batch_current_limit as bcl
 import batch_line_regulation as blr
+from batch_current_limit import (  # re-exported: callers reach these as `bpd.<name>`
+    Leg,
+    _ALTER_RE,
+    card_refs,
+    chained_steps,
+    step_result_names,
+)
+
+__all__ = [
+    "AC_ARGS", "AC_VECTORS", "LOAD2_ALTER", "Leg", "NODESET_CARD",
+    "PsrrDcTranslationError", "SEED_VECTOR", "STEP_NAMES", "card_refs",
+    "chained_steps", "check_measurements", "parse_deck", "split_measurements",
+    "step_result_names",
+]
 
 # The testbench's IC_SEED card, pinned verbatim.
 NODESET_CARD = ".nodeset v(VOUT)=1.8 v(xldo.FB)=1.2 v(xldo.N_FBB)=0.6"
@@ -48,24 +62,10 @@ class PsrrDcTranslationError(ValueError):
     """The deck, a measurement or the netlist has no faithful step form."""
 
 
-_IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
-_NUM = blr._NUM
-_ALTER_RE = re.compile(rf"^alter\s+({_IDENT})\s*=\s*({_NUM})$", re.IGNORECASE)
+_IDENT = blr._IDENT
 _LET_RE = re.compile(rf"^let\s+({_IDENT})\s*=\s*(.+)$", re.IGNORECASE)
 _AC_RE = re.compile(r"^ac\s+(.+)$", re.IGNORECASE)
 _REF_RE = re.compile(rf"^((?:op|ac)[12])\.({_IDENT})$", re.IGNORECASE)
-
-
-@dataclass
-class Leg:
-    """One translated step: fixed name, alters, analysis and expr measurements."""
-
-    step_name: str
-    kind: str  # "op" | "ac"
-    analysis_args: str
-    alters: list[tuple[str, float]]
-    vectors: list[tuple[str, str]]  # (name, expr)
-    exprs: list[tuple[str, str, str]] = field(default_factory=list)  # (name, expr, unit)
 
 
 def _num(text: str) -> float:
@@ -84,12 +84,10 @@ def parse_deck(lines: list[str]) -> list[Leg]:
         raise PsrrDcTranslationError("deck.analyses declares no analysis")
     pos = 0
 
-    def take(what: str) -> re.Match[str] | str:
+    def take(what: str) -> str:
         nonlocal pos
-        if pos >= len(body):
-            raise PsrrDcTranslationError(f"deck ends where {what} was expected")
-        pos += 1
-        return body[pos - 1]
+        line, pos = bcl.expect_deck_line(body, pos, what, PsrrDcTranslationError)
+        return line
 
     def expect_let(want: tuple[str, str]) -> None:
         line = take(f"`let {want[0]} = {want[1]}`")
@@ -111,14 +109,14 @@ def parse_deck(lines: list[str]) -> list[Leg]:
         if line.lower() != "op":
             raise PsrrDcTranslationError(f"expected `op`; got {line!r}")
         expect_let(SEED_VECTOR)
-        legs.append(Leg(op_name, "op", "", alters, [SEED_VECTOR]))
+        legs.append(Leg(op_name, "op", "", alters, vectors=[SEED_VECTOR]))
         line = take(f"`ac {AC_ARGS}`")
         m = _AC_RE.match(line)
         if m is None or _squash(m.group(1)) != _squash(AC_ARGS):
             raise PsrrDcTranslationError(f"expected `ac {AC_ARGS}`; got {line!r}")
         for vec in AC_VECTORS:
             expect_let(vec)
-        legs.append(Leg(ac_name, "ac", AC_ARGS, [], list(AC_VECTORS)))
+        legs.append(Leg(ac_name, "ac", AC_ARGS, [], vectors=list(AC_VECTORS)))
     if pos != len(body):
         raise PsrrDcTranslationError(
             f"deck carries commands after the second ac block: {body[pos:]!r} (exactly four steps)")
@@ -160,26 +158,3 @@ def split_measurements(
 def check_measurements(legs: list[Leg], measurements: list[tuple[str, str, str]]) -> None:
     """Every graded expression must translate (see `split_measurements`)."""
     split_measurements(legs, measurements)
-
-
-def chained_steps(legs: list[Leg]) -> list[dict]:
-    """The `analysis_steps[]` sequence (call `check_measurements` first)."""
-    steps = []
-    for leg in legs:
-        step: dict = {"name": leg.step_name}
-        if leg.alters:
-            step["alter"] = {elem: value for elem, value in leg.alters}
-        step["analysis"] = {"kind": leg.kind, "args": leg.analysis_args}
-        step["measurements"] = [{"name": n, "expr": e, "unit": u} for n, e, u in leg.exprs]
-        steps.append(step)
-    return steps
-
-
-def request_measurements(legs: list[Leg], measurements: list[tuple[str, str, str]]) -> list[dict]:
-    """The request's top-level derived measurements (all six manifest rows)."""
-    return [{"name": n, "expr": e, "unit": u} for n, e, u in split_measurements(legs, measurements)]
-
-
-def step_result_names(legs: list[Leg]) -> list[str]:
-    """Every `<step>.<name>` result the steps themselves report."""
-    return [f"{leg.step_name}.{n}" for leg in legs for n, _, _ in leg.exprs]
