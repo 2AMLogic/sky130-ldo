@@ -143,14 +143,34 @@ anywhere, including on a machine with no PDK install, and why it can never be
 the thing that supersedes a campaign.
 
 ```
-mc-output-accuracy/
-  klt-requests/
-    <record-id>.yield-limits.json    the spec-limits document klt yield was given
-  klt-responses/
-    <record-id>.yield.json           the klt yield report (the raw evidence)
+mc-output-accuracy/                        the experiment's checkout: only the summary is committed
   records/
-    <record-id>.{json,md}            summary record, same fields as any other
+    <record-id>.md                         summary record, same fields as any other
+
+sim/mc-output-accuracy/                    store names: bytes live in the artifact store, not the checkout
+  klt-requests/
+    <record-id>.yield-limits.json          the spec-limits document klt yield was given
+  klt-responses/
+    <record-id>.yield.json                 the klt yield report (the raw evidence)
+    <record-id>.samples.json               --negative-control runs only (issue #211)
+  records/
+    <record-id>.json                       the summary's machine-readable twin
+
+manifests/artifacts/
+  <experiment>-<record-id>.manifest.json   committed: name, size and sha256 of every stored object
 ```
+
+Since #436 only the `.md` summary is committed. The other three objects —
+four with `--negative-control` — are **stored** in the artifact store under
+the `sim/<experiment>/...` names above and pinned by that run's committed
+manifest, `manifests/artifacts/<experiment>-<record-id>.manifest.json`: one
+entry per object with its `name` and `sha256`. Start from the summary: its
+`Links` block names the manifest, and its "Stored evidence (artifact store)"
+table repeats each object's name and hash. The general rule — what is stored,
+what the commit keeps, and how a manifest is verified — is `sim/README.md` →
+["Evidence bytes go to the artifact store"](../README.md#evidence-bytes-go-to-the-artifact-store-issue-436).
+Records minted before #436 kept every file in the checkout; the two records
+below are the historical examples of that layout.
 
 The `.yield.json` / `.yield-limits.json` suffixes follow
 `sim/pex-post-layout/`'s precedent for a derived `klt` report
@@ -172,8 +192,10 @@ Three conventions worth knowing before reading such a record:
   min/max for every measurement it grades, and the document it is given wins
   over whatever the samples carry. `yield-run.py` builds it from the
   experiment's own `experiment.json` (`mc_measurements[].limits`) so there is
-  exactly one place in the repo stating a ratified bound, then commits the
-  document it actually used under `klt-requests/`.
+  exactly one place in the repo stating a ratified bound, then stores the
+  document it actually used as
+  `sim/<experiment>/klt-requests/<record-id>.yield-limits.json`, the entry
+  that run's manifest pins — not a file in the checkout.
 - **No `target_yield` is ever synthesised.** `spec/target-spec.md` ratifies no
   yield, sigma or Cpk target for this block, so none is declared, and
   `klt yield` reports `status: "reported"` — *"no measurement declared a
@@ -202,8 +224,8 @@ the resulting wheel into it. Filed upstream, per this repo's friction protocol,
 as [klayout-tools#2531](https://github.com/2AMLogic/klayout-tools/issues/2531)
 (and previously #1061 / #2466) — so this is a known tool-distribution gap, not
 a step this repo can remove. It is also why `signoff/check.sh`, which runs on
-every PR, does **not** re-run `klt yield`: the committed report is the evidence,
-and CI grades it with `klt signoff` (which needs no Rust).
+every PR, does **not** re-run `klt yield`: the report the record names is the
+evidence, and CI grades it with `klt signoff` (which needs no Rust).
 
 First record: `mc-output-accuracy/records/20260927-030409-1a14401.md`, over the
 `20260925-131502-808cece` campaign (n=200, seed `20260817`) — empirical yield
@@ -213,6 +235,13 @@ sample size `sufficient`.
 
 **Current record: `20260927-093538-227be3e`** (supersedes the above; issue
 #211), which adds the one thing a yield estimate cannot supply about itself.
+Both predate #436, so they are the historical case the layout above excepts:
+every object of each is still a committed checkout file under
+`mc-output-accuracy/` — the `.yield-limits.json` in `klt-requests/`, the
+`.yield.json` (and, for the current record, the `.samples.json`) in
+`klt-responses/`, and the `.json` twin beside the `.md` in `records/`. No
+yield record has been minted since the store became the destination, so for
+now the stored layout is read from `yield-run.py`, not from an example on disk.
 
 #### `--negative-control` — and the one case where this record kind *does* need a simulation (issue #211)
 
@@ -274,7 +303,10 @@ sim/bin/yield-run.py \
 Two consequences of step 2 worth knowing, both of which follow from a tool gap
 rather than a choice made here:
 
-- **It mints a fourth artifact: `klt-responses/<record-id>.samples.json`.**
+- **It mints a fourth artifact: `klt-responses/<record-id>.samples.json`,
+  stored like the other three** — store name
+  `sim/<experiment>/klt-responses/<record-id>.samples.json`, its own entry in
+  the run's manifest — rather than committed.
   `klt yield` reads a `negative_control` from either input shape it accepts, but
   `klt sim` has no request-side field for one and never emits one on its
   response rollup — so a `klt sim` response can carry a negative control only if
