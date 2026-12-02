@@ -14,7 +14,6 @@ of local/fleet equivalence.
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -59,65 +58,47 @@ def healthy_values(p: str, t: float, vsup: float) -> dict[str, float | None]:
 class FakeLoopGainKlt(FakeKlt):
     JOB_ID = "klt-sim-00109a"
     RUNTIME_S = 55.0
+    ENGINE_VERSION = "47"
+    KLT_VERSION = "0.9.3.dev4220+g01d19126ca02"
+    CORNER_ID = "{p}/novdd/{t:g}C"
+    ERROR_CODE = "step_failed"
+    REMOTE_STATE = True
+    CORNER_COUNT = False
 
     def __init__(self, test, pin, values_of=None, log_text=None, **kw):
         super().__init__(test, pin, **kw)
         self.values_of = values_of or healthy_values
         self.log_text = log_text
 
-    def __call__(self, cmd, **kw):
-        self.calls.append((cmd, kw))
-        if cmd[0] != "/fake/klt":
-            self.test.fail(f"unexpected launch: {cmd}")
-        if self.raise_exc:
-            raise self.raise_exc
-        req = json.loads(Path(cmd[2]).read_text())
+    def check_request(self, req):
         self.test.assertNotIn("analysis", req)
         self.test.assertNotIn("measurements", req)  # graded locally, never by klt
-        lines = Path(req["netlist"]).read_text().splitlines()
-        vsup = float(lines[0].split("=")[1])
-        outdir = Path(cmd[cmd.index("-o") + 1])
-        outdir.mkdir(parents=True, exist_ok=True)
-        corners = []
-        for p in req["corners"]["process"]:
-            for t in req["corners"]["temperature_c"]:
-                vals = self.values_of(p, t, vsup)
-                ok = vals is not None
-                logp = outdir / f"{p}_{t}.log"
-                logp.write_text(self.log_text or f"ac sweep {p} {t}\n")
-                meas = []
-                for step in req["analysis_steps"]:
-                    for m in step["measurements"]:
-                        if m.get("intermediate"):
-                            continue
-                        name = f"{step['name']}.{m['name']}"
-                        if not ok:
-                            continue
-                        value = vals.get(name)
-                        if value is None:
-                            meas.append({"name": name, "value": None, "status": "not_reached",
-                                         "severity": "info"})
-                        else:
-                            meas.append({"name": name, "value": value, "status": "pass"})
-                corners.append({
-                    "corner_id": f"{p}/novdd/{t:g}C", "process": p, "temperature_c": t,
-                    "status": "pass" if ok else "error", "runtime_s": self.RUNTIME_S,
-                    "diagnostics": [] if ok else [
-                        {"severity": "error", "code": "step_failed", "message": "no value"}],
-                    "artifacts": {"log": str(logp)}, "measurements": meas,
-                })
-        resp = {
-            "status": "pass", "corners": corners,
-            "environment": {"engine": "ngspice", "engine_version": "47",
-                            "remote": {"provider": "aws-batch-fleet", "job_id": self.JOB_ID,
-                                       "state": "done", "exit_code": "0",
-                                       "runner_compatibility": "match"}},
-            "provenance": {"klt_version": "0.9.3.dev4220+g01d19126ca02",
-                           "pdk": {"version": self.pin["open_pdks_commit"]}},
-        }
-        self.finish_response(resp, req)
-        out = self.stdout if self.stdout is not None else json.dumps(resp)
-        return subprocess.CompletedProcess(cmd, self.rc, stdout=out, stderr="")
+
+    def prepare(self, req):
+        vsup = float(Path(req["netlist"]).read_text().splitlines()[0].split("=")[1])
+        return req["analysis_steps"], vsup
+
+    def engine_log(self, p, t, ctx):
+        return self.log_text or f"ac sweep {p} {t}\n"
+
+    def corner(self, p, t, ctx, log_path):
+        steps, vsup = ctx
+        vals = self.values_of(p, t, vsup)
+        ok = vals is not None
+        meas = []
+        for step in steps:
+            for m in step["measurements"]:
+                if m.get("intermediate"):
+                    continue
+                name = f"{step['name']}.{m['name']}"
+                if not ok:
+                    continue
+                value = vals.get(name)
+                if value is None:
+                    meas.append({"name": name, "value": None, "status": "not_reached", "severity": "info"})
+                else:
+                    meas.append({"name": name, "value": value, "status": "pass"})
+        return ok, meas, {}
 
 
 class LoopGainHarness(BatchHarness):
