@@ -3,14 +3,15 @@
 Current roadmap derived from GitHub lifecycle labels. Maintained by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T01:21:18Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T15:06:51Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#569**: docs: propose DR-014 binding capacitor condition for the PSRR row *(held: champion ratification hold)*
 - **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review *(held: champion ratification hold)*
-- **#839**: chore(loom): resync installed Loom to v0.20.65 *(held: champion merge-risk hold)*
+- **#843**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
+- **#866**: Bump Repo Skills 0.26.1 -> 0.27.3 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -44,13 +45,13 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-_None._
+- **#863**: Share FakeKlt.__call__ response framing across six batch test fakes and fold FakeStepKlt onto FakeSingleStepKlt
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#867**: refactor(sim): share one FakeKlt response skeleton across the batch test fakes
 
 ## Approved (Awaiting Merge)
 
@@ -58,7 +59,8 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 
 - **#569**: docs: propose DR-014 binding capacitor condition for the PSRR row — closes #314 *(held: champion ratification hold)*
 - **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review — closes #805 *(held: champion ratification hold)*
-- **#839**: chore(loom): resync installed Loom to v0.20.65 *(held: champion merge-risk hold)*
+- **#843**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
+- **#866**: Bump Repo Skills 0.26.1 -> 0.27.3 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -92,14 +94,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 3 |
+| Operator merge-risk holds | 4 |
 | Very important | 1 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 0 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 9 |
-| PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 3 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 4 |
 | Curated | 15 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 1 |
