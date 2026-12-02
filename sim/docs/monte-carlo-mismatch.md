@@ -288,20 +288,40 @@ alongside it, the drift the `mc-ic-screen-*` FROZEN COPY headers have to warn
 about in prose), and the count assertion means a design change makes the
 campaign **refuse to run** rather than quietly sample an undegraded circuit and
 report it as a negative control. The patched deck is what the record's netlist
-snapshot contains, so the committed evidence is the deck that ran.
+snapshot contains, so the evidence is the deck that ran — but since #436 a
+**fresh** campaign's snapshot is a *stored* object, not a committed file. Run
+`sim/bin/mc-run.py sim/mc-output-accuracy-negctl --seed <seed>` and only two
+things land in the checkout: the summary
+`sim/mc-output-accuracy-negctl/records/<id>.md` and its manifest
+`manifests/artifacts/mc-output-accuracy-negctl-<id>.manifest.json`. The deck
+(`sim/mc-output-accuracy-negctl/netlist-snapshots/<id>.spice`), the `klt sim`
+response (`sim/mc-output-accuracy-negctl/klt-responses/<id>.json`) and the JSON
+source record (`sim/mc-output-accuracy-negctl/records/<id>.json`) are stored
+under those names, each pinned by name and SHA-256 in the manifest. So the
+patched deck is found from the summary, not the checkout: the `.md`'s `Links`
+block names the snapshot's store name, and its "Stored evidence (artifact
+store)" block names the manifest and repeats the deck's SHA-256 (the general
+rule is `sim/README.md` → ["Evidence bytes go to the artifact
+store"](../README.md#evidence-bytes-go-to-the-artifact-store-issue-436)).
+
+That matters here because `yield-run.py` reads both inputs as **local** files:
+the response must be an experiment's own `klt-responses/<id>.json` (with its
+`experiment.json` one level up), and the same-ID `records/<id>.json` must sit
+in that same experiment directory (`resolve_samples` and `load_source_record`
+in `sim/bin/yield-run.py`). The worked example therefore uses the historical
+pair, which predates #436 and is checked in with every file in place under
+`sim/mc-output-accuracy/` and `sim/mc-output-accuracy-negctl/` — the inputs
+used by yield record `20260927-093538-227be3e`, whose `source_campaign` and
+`negative_control` blocks carry both responses' SHA-256:
 
 ```bash
-# 1. run the degraded variant as its own append-only campaign
-sim/bin/mc-run.py sim/mc-output-accuracy-negctl --seed 20260817
-
-# 2. mint a yield record over the NOMINAL campaign, carrying that control
 sim/bin/yield-run.py \
   sim/mc-output-accuracy/klt-responses/20260925-131502-808cece.json \
-  --negative-control sim/mc-output-accuracy-negctl/klt-responses/<record-id>.json
+  --negative-control sim/mc-output-accuracy-negctl/klt-responses/20260927-092313-227be3e.json
 ```
 
-Two consequences of step 2 worth knowing, both of which follow from a tool gap
-rather than a choice made here:
+Two consequences of a `--negative-control` yield run worth knowing, both of
+which follow from a tool gap rather than a choice made here:
 
 - **It mints a fourth artifact: `klt-responses/<record-id>.samples.json`,
   stored like the other three** — store name
