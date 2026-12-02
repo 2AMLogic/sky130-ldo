@@ -10,6 +10,12 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-02
 
+- **PR #852**: refactor(sim): share paired-comparator engine and CLI test scaffolding
+- **PR #850**: docs: point paired-comparator docstrings at --help
+- **PR #848**: refactor(sim): share the chained KLT response fixture across batch tests
+- **Issue #851** (closed): Share paired-comparator remote-engine and CLI validation test scaffolding
+- **Issue #849** (closed): Use argparse help for the four paired simulation comparators
+- **Issue #847** (closed): Share the chained KLT response fixture across three batch adapter tests
 - **Issue #841** (closed): Guide docs tick hand-writes the WORK_PLAN check receipt line, so every plan-body PR misses the docs-only fast path
 
 ### 2026-11-30
