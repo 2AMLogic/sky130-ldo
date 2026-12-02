@@ -4,12 +4,18 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Archives
 
+- [2026-10](work_log/WORK_LOG_2026-10.md)
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
 ## Entries
 
 ### 2026-12-02
 
+- **PR #870**: refactor: share the thermal single-corner staircase campaign across both local drivers
+- **PR #866**: Bump Repo Skills 0.26.1 -> 0.27.3
+- **PR #867**: refactor(sim): share one FakeKlt response skeleton across the batch test fakes
+- **Issue #869** (closed): Share the single-corner local staircase campaign across run_demo.py and run_hysteresis.py
+- **Issue #863** (closed): Share FakeKlt.__call__ response framing across six batch test fakes and fold FakeStepKlt onto FakeSingleStepKlt
 - **PR #861**: docs(sim): make the --negative-control yield example reproducible from a clean checkout
 - **PR #860**: refactor(sim): share BatchHarness helpers and a NetlistGate mixin across batch adapter tests
 - **PR #858**: docs(sim): show yield-run outputs as stored objects pinned by the artifact manifest
@@ -593,24 +599,4 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 ### 2026-10-07
 
 - **PR #227**: ci: run on GitHub-hosted runners; the shared self-hosted runner is retired
-
-### 2026-10-02
-
-- **Issue #150** (closed): Follow-on: Work identified in PR #148
-- **Issue #138** (closed): dropout-vs-load: #116's pass-device resize widens mechanism-4 DC-solution-multiplicity fragility at 125C (more corners, larger excursions)
-
-### 2026-10-01
-
-- **Issue #224** (closed): Remove duplicate klt_binary() in sim/bin/mc-run.py and yield-run.py
-- **PR #226**: sim: dedup klt_binary() into _record_common.py
-
-### 2026-09-30
-
-- **Issue #222** (closed): signoff: paired ERC+LVS citation checks hash presence, not that each pin names its own file
-- **Issue #129** (closed): layout: erc-supply-spec.json's nwell comment cites a superseded layout's x-span; pre-flight re-derives only the asserted region
-- **Issue #112** (closed): T1 item 11 (power delivery, structural): no klt erc supply spec or report in this repo
-- **PR #225**: layout: ERC pre-flight re-derives the drawn n-well narrative (#129)
-- **PR #223**: signoff: correlate each paired citation to its own pin, by file
-- **PR #128**: layout: klt erc supply spec + evidence for T1 item 11 (power delivery, structural)
-- **PR #102**: fix(ratification): remove unwrapped private-repo reference from market-key/SKILL.md
 

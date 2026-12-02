@@ -3,7 +3,7 @@
 Current roadmap derived from GitHub lifecycle labels. Maintained by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T15:06:51Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T19:00:27Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -11,7 +11,6 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#569**: docs: propose DR-014 binding capacitor condition for the PSRR row *(held: champion ratification hold)*
 - **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review *(held: champion ratification hold)*
 - **#843**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
-- **#866**: Bump Repo Skills 0.26.1 -> 0.27.3 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -45,13 +44,13 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#863**: Share FakeKlt.__call__ response framing across six batch test fakes and fold FakeStepKlt onto FakeSingleStepKlt
+- **#871**: Extract BatchHarness/FakeKlt into _batch_test_harness.py and split test_corner_run.py
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#867**: refactor(sim): share one FakeKlt response skeleton across the batch test fakes
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -60,14 +59,13 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 - **#569**: docs: propose DR-014 binding capacitor condition for the PSRR row — closes #314 *(held: champion ratification hold)*
 - **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review — closes #805 *(held: champion ratification hold)*
 - **#843**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
-- **#866**: Bump Repo Skills 0.26.1 -> 0.27.3 *(held: champion merge-risk hold)*
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
 - **#114**: Gap to T1: 6 of 12 ratified rows FAIL — replacement tracker (#58 closed on child-completion, not on verdict) *(curated)* *(held)*
-- **#131**: Thermal shutdown: track regenerative auto-restart hysteresis design, integration, and qualification *(curated)* *(held)*
+- **#131**: Thermal shutdown: track regenerative auto-restart hysteresis design, integration, and qualification *(curated)*
 - **#301**: spec: decide whether DR-008 through DR-012 ratified on merge *(curated)* *(held)*
 - **#314**: PSRR: decide and evidence the binding output-capacitor/ESR condition *(curated)*
 - **#345**: Load transient: mint the COUT/ESR window-grid x 45 PVT campaign via --backend batch (blocked on fleet runner update) *(curated)* *(held)*
@@ -88,20 +86,20 @@ _None._
 
 ## Epics
 
-- **#131**: Thermal shutdown: track regenerative auto-restart hysteresis design, integration, and qualification *(held)*
+- **#131**: Thermal shutdown: track regenerative auto-restart hysteresis design, integration, and qualification
 
 ## Backlog Balance
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 4 |
+| Operator merge-risk holds | 3 |
 | Very important | 1 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 9 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 4 |
+| PRs awaiting review | 0 |
+| Approved PRs awaiting merge | 3 |
 | Curated | 15 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 1 |
