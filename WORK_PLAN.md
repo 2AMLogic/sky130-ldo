@@ -3,14 +3,14 @@
 Current roadmap derived from GitHub lifecycle labels. Maintained by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-11-26T08:40:26Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T01:21:18Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
-Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — only a human merge decision is missing.
+Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#569**: docs: propose DR-014 binding capacitor condition for the PSRR row
-- **#777**: migrate sky130 PDK pin from volare c6d73a35 to ciel f6eeac7 (DR-015)
-- **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review
+- **#569**: docs: propose DR-014 binding capacitor condition for the PSRR row *(held: champion ratification hold)*
+- **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review *(held: champion ratification hold)*
+- **#839**: chore(loom): resync installed Loom to v0.20.65 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -38,13 +38,13 @@ _None._
 - **#314**: PSRR: decide and evidence the binding output-capacitor/ESR condition — open PR #569 (held)
 - **#629**: characterization.md Output row reads PASS on light-load-only evidence; record 20261115-133911-1caff9b9 is full-load evidence against that same window — open PR #633 (held)
 - **#639**: xschem pin migration: migrate sky130-ldo to the fleet 3.4.7 — open PR #641 (held)
+- **#805**: DR-008 ratification: reconcile the thermal-restart market escalation with integrated-comparator evidence — open PR #810 (held)
 
 ## In Progress
 
 Issues currently being built (`loom:building`).
 
-- **#767**: sim/pdk.json pins a volare sky130A build while every worker run uses the ciel store (--allow-pdk-mismatch on every record)
-- **#805**: DR-008 ratification: reconcile the thermal-restart market escalation with integrated-comparator evidence
+_None._
 
 ## PRs Awaiting Review
 
@@ -54,11 +54,11 @@ _None._
 
 ## Approved (Awaiting Merge)
 
-PRs that passed review and are queued for Champion auto-merge (`loom:pr`).
+PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#569**: docs: propose DR-014 binding capacitor condition for the PSRR row — closes #314
-- **#777**: migrate sky130 PDK pin from volare c6d73a35 to ciel f6eeac7 (DR-015) — closes #767
-- **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review — closes #805
+- **#569**: docs: propose DR-014 binding capacitor condition for the PSRR row — closes #314 *(held: champion ratification hold)*
+- **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review — closes #805 *(held: champion ratification hold)*
+- **#839**: chore(loom): resync installed Loom to v0.20.65 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -77,7 +77,6 @@ Issues carrying `loom:curated`.
 - **#639**: xschem pin migration: migrate sky130-ldo to the fleet 3.4.7 *(curated)*
 - **#645**: CI: nightly pdk-smoke red for 6+ nights — declared ngspice pin 42 vs resolved 45.2 (CI) / 47 (workers) *(curated)* *(held)*
 - **#691**: Stability: screen a compensation candidate that closes the 10-300 uA band at both C_out endpoints and the 0.33 uF / 50 mA shortfall (follow-on to #370) *(curated)* *(held)*
-- **#767**: sim/pdk.json pins a volare sky130A build while every worker run uses the ciel store (--allow-pdk-mismatch on every record) *(curated)*
 - **#786**: Verify the graded PSRR batch adapter and publish its 45-corner fleet record *(curated)* *(held)*
 - **#805**: DR-008 ratification: reconcile the thermal-restart market escalation with integrated-comparator evidence *(curated)*
 
@@ -97,11 +96,11 @@ _None._
 | Very important | 1 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 8 |
+| In Progress (`loom:building`) | 0 |
+| Held, no other bucket | 9 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 3 |
-| Curated | 16 |
+| Curated | 15 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->
