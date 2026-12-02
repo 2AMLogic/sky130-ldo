@@ -492,23 +492,24 @@ class TestMcReportModule(unittest.TestCase):
         ),
     )
 
-    def test_module_imports_only_statistics_and_record_common(self):
+    def test_report_imports_only_its_formatting_dependencies(self):
         import _mc_report
 
         tree = ast.parse(Path(_mc_report.__file__).read_text(encoding="utf-8"))
-        imported_modules = set()
-        record_common_names = set()
+        imports = {}
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
-                imported_modules.update(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                imported_modules.add(node.module)
-                if node.module == "_record_common":
-                    record_common_names.update(alias.name for alias in node.names)
-        self.assertEqual(imported_modules - {"__future__"}, {"statistics", "_record_common"})
+                for alias in node.names:
+                    imports.setdefault(alias.name, set())
+            elif isinstance(node, ast.ImportFrom) and node.module != "__future__":
+                imports.setdefault(node.module, set()).update(alias.name for alias in node.names)
         self.assertEqual(
-            record_common_names,
-            {"WorkerPdkStamp", "render_record_footer", "render_record_header"},
+            imports,
+            {
+                "statistics": set(),
+                "_klt_sim": {"WorkerPdkStamp"},
+                "_record_common": {"render_record_footer", "render_record_header"},
+            },
         )
 
     def test_mc_run_reexports_functions_from_mc_report(self):

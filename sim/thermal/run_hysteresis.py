@@ -37,7 +37,7 @@ non-zero.  `--backend local` runs the original strictly serial flow and is
 accepted for exactly one corner (host rules: no local grids).  Once a corner's
 two brackets are recorded, one more batch set carries its cold-start, EN re-enable
 (DR-005) and disturbance-amplitude points (batch_thermal_staircase.dependent_points
-over the shared _record_common.cold_enable_temps schedule), as further append-only
+over the shared _thermal_staircase.cold_enable_temps schedule), as further append-only
 point records.
 
 Usage:
@@ -61,9 +61,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
-from _record_common import (  # noqa: E402
-    assert_klt_read_the_pinned_pdk, at, klt_binary,
-    single_corner_campaign, thermal_deck_frame, tripped, write_new_text,
+from _klt_sim import assert_klt_read_the_pinned_pdk, klt_binary  # noqa: E402
+from _record_common import write_new_text  # noqa: E402
+from _thermal_staircase import (  # noqa: E402
+    ThermalRunner, at, single_corner_campaign, thermal_deck_frame, tripped,
 )
 from _batch_backend import spiceinit_lines  # noqa: E402
 from _corner_model import XSCHEMRC_FILE, detect_solver_diagnostic  # noqa: E402
@@ -71,7 +72,6 @@ from _pdk_env import (  # noqa: E402
     git_state, load_pin, netlist_body, resolve_pdk, tool_versions,
 )
 from xschem_exprs import eval_xschem_exprs  # noqa: E402
-import _record_common as rc  # noqa: E402
 import batch_dropout  # noqa: E402
 import batch_thermal_staircase as bts  # noqa: E402
 
@@ -96,7 +96,7 @@ def deck_text(netlist_body: list[str], pdk, temp_c: float, ix_amp: float, en_dip
     )
 
 
-class Runner(rc.ThermalRunner):
+class Runner(ThermalRunner):
     """This bench's constants and measurements; the deck/ngspice/log/CSV shell
     and the hold predicates are ThermalRunner's (issue #597)."""
 

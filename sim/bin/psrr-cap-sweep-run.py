@@ -56,12 +56,14 @@ from _pdk_env import (  # noqa: E402
     resolve_pdk,
     tool_versions,
 )
-from _record_common import (  # noqa: E402
+from _klt_sim import (  # noqa: E402
     assert_klt_read_the_pinned_pdk,
-    is_finite_number,
-    reserve_record_id,
     run_klt_sim,
     WorkerPdkStamp,
+)
+from _record_common import (  # noqa: E402
+    is_finite_number,
+    reserve_record_id,
     write_new_text,
 )
 

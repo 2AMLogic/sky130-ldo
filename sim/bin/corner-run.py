@@ -51,10 +51,9 @@ from pathlib import Path
 import batch_line_regulation as blr  # noqa: F401  (re-exported; tests call corner_run.blr)
 from ramp_monotonicity import evaluate_legs, ramp_check
 from xschem_exprs import eval_xschem_exprs  # noqa: F401  (re-exported; tests call corner_run.eval_xschem_exprs)
+from _klt_sim import CAPACITY_RETRY_BACKOFF_S, CAPACITY_RETRY_BUDGET_S  # noqa: F401  (re-exported for tests)
 from _record_common import (
     build_input_fingerprint,
-    CAPACITY_RETRY_BACKOFF_S,  # noqa: F401  (re-exported for tests)
-    CAPACITY_RETRY_BUDGET_S,  # noqa: F401  (re-exported for tests)
     is_finite_number as _finite_number,
     pvt_input_sections,
     reserve_record_id,

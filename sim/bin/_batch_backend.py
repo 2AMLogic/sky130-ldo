@@ -77,13 +77,13 @@ from _corner_model import (
     grade_check,
     unique_in_order,
 )
-from _record_common import (
+from _klt_sim import (
     assert_klt_read_the_pinned_pdk as _shared_assert_pdk,
     CAPACITY_RETRY_BUDGET_S,
-    is_finite_number as _finite_number,
     klt_binary as _shared_klt_binary,
     run_klt_sim,
 )
+from _record_common import is_finite_number as _finite_number
 
 
 def spiceinit_lines() -> list[str]:
@@ -243,7 +243,7 @@ def klt_binary() -> str:
 
 def run_klt_batch(request_path: Path, outdir: Path, pdk_root: Path) -> tuple[dict, dict]:
     """`klt sim --backend batch` via the shared helper, with fleet-cap retry
-    (see `_record_common.run_klt_sim`); never replaced by a local run."""
+    (see `_klt_sim.run_klt_sim`); never replaced by a local run."""
     return run_klt_sim(
         request_path, outdir, "batch", pdk_root,
         klt_exe=klt_binary(), error_cls=HarnessError, retry_capacity=True,

@@ -15,7 +15,7 @@ sys.path.insert(0, str(SIM_DIR / "bin"))
 sys.path.insert(0, str(SIM_DIR / "thermal"))
 import batch_thermal_staircase as bts  # noqa: E402
 import run_hysteresis as rh  # noqa: E402
-from _record_common import bisect  # noqa: E402
+from _thermal_staircase import bisect  # noqa: E402
 
 
 def drive(scenario, flip, tol=0.3125):

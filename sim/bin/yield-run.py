@@ -77,10 +77,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.append(str(Path(__file__).resolve().parents[2] / "layout" / "bin"))
 
 from _digest import sha256_file_prefixed  # noqa: E402
+from _klt_sim import klt_binary as _shared_klt_binary  # noqa: E402
 from _record_common import (  # noqa: E402
     copy_new,
     git,
-    klt_binary as _shared_klt_binary,
     reserve_record_id,
     write_new_text,
 )

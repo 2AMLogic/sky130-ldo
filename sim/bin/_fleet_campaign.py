@@ -46,7 +46,7 @@ REPO = SIM.parent
 if str(HERE) not in sys.path:  # so the sibling-module imports below resolve
     sys.path.insert(0, str(HERE))
 
-from _record_common import klt_binary, run_klt_sim  # noqa: E402
+from _klt_sim import klt_binary, run_klt_sim  # noqa: E402
 from xschem_exprs import eval_xschem_exprs  # noqa: E402
 
 # ngspice process-corner sections in the order the records tabulate them.

@@ -3,9 +3,9 @@
 Extracted verbatim from `mc-run.py`: the pure formatting and statistical
 decomposition layer that turns a Monte Carlo record dict into `records/<id>.md`
 -- nominal-vs-spread decomposition, execution-backend provenance, value
-formatting, and the record body. No subprocess, filesystem or PDK calls; the
-only external dependencies are Python's `statistics` module and the shared
-record header/footer and `WorkerPdkStamp` in `_record_common`.
+formatting, and the record body. Rendering uses Python's `statistics` module,
+the record header and footer from `_record_common`, and `WorkerPdkStamp`
+from `_klt_sim`.
 
 `mc-run.py` re-exports every public name below, so `mc_run.<name>` keeps
 resolving for the CLI call site and test callers unchanged.
@@ -17,11 +17,8 @@ from __future__ import annotations
 
 import statistics
 
-from _record_common import (
-    WorkerPdkStamp,
-    render_record_footer,
-    render_record_header,
-)
+from _klt_sim import WorkerPdkStamp
+from _record_common import render_record_footer, render_record_header
 
 
 def nominal_vs_spread(values: list, limits: dict) -> dict | None:

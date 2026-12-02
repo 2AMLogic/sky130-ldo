@@ -10,7 +10,7 @@ from pathlib import Path
 
 SIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM / "bin"))
-import _record_common as rc  # noqa: E402
+import _thermal_staircase as thermal  # noqa: E402
 import batch_thermal_staircase as bts  # noqa: E402
 from _sim_script_loader import load_script  # noqa: E402
 
@@ -51,58 +51,58 @@ class TestAt(unittest.TestCase):
     Y = [10, 11, 12, 14]
 
     def test_exact(self):
-        self.assertEqual(rc.at(self.T, self.Y, 2), 12)
+        self.assertEqual(thermal.at(self.T, self.Y, 2), 12)
 
     def test_nearest_both_sides_no_interpolation(self):
-        self.assertEqual(rc.at(self.T, self.Y, 1.2), 11)
-        self.assertEqual(rc.at(self.T, self.Y, 1.8), 12)
+        self.assertEqual(thermal.at(self.T, self.Y, 1.2), 11)
+        self.assertEqual(thermal.at(self.T, self.Y, 1.8), 12)
 
     def test_tie_first_index(self):
-        self.assertEqual(rc.at([0.0, 2e-6, 4e-6], [7, 8, 9], 1), 7)
-        self.assertEqual(rc.at([0.0, 2e-6], [1, 2], 1), 1)
+        self.assertEqual(thermal.at([0.0, 2e-6, 4e-6], [7, 8, 9], 1), 7)
+        self.assertEqual(thermal.at([0.0, 2e-6], [1, 2], 1), 1)
 
     def test_out_of_range_endpoints(self):
-        self.assertEqual(rc.at(self.T, self.Y, -5), 10)
-        self.assertEqual(rc.at(self.T, self.Y, 99), 14)
+        self.assertEqual(thermal.at(self.T, self.Y, -5), 10)
+        self.assertEqual(thermal.at(self.T, self.Y, 99), 14)
 
 
 class TestTripped(unittest.TestCase):
     def test_threshold(self):
         for sup in (3.3, 1.8):
-            self.assertTrue(rc.tripped(sup / 2 - 0.01, sup))
-            self.assertFalse(rc.tripped(sup / 2, sup))
-            self.assertFalse(rc.tripped(sup / 2 + 0.01, sup))
+            self.assertTrue(thermal.tripped(sup / 2 - 0.01, sup))
+            self.assertFalse(thermal.tripped(sup / 2, sup))
+            self.assertFalse(thermal.tripped(sup / 2 + 0.01, sup))
 
 
 class TestBisect(unittest.TestCase):
     def test_want_lowest(self):
-        lo, hi = rc.bisect(lambda x: x >= 37.0, 0.0, 100.0, 0.5, True)
+        lo, hi = thermal.bisect(lambda x: x >= 37.0, 0.0, 100.0, 0.5, True)
         self.assertLessEqual(hi - lo, 0.5)
         self.assertLess(lo, 37.0)
         self.assertGreaterEqual(hi, 37.0)
 
     def test_want_highest(self):
-        lo, hi = rc.bisect(lambda x: x <= 37.0, 0.0, 100.0, 0.5, False)
+        lo, hi = thermal.bisect(lambda x: x <= 37.0, 0.0, 100.0, 0.5, False)
         self.assertLessEqual(hi - lo, 0.5)
         self.assertLessEqual(lo, 37.0)
         self.assertGreater(hi, 37.0)
 
     def test_exact_bracket_sequence(self):
-        self.assertEqual(rc.bisect(lambda x: x >= 40, 0.0, 100.0, 25.0, True), (25.0, 50.0))
-        self.assertEqual(rc.bisect(lambda x: x <= 40, 0.0, 100.0, 25.0, False), (25.0, 50.0))
+        self.assertEqual(thermal.bisect(lambda x: x >= 40, 0.0, 100.0, 25.0, True), (25.0, 50.0))
+        self.assertEqual(thermal.bisect(lambda x: x <= 40, 0.0, 100.0, 25.0, False), (25.0, 50.0))
 
     def test_no_evaluation_when_within_tol(self):
-        self.assertEqual(rc.bisect(lambda x: x >= 5, 0.0, 10.0, 10.0, True), (0.0, 10.0))
+        self.assertEqual(thermal.bisect(lambda x: x >= 5, 0.0, 10.0, 10.0, True), (0.0, 10.0))
 
     def test_invalid_brackets(self):
         with self.assertRaises(AssertionError):  # hi fails
-            rc.bisect(lambda x: x >= 200, 0.0, 100.0, 1.0, True)
+            thermal.bisect(lambda x: x >= 200, 0.0, 100.0, 1.0, True)
         with self.assertRaises(AssertionError):  # lo already satisfies
-            rc.bisect(lambda x: x >= -1, 0.0, 100.0, 1.0, True)
+            thermal.bisect(lambda x: x >= -1, 0.0, 100.0, 1.0, True)
         with self.assertRaises(AssertionError):  # lo fails
-            rc.bisect(lambda x: x <= -1, 0.0, 100.0, 1.0, False)
+            thermal.bisect(lambda x: x <= -1, 0.0, 100.0, 1.0, False)
         with self.assertRaises(AssertionError):  # hi already satisfies
-            rc.bisect(lambda x: x <= 200, 0.0, 100.0, 1.0, False)
+            thermal.bisect(lambda x: x <= 200, 0.0, 100.0, 1.0, False)
 
 
 class TestColdEnableTemps(unittest.TestCase):
@@ -110,13 +110,13 @@ class TestColdEnableTemps(unittest.TestCase):
 
     def test_literal_schedule_from_the_541_fixture_brackets(self):
         # midpoints of the RESET/TRIP fixture in test_batch_thermal_staircase_541.py
-        self.assertEqual(rc.cold_enable_temps(159.15625, 172.15625),
+        self.assertEqual(thermal.cold_enable_temps(159.15625, 172.15625),
                          [151, 158, 161, 166, 170, 173, 180])
 
     def test_narrow_window_two_offsets_round_together(self):
         # reset 160.0 / trip 163.4: `reset_mid + 2` (162.0) and the window
         # middle (161.7) both round to 162 C, so the schedule drops to six points.
-        self.assertEqual(rc.cold_enable_temps(160.0, 163.4), [152, 159, 161, 162, 164, 171])
+        self.assertEqual(thermal.cold_enable_temps(160.0, 163.4), [152, 159, 161, 162, 164, 171])
 
     def test_recorded_temps_replay_from_committed_brackets(self):
         """Every committed cold/en temperature set reproduces from its own
@@ -141,7 +141,7 @@ class TestColdEnableTemps(unittest.TestCase):
                 if "bracket" not in r or "bracket" not in t or not has_dep:
                     continue
                 n += 1
-                want = set(rc.cold_enable_temps(sum(r["bracket"]) / 2, sum(t["bracket"]) / 2))
+                want = set(thermal.cold_enable_temps(sum(r["bracket"]) / 2, sum(t["bracket"]) / 2))
                 dp = c.get("dependent_points", {})
                 # temperatures this record itself says were not measured, per label
                 not_run = {"cold": set(), "en": set()}
@@ -165,7 +165,7 @@ class TestReadDat(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "x.dat"
             p.write_text(rows)
-            return rc.read_dat(p, names)
+            return thermal.read_dat(p, names)
 
     def test_eight_names(self):
         names = ["ts_cmp", "rc_a", "rc_b", "ea_out", "vout", "en", "ts_sns", "ts_ref"]
@@ -194,18 +194,18 @@ class TestRunnerWiring(unittest.TestCase):
         for m in (self.hyst, self.demo):
             for fn in ("read_dat", "at", "tripped", "bisect", "cold_enable_temps"):
                 # a driver either does not name the helper at all or binds the shared one; never a local copy
-                self.assertTrue(not hasattr(m, fn) or getattr(m, fn) is getattr(rc, fn), f"{m.__name__}.{fn}")
+                self.assertTrue(not hasattr(m, fn) or getattr(m, fn) is getattr(thermal, fn), f"{m.__name__}.{fn}")
             # issue #597: the Runner shell is shared too, and no local PROGRESS_RE
-            self.assertTrue(issubclass(m.Runner, rc.ThermalRunner))
+            self.assertTrue(issubclass(m.Runner, thermal.ThermalRunner))
             self.assertFalse(hasattr(m, "PROGRESS_RE"))
         # issue #715: the batch planner shares the schedule too
-        self.assertIs(bts.cold_enable_temps, rc.cold_enable_temps)
+        self.assertIs(bts.cold_enable_temps, thermal.cold_enable_temps)
 
     def test_single_corner_campaign_shared(self):
         """Issue #869: both local routes run the one shared campaign, and the integrated bench's
         robustness amplitudes are the batch planner's, not a second literal."""
         for m in (self.hyst, self.demo):
-            self.assertIs(m.single_corner_campaign, rc.single_corner_campaign)
+            self.assertIs(m.single_corner_campaign, thermal.single_corner_campaign)
         self.assertIs(self.hyst.Runner.AMPS_HOT, bts.AMPS_HOT)
         self.assertIs(self.hyst.Runner.AMPS_COLD, bts.AMPS_COLD)
         self.assertEqual(self.demo.Runner.AMPS_HOT, (-0.15, -0.40))
@@ -286,7 +286,7 @@ class TestSingleCornerCampaign(unittest.TestCase):
                       "tools": {"ngspice": "fake"}, "git": {"sha": "fake"}, "extra": spec["extra"], **overrides}
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                result = rc.single_corner_campaign(r, 0.3125, **kwargs)
+                result = thermal.single_corner_campaign(r, 0.3125, **kwargs)
             self.assertEqual(json.loads((Path(d) / "result.json").read_text()), result)
             self.assertFalse(r.work.exists(), "the runner's workdir must be removed")
         return result, calls, out.getvalue().splitlines()
@@ -354,10 +354,10 @@ class TestSingleCornerCampaign(unittest.TestCase):
                          ["xschem_expr_substitutions", "nodeset_card_dropped_for_tran_uic"])
 
     def test_coarse_bracket(self):
-        self.assertEqual(rc.coarse_bracket({130: False, 140: False, 150: True, 160: True}, False), (140, 150))
-        self.assertEqual(rc.coarse_bracket({130: True, 140: True, 150: False, 160: False}, True), (140, 150))
+        self.assertEqual(thermal.coarse_bracket({130: False, 140: False, 150: True, 160: True}, False), (140, 150))
+        self.assertEqual(thermal.coarse_bracket({130: True, 140: True, 150: False, 160: False}, True), (140, 150))
         with self.assertRaises(ValueError):  # held already at the coldest grid point: no bracket
-            rc.coarse_bracket({130: True, 140: True}, False)
+            thermal.coarse_bracket({130: True, 140: True}, False)
 
 
 if __name__ == "__main__":
