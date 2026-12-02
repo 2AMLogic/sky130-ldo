@@ -55,8 +55,7 @@ card in the group leaves every such leg missing). Any other error, a missing log
 naming a different card or step, or a non-crossing card (vseed) stays
 missing: the bridge can confirm a non-crossing, never invent one.
 
-Usage: compare_loop_gain_paired.py DIR --local-engine V --remote-pass PASS|FAIL
-           --local-pass PASS|FAIL [--out report.json]
+Arguments: run with `--help` for the authoritative synopsis.
 """
 
 from __future__ import annotations
