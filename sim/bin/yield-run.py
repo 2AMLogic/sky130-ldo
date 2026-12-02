@@ -2,107 +2,61 @@
 """Yield/statistical-capability runner for sky130-ldo, via `klt yield`
 (issue #203).
 
-What this is, and what it is not
---------------------------------
-`klt yield` is a *derived* analysis: it re-reads the per-sample data in an
-already-committed `klt sim --format json` Monte Carlo response and turns it
-into a yield estimate with a confidence interval, a distribution/normality
-fit, Cpk/sigma-to-spec, and a sample-size verdict (2AMLogic/klayout-tools
-docs/cli/yield.md, epic #710). It runs **no** simulation, touches **no** PDK,
-and cannot change a measured number -- which is exactly why this runner takes
-an existing `klt-responses/<source-record-id>.json` as its input instead of
-re-running a campaign. The tool version and host recorded below are therefore
-the ones that did the *arithmetic*; the ngspice/PDK/host that produced the
-samples are recorded separately, quoted from the source campaign's own
-record.
+`klt yield` is a *derived* analysis of an already-committed `klt sim --format json`
+Monte Carlo response (`sim/<experiment>/klt-responses/<source-record-id>.json`):
+it runs **no** simulation and touches **no** PDK. This run's tool version and host
+cover only the yield arithmetic; simulation provenance is quoted from the source
+campaign's record.
 
 Usage
 -----
     sim/bin/yield-run.py \\
         sim/mc-output-accuracy/klt-responses/20260925-131502-808cece.json
 
-`klt yield` requires a spec-limits document whenever the samples document
-carries none of its own, and the document it is given **wins** over any the
-samples carry -- so it is the explicit statement of what the analysis holds
-the design to. By default this runner *derives* that document from the
-experiment's own `experiment.json` (`mc_measurements[].limits`, the same
-ratified window the campaign was requested against and the only place this
-repo states it) rather than asking the caller to retype a ratified number: a
-second hand-maintained copy of a spec bound is a drift hazard, and inventing
-a bound the spec does not ratify is forbidden outright (see the repo's
-CLAUDE.md, "The spec is a gate"). `--limits <file>` overrides that with an
-explicit document when a run genuinely needs one.
+Limits and yield target
+-----------------------
+`klt yield` applies an explicit spec-limits document (which wins over any limits
+on the samples). By default this runner derives it from the experiment's
+`experiment.json` (`mc_measurements[].limits`, the single ratified source -- see
+`CLAUDE.md`, "The spec is a gate"); `--limits <file>` overrides it. Derived
+limits omit `target_yield` because `spec/target-spec.md` ratifies no yield/sigma
+target, so `klt yield` reports `status: "reported"`. A `status: "fail"` payload
+(when an explicit `target_yield` is not supported) is recorded verbatim, not
+suppressed.
 
-Note what is deliberately *absent* from the derived document: a
-`target_yield`. `spec/target-spec.md` ratifies no yield/sigma target for this
-block, so none is asserted here; `klt yield` then reports
-`status: "reported"` ("no measurement declared a target_yield, so no yield
-claim was checked"), which is the honest shape rather than a pass engineered
-against a number nobody ratified.
+Inputs, outputs, and hashing
+----------------------------
+Each run reads a committed `sim/<experiment>/klt-responses/<source-record-id>.json`
+and mints a new `<yield-record-id>` (append-only; existing records are never
+edited or deleted). Its outputs -- the limits document, `klt yield` report,
+record JSON and, with `--negative-control`, the derived sample-set document --
+are staged and stored via `klt artifact put` under `sim/<experiment>/...`, not
+committed in the experiment checkout. Only `sim/<experiment>/records/<yield-record-id>.md`
+and `manifests/artifacts/<experiment>-<yield-record-id>.manifest.json` are
+committed; follow the Markdown summary's `artifact manifest` link to retrieve
+the exact limits or any other object a run minted (convention: `sim/README.md`,
+"Evidence bytes go to the artifact store", issue #436).
 
-Inputs and outputs
-------------------
-The input is an experiment's committed `klt-responses/<record-id>.json`. The
-outputs -- the limits document, the `klt yield` report, the record JSON and,
-with a negative control, the sample-set document -- are **not** written into
-the experiment's checkout: they are stored with `klt artifact put` under
-`sim/<experiment>/...` and pinned by sha256 in the committed manifest
-`manifests/artifacts/<experiment>-<record-id>.manifest.json`; only the
-Markdown summary `<experiment>/records/<record-id>.md` is committed beside
-it. To retrieve the exact limits a run used, or any other object it minted,
-follow the record's `links` to that manifest. Convention: `sim/README.md`,
-"Evidence bytes go to the artifact store" (issue #436).
-
-`klt yield` is invoked against the staged limits copy and from inside the
-experiment's `klt-responses/`, so in the nominal mode the report's `samples`
-field records the source response by bare filename -- the path `klt signoff`
-resolves report-relative when it hashes a yield citation's input
+In nominal mode, `klt yield` runs against the staged limits copy from inside
+`klt-responses/`, so its `samples` field names the source response by bare
+filename -- the committed file `klt signoff` resolves report-relative and hashes
 (docs/cli/signoff.md, "`klt yield` evidence and content hashing").
-
-Like `mc-run.py`, this runner never edits or deletes an existing record, and a
-`status: "fail"` payload (some measurement's declared `target_yield` was not
-supported at the stated confidence) is recorded, not suppressed -- the
-verdict is whatever the tool says.
 
 Negative control (`--negative-control`, issue #211)
 ---------------------------------------------------
-A yield statistic that has never been shown to reject a bad design is an
-assumption, not evidence, so `klt yield` takes a **seeded, known-bad
-variant's own samples** as a `negative_control` block on a measurement and
-checks that the deliberate defect shows up as a statistically distinguishable
-drop in yield -- not merely a lower point estimate (docs/cli/yield.md, "Negative
-control"). `--negative-control <experiment>/klt-responses/<record-id>.json`
-points this runner at that variant's own committed campaign response; the
-degraded campaign is minted by `mc-run.py` exactly like any other, and
-declares its defect in its own `experiment.json` (`netlist_patch`), so what
-was degraded is committed alongside the samples rather than described only in
-prose.
-
-Why this changes the *input shape*, and the tool gap behind it: a
-`negative_control` is metadata on a measurement, and `klt yield` reads it from
-either input shape it accepts -- but `klt sim` has no request-side field for
-it and never emits one on its response's `measurements[]` rollup, so a
-`klt sim` Monte Carlo response can only ever carry a negative control if
-someone hand-edits a committed response, which this repo's append-only
-`sim/` discipline forbids outright. (`--limits` is not a way round it either:
-a spec-limits document carries only `min`/`max`/`target_yield`/`exclusive_*`,
-and `klt yield` drops everything else it finds there.) Filed upstream as
-2AMLogic/klayout-tools#2563. So with `--negative-control` this runner mints a
-**sample-set document** instead -- the stored
-`<experiment>/klt-responses/<record-id>.samples.json` above -- carrying the
-nominal campaign's own per-sample values plus the control's, and runs
-`klt yield` against that. Two consequences worth stating plainly:
-
-* The nominal samples in that document are *extracted* from the nominal
-  campaign response by this runner, using the same rule `klt yield` applies to
-  a sim report itself (`extract_sim_report_samples`). Nothing is recomputed,
-  reordered or filtered -- and the record asserts the derived document's own
-  nominal statistics against the sim-report path's, so a faithless extraction
-  shows up as a mismatch rather than as a quiet difference.
-* `klt signoff` hashes the artifact a yield citation's `samples` field names,
-  so with a negative control the hashed artifact is the derived sample-set
-  document, not the nominal campaign response. The record says which is which,
-  and both are pinned.
+`--negative-control sim/<experiment>/klt-responses/<control-record-id>.json`
+pairs the nominal campaign with a seeded, known-bad variant's committed response
+(`mc-run.py`, defect declared in its `experiment.json` `netlist_patch`) so
+`klt yield` checks for a statistically distinguishable drop in yield
+(docs/cli/yield.md, "Negative control"). Because `klt sim` cannot attach a
+`negative_control` block to its own response (2AMLogic/klayout-tools#2563) and
+committed responses are append-only, this runner extracts both campaigns'
+samples (`extract_sim_report_samples`, cross-checked against direct analysis of
+the nominal response) into a derived sample-set document stored in the yield
+run's artifact manifest and runs `klt yield` against that. Because `klt signoff`
+hashes the artifact `samples` names, with `--negative-control` the hashed input
+is that derived sample-set document rather than the nominal campaign response;
+the record states which is which and pins both.
 """
 
 from __future__ import annotations
@@ -208,7 +162,7 @@ def resolve_samples(path: Path) -> tuple[Path, Path, str]:
     """(experiment dir, resolved samples path, source record id).
 
     The samples document must be an experiment's own committed
-    `klt-responses/<record-id>.json`: that is what makes this analysis
+    `klt-responses/<source-record-id>.json`: that is what makes this analysis
     citable evidence about *this* repo's campaign rather than about a file
     someone had lying around.
     """
@@ -871,16 +825,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
             "`klt sim` Monte Carlo response (no simulation is run)."
         ),
     )
-    p.add_argument("samples", help="path to <experiment>/klt-responses/<record-id>.json")
+    p.add_argument("samples", help="path to sim/<experiment>/klt-responses/<source-record-id>.json")
     p.add_argument(
         "--limits",
         default="",
         help=(
-            "path to an explicit `klt yield` spec-limits document. Default: derive "
-            "it from experiment.json's mc_measurements[].limits. Either way the "
-            "document used is stored (not committed) as "
-            "sim/<experiment>/klt-requests/<record-id>.yield-limits.json, named in "
-            "the run's artifact manifest, and klt yield is invoked against that copy"
+            "path to an explicit `klt yield` spec-limits document (default: "
+            "derive from experiment.json's mc_measurements[].limits); the "
+            "limits used are stored in the yield run's artifact manifest"
         ),
     )
     p.add_argument("--confidence", type=float, default=None, help="klt yield --confidence")
@@ -898,16 +850,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--negative-control",
         default="",
         help=(
-            "path to the seeded, known-bad variant campaign's own committed "
-            "<experiment>/klt-responses/<record-id>.json. Its per-sample values are "
-            "carried into each measurement's `negative_control` block so `klt yield` "
-            "can check that the deliberate defect shows up as a statistically "
-            "distinguishable drop in yield (docs/cli/yield.md#negative-control). "
-            "Because `klt sim` cannot express one on its own response, this switches "
-            "the analysed input to a derived sample-set document, stored (not "
-            "committed) as "
-            "sim/<experiment>/klt-responses/<record-id>.samples.json -- see the "
-            "module docstring"
+            "path to a seeded, known-bad campaign's committed "
+            "sim/<experiment>/klt-responses/<control-record-id>.json "
+            "(docs/cli/yield.md#negative-control); switches the analysed input "
+            "to a derived sample-set document stored in the yield run's "
+            "artifact manifest (see the module docstring)"
         ),
     )
     p.add_argument(
@@ -1156,8 +1103,8 @@ def main(argv: list[str]) -> int:
                         "(2AMLogic/klayout-tools#2563). The nominal campaign response "
                         "it was built from is pinned under `source_campaign` and its "
                         "statistics are cross-checked against a direct analysis of it. "
-                        "This document is stored, not committed: its sha256 is in the "
-                        "run's artifact manifest (the `artifact manifest` link)."
+                        "This document is stored, not committed: its sha256 is in this "
+                        "yield run's artifact manifest (the `artifact manifest` link)."
                     )
                     if negative_control
                     else (
