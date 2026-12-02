@@ -21,6 +21,8 @@ ever invoked.
 from __future__ import annotations
 
 import argparse
+import ast
+import hashlib
 import json
 import subprocess
 import sys
@@ -513,6 +515,73 @@ class TestCrossCheckNominal(unittest.TestCase):
                     "limits.json",
                     self._args(),
                 )
+
+
+class TestYieldReportModule(unittest.TestCase):
+    """Issue #876: Markdown formatting lives in sibling module `_yield_report`."""
+
+    COMMITTED_RECORDS = (
+        (
+            "nominal",
+            SIM_DIR / "mc-output-accuracy" / "records" / "20260927-030409-1a14401.json",
+            7399,
+            "a7f1ade47729a63ae4d477c969562c103ad1bd636fd0c9a6fd1f136eba4c3134",
+        ),
+        (
+            "negative_control",
+            SIM_DIR / "mc-output-accuracy" / "records" / "20260927-093538-227be3e.json",
+            13197,
+            "6d774a3c0bd8fb35924fd81caa75a7bbc6f8769d8c9572e69b0cb32a6176d093",
+        ),
+    )
+
+    def test_module_imports_only_json_and_record_common_footer(self):
+        import _yield_report
+
+        tree = ast.parse(Path(_yield_report.__file__).read_text(encoding="utf-8"))
+        imported_modules = set()
+        record_common_names = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported_modules.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported_modules.add(node.module)
+                if node.module == "_record_common":
+                    record_common_names.update(alias.name for alias in node.names)
+        self.assertEqual(imported_modules - {"__future__"}, {"json", "_record_common"})
+        self.assertEqual(record_common_names, {"render_record_footer"})
+
+    def test_yield_run_imports_render_record_from_yield_report(self):
+        import _yield_report
+
+        self.assertIs(yield_run.render_record, _yield_report.render_record)
+        for name in (
+            "fmt_yield",
+            "render_measurement",
+            "render_negative_control_provenance",
+            "render_record",
+        ):
+            self.assertEqual(getattr(_yield_report, name).__module__, "_yield_report", name)
+
+    def test_renders_committed_records_byte_for_byte(self):
+        import _yield_report
+
+        for mode, record_path, expected_bytes, expected_sha256 in self.COMMITTED_RECORDS:
+            with self.subTest(mode=mode):
+                record = json.loads(record_path.read_text(encoding="utf-8"))
+                rendered = _yield_report.render_record(record).encode("utf-8")
+                self.assertEqual(len(rendered), expected_bytes)
+                self.assertEqual(hashlib.sha256(rendered).hexdigest(), expected_sha256)
+
+    def test_cli_help_exercises_script_imports(self):
+        proc = subprocess.run(
+            [sys.executable, str(SIM_DIR / "bin" / "yield-run.py"), "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("usage: yield-run.py", proc.stdout)
 
 
 if __name__ == "__main__":
