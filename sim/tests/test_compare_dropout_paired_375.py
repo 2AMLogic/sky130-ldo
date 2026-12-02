@@ -5,14 +5,17 @@ These exercise the comparison logic only; they are not simulator evidence.
 
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+from _paired_compare_contract import (
+    CliContractMixin,
+    CliRunnerMixin,
+    RemoteEngineContractMixin,
+)
 from test_corner_run import SIM_DIR
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
@@ -195,121 +198,52 @@ def write_pair(d: Path, environment, change=None) -> None:
     )
 
 
-class RemoteEngineTests(unittest.TestCase):
+class RemoteEngineTests(RemoteEngineContractMixin, unittest.TestCase):
     """Issue #768: a missing fleet version is None, never the string "None"."""
 
-    def load(self, environment):
+    def load_engine(self, environment):
         with tempfile.TemporaryDirectory() as t:
             d = Path(t)
             write_pair(d, environment)
-            return cmp.load_remote(d)
-
-    def test_known_version(self):
-        self.assertEqual(self.load({"engine_version": "46"})[1], "46")
-
-    def test_absent_version_is_none_not_the_string(self):
-        self.assertIsNone(self.load({})[1])
-
-    def test_null_version_is_none(self):
-        self.assertIsNone(self.load({"engine_version": None})[1])
+            return cmp.load_remote(d)[1]
 
     def test_absent_environment_object_is_none(self):
-        self.assertIsNone(self.load(None)[1])
+        self.assertIsNone(self.load_engine(None))
 
 
-class CliEngineTests(unittest.TestCase):
-    """Issue #768: both legs agree on both raw measurements and both grade
-    FAIL, so the verdict turns on the engine version alone."""
+class _DropoutCliRunner(CliRunnerMixin):
+    CMP = cmp
+    EXTRA_ARGS = ("--local-pass", "FAIL")
 
-    def run_cli(self, environment, local_engine):
-        with tempfile.TemporaryDirectory() as t:
-            d = Path(t)
-            write_pair(d, environment)
-            out = d / "report.json"
-            argv = [str(d), "--local-engine", local_engine, "--remote-pass", "FAIL",
-                    "--local-pass", "FAIL", "--out", str(out)]
-            with contextlib.redirect_stdout(io.StringIO()):
-                rc = cmp.main(argv)
-            text = out.read_text()
-        return rc, json.loads(text), text
-
-    def test_missing_version_is_json_null_and_exit_2_for_any_local_engine(self):
-        for environment in ({}, {"engine_version": None}):
-            for local_engine in ("46", "None"):
-                with self.subTest(environment=environment, local_engine=local_engine):
-                    rc, rep, text = self.run_cli(environment, local_engine)
-                    self.assertEqual(rc, 2)
-                    self.assertEqual(rep["verdict"], "engine_mismatch")
-                    self.assertIn('"remote_engine": null', text)
-                    self.assertFalse(rep["equivalence_claimable"])
-
-    def test_matching_known_version_and_grades_exit_0(self):
-        rc, rep, _ = self.run_cli({"engine_version": "46"}, "46")
-        self.assertEqual(rc, 0)
-        self.assertEqual(rep["verdict"], "equivalent")
+    def write_fixture(self, d, environment, change=None):
+        write_pair(d, environment, change)
 
 
-class CliValidationTests(unittest.TestCase):
-    """Issue #818: an invalid remote measurement is `unresolved` with the
-    validation error reported, never a silent `equivalent`."""
+class CliTests(_DropoutCliRunner, CliContractMixin, unittest.TestCase):
+    """Issues #768, #818: both legs agree on both raw measurements and both
+    grade FAIL, so engine-version and measurement-validation checks isolate
+    each failure mode cleanly."""
 
-    def run_cli(self, change):
-        with tempfile.TemporaryDirectory() as t:
-            d = Path(t)
-            write_pair(d, {"engine_version": "46"}, change)
-            out = d / "report.json"
-            argv = [str(d), "--local-engine", "46", "--remote-pass", "FAIL",
-                    "--local-pass", "FAIL", "--out", str(out)]
-            with contextlib.redirect_stdout(io.StringIO()):
-                rc = cmp.main(argv)
-            rep = json.loads(out.read_text())
-        return rc, rep
-
-    def test_invalid_remote_measurements_are_unresolved(self):
-        def duplicate(ms):
-            ms.insert(0, {**ms[0], "value": ms[0]["value"] + 0.1})
-
-        for reason, change in (
-            ("reported more than once", duplicate),
-            ("status 'error'", lambda ms: ms[0].update(status="error")),
-            ("unexpected result identity", lambda ms: ms.append({**ms[0], "name": "dropout.extra"})),
-            ("not found", lambda ms: ms[0].update(name="other.dropout_vin_x")),
-        ):
-            with self.subTest(reason=reason):
-                rc, rep = self.run_cli(change)
-                self.assertEqual((rc, rep["verdict"]), (2, "unresolved"))
-                self.assertFalse(rep["equivalence_claimable"])
-                self.assertTrue(any(reason in error for error in rep["remote_errors"]))
+    UNEXPECTED_NAME = "dropout.extra"
+    WRONG_STEP_NAME = "other.dropout_vin_x"
 
 
-class ReportedDropoutCrossCheckTests(unittest.TestCase):
+class ReportedDropoutCrossCheckTests(_DropoutCliRunner, unittest.TestCase):
     """Issue #821: the fleet-reported `dropout.dropout_v` (the one
     klt-evaluated derived expression this bench requests) is kept as
     reported and cross-checked against `derive` of the remote's own
     `dropout_vin_x`; a gap beyond DROPOUT_V_TOL is a remote error, never a
     silent overwrite by the local recomputation."""
 
-    def run_cli(self, change=None):
-        with tempfile.TemporaryDirectory() as t:
-            d = Path(t)
-            write_pair(d, {"engine_version": "46"}, change)
-            out = d / "report.json"
-            argv = [str(d), "--local-engine", "46", "--remote-pass", "FAIL",
-                    "--local-pass", "FAIL", "--out", str(out)]
-            with contextlib.redirect_stdout(io.StringIO()):
-                rc = cmp.main(argv)
-            rep = json.loads(out.read_text())
-        return rc, rep
-
     def row(self, rep, name):
         return next(r for r in rep["rows"] if r["name"] == name)
 
     def test_unmodified_response_is_equivalent(self):
-        rc, rep = self.run_cli()
+        rc, rep, _ = self.run_cli()
         self.assertEqual((rc, rep["verdict"]), (0, "equivalent"))
 
     def test_grossly_inconsistent_reported_dropout_v_is_unresolved(self):
-        rc, rep = self.run_cli(lambda ms: ms[2].update(value=99.0))
+        rc, rep, _ = self.run_cli(change=lambda ms: ms[2].update(value=99.0))
         self.assertEqual((rc, rep["verdict"]), (2, "unresolved"))
         self.assertFalse(rep["equivalence_claimable"])
         self.assertTrue(any(
@@ -319,7 +253,7 @@ class ReportedDropoutCrossCheckTests(unittest.TestCase):
         self.assertEqual(self.row(rep, "dropout_v")["remote"], 99.0)
 
     def test_missing_dropout_v_card_falls_back_to_derived(self):
-        rc, rep = self.run_cli(lambda ms: ms.pop())
+        rc, rep, _ = self.run_cli(change=lambda ms: ms.pop())
         self.assertEqual((rc, rep["verdict"]), (2, "unresolved"))
         self.assertTrue(any(
             "dropout.dropout_v" in e and "not found" in e
@@ -332,7 +266,7 @@ class ReportedDropoutCrossCheckTests(unittest.TestCase):
         )
 
     def test_invalid_dropout_vin_x_keeps_reported_dropout_v(self):
-        rc, rep = self.run_cli(lambda ms: ms[0].update(status="error"))
+        rc, rep, _ = self.run_cli(change=lambda ms: ms[0].update(status="error"))
         self.assertEqual((rc, rep["verdict"]), (2, "unresolved"))
         self.assertTrue(any("status 'error'" in e for e in rep["remote_errors"]))
         self.assertEqual(
