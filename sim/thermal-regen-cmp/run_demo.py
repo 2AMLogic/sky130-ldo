@@ -42,8 +42,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
-import _record_common as rc  # noqa: E402
-from _record_common import (  # noqa: E402
+from _thermal_staircase import (  # noqa: E402
+    ThermalRunner,
     at,
     single_corner_campaign,
     thermal_deck_frame,
@@ -78,7 +78,7 @@ def deck_text(netlist_body: list[str], pdk, temp_c: float, vx_amp: float, en_dip
     )
 
 
-class Runner(rc.ThermalRunner):
+class Runner(ThermalRunner):
     """This bench's constants and measurements; the deck/ngspice/log/CSV shell
     and the hold predicates are ThermalRunner's (issue #597)."""
 

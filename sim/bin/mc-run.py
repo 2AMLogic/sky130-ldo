@@ -47,16 +47,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from _klt_sim import (
+    assert_klt_read_the_pinned_pdk as _shared_assert_pdk,
+    klt_binary as _shared_klt_binary,
+    WorkerPdkStamp,
+    run_klt_sim as _shared_run_klt_sim,
+)
 from _record_common import (
     build_input_fingerprint,
     mc_input_sections,
-    assert_klt_read_the_pinned_pdk as _shared_assert_pdk,
-    klt_binary as _shared_klt_binary,
     render_record_footer,
     render_record_header,
-    WorkerPdkStamp,
     reserve_record_id,
-    run_klt_sim as _shared_run_klt_sim,
     write_new_text,
 )
 from _corner_model import BUILD_DIR, HarnessError, REPO_ROOT
@@ -103,7 +105,7 @@ def assert_klt_read_the_pinned_pdk(
 ) -> None:
     """Check `klt sim`'s OWN provenance names the PDK this harness pinned
     (issue #211). The implementation is shared with `corner-run.py --backend
-    batch` and lives in `_record_common.py`; see its docstring."""
+    batch` and lives in `_klt_sim.py`; see its docstring."""
     _shared_assert_pdk(response, pdk, pin, allow_mismatch, error_cls=HarnessError, backend=backend)
 
 

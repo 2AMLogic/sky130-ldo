@@ -53,7 +53,7 @@ sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 import _cap_study as cs  # noqa: E402
 from _batch_backend import batch_remote_info, klt_binary, spiceinit_lines  # noqa: E402
 from _pdk_env import load_pin, netlist_body, netlist_with_xschem, resolve_pdk  # noqa: E402
-from _record_common import JOB_ID_RE  # noqa: E402
+from _klt_sim import JOB_ID_RE  # noqa: E402
 
 TESTBENCH = REPO_ROOT / "sim" / "load-regulation" / "testbench" / "tb_load_regulation.sch"
 SCHEMATIC = "design/ldo_3v3in_1v8out.sch"

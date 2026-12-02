@@ -13,7 +13,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import _fleet_campaign as fc  # noqa: E402
 from _corner_model import detect_solver_diagnostic  # noqa: E402
-from _record_common import JOB_ID_RE, is_finite_number  # noqa: E402
+from _klt_sim import JOB_ID_RE  # noqa: E402
+from _record_common import is_finite_number  # noqa: E402
 
 adaptive = importlib.import_module("rcz-adaptive-370")
 DESIGNS = ("baseline", "shelf")
