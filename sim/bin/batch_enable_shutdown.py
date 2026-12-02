@@ -53,7 +53,8 @@ from batch_current_limit import (  # re-exported: callers reach these as `bes.<n
 __all__ = [
     "EnableShutdownTranslationError", "Leg", "OP2_ALTERS", "OP3_ALTERS",
     "OP_STEP_NAMES", "TRAN_STEP_NAME", "card_refs", "chained_steps",
-    "check_measurements", "parse_deck", "split_measurements", "step_result_names",
+    "check_measurements", "parse_deck", "request_measurements", "split_measurements",
+    "step_result_names",
 ]
 
 TRAN_STEP_NAME = "tran1"
@@ -176,3 +177,8 @@ def split_measurements(
 def check_measurements(legs: list[Leg], measurements: list[tuple[str, str, str]]) -> None:
     """Every graded expression must translate (see `split_measurements`)."""
     split_measurements(legs, measurements)
+
+
+def request_measurements(legs: list[Leg], measurements: list[tuple[str, str, str]]) -> list[dict]:
+    """Build the top-level request rows using this adapter's measurement rules."""
+    return bcl.request_measurements(legs, measurements, split=split_measurements)

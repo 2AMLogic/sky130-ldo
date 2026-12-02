@@ -44,7 +44,7 @@ from batch_current_limit import (  # re-exported: callers reach these as `bpd.<n
 __all__ = [
     "AC_ARGS", "AC_VECTORS", "LOAD2_ALTER", "Leg", "NODESET_CARD",
     "PsrrDcTranslationError", "SEED_VECTOR", "STEP_NAMES", "card_refs",
-    "chained_steps", "check_measurements", "parse_deck", "split_measurements",
+    "chained_steps", "check_measurements", "parse_deck", "request_measurements", "split_measurements",
     "step_result_names",
 ]
 
@@ -158,3 +158,8 @@ def split_measurements(
 def check_measurements(legs: list[Leg], measurements: list[tuple[str, str, str]]) -> None:
     """Every graded expression must translate (see `split_measurements`)."""
     split_measurements(legs, measurements)
+
+
+def request_measurements(legs: list[Leg], measurements: list[tuple[str, str, str]]) -> list[dict]:
+    """Build the top-level request rows using this adapter's measurement rules."""
+    return bcl.request_measurements(legs, measurements, split=split_measurements)

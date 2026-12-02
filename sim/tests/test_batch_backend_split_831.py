@@ -381,18 +381,20 @@ class TestChainedAdapterConsolidation(unittest.TestCase):
         for slug, want_names in expected_step_names.items():
             with self.subTest(slug=slug):
                 exp = corner_run.load_experiment(SIM_DIR / slug)
-                legs = _batch_adapters.chained_deck(exp)
-                self.assertEqual(bcl.step_result_names(legs), want_names)
+                mod = _batch_adapters.chained_module(exp)
+                legs = mod.parse_deck(exp.raw["deck"]["analyses"])
+                meas = [(m.name, m.expr, m.unit) for m in exp.measurements]
+                rows = mod.request_measurements(legs, meas)
+                self.assertEqual(rows, _batch_adapters.chained_request_shape(exp)["measurements"])
                 self.assertEqual(
-                    _batch_adapters.chained_module(exp).step_result_names(legs), want_names
+                    [row["name"] for row in rows], [f"meas_{m.name}" for m in exp.measurements]
                 )
-        cl = corner_run.load_experiment(SIM_DIR / "current-limit")
-        cl_legs = _batch_adapters.chained_deck(cl)
-        cl_meas = [(m.name, m.expr, m.unit) for m in cl.measurements]
-        self.assertEqual(
-            bcl.request_measurements(cl_legs, cl_meas),
-            [{"name": f"meas_{m.name}", "expr": m.expr, "unit": m.unit} for m in cl.measurements],
-        )
+                self.assertEqual(mod.step_result_names(legs), want_names)
+                if slug == "current-limit":
+                    self.assertEqual(rows, [
+                        {"name": f"meas_{name}", "expr": expr, "unit": unit}
+                        for name, expr, unit in meas
+                    ])
 
     def test_expect_deck_line_uses_caller_error_class(self):
         with self.assertRaises(bes.EnableShutdownTranslationError):

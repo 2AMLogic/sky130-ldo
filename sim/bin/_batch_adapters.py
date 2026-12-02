@@ -175,7 +175,7 @@ def chained_request_shape(exp: Experiment) -> dict:
     meas = [(m.name, m.expr, m.unit) for m in exp.measurements]
     return {
         "analysis_steps": mod.chained_steps(legs),
-        "measurements": bcl.request_measurements(legs, meas, split=mod.split_measurements),
+        "measurements": mod.request_measurements(legs, meas),
     }
 
 
