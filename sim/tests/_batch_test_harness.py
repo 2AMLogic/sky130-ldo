@@ -386,6 +386,17 @@ class BatchHarness(unittest.TestCase):
         self.fake = self.make_fake(**fake_kw)
         return self.run_main("--backend", "batch", *QUICK, "--no-write")
 
+    def graded(self, **overrides):
+        """`quick()` with the healthy run's raw values overridden card by
+        card: a harness whose `make_fake()` takes `values_of` sets
+        `HEALTHY_VALUES` to its healthy `values_of(p, t, vsup)`, and only the
+        named cards change."""
+        def values(p, t, vsup):
+            v = self.HEALTHY_VALUES(p, t, vsup)
+            v.update(overrides)
+            return v
+        return self.quick(values_of=values)
+
 
 HarnessErr = object()
 QUICK = ["--quick", "--subset-reason", "test"]

@@ -18,11 +18,13 @@ import json
 import sys
 import unittest
 
-from _batch_test_harness import QUICK, SIM_DIR, BatchHarness, FakeChainedKlt, HarnessErr, corner_run
+from _batch_test_harness import SIM_DIR, BatchHarness, FakeChainedKlt, corner_run
 from _endpoint_adapter_contract import (
     BackendContract,
     EndpointShapeGate,
+    NetlistGate,
     RecordProvenance,
+    SiblingBenchGate,
     baseline_netlist,
     manifest,
 )
@@ -64,6 +66,8 @@ class CurrentLimitHarness(BatchHarness):
     SLUG = SLUG
     NETLIST = CL_NETLIST
     REFUSAL_TEXT = "no longer has the validated chained-steps shape"
+    NETLIST_REFUSAL_TEXT = "netlist is not the validated chained-steps baseline"
+    HEALTHY_VALUES = staticmethod(healthy_values)
 
     def make_fake(self, values_of=None, **kw):
         return FakeChainedKlt(
@@ -73,7 +77,7 @@ class CurrentLimitHarness(BatchHarness):
 
 
 class TestCurrentLimitAdapter(
-    EndpointShapeGate, BackendContract, RecordProvenance, CurrentLimitHarness
+    EndpointShapeGate, NetlistGate, SiblingBenchGate, BackendContract, RecordProvenance, CurrentLimitHarness
 ):
     FIRST_CARD = "vout_50ma"
     DEFAULT_VALUES = staticmethod(lambda p, t, vsup=3.3: healthy_values(p, t, vsup))
@@ -135,22 +139,15 @@ class TestCurrentLimitAdapter(
 
     # -- grading ----------------------------------------------------------------
     def test_out_of_window_vout_fails_not_passes(self):
-        def bad(p, t, vsup):
-            v = healthy_values(p, t, vsup)
-            v["tran1.vout_50ma"] = 1.9  # above the ratified Output window's 1.836
-            v["tran1.vout_50ma_hi"] = 1.9005
-            v["tran1.vout_50ma_lo"] = 1.8995
-            return v
-        rc, out, _ = self.quick(values_of=bad)
+        # above the ratified Output window's 1.836
+        rc, out, _ = self.graded(**{"tran1.vout_50ma": 1.9, "tran1.vout_50ma_hi": 1.9005,
+                                    "tran1.vout_50ma_lo": 1.8995})
         self.assertEqual(rc, 2)
         self.assertIn("FAIL", out)
 
     def test_negative_short_current_reports_its_bound_reason(self):
-        def sink(p, t, vsup):
-            v = healthy_values(p, t, vsup)
-            v["dc1.ilim_short"] = 0.01  # 10 mA: the clamp sits below the 50 mA floor
-            return v
-        rc, out, _ = self.quick(values_of=sink)
+        # 10 mA: the clamp sits below the 50 mA floor
+        rc, out, _ = self.graded(**{"dc1.ilim_short": 0.01})
         self.assertEqual(rc, 2)
         self.assertIn("FAIL", out)
 
@@ -190,53 +187,32 @@ class TestCurrentLimitAdapter(
         def tweak_seed(body):
             return [ln.replace("v(xldo.NB)=0.8641", "v(xldo.NB)=0.9") if ln.startswith(".nodeset") else ln
                     for ln in body]
-        self.NETLIST = "\n".join(tweak_seed(CL_NETLIST.splitlines())) + "\n"
-        err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
         # a mutated card is not the pin, so the forbidden-card scan catches it
-        self.assertIn("is not allowed in a current-limit chained-step request", str(err))
-        self.assertEqual(self.klt_calls(), [])
+        self.refused_netlist("\n".join(tweak_seed(CL_NETLIST.splitlines())) + "\n",
+                             "is not allowed in a current-limit chained-step request")
 
     def test_seed_card_absent_refused_before_submission(self):
-        self.NETLIST = "\n".join(
+        self.refused_netlist("\n".join(
             ln for ln in CL_NETLIST.splitlines() if not ln.startswith(".nodeset")
-        ) + "\n"
-        err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
-        self.assertIn("pinned card", str(err))
-        self.assertEqual(self.klt_calls(), [])
+        ) + "\n", "pinned card")
 
     def test_stimulus_change_refused_before_submission(self):
         def swap_vforce_pwl(body):
             return [ln.replace("pwl(0 1.8 1m 1.8 1.001m 0 10 0)", "pwl(0 0 1m 0 1.001m 0 10 0)")
                     if ln.startswith("VFORCE ") else ln for ln in body]
-        self.NETLIST = "\n".join(swap_vforce_pwl(CL_NETLIST.splitlines())) + "\n"
-        err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
-        self.assertIn("not the validated chained-steps baseline", str(err))
-        self.assertEqual(self.klt_calls(), [])
+        self.refused_netlist("\n".join(swap_vforce_pwl(CL_NETLIST.splitlines())) + "\n")
 
     def test_editing_an_execution_manifest_section_refuses_even_with_matching_pins_stale(self):
         # issue #647: the seeded dc leg's own sweep line, restep-width edited
         self.refused(lambda raw: raw["deck"]["analyses"].__setitem__(
             self.find(raw, "dc vforce"), "dc vforce 0 1.75 0.05"))
 
-    def test_sibling_local_only_benches_stay_refused(self):
-        for slug in ("thermal",):
-            self.assertNotIn(slug, corner_run.BATCH_ALLOWLIST)
-
     # -- provenance ------------------------------------------------------------
     def test_record_carries_batch_provenance_and_all_three_legs_evidence(self):
-        rec_path, rec = self.run_and_load_record()
-        ex = rec["execution"]
-        self.assertEqual(len(ex["requests"]), 3)  # quick = 3 singleton requests
-        for r, key in zip(ex["requests"], ("q1-tt_27c_3.30v", "q2-ss_-40c_2.97v", "q3-ff_125c_3.63v")):
+        _, rec = self.run_and_load_record()
+        self.assertEqual(len(rec["execution"]["requests"]), 3)  # quick = 3 singleton requests
+        for r, key in zip(rec["execution"]["requests"], ("q1-tt_27c_3.30v", "q2-ss_-40c_2.97v", "q3-ff_125c_3.63v")):
             self.assertEqual(r["key"], key)
-            self.assertEqual(r["reported_backend"], "aws-batch-fleet")
-            self.assertTrue(r["job_id"])
-            self.assertTrue(r["klt_pdk_names_pin"])
-        # every corner's 12 step cards + 10 graded rows are in its checks
-        for c in rec["corners"]:
-            self.assertEqual(len(c["measurements"]), 10)
-            self.assertTrue(all(m["value"] is not None for m in c["measurements"]))
-            self.assertTrue(c["pass"])
 
 
 if __name__ == "__main__":

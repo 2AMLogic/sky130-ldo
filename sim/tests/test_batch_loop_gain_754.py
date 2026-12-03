@@ -18,11 +18,14 @@ import sys
 import unittest
 from pathlib import Path
 
-from _batch_test_harness import QUICK, SIM_DIR, BatchHarness, FakeKlt, HarnessErr, corner_run
+from _batch_test_harness import QUICK, SIM_DIR, BatchHarness, FakeKlt, corner_run
 from _endpoint_adapter_contract import (
     BackendContract,
     EndpointShapeGate,
+    NetlistGate,
     RecordProvenance,
+    SiblingBenchGate,
+    baseline_netlist,
     manifest,
 )
 
@@ -30,17 +33,8 @@ sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_loop_gain as blg  # noqa: E402
 
 SLUG = "loop-gain"
-STIMULUS = corner_run.BATCH_ALLOWLIST[SLUG]["stimulus"]
 
-LG_NETLIST = (
-    "** sch_path: x\n"
-    + "\n".join([
-        STIMULUS[0], ".save i(vvin)", *STIMULUS[1:], "xldo VOUT VREF EN VIN ldo_3v3in_1v8out",
-        blg.NODESET_CARD,
-        ".subckt ldo_3v3in_1v8out VOUT VREF EN VIN", "R1 VIN VOUT 1", ".ends",
-    ])
-    + "\n.end\n"
-)
+LG_NETLIST = baseline_netlist(SLUG, extra=(blg.NODESET_CARD,))
 
 
 def healthy_values(p: str, t: float, vsup: float) -> dict[str, float | None]:
@@ -105,6 +99,7 @@ class LoopGainHarness(BatchHarness):
     SLUG = SLUG
     NETLIST = LG_NETLIST
     REFUSAL_TEXT = "no longer has the validated ac-leg-grid shape"
+    NETLIST_REFUSAL_TEXT = "netlist is not the validated ac-leg-grid baseline"
 
     def make_fake(self, **kw):
         return FakeLoopGainKlt(self, self.pin, **kw)
@@ -116,7 +111,9 @@ def deck_of(edit):
     return raw
 
 
-class TestLoopGainAdapter(EndpointShapeGate, BackendContract, RecordProvenance, LoopGainHarness):
+class TestLoopGainAdapter(
+    EndpointShapeGate, NetlistGate, SiblingBenchGate, BackendContract, RecordProvenance, LoopGainHarness
+):
     FIRST_CARD = "vseed"
     DEFAULT_VALUES = staticmethod(healthy_values)
 
@@ -180,13 +177,7 @@ class TestLoopGainAdapter(EndpointShapeGate, BackendContract, RecordProvenance, 
         self.assertEqual(len(ex["requests"]), 9)
         self.assertEqual(ex["adapter"]["name"], "loop-gain-ac-leg-grid")
         self.assertEqual(ex["adapter"]["issue"], 754)
-        for r in ex["requests"]:
-            self.assertEqual(r["reported_backend"], "aws-batch-fleet")
-            self.assertTrue(r["klt_pdk_names_pin"])
         for c in rec["corners"]:
-            self.assertEqual(len(c["measurements"]), 56)
-            self.assertTrue(all(m["value"] is not None for m in c["measurements"]))
-            self.assertTrue(c["pass"])
             self.assertEqual(len(c["klt_request"]), 3)
 
     def boundary(self, name_value):
@@ -320,17 +311,8 @@ class TestLoopGainAdapter(EndpointShapeGate, BackendContract, RecordProvenance, 
                              "stimulus element COUT"),
         }
         for name, (lines, why) in cases.items():
-            self.NETLIST = "\n".join(lines) + "\n"
-            self.fake = self.make_fake()
-            err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
-            self.assertIn("not the validated ac-leg-grid baseline", str(err), name)
-            self.assertIn(why, str(err), name)
-            self.assertEqual(self.klt_calls(), [], name)
-
-    def test_admitted_and_sibling_benches_still_refused(self):
-        self.assertIn(SLUG, corner_run.BATCH_ALLOWLIST)
-        for slug in ("thermal",):
-            self.assertNotIn(slug, corner_run.BATCH_ALLOWLIST)
+            with self.subTest(name):
+                self.refused_netlist("\n".join(lines) + "\n", why)
 
     def test_dry_run_prints_the_nine_requests(self):
         self.fake = self.make_fake()

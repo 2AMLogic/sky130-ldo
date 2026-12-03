@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 from _endpoint_adapter_contract import (BackendContract, EndpointShapeGate, NetlistGate,
-                                        RecordProvenance, SiblingBenchGate, baseline_netlist, manifest)
+                                         RecordProvenance, SiblingBenchGate, baseline_netlist)
 from _batch_test_harness import SIM_DIR, BatchHarness, FakeSingleStepKlt, corner_run
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
@@ -284,8 +284,6 @@ class TestEndpointNetlistGate(NetlistGate, LineRegHarness):
 class TestEndpointRecord(RecordProvenance, LineRegHarness):
     def test_record_keeps_provenance_fingerprint_subset_and_adapter(self):
         rec_path, rec = self.run_and_load_record()
-        self.assertEqual(rec["input_fingerprint"]["sections"]["analyses"],
-                         corner_run.BATCH_ALLOWLIST[SLUG]["manifest_sections"]["analyses"])
         ad = rec["execution"]["adapter"]
         self.assertEqual((ad["name"], ad["issue"]), ("line-regulation-endpoints", 379))
         self.assertEqual([(e["step"], e["vin"], e["iload"]) for e in ad["endpoints"]], ENDPOINTS)
@@ -294,7 +292,6 @@ class TestEndpointRecord(RecordProvenance, LineRegHarness):
         self.assertEqual({r["endpoint"] for r in rec["execution"]["requests"]}, {e[0] for e in ENDPOINTS})
         c0 = rec["corners"][0]
         self.assertEqual(len(c0["klt_request"]), 4)
-        self.assertEqual(len(c0["measurements"]), len(manifest(SLUG)["measurements"]))
         log = (self.exp_dir / "corners" / rec["record_id"]).iterdir()
         text = next(iter(log)).read_text()
         self.assertEqual(text.count("line-regulation endpoint tran"), 4)

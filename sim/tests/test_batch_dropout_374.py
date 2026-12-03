@@ -288,8 +288,6 @@ class TestDropoutRecord(RecordProvenance, DropoutHarness):
     def test_record_keeps_provenance_fingerprint_subset_and_append_only(self):
         rec_path, rec = self.run_and_load_record()
         self.assertEqual(rec["matrix"]["subset_reason"], "test")
-        self.assertEqual(rec["input_fingerprint"]["sections"]["analyses"],
-                         corner_run.BATCH_ALLOWLIST[SLUG]["manifest_sections"]["analyses"])
         ad = rec["execution"]["adapter"]
         self.assertEqual((ad["name"], ad["analysis"]), ("cold-start-crossing", "tran 10u 14m uic"))
         self.assertEqual(ad["validated_stimulus"], STIMULUS)

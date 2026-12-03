@@ -8,7 +8,12 @@ of the LDO baseline netlist, the manifest-shape-gate helpers, the two renewal
 tripwires and the batch-backend response contract; a change to any of them had
 to be made two or three times and could silently be made once. The tripwires in
 particular exist to fail when an adapter drifts, so a stale copy is exactly the
-failure they are meant to catch.
+failure they are meant to catch. The four chained-step / AC-leg-grid suites
+(`test_batch_current_limit_177.py`, `test_batch_loop_gain_754.py`,
+`test_batch_enable_shutdown_755.py`, `test_batch_psrr_dc_786.py`) joined the
+same mixins in #886: each had rebuilt the baseline netlist wrapper, the
+netlist-refusal sequence, the sibling-bench check and the record-provenance
+loop by hand.
 
 This applies the split `sim/README.md`'s "Writing a new batch-fleet campaign
 driver (issue #574)" section already settles for the campaign drivers — shared
@@ -40,16 +45,23 @@ def baseline_netlist(slug: str, *, extra: tuple[str, ...] = ()) -> str:
 
     The body is one deck for all adapters; the only thing that varies is the
     pinned stimulus lines, which already come keyed by slug from
-    `corner_run.BATCH_ALLOWLIST[slug]["stimulus"]`. `extra` appends further
-    verbatim-pinned lines after them -- the current-limit IC_SEED `.nodeset`
-    card (issue #647).
+    `corner_run.BATCH_ALLOWLIST[slug]["stimulus"]`. The deck's own `VVREF`
+    reference and `COUT`/`RESR` output network are the defaults for a pin that
+    leaves them to the testbench; a pin that carries the element itself (the
+    enable-shutdown and psrr-dc stimuli, loop-gain's CCVS ESR in place of
+    `RESR`) gets no second copy. `extra` appends further baseline lines after
+    the stimulus -- a seeded adapter's IC_SEED `.nodeset` card (issues #647,
+    #754, #786), the psrr-dc `CDIR` card.
     """
     stimulus = corner_run.BATCH_ALLOWLIST[slug]["stimulus"]
+    pinned = {ln.split()[0].lower() for ln in stimulus}
+    vvref = [] if "vvref" in pinned else ["VVREF VREF 0 1.2"]
+    output_network = [] if "cout" in pinned else ["COUT VOUT VESR 1u m=1", "RESR VESR 0 10m m=1"]
     return (
         "** sch_path: x\n"
         + "\n".join(
-            [stimulus[0], ".save i(vvin)", stimulus[1], "VVREF VREF 0 1.2",
-             "xldo VOUT VREF EN VIN ldo_3v3in_1v8out", "COUT VOUT VESR 1u m=1", "RESR VESR 0 10m m=1",
+            [stimulus[0], ".save i(vvin)", stimulus[1], *vvref,
+             "xldo VOUT VREF EN VIN ldo_3v3in_1v8out", *output_network,
              *stimulus[2:], *extra,
              ".subckt ldo_3v3in_1v8out VOUT VREF EN VIN", "R1 VIN VOUT 1", ".ends"]
         )
@@ -118,19 +130,25 @@ class NetlistGate:
     Mix into a `BatchHarness` subclass whose class attribute `NETLIST` is the
     validated baseline netlist, and set `NETLIST_REFUSAL_TEXT` to the
     adapter's own netlist-shape refusal phrase. `refused_netlist()` swaps the
-    netlist the fixture hands to xschem for `netlist`; the shared forbidden-card
-    test starts every card from `type(self).NETLIST`, which that instance-level
-    swap never touches, so cards never accumulate across the loop.
+    netlist the fixture hands to xschem for `netlist` for one run and restores
+    the class baseline afterwards, so repeated calls in one test never see
+    each other's netlist and the shared forbidden-card loop never accumulates
+    cards. Further `expect` substrings are asserted on the refusal.
     """
 
     NETLIST_REFUSAL_TEXT: str = ""
 
-    def refused_netlist(self, netlist):
+    def refused_netlist(self, netlist, *expect):
         self.NETLIST = netlist
-        err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
-        self.assertIn(self.NETLIST_REFUSAL_TEXT, str(err))
-        self.assertEqual(self.fake.calls, [])
-        return str(err)
+        try:
+            err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
+            self.assertIn(self.NETLIST_REFUSAL_TEXT, str(err))
+            for text in expect:
+                self.assertIn(text, str(err))
+            self.assertEqual(self.fake.calls, [])
+            return str(err)
+        finally:
+            self.__dict__.pop("NETLIST", None)
 
     def test_initial_condition_and_control_cards_are_refused(self):
         for card in (".ic v(vout)=1.8", ".nodeset v(vout)=1.8", ".control", ".tran 1u 1m",
@@ -142,8 +160,8 @@ class NetlistGate:
 class SiblingBenchGate:
     """The sibling-regulation benches stay off the batch allowlist.
 
-    Its own mixin rather than part of `EndpointShapeGate` so it keeps exactly
-    the two copies it has today — the dropout adapter never claimed it.
+    Its own mixin rather than part of `EndpointShapeGate` so an adapter opts
+    in: the dropout adapter never claimed it.
     """
 
     def test_sibling_regulation_benches_stay_refused(self):
@@ -241,12 +259,28 @@ class RecordProvenance:
     """
 
     def run_and_load_record(self):
-        """Run the quick subset writing a record, then load the one it minted."""
+        """Run the quick subset writing a record, load the one it minted and
+        assert the provenance every adapter's record carries: the batch
+        backend, the pinned manifest sections in its input fingerprint, the
+        subset matrix, one finished fleet job per request that names the
+        pinned PDK, and every corner reporting each manifest measurement with
+        a value and passing."""
         rc, out, _ = self.run_main("--backend", "batch", *QUICK)
         self.assertEqual(rc, 0, out)
         (rec_path,) = self.records()
         rec = json.loads(rec_path.read_text())
         self.assertEqual(rec["backend"], "batch")
+        for section, digest in corner_run.BATCH_ALLOWLIST[self.SLUG]["manifest_sections"].items():
+            self.assertEqual(rec["input_fingerprint"]["sections"][section], digest, section)
         self.assertTrue(rec["matrix"]["is_subset"])
         self.assertEqual([r["corner_id"] for r in rec["corners"]], rec["matrix"]["point_ids"])
+        for r in rec["execution"]["requests"]:
+            self.assertEqual(r["reported_backend"], "aws-batch-fleet", r["key"])
+            self.assertTrue(r["job_id"], r["key"])
+            self.assertTrue(r["klt_pdk_names_pin"], r["key"])
+        n_measurements = len(manifest(self.SLUG)["measurements"])
+        for c in rec["corners"]:
+            self.assertEqual(len(c["measurements"]), n_measurements, c["corner_id"])
+            self.assertTrue(all(m["value"] is not None for m in c["measurements"]), c["corner_id"])
+            self.assertTrue(c["pass"], c["corner_id"])
         return rec_path, rec

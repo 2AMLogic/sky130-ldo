@@ -17,25 +17,24 @@ import json
 import sys
 import unittest
 
-from _batch_test_harness import QUICK, SIM_DIR, BatchHarness, FakeChainedKlt, HarnessErr, corner_run
-from _endpoint_adapter_contract import BackendContract, EndpointShapeGate, RecordProvenance, manifest
+from _batch_test_harness import SIM_DIR, BatchHarness, FakeChainedKlt
+from _endpoint_adapter_contract import (
+    BackendContract,
+    EndpointShapeGate,
+    NetlistGate,
+    RecordProvenance,
+    SiblingBenchGate,
+    baseline_netlist,
+    manifest,
+)
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_enable_shutdown as bes  # noqa: E402
 import batch_line_regulation as blr  # noqa: E402
 
 SLUG = "enable-shutdown"
-STIMULUS = corner_run.BATCH_ALLOWLIST[SLUG]["stimulus"]
 
-ES_NETLIST = (
-    "** sch_path: x\n"
-    + "\n".join(
-        [STIMULUS[0], ".save i(vvin)", STIMULUS[1], STIMULUS[2],
-         "xldo VOUT VREF EN VIN ldo_3v3in_1v8out", *STIMULUS[3:],
-         ".subckt ldo_3v3in_1v8out VOUT VREF EN VIN", "R1 VIN VOUT 1", ".ends"]
-    )
-    + "\n.end\n"
-)
+ES_NETLIST = baseline_netlist(SLUG)
 
 
 def healthy_values(p: str, t: float, vsup: float) -> dict[str, float]:
@@ -53,6 +52,8 @@ class ShutdownHarness(BatchHarness):
     SLUG = SLUG
     NETLIST = ES_NETLIST
     REFUSAL_TEXT = "no longer has the validated chained-steps shape"
+    NETLIST_REFUSAL_TEXT = "netlist is not the validated chained-steps baseline"
+    HEALTHY_VALUES = staticmethod(healthy_values)
 
     def make_fake(self, values_of=None, **kw):
         return FakeChainedKlt(
@@ -60,16 +61,9 @@ class ShutdownHarness(BatchHarness):
             values_of=values_of or healthy_values, job_id="klt-sim-0e5d07", runtime_s=55.0, **kw,
         )
 
-    def graded(self, **overrides):
-        def values(p, t, vsup):
-            v = healthy_values(p, t, vsup)
-            v.update(overrides)
-            return v
-        return self.quick(values_of=values)
-
 
 class TestEnableShutdownAdapter(
-    EndpointShapeGate, BackendContract, RecordProvenance, ShutdownHarness
+    EndpointShapeGate, NetlistGate, SiblingBenchGate, BackendContract, RecordProvenance, ShutdownHarness
 ):
     FIRST_CARD = "vpre"
     DEFAULT_VALUES = staticmethod(lambda p, t, vsup=3.3: healthy_values(p, t, vsup))
@@ -212,43 +206,21 @@ class TestEnableShutdownAdapter(
         self.refused(lambda raw: raw["measurements"][3].update(expr="-1e6*op2.i(vforce)"))
 
     def test_en_stimulus_change_refused_before_submission(self):
-        self.NETLIST = ES_NETLIST.replace("2m 'vsup' 2.001m 0", "3m 'vsup' 3.001m 0")
-        err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
-        self.assertIn("not the validated chained-steps baseline", str(err))
-        self.assertEqual(self.klt_calls(), [])
+        self.refused_netlist(ES_NETLIST.replace("2m 'vsup' 2.001m 0", "3m 'vsup' 3.001m 0"))
 
     def test_forcing_element_change_refused_before_submission(self):
         for old, new in (("RFORCE VOUT VF 1e12 m=1", "RFORCE VOUT VF 1k m=1"),
                          ("VFORCE VF 0 0", "VFORCE VF 0 0.5"),
                          ("RLOAD VOUT 0 1e12 m=1", "RLOAD VOUT 0 100 m=1")):
-            self.NETLIST = ES_NETLIST.replace(old, new)
-            err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
-            self.assertIn("not the validated chained-steps baseline", str(err))
-            self.assertEqual(self.klt_calls(), [])
+            self.refused_netlist(ES_NETLIST.replace(old, new))
 
     def test_missing_pinned_element_refused_before_submission(self):
-        self.NETLIST = ES_NETLIST.replace("VVREF VREF 0 1.2\n", "")
-        err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
-        self.assertIn("VVREF", str(err))
-        self.assertEqual(self.klt_calls(), [])
-
-    def test_sibling_local_only_benches_stay_refused(self):
-        for slug in ("thermal",):
-            self.assertNotIn(slug, corner_run.BATCH_ALLOWLIST)
+        self.refused_netlist(ES_NETLIST.replace("VVREF VREF 0 1.2\n", ""), "VVREF")
 
     # -- provenance ------------------------------------------------------------
     def test_record_carries_batch_provenance_and_every_result(self):
-        rec_path, rec = self.run_and_load_record()
-        ex = rec["execution"]
-        self.assertEqual(len(ex["requests"]), 3)
-        for r in ex["requests"]:
-            self.assertEqual(r["reported_backend"], "aws-batch-fleet")
-            self.assertTrue(r["job_id"])
-            self.assertTrue(r["klt_pdk_names_pin"])
-        for c in rec["corners"]:
-            self.assertEqual(len(c["measurements"]), 8)
-            self.assertTrue(all(m["value"] is not None for m in c["measurements"]))
-            self.assertTrue(c["pass"])
+        _, rec = self.run_and_load_record()
+        self.assertEqual(len(rec["execution"]["requests"]), 3)
 
 
 if __name__ == "__main__":

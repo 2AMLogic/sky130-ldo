@@ -18,25 +18,23 @@ import sys
 import unittest
 from pathlib import Path
 
-from _batch_test_harness import QUICK, SIM_DIR, BatchHarness, FakeChainedKlt, HarnessErr, corner_run
-from _endpoint_adapter_contract import BackendContract, EndpointShapeGate, RecordProvenance, manifest
+from _batch_test_harness import SIM_DIR, BatchHarness, FakeChainedKlt
+from _endpoint_adapter_contract import (
+    BackendContract,
+    EndpointShapeGate,
+    NetlistGate,
+    RecordProvenance,
+    SiblingBenchGate,
+    baseline_netlist,
+    manifest,
+)
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_psrr_dc as bpd  # noqa: E402
 
 SLUG = "psrr-dc"
-STIMULUS = corner_run.BATCH_ALLOWLIST[SLUG]["stimulus"]
 
-PSRR_NETLIST = (
-    "** sch_path: x\n"
-    + "\n".join(
-        [STIMULUS[0], ".save i(vvin)", STIMULUS[1], STIMULUS[2],
-         "xldo VOUT VREF EN VIN ldo_3v3in_1v8out", *STIMULUS[3:], "CDIR VOUT 0 0",
-         bpd.NODESET_CARD,
-         ".subckt ldo_3v3in_1v8out VOUT VREF EN VIN", "R1 VIN VOUT 1", ".ends"]
-    )
-    + "\n.end\n"
-)
+PSRR_NETLIST = baseline_netlist(SLUG, extra=("CDIR VOUT 0 0", bpd.NODESET_CARD))
 
 # the six distinct readings, keyed by the step result the fake reports
 SEED1, P1K_1MA, P100K_1MA = "op1.vout_seed_1ma_v", "ac1.psrr_1khz_1ma_db", "ac1.psrr_100khz_1ma_db"
@@ -68,6 +66,8 @@ class PsrrHarness(BatchHarness):
     SLUG = SLUG
     NETLIST = PSRR_NETLIST
     REFUSAL_TEXT = "no longer has the validated chained-steps shape"
+    NETLIST_REFUSAL_TEXT = "netlist is not the validated chained-steps baseline"
+    HEALTHY_VALUES = staticmethod(healthy_values)
 
     def make_fake(self, values_of=None, **kw):
         return FakeChainedKlt(
@@ -75,15 +75,10 @@ class PsrrHarness(BatchHarness):
             values_of=values_of or healthy_values, job_id="klt-sim-786001", runtime_s=55.0, **kw,
         )
 
-    def graded(self, **overrides):
-        def values(p, t, vsup):
-            v = healthy_values(p, t, vsup)
-            v.update(overrides)
-            return v
-        return self.quick(values_of=values)
 
-
-class TestPsrrDcAdapter(EndpointShapeGate, BackendContract, RecordProvenance, PsrrHarness):
+class TestPsrrDcAdapter(
+    EndpointShapeGate, NetlistGate, SiblingBenchGate, BackendContract, RecordProvenance, PsrrHarness
+):
     FIRST_CARD = "psrr_1khz_1ma_db"
     DEFAULT_VALUES = staticmethod(lambda p, t, vsup=3.3: healthy_values(p, t, vsup))
 
@@ -262,26 +257,13 @@ class TestPsrrDcAdapter(EndpointShapeGate, BackendContract, RecordProvenance, Ps
                          ("RLOAD VOUT 0 1.8k m=1", "RLOAD VOUT 0 1k m=1"),
                          (bpd.NODESET_CARD, ".nodeset v(VOUT)=1.8 v(xldo.FB)=1.2"),
                          (bpd.NODESET_CARD, "")):
-            self.NETLIST = PSRR_NETLIST.replace(old, new)
-            err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
-            self.assertIn("not the validated chained-steps baseline", str(err), old)
-            self.assertEqual(self.klt_calls(), [])
-
-    def test_still_excluded_benches_stay_refused(self):
-        self.assertNotIn("thermal", corner_run.BATCH_ALLOWLIST)
+            with self.subTest(old=old):
+                self.refused_netlist(PSRR_NETLIST.replace(old, new))
 
     # -- provenance ------------------------------------------------------------
     def test_record_carries_batch_provenance_and_every_result(self):
-        rec_path, rec = self.run_and_load_record()
-        ex = rec["execution"]
-        self.assertEqual(len(ex["requests"]), 3)
-        for r in ex["requests"]:
-            self.assertEqual(r["reported_backend"], "aws-batch-fleet")
-            self.assertTrue(r["job_id"])
-            self.assertTrue(r["klt_pdk_names_pin"])
-        for c in rec["corners"]:
-            self.assertEqual(len(c["measurements"]), 6)
-            self.assertTrue(all(m["value"] is not None for m in c["measurements"]))
+        _, rec = self.run_and_load_record()
+        self.assertEqual(len(rec["execution"]["requests"]), 3)
 
 
 if __name__ == "__main__":
