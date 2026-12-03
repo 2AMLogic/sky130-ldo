@@ -83,6 +83,7 @@ VSUP = 3.30
 PROCESS = "tt"
 T_STOP_US = 170
 TSTEP = "400n"
+CHARACTERIZED_MAX_C = 125  # DR-004's PVT temperature axis tops out here; above it the models extrapolate
 IX_HOT, IX_COLD = +0.5e-6, -0.5e-6  # sink on TS_SNS (hotter) / injection (colder), amperes
 VECTORS = ["xldo.ts_cmp", "xldo.rc_a", "xldo.rc_b", "xldo.ea_out", "vout", "en", "xldo.ts_sns", "xldo.ts_ref"]
 KEYS = ["ts_cmp", "rc_a", "rc_b", "ea_out", "vout", "en", "ts_sns", "ts_ref"]
@@ -278,6 +279,61 @@ def summarize_worker_pdk(points_iter, pinned_commit: str) -> dict:
     }
 
 
+def klt_client_version(klt: str) -> str | None:
+    """Version token of the submitting `klt` client ("klt 0.9.0" -> "0.9.0"), or None
+    when it cannot be read.  `runner_compatibility == match` is asserted against
+    this client, so the record names it (issue #908)."""
+    try:
+        out = subprocess.run([klt, "--version"], capture_output=True, text=True, timeout=60,
+                             stdin=subprocess.DEVNULL).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.split()[-1] if out else None
+
+
+def append_invocation(out: Path, argv: list[str], git: dict, klt_ver: str | None, resume: bool) -> None:
+    """Append-only `invocations.jsonl`: every `run_hysteresis.py` invocation that
+    touched a VOUT record, so a resumed multi-round run names each command, source
+    revision and client that produced its points (issue #908 AC 3)."""
+    append_jsonl(out / "invocations.jsonl", {
+        "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        "argv": list(argv), "repo": git, "klt_client_version": klt_ver, "resume": resume,
+    })
+
+
+def coverage_limits(cases: dict, points: dict, grid_top_c: dict[str, float], characterized_max_c: float,
+                    pinned_commit: str) -> dict:
+    """The declared coverage limits of a VOUT record (issue #908 AC 4), computed from
+    the graded cases and the raw points: model extrapolation above the characterized
+    range, the per-process search ceiling, and worker PDK provenance."""
+    above = sum(1 for k in points if k[4] > characterized_max_c)
+    return {
+        "model_extrapolation": {
+            "characterized_max_c": characterized_max_c,
+            "n_points_above_characterized_max": above,
+            "n_points_total": len(points),
+            "note": (f"every point above {characterized_max_c:g} C runs the pinned sky130 models in "
+                     "extrapolation beyond DR-004's characterized range; brackets there are lower "
+                     "confidence than an in-axis point and unverified against silicon"),
+        },
+        "search_ceiling": {
+            "per_process_grid_top_c": grid_top_c,
+            "unresolved_at_ceiling": sorted(k for k, c in cases.items()
+                                            if c["turn_off"].get("at_search_ceiling")),
+            "bracket_touching_ceiling": sorted(k for k, c in cases.items()
+                                               if c["turn_off"].get("touches_search_ceiling")),
+            "note": ("a process with a lowered grid top is not simulated above it (PDK model "
+                     "extrapolation limit, issue #231); an unresolved crossing there is reported, "
+                     "never graded"),
+        },
+        "unresolved_cases": sorted(k for k, c in cases.items()
+                                   if "UNRESOLVED" in (c["turn_off"]["verdict"], c["recovery"]["verdict"])),
+        "failed_cases": sorted(k for k, c in cases.items()
+                               if "FAIL" in (c["turn_off"]["verdict"], c["recovery"]["verdict"])),
+        "worker_provenance": summarize_worker_pdk(points.values(), pinned_commit),
+    }
+
+
 def compute_fingerprints(out: Path, *, grading_mode: str, loads: list[str], tol: float,
                          grid_top_c: dict[str, float], pin: dict) -> dict:
     """Record DUT, testbench, netlist, spiceinit and effective-input SHA-256 fingerprints."""
@@ -398,6 +454,8 @@ def ingest_report(out, report_dir: Path, report: dict, proc, vsup, scen, temps, 
                     "end": vals["vout_end"],
                 }
                 remote_meta["worker_engine"] = worker_engine
+                remote_meta["klt"] = {"client": remote.get("client_klt_version"),
+                                      "runner": remote.get("runner_klt_version")}
                 rec = {
                     "process": p_name, "supply_v": vsup, "load_label": load_label,
                     "rload_ohm": rload_ohm, "grading_mode": "vout",
@@ -649,6 +707,8 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
     model = {"pdk": pdk.variant, "lib": str(pdk.lib_file.relative_to(pdk.dir))}
     init = spiceinit_lines()
     klt = klt_binary("run batch PVT grids")
+    klt_ver = klt_client_version(klt)
+    append_invocation(out, sys.argv[1:], git, klt_ver, bool(args.resume))
     failed_pts: set = set()
     corner_err: dict[tuple, str] = {}
     refused = False
@@ -791,6 +851,13 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
     hist_path = args.compare_historical or (HISTORICAL_LIGHT_RESULT if "1.8k" in loads and HISTORICAL_LIGHT_RESULT.is_file() else None)
     if hist_path and hist_path.is_file() and "1.8k" in by_load:
         hist_cmp = bts.compare_with_historical(by_load["1.8k"], json.loads(hist_path.read_text()))
+    klt_versions = {
+        role: sorted({(v["remote"].get("klt") or {}).get(role) for v in points.values()} - {None})
+        for role in ("client", "runner")
+    }
+    klt_versions["n_points_without_klt_version"] = sum(
+        1 for v in points.values() if not (v["remote"].get("klt") or {}).get("client"))
+    limits = coverage_limits(cases, points, args.grid_top_c, CHARACTERIZED_MAX_C, pin["open_pdks_commit"])
     n_diag = sum(1 for v in points.values() if v.get("solver_diagnostic") is not None)
     n_failures_log = (
         len((out / "failures.jsonl").read_text().splitlines()) if (out / "failures.jsonl").is_file() else 0
@@ -836,10 +903,12 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
             "n_failures_logged": n_failures_log,
         },
         "tools": tool_versions(),
+        "klt": {"submitting_client": klt_ver, "recorded_points": klt_versions},
         "worker_engines": [json.loads(s) for s in worker_engines],
         "pdk": {"variant": pdk.variant, "installed_commit": pdk.installed_commit,
                 "pinned_commit": pin["open_pdks_commit"], "lib": str(pdk.lib_file)},
         "worker_pdk": worker_pdk,
+        "coverage_limits": limits,
         "fingerprints": fps,
         "repo": git,
         "command": "python3 sim/thermal/run_hysteresis.py " + " ".join(sys.argv[1:]),

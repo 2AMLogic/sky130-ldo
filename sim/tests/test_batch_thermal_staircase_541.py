@@ -416,7 +416,7 @@ class TestVoutGrading908(unittest.TestCase):
             "vout_end": 1.798, "ts_cmp_end": 3.24,
         }
         rep = {
-            "environment": env,
+            "environment": dict(env, remote=dict(env["remote"], client_klt_version="0.9.0", runner_klt_version="0.9.0", runner_compatibility="match")),
             "corners": [
                 {"process": p, "temperature_c": 150.0, "status": "pass", "artifacts": {"log": "x.log"},
                  "measurements": [{"name": f"tran1.{n}", "value": v} for n, v in vals.items()]}
@@ -442,6 +442,9 @@ class TestVoutGrading908(unittest.TestCase):
             self.assertTrue(wpdk["all_executed_and_matched_pin"])
             self.assertEqual(wpdk["n_unavailable"], 0)
             self.assertEqual(wpdk["n_points"], 2)
+            # tool versions (#908 AC 3): the klt client/runner pair behind `runner_compatibility == match`
+            for p in vpts.values():
+                self.assertEqual(p["remote"]["klt"], {"client": "0.9.0", "runner": "0.9.0"})
 
 
 
@@ -450,6 +453,72 @@ class TestVoutGrading908(unittest.TestCase):
         self.assertFalse(rh.above_bound("ff", 180, None))
         self.assertFalse(rh.above_bound("tt", 188, None))
         self.assertFalse(rh.above_bound("ff", 188, {}))
+
+
+    def test_ingest_records_absent_klt_versions_as_none(self):
+        from unittest import mock
+        env = json.loads((SIM_DIR / "tests/fixtures/issue-791-paired-pdk.json").read_text())["environment"]
+        vals = {"en_min": 3.3, "ts_cmp_pre": 0.003, "vout_pre": 0.005, "ts_cmp_post": 3.24, "vout_post": 0.30,
+                "ts_cmp_obs_min": 3.24, "ts_cmp_obs_max": 3.25, "vout_obs_min": 1.798, "vout_obs_max": 1.799,
+                "vout_end": 1.798, "ts_cmp_end": 3.24}
+        rep = {"environment": env, "corners": [
+            {"process": "tt", "temperature_c": 150.0, "status": "pass", "artifacts": {"log": "x.log"},
+             "measurements": [{"name": f"tran1.{n}", "value": v} for n, v in vals.items()]}]}
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            with mock.patch.object(rh.batch_dropout, "remote_completion_problem", return_value=None), \
+                 mock.patch.object(rh, "assert_klt_read_the_pinned_pdk"), \
+                 mock.patch.object(rh.batch_dropout, "corner_diagnostic_problems", return_value=[]), \
+                 mock.patch.object(rh, "detect_solver_diagnostic", return_value=None), \
+                 mock.patch.object(Path, "read_text", return_value=""):
+                rh.ingest_report(out, out, rep, ["tt"], 3.3, "hot", [150.0], None, None, "r",
+                                 load_label="36", grading_mode="vout")
+            p = rh.load_vout_points(out)[("tt", 3.3, "36", "hot", 150.0)]
+            self.assertEqual(p["remote"]["klt"], {"client": None, "runner": None})
+
+
+class TestVoutProvenance908(unittest.TestCase):
+    """Issue #908 AC 3/4: reproduction invocation log, klt tool versions and the
+    record's declared coverage limits, all computed offline."""
+
+    def test_klt_client_version_strips_program_name(self):
+        from unittest import mock
+        with mock.patch.object(rh.subprocess, "run",
+                               return_value=mock.Mock(stdout="klt 0.9.0\n", returncode=0)):
+            self.assertEqual(rh.klt_client_version("/x/klt"), "0.9.0")
+        with mock.patch.object(rh.subprocess, "run", side_effect=OSError("no klt")):
+            self.assertIsNone(rh.klt_client_version("/x/klt"))
+
+    def test_append_invocation_logs_every_call(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            git = {"sha": "abc1234", "branch": "feature/x", "dirty": False}
+            rh.append_invocation(out, ["--backend", "batch", "--grading-mode", "vout"], git, "0.9.0", False)
+            rh.append_invocation(out, ["--resume", "rec"], git, "0.9.0", True)
+            lines = [json.loads(x) for x in (out / "invocations.jsonl").read_text().splitlines()]
+            self.assertEqual([x["argv"] for x in lines],
+                             [["--backend", "batch", "--grading-mode", "vout"], ["--resume", "rec"]])
+            self.assertEqual([x["resume"] for x in lines], [False, True])
+            self.assertEqual([x["klt_client_version"] for x in lines], ["0.9.0", "0.9.0"])
+            self.assertEqual(lines[0]["repo"]["sha"], "abc1234")
+            self.assertTrue(all("timestamp" in x for x in lines))
+
+    def test_coverage_limits_name_ceiling_extrapolation_and_provenance(self):
+        pts = _complete_vout_corner("ff", 2.97, "36", reset_flip=166.7, trip_flip=185.0)
+        cases = {"ff_2.97V_36": bts.grade_corner_load(pts, "ff", 2.97, "36", 10.0)}
+        cl = rh.coverage_limits(cases, pts, {"ff": 180}, 125, "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7")
+        self.assertEqual(cl["model_extrapolation"]["characterized_max_c"], 125)
+        self.assertEqual(cl["model_extrapolation"]["n_points_total"], len(pts))
+        self.assertEqual(cl["model_extrapolation"]["n_points_above_characterized_max"],
+                         sum(1 for k in pts if k[4] > 125))
+        self.assertEqual(cl["search_ceiling"]["per_process_grid_top_c"], {"ff": 180})
+        self.assertEqual(cl["search_ceiling"]["unresolved_at_ceiling"], ["ff_2.97V_36"])
+        self.assertEqual(cl["search_ceiling"]["bracket_touching_ceiling"], [])
+        self.assertEqual(cl["unresolved_cases"], ["ff_2.97V_36"])
+        self.assertEqual(cl["failed_cases"], [])
+        # synthetic points carry no `remote` block: provenance is reported unavailable, never assumed
+        self.assertEqual(cl["worker_provenance"]["n_unavailable"], len(pts))
+        self.assertFalse(cl["worker_provenance"]["all_executed_and_matched_pin"])
 
 
 if __name__ == "__main__":
