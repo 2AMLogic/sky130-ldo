@@ -1,0 +1,736 @@
+#!/usr/bin/env python3
+"""Coupled electro-thermal held-short campaign: pass-current cycling through a
+self-heating short, and VOUT recovery after the fault is removed (issue #909).
+
+Market asks to observe the pass current through heating and cooling with the
+short held under conditions that reach shutdown, then verify VOUT recovery
+after fault removal (PR #810 EE finding F2 / market finding F2). Neither the
+2 ms short of sim/current-limit (imposed device temperature) nor the comparator
+staircase of sim/thermal (imposed temperature, 1 mA) couples the dissipation
+back into the sensor temperature. This campaign does, on the production DUT:
+
+* ELECTRICAL: the current-limit bench's own fixture (design/ldo_3v3in_1v8out
+  via sim/current-limit/testbench/tb_current_limit.sch: M_PASS, TS_CMP,
+  M_TSHUT, the VFORCE/RFORCE switchable short, the 36 Ohm rated load), run as
+  a staircase of independent `tran ... uic` segments at fixed temperatures
+  (ngspice has no time-varying TEMP). Each segment is seeded, through klt's
+  `options.nodeset`, with the settled END state of the previous segment on the
+  same comparator branch -- that seed preserves the regenerative comparator's
+  state as the die heats and cools. Per corner: a cold start at the ambient
+  with the short landing at 1.0 ms; a heating grid (2 C steps) under the held
+  short; bisection of the rising trip; a cooling grid seeded from the tripped
+  state; bisection of the falling reset (the current reapplication); then the
+  fault RELEASED (forcing branch open, EN high) at the temperatures the
+  thermal cases call for, grading VOUT against the ratified 1.764-1.836 V.
+* THERMAL (sim/bin/_self_heating_short.py): a single-node RC,
+  C_th dT/dt = P_pass(T) - (T - Ta)/theta, driven by each segment's measured
+  pass dissipation (pass voltage drop x delivered current) and integrated
+  along the measured branches. Every thermal parameter is an assembly value
+  (theta_JA, ambient: DR-008's illustrative 85 C / 90 C/W reference, and a
+  200 C/W small-package assembly that meets (A) but exceeds (B)) or a stated
+  ASSUMPTION (heat capacity 0.4 mJ/K for a 1 mm^2 die; the sensor tracks the
+  pass device: one temperature). The time axis follows the measured P(T); the
+  heat-capacity sensitivity is a pure re-integration.
+
+Routes. `--backend batch` (default) submits each round's points to the Spot
+batch fleet through `klt sim --batch-set` and never falls back to local
+ngspice; points are append-only records under <record>/points/ and
+`--resume <record>` continues an interrupted run. `--backend local` runs the
+same loop with local `klt sim` for exactly ONE process corner (host rule).
+
+Usage:
+  python3 sim/current-limit/self_heating_short.py [--processes tt,ss,ff,sf,fs] [--tag TAG]
+  python3 sim/current-limit/self_heating_short.py --resume sim/current-limit/diagnostics/<record>
+  python3 sim/current-limit/self_heating_short.py --backend local --processes ss
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import hashlib
+import io
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO_ROOT = HERE.parent.parent
+sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
+import _self_heating_short as shs  # noqa: E402
+import batch_dropout  # noqa: E402
+from _batch_backend import spiceinit_lines  # noqa: E402
+from _corner_model import XSCHEMRC_FILE, detect_solver_diagnostic  # noqa: E402
+from _klt_sim import assert_klt_read_the_pinned_pdk, klt_binary  # noqa: E402
+from _pdk_env import git_state, load_pin, netlist_body, resolve_pdk, tool_versions  # noqa: E402
+from _record_common import write_new_text  # noqa: E402
+from _thermal_staircase import THERMAL_EXTRA_MARKERS, THERMAL_PROGRESS_RE  # noqa: E402
+from xschem_exprs import eval_xschem_exprs  # noqa: E402
+
+SCHEMATIC = HERE / "testbench" / "tb_current_limit.sch"
+DIAG_DIR = HERE / "diagnostics"
+# The light-load staircase the fault-state crossings are read against.
+STAIRCASE = REPO_ROOT / "sim" / "thermal" / "hysteresis" / "20261105-202028-97cd9a9e-qual-15corner" / "result.json"
+PROCESSES = ["tt", "ss", "ff", "sf", "fs"]
+CONDITION_KEYS = (
+    "VSUP", "RLOAD_OHM", "VOUT_LO", "VOUT_HI", "TA_C", "THETA_REF_C_PER_W", "THETA_TRIP_C_PER_W", "DIE_AREA_MM2",
+    "DIE_THICKNESS_UM", "SILICON_VOLUMETRIC_HEAT_J_CM3K", "C_TH_J_PER_K", "TSTEP", "T_SHORT_US", "SEG_START_US",
+    "START_WIN_US", "PRE_WIN_US", "SEG_HOLD_US", "HOLD_WIN_US", "SEG_RELEASE_US", "REC_WIN_US", "SETTLE_DK",
+    "GRID_STEP_C", "GRID_TOP_C", "COOL_STEP_C", "COOL_SPAN_C", "BISECT_TOL_C", "RELEASE_TRIPPED_OFFSET_C",
+    "RELEASED_COOL_SPAN_C",
+    "INTERRUPTION_FRACTION", "REAPPLY_FRACTION",
+)
+# The klt the campaign submits with. Default: the `klt` on PATH. The fleet runner image
+# may sit on an older minor than the host client; klt refuses that skew before simulating
+# (batch_runner_version_mismatch), and the sanctioned route is a throwaway pinned client,
+# e.g. --klt "uvx --from klayout-tools==0.9.* klt" (host rules; klt sim.md "Runner/client skew").
+KLT_CMD: list[str] = []
+
+INPUT_FILES = (
+    SCHEMATIC,
+    REPO_ROOT / "design" / "ldo_3v3in_1v8out.sch",
+    REPO_ROOT / "design" / "ldo_3v3in_1v8out.sym",
+    REPO_ROOT / "sim" / "spiceinit",
+    REPO_ROOT / "sim" / "bin" / "_self_heating_short.py",
+    Path(__file__).resolve(),
+)
+
+
+def klt_cmd(usage: str) -> list[str]:
+    return KLT_CMD or [klt_binary(usage)]
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def netlist_body_for_coupling(pdk, nl: Path) -> tuple[list[str], int]:
+    """Netlist the bench with `klt netlist` (never raw xschem on this host).
+    The IC_SEED `.nodeset` card stays in the snapshot; `request_netlist` drops
+    it per segment (the seed travels as `options.nodeset`)."""
+    nl.mkdir(parents=True, exist_ok=True)
+    dest = nl / (SCHEMATIC.stem + ".spice")
+    proc = subprocess.run(
+        [*klt_cmd("netlist the testbench"), "netlist", str(SCHEMATIC), "-o", str(dest), "--rcfile",
+         str(XSCHEMRC_FILE), "--pdk-root", str(pdk.root), "--pdk", pdk.variant],
+        capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL,
+    )
+    if proc.returncode != 0 or not dest.is_file():
+        raise RuntimeError(f"klt netlist failed (rc {proc.returncode})\n{proc.stdout[-800:]}\n{proc.stderr[-800:]}")
+    text, n_expr = eval_xschem_exprs("\n".join(netlist_body(dest, eval_exprs=False)) + "\n")
+    return text.rstrip("\n").split("\n"), n_expr
+
+
+# ---- point records -----------------------------------------------------------
+
+def point_path(out: Path, proc: str, pid: str) -> Path:
+    return out / "points" / f"{proc}__{pid}.json"
+
+
+def load_points(out: Path) -> dict[tuple[str, str], dict]:
+    pts = {}
+    for f in sorted((out / "points").glob("*.json")):
+        d = json.loads(f.read_text())
+        pts[(d["process"], shs.point_id(d["kind"], d["temp_c"], d["mode"]))] = d
+    return pts
+
+
+def chain_of(points: dict, proc: str) -> dict:
+    return {pid: p for (pr, pid), p in points.items() if pr == proc}
+
+
+def append_jsonl(path: Path, obj: dict) -> None:
+    with path.open("a") as fh:  # append-only log: lines are never rewritten
+        fh.write(json.dumps(obj, sort_keys=True) + "\n")
+
+
+def worker_pdk_evidence(remote: dict) -> dict:
+    """The executed worker's PDK stamp, verbatim from klt's
+    `environment.remote.worker_environment` (issue #795)."""
+    worker = remote.get("worker_environment")
+    worker = worker if isinstance(worker, dict) else {}
+    stamp = worker.get("pdk")
+    stamp = stamp if isinstance(stamp, dict) else {}
+    comparison = worker.get("pdk_stamp_comparison")
+    comparison = comparison if isinstance(comparison, dict) else {}
+    return {
+        "pdk": {"stamp_scope": stamp.get("stamp_scope"), "stamp_text": stamp.get("stamp_text")},
+        "pdk_stamp_comparison": {"status": comparison.get("status")},
+    }
+
+
+def log_diagnostic(log_ref, report_dir: Path) -> str | None:
+    """The #171 solver-diagnostic gate over a corner's engine log, with the
+    staircase's wider net (`THERMAL_EXTRA_MARKERS`) as the fallback."""
+    if not (isinstance(log_ref, str) and log_ref):
+        return "engine log not retained (artifacts.log absent)"
+    lp = Path(log_ref) if Path(log_ref).is_absolute() else report_dir / log_ref
+    try:
+        raw = lp.read_text(errors="replace")
+    except OSError as exc:
+        return f"engine log unreadable: {exc}"
+    scrubbed = "\n".join(ln for ln in (THERMAL_PROGRESS_RE.sub("", x).rstrip()
+                                       for x in raw.replace("\r", "\n").splitlines()) if ln)
+    return detect_solver_diagnostic(scrubbed) or next(
+        (ln.strip() for ln in scrubbed.splitlines() if any(m in ln for m in THERMAL_EXTRA_MARKERS)), None)
+
+
+def ingest_report(out: Path, report_dir: Path, report: dict, job: dict, nodes: list[str], pdk, pin,
+                  backend: str = "batch") -> tuple[int, list[str]]:
+    """Record each successful point of one request; return (n_recorded, [failure strings]).
+    A batch report must be one finished, compatible remote job; a local one is the
+    single-corner debug route and carries no `environment.remote`."""
+    if backend == "batch":
+        problem = batch_dropout.remote_completion_problem(report)
+        if problem:
+            return 0, [f"{job['name']}: {problem}"]
+    assert_klt_read_the_pinned_pdk(report, pdk, pin, False, backend=backend)
+    remote = (report.get("environment") or {}).get("remote") or {}
+    by_t = {float(c["temperature_c"]): c for c in report.get("corners", []) if isinstance(c, dict)}
+    n, fails = 0, []
+    for temp, seed_id in zip(job["temps"], job["seeds"]):
+        pid = shs.point_id(job["kind"], temp, job["mode"])
+        if point_path(out, job["proc"], pid).exists():
+            n += 1  # append-only: a recorded point is never rewritten
+            continue
+        rc = by_t.get(float(temp))
+        if rc is None:
+            fails.append(f"{job['name']} {temp:g}C: corner missing from response")
+            continue
+        reasons = batch_dropout.corner_diagnostic_problems(rc)
+        if rc.get("status") not in ("pass", "fail"):
+            reasons.append(f"klt corner status {rc.get('status')!r}")
+        vals, vr = shs.extract_values(rc.get("measurements") or [], job["kind"], nodes)
+        reasons += vr
+        diag = log_diagnostic((rc.get("artifacts") or {}).get("log"), report_dir)
+        if diag:
+            reasons.append(f"engine diagnostic: {diag}")
+        if job["seeds"][0] and rc.get("nodeset") is None:
+            reasons.append("seed was dispatched but the corner reports no nodeset")
+        if reasons:
+            fails.append(f"{job['name']} {temp:g}C: " + "; ".join(reasons))
+            continue
+        rec = {
+            "process": job["proc"], "kind": job["kind"], "temp_c": float(temp), "mode": job["mode"],
+            "seed_point": seed_id or None, "seed": shs.seed_from_values(vals, nodes), "values": vals,
+            "derived": shs.summarize(job["kind"], vals), "solver_diagnostic": None,
+            "klt_request": job["name"], "klt_corner_id": rc.get("corner_id"),
+            "remote": {
+                **{k: remote.get(k) for k in ("provider", "job_id", "state", "runner_compatibility")},
+                "worker_environment": worker_pdk_evidence(remote),
+            },
+        }
+        (out / "points").mkdir(exist_ok=True)
+        write_new_text(point_path(out, job["proc"], pid), json.dumps(rec, indent=2) + "\n")
+        n += 1
+    return n, fails
+
+
+# ---- the campaign loop -------------------------------------------------------
+
+def plan_round(points: dict, procs: list[str], modes: set[str]) -> list[dict]:
+    """Every pending point of every corner, grouped into requests: one request
+    per (kind, process, mode, seed) -- one nodeset rule and the temperatures
+    that process needs from that seed. A pure function of the recorded points,
+    so a resumed run asks for the same requests."""
+    jobs: dict[tuple, dict] = {}
+    for proc in procs:
+        chain = chain_of(points, proc)
+        p = shs.plan_chain(chain, shs.TA_C)
+        pend = list(p["pending"])
+        if p["phase"] == "electrical_done":
+            pend += shs.release_plan(p["summary"], chain, modes)
+            pend += shs.released_cool_plan(chain, modes)
+        elif p["phase"] in ("no_trip", "no_reset"):
+            continue
+        for kind, temp, mode, seed in pend:
+            if (proc, shs.point_id(kind, temp, mode)) in points:
+                continue  # already recorded (a resumed run)
+            key = (kind, proc, mode, seed)
+            job = jobs.setdefault(key, {"name": f"{proc}_{kind}" + (f"_{mode}" if mode else ""),
+                                        "kind": kind, "proc": proc, "mode": mode, "seed": seed,
+                                        "temps": [], "seeds": []})
+            job["temps"].append(temp)
+            job["seeds"].append(seed)
+    return [jobs[k] for k in sorted(jobs)]
+
+
+def write_request(rdir: Path, out: Path, rnd: int, job: dict, body: list[str], nodes: list[str], points: dict,
+                  model: dict, init: list[str], args) -> Path:
+    name = job["name"]
+    nl = rdir / f"{name}.spice"
+    nl.write_text("\n".join(shs.request_netlist(body, job["kind"], shs.VSUP)) + "\n")
+    rules = None
+    if job["seed"]:
+        rules = [shs.nodeset_rule(job["proc"], chain_of(points, job["proc"])[job["seed"]]["seed"])]
+    req = shs.build_request(nl, job["kind"], shs.VSUP, [job["proc"]], job["temps"], nodes, model, init,
+                            args.capacity_wait_s, rules, timeout_s=args.timeout_s)
+    rp = rdir / f"{name}.json"
+    rp.write_text(json.dumps(req, indent=2) + "\n")
+    keep = out / "requests" / f"round{rnd:02d}"
+    keep.mkdir(parents=True, exist_ok=True)
+    for src in (rp, nl):  # append-only: a name already kept is the same re-requested file
+        dest = keep / src.name
+        if not dest.exists():
+            shutil.copy(src, dest)
+        elif _portable(dest) != _portable(src):
+            raise SystemExit(f"{dest} exists with other content; evidence is append-only, start a new record")
+    return rp
+
+
+def _portable(path: Path) -> str:
+    """A request's text with the scratch directory of one invocation erased, so
+    a resumed run's re-request of the same point compares equal to the kept one."""
+    text = path.read_text()
+    return re.sub(r'"[^"]*?/selfheat-(?:batch|local)-[^/]+/', '"/selfheat-SCRATCH/', text)
+
+
+def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], nodes: list[str], procs: list[str]) -> int:
+    (out / "points").mkdir(exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="selfheat-batch-"))
+    model = {"pdk": pdk.variant, "lib": str(pdk.lib_file.relative_to(pdk.dir))}
+    init = spiceinit_lines()
+    klt = klt_cmd("run batch PVT grids")
+    modes = {c["mode"] for c in shs.CASES.values()}
+    failed_pts: set = set()
+    refused = False
+    # a resumed run continues the round numbering: every response envelope and
+    # request directory is append-only evidence
+    rnd = max([int(f.stem[5:]) for f in (out / "responses").glob("round[0-9][0-9].json")] or [0])
+    while True:
+        points = load_points(out)
+        jobs = [j for j in plan_round(points, procs, modes) if j["temps"]]
+        for j in jobs:  # a point that failed this invocation is never retried in-process
+            keep = [(t, s) for t, s in zip(j["temps"], j["seeds"])
+                    if (j["proc"], shs.point_id(j["kind"], t, j["mode"])) not in failed_pts]
+            j["temps"], j["seeds"] = [t for t, _ in keep], [s for _, s in keep]
+        jobs = [j for j in jobs if j["temps"]]
+        if not jobs:
+            break
+        rnd += 1
+        if args.max_rounds and rnd > args.max_rounds:
+            print(f"stopping at --max-rounds {args.max_rounds}", file=sys.stderr)
+            break
+        rdir = work / f"round{rnd:02d}"
+        rdir.mkdir()
+        reqs = [(j["name"], write_request(rdir, out, rnd, j, body, nodes, points, model, init, args), j) for j in jobs]
+        print(f"[round {rnd}] {len(reqs)} request(s), {sum(len(r[2]['temps']) for r in reqs)} point(s)", flush=True)
+        cmd = [*klt, "sim", "--batch-set", *[str(r[1]) for r in reqs], "--max-in-flight", str(args.max_in_flight),
+               "--capacity-retries", str(args.capacity_retries), "-o", str(rdir / "out"),
+               "--format", "json", "--wait-for-capacity", str(args.capacity_wait_s)]
+        env = dict(os.environ, PDK_ROOT=str(pdk.root))
+        proc_ = subprocess.run(cmd, capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
+        try:
+            env_json = json.loads(proc_.stdout)
+        except json.JSONDecodeError:
+            append_jsonl(out / "failures.jsonl", {"round": rnd, "error": "klt sim --batch-set produced no JSON",
+                                                   "rc": proc_.returncode, "stderr": proc_.stderr[-1500:]})
+            print(f"klt sim --batch-set failed (rc {proc_.returncode}); NOT falling back to local", file=sys.stderr)
+            return 2
+        (out / "responses").mkdir(exist_ok=True)
+        write_new_text(out / "responses" / f"round{rnd:02d}.json", json.dumps(env_json, indent=1) + "\n")
+        by_req = {Path(e["request"]).stem: e for e in env_json.get("requests", [])}
+        for name, rp, j in reqs:
+            e = by_req.get(name)
+            err = (e or {}).get("error")
+            code = (err or {}).get("code") if isinstance(err, dict) else None
+            if e is None or err or not e.get("report"):
+                refused = refused or (code in ("batch_no_capacity", "batch_concurrency_cap"))
+                append_jsonl(out / "refusals.jsonl", {"round": rnd, "request": name, "code": code,
+                                                      "error": err, "job_ids": (e or {}).get("job_ids")})
+                for t in j["temps"]:
+                    failed_pts.add((j["proc"], shs.point_id(j["kind"], t, j["mode"])))
+                continue
+            rpt = Path(e["report"])
+            n, fails = ingest_report(out, rpt.parent, json.loads(rpt.read_text()), j, nodes, pdk, pin)
+            for t in j["temps"]:
+                if not point_path(out, j["proc"], shs.point_id(j["kind"], t, j["mode"])).exists():
+                    failed_pts.add((j["proc"], shs.point_id(j["kind"], t, j["mode"])))
+            print(f"  {name}: {n}/{len(j['temps'])} recorded", flush=True)
+            for f in fails:
+                append_jsonl(out / "failures.jsonl", {"round": rnd, "failure": f})
+                print(f"  FAIL {f}", file=sys.stderr)
+        if refused:
+            print("capacity refusal(s) recorded in refusals.jsonl; stopping (no local fallback); "
+                  f"re-run with --resume {out}", file=sys.stderr)
+            return 3
+    shutil.rmtree(work, ignore_errors=True)
+    return finish(args, pdk, pin, git, rec_id, out, body, nodes, procs)
+
+
+def run_local(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], nodes: list[str], proc: str) -> int:
+    """The same loop through local `klt sim`, for exactly one corner."""
+    (out / "points").mkdir(exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="selfheat-local-"))
+    model = {"pdk": pdk.variant, "lib": str(pdk.lib_file.relative_to(pdk.dir))}
+    init = spiceinit_lines()
+    klt = klt_cmd("run one corner locally")
+    modes = {c["mode"] for c in shs.CASES.values()}
+    rnd = 0
+    try:
+        while True:
+            points = load_points(out)
+            jobs = [j for j in plan_round(points, [proc], modes) if j["temps"]]
+            if not jobs:
+                break
+            rnd += 1
+            if args.max_rounds and rnd > args.max_rounds:
+                print(f"stopping at --max-rounds {args.max_rounds}", file=sys.stderr)
+                break
+            for j in jobs:
+                # one request per temperature so each point record names its own request
+                for temp, seed in zip(j["temps"], j["seeds"]):
+                    one = {**j, "name": f"{j['name']}_{temp:g}C", "temps": [temp], "seeds": [seed]}
+                    rp = write_request(work, out, rnd, one, body, nodes, points, model, init, args)
+                    od = work / f"{one['name']}.out"
+                    p = subprocess.run([*klt, "sim", str(rp), "--backend", "local", "-o", str(od), "--format", "json"],
+                                       capture_output=True, text=True, env=dict(os.environ, PDK_ROOT=str(pdk.root)),
+                                       stdin=subprocess.DEVNULL, timeout=None)
+                    try:
+                        report = json.loads(p.stdout)
+                    except json.JSONDecodeError:
+                        print(f"{one['name']}: klt sim produced no JSON (rc {p.returncode})\n{p.stderr[-800:]}",
+                              file=sys.stderr)
+                        return 2
+                    n, fails = ingest_report(out, od, report, one, nodes, pdk, pin, backend="local")
+                    print(f"  {one['name']}: recorded={n}", flush=True)
+                    for f in fails:
+                        append_jsonl(out / "failures.jsonl", {"round": rnd, "failure": f})
+                        print(f"  FAIL {f}", file=sys.stderr)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return finish(args, pdk, pin, git, rec_id, out, body, nodes, [proc])
+
+
+# ---- result assembly ---------------------------------------------------------
+
+def assemble(points: dict, procs: list[str]) -> dict:
+    """Per corner: the electrical summary and, per case, the trace verdict."""
+    release_by = {(pr, p["mode"]): p for (pr, _), p in points.items() if p["kind"] == "release"}
+    per_corner: dict = {}
+    for proc in procs:
+        chain = chain_of(points, proc)
+        p = shs.plan_chain(chain, shs.TA_C)
+        entry: dict = {"phase": p["phase"]}
+        if p["phase"] == "electrical_done":
+            s = p["summary"]
+            entry["electrical"] = {k: v for k, v in s.items() if not k.endswith("_tripped")}
+            entry["heat_grid_tripped"] = s["heat_grid_tripped"]
+            entry["cool_grid_tripped"] = s["cool_grid_tripped"]
+            start = chain[shs.point_id("start", shs.TA_C)]
+            entry["cases"] = {}
+            for case, c in shs.CASES.items():
+                tr = shs.build_trace(s, c, start, release_by.get((proc, c["mode"])))
+                entry["cases"][case] = {"verdict": tr["verdict"], "events": tr["events"], "trace": tr["samples"]}
+        else:
+            entry["summary"] = p["summary"]
+        released = [p for (pr, _), p in points.items()
+                    if pr == proc and p["kind"] == "release" and p["mode"] == "cool"]
+        entry["released_cool_recovered_c"] = sorted(p["temp_c"] for p in released
+                                                     if p["derived"]["release"]["inside_window"])
+        entry["released_cool_held_c"] = sorted(p["temp_c"] for p in released
+                                                if not p["derived"]["release"]["inside_window"])
+        per_corner[proc] = entry
+    return per_corner
+
+
+def staircase_reference() -> dict:
+    """Light-load trip/reset brackets at 3.63 V from the staircase record."""
+    if not STAIRCASE.is_file():
+        return {}
+    d = json.loads(STAIRCASE.read_text())
+    out = {}
+    for proc in PROCESSES:
+        c = (d.get("corners") or {}).get(f"{proc}_3.63V")
+        if c:
+            out[proc] = {"record": d["record_id"], "t_trip_bracket_c": c["t_trip_rising_c"]["bracket"],
+                         "t_reset_bracket_c": c["t_reset_falling_c"]["bracket"]}
+    return out
+
+
+def finish(args, pdk, pin, git, rec_id, out, body, nodes, procs) -> int:
+    points = load_points(out)
+    per_corner = assemble(points, procs)
+    modes = {c["mode"] for c in shs.CASES.values()}
+    complete = all(
+        c["phase"] == "electrical_done"
+        and modes <= {p["mode"] for (pr, _), p in points.items() if pr == proc and p["kind"] == "release"}
+        and not shs.released_cool_plan(chain_of(points, proc), modes)
+        for proc, c in per_corner.items())
+    ok = complete and not (out / "failures.jsonl").exists()
+    result = {
+        "record_id": rec_id, "issue": 909, "backend": args.backend,
+        "conditions": {k: getattr(shs, k) for k in CONDITION_KEYS},
+        "cases": shs.CASES,
+        "corners": per_corner,
+        "light_load_staircase": staircase_reference(),
+        "n_points": len(points),
+        "jobs": sorted({p["remote"].get("job_id") for p in points.values() if p["remote"].get("job_id")}),
+        "worker_pdk": {json.dumps(p["remote"].get("worker_environment"), sort_keys=True)
+                       for p in points.values()},
+        "complete": complete,
+        "tools": tool_versions(),
+        "pdk": {"variant": pdk.variant, "installed_commit": pdk.installed_commit,
+                "pinned_commit": pin["open_pdks_commit"], "lib": str(pdk.lib_file)},
+        "repo": git, "command": "python3 sim/current-limit/self_heating_short.py " + " ".join(sys.argv[1:]),
+        "inputs": {str(f.relative_to(REPO_ROOT)): sha256_file(f) for f in INPUT_FILES},
+        "netlist_sha256": hashlib.sha256(("\n".join(body) + "\n").encode()).hexdigest(),
+        "seed_nodes": nodes,
+        "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+    }
+    result["worker_pdk"] = sorted(result["worker_pdk"])
+    stamp = dt.datetime.now(dt.timezone.utc)
+    write_new_text(out / ("result.json" if complete else f"result-incomplete-{stamp:%H%M%S}.json"),
+                   json.dumps(result, indent=2) + "\n")
+    for proc, c in per_corner.items():
+        for case, cc in (c.get("cases") or {}).items():
+            write_new_text(out / f"trace_{proc}_{case}.csv", trace_csv(shs.resample(cc.pop("trace"))) + "\n")
+    write_new_text(out / ("record.md" if complete else f"record-incomplete-{stamp:%H%M%S}.md"), render_record(result, points))
+    return 0 if ok else 1
+
+
+def trace_csv(rows: list[dict]) -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(["t_s", "t_pass_c", "t_sensor_c", "p_pass_w", "i_pass_a", "ts_cmp_v", "vout_v", "fault", "phase"])
+    for r in rows:
+        w.writerow([f"{r['t_s']:.6e}", f"{r['t_c']:.4f}", f"{r['t_c']:.4f}", f"{r['p_w']:.6e}", f"{r['i_a']:.6e}",
+                    f"{r['ts_cmp_v']:.4f}", f"{r['vout_v']:.5f}", r["fault"], r["phase"]])
+    return buf.getvalue()
+
+
+def _f(x, nd=3):
+    return "—" if x is None else f"{x:.{nd}f}"
+
+
+def render_record(r: dict, points: dict) -> str:
+    c = r["conditions"]
+    die_c = c["DIE_AREA_MM2"] * c["DIE_THICKNESS_UM"] * 1e-9 / 1e-6 * c["SILICON_VOLUMETRIC_HEAT_J_CM3K"] * 1e3
+    t = r["tools"]
+    L = [
+        f"# Record {r['record_id']} — self-heating held short (issue #909)",
+        "",
+        "- **Experiment**: coupled electro-thermal held-short campaign on the production DUT "
+        "(`design/ldo_3v3in_1v8out.sch`) through the current-limit bench's fixture "
+        "(`sim/current-limit/testbench/tb_current_limit.sch`): pass-current cycling through heating, "
+        "interruption, cooling and reapplication with the short held, and VOUT recovery after the "
+        "fault is removed. Evidence for #805 / PR #810 (the DR-008(B) sustained-short estimate). "
+        "No spec row is graded or changed here; the released-output window is the ratified Output row.",
+        f"- **Backend**: `{r['backend']}` (`klt sim`); {r['n_points']} point record(s) under `points/`",
+        f"- **PDK**: {r['pdk']['variant']} @ open_pdks `{r['pdk']['pinned_commit']}` (the sim/pdk.json pin; "
+        f"submitter-resolved install `{r['pdk']['installed_commit']}`); models `{r['pdk']['lib']}`",
+        f"- **Executed worker PDK**: {len(r['worker_pdk'])} distinct stamp(s) across the point records "
+        "(each point keeps its own `remote.worker_environment`)",
+        f"- **Tools**: ngspice {t.get('ngspice')} / xschem {t.get('xschem')} (declared baseline {t.get('declared')}); "
+        f"{'on baseline' if t.get('on_baseline') else 'DRIFTED (recorded, not gated)'}",
+        f"- **Repo state**: `{r['repo']['sha']}` on `{r['repo']['branch']}`"
+        f"{' (working tree dirty at run time)' if r['repo']['dirty'] else ''}",
+        "- **Inputs (sha256)**: " + ", ".join(f"`{k}` `{v[:16]}…`" for k, v in r["inputs"].items()),
+        f"- **Netlist body sha256**: `{r['netlist_sha256']}` ({len(r['seed_nodes'])} seed nodes)",
+        f"- **Command**: `{r['command']}`",
+        f"- **Complete**: {r['complete']}",
+        "",
+        "## Conditions stated before grading",
+        "",
+        "| Quantity | Value | Source |",
+        "|---|---|---|",
+        f"| Input | {c['VSUP']} V (Vin_max) | ratified Input row |",
+        f"| Load after release | {c['RLOAD_OHM']:g} Ω (~50 mA at 1.8 V) | ratified Load row ceiling; the bench's own load |",
+        f"| VOUT window | {c['VOUT_LO']}–{c['VOUT_HI']} V throughout {c['REC_WIN_US'][0]/1000:g}–{c['REC_WIN_US'][1]/1000:g} ms "
+        "after release (0.5 ms settling dwell first) | ratified Output row |",
+        "| Comparator trip | TS_CMP < VIN/2 (window average) | sim/thermal staircase predicate |",
+        f"| Current interruption | settled pass current < {c['INTERRUPTION_FRACTION']:.0%} of the untripped clamp current at that temperature | stated |",
+        f"| Current reapplication | settled pass current > {c['REAPPLY_FRACTION']:.0%} of it | stated |",
+        f"| Ambient | {c['TA_C']:g} °C | ASSUMED: DR-008(B)'s illustrative value; no ambient is ratified |",
+        f"| Thermal resistance | {c['THETA_REF_C_PER_W']:g} °C/W (reference) / {c['THETA_TRIP_C_PER_W']:g} °C/W (trip case) "
+        "| ASSEMBLY: DR-008(B)'s illustrative value / a small-package value that meets DR-008(A) at 85 °C and exceeds (B) |",
+        f"| Heat capacity | {c['C_TH_J_PER_K']*1e3:g} mJ/K; τ = θ·C = {c['THETA_REF_C_PER_W']*c['C_TH_J_PER_K']*1e3:g} ms "
+        f"(reference) / {c['THETA_TRIP_C_PER_W']*c['C_TH_J_PER_K']*1e3:g} ms (trip) | ASSUMED: a {c['DIE_AREA_MM2']:g} mm² × "
+        f"{c['DIE_THICKNESS_UM']:g} µm silicon die ({c['SILICON_VOLUMETRIC_HEAT_J_CM3K']} J/(cm³·K)) is {die_c:.2f} mJ/K; "
+        "a 10× sensitivity is re-integrated |",
+        "| Sensor coupling | ONE temperature: the sensor tracks the pass device (isothermal die) | ASSUMED; see limits |",
+        f"| Equilibrium identified | within {c['SETTLE_DK']} K of the heat-balance point P(T) = (T−Ta)/θ of the measured curve | stated |",
+        f"| Temperature sampling | heating grid {c['GRID_STEP_C']:g} °C steps to {c['GRID_TOP_C']:g} °C, cooling grid "
+        f"{c['COOL_STEP_C']:g} °C steps, both crossings bisected to {c['BISECT_TOL_C']:g} °C | stated |",
+        "",
+        "## Method",
+        "",
+        "ngspice has no time-varying temperature, so the coupling is a staircase of independent "
+        "`tran … uic` segments at a fixed temperature. Each segment is seeded, through klt's "
+        "`options.nodeset`, with the settled END state (29 node voltages) of the segment before it "
+        "on the same comparator branch; under `uic` that card is the initial node state, which is "
+        "what preserves the regenerative comparator's state as the die heats and cools (the "
+        "contract's seed shape, #178/#189/#647). The thermal side is integrated in Python: "
+        "C_th·dT/dt = P_pass(T) − (T−Ta)/θ with P_pass the pass voltage drop times the delivered "
+        "current, measured over each segment's settled window and piecewise-linear between the "
+        "sampled temperatures. The die temperature is held within a segment (zero-order hold); the "
+        "electrical state settles inside each 300 µs segment, more than 100× faster than the "
+        "shortest thermal time constant (36 ms). After release the trace carries the release "
+        "segment's window dissipation from the release instant (the recovery transient's own "
+        "current is not resolved) and the segment's measured VOUT instants.",
+        "",
+        "Per corner: `start` (cold start at Ta, EN edge at 100 µs, VOUT at the 1.8 V forcing level, "
+        "the short lands at 1.0 ms and is held), a heating grid under the held short seeded from "
+        "that state, bisection of the rising trip, a cooling grid seeded from the tripped edge, "
+        "bisection of the falling reset (the current reapplication), then `release` segments "
+        "(forcing branch open at t = 0, EN high) at the temperatures the cases call for, plus a "
+        "released-but-still-tripped cooling chain showing where the output comes back once the "
+        "fault is gone.",
+        "",
+    ]
+    L += render_results(r, points)
+    L += render_limits()
+    L += ["", f"- **Timestamp**: {r['timestamp']}",
+          "- Written by `sim/current-limit/self_heating_short.py`. Append-only: never edit this file — "
+          "a correction is a new record directory (see sim/README.md).", ""]
+    return "\n".join(L)
+
+
+def render_results(r: dict, points: dict) -> list[str]:
+    ll = r.get("light_load_staircase") or {}
+    ta = r["conditions"]["TA_C"]
+    L = ["## Results", ""]
+    for proc, c in r["corners"].items():
+        e = c.get("electrical")
+        L += [f"### {proc} / {r['conditions']['VSUP']} V", ""]
+        if not e:
+            L += [f"Electrical campaign phase: **{c['phase']}** — no complete crossing pair recorded.", ""]
+            continue
+        heat, cool = dict(e["heat_curve"]), dict(e["cool_curve"])
+        heat_i = dict(e["heat_current_curve"])
+        t_at = next(iter(heat))
+        s = ll.get(proc, {})
+        trip_i = heat_i[max(heat_i)]
+        L += [
+            f"- Held-short clamp at {ta:g} °C: I_pass = {1e3*heat_i[t_at]:.1f} mA, P_pass = {1e3*heat[t_at]:.1f} mW; "
+            f"at 125 °C: {1e3*heat_i[125.0]:.1f} mA ({1e3*heat[125.0]:.1f} mW) — both inside DR-004's characterized axis",
+            f"- **Fault-state trip** (rising, short held): **{e['t_trip_c']:.2f} °C** (bracket {e['t_trip_bracket_c']}); "
+            f"**reset** (falling, short held): **{e['t_reset_c']:.2f} °C** (bracket {e['t_reset_bracket_c']}); "
+            f"hysteresis {e['t_trip_c']-e['t_reset_c']:.2f} °C; clamp current at the last untripped sample "
+            f"{1e3*trip_i:.1f} mA",
+            f"- Light-load staircase (≈1 mA, imposed temperature; record {s.get('record', '—')}) at this corner: "
+            f"trip bracket {s.get('t_trip_bracket_c', '—')} °C, reset bracket {s.get('t_reset_bracket_c', '—')} °C",
+            f"- Tripped-state dissipation: {1e3*min(cool.values()):.3f}–{1e3*max(cool.values()):.3f} mW "
+            "(current interrupted)",
+            "- Released while still tripped: VOUT recovers by "
+            + (f"{max(c['released_cool_recovered_c']):g} °C and is still off at "
+               f"{min(c['released_cool_held_c']):g} °C" if c["released_cool_recovered_c"] and c["released_cool_held_c"]
+               else "no sampled temperature within the released cooling grid") + " (fault removed, 1 °C steps down)",
+            "",
+            "| Case | θ_JA (°C/W) | C_th | Outcome | Peak / valley (°C) | Period (s) | Release | VOUT after release |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+        for case, cc in c["cases"].items():
+            v, cas = cc["verdict"], r["cases"][case]
+            rel = v.get("release") or {}
+            outcome = "trips, cycles" if v.get("tripped") else "powered equilibrium"
+            pv = (f"{v['peak_t_c']:.2f} / {_f(v.get('valley_t_c'), 2)}" if v.get("tripped") else f"{v['peak_t_c']:.2f} / —")
+            L.append(f"| {case} | {cas['theta_c_per_w']:g} | {cas['cth_j_per_k']*1e3:g} mJ/K | {outcome} | {pv} | "
+                     f"{_f(v.get('period_s'), 4)} | {_f(rel.get('t_c'), 2)} °C ({rel.get('mode', '—')}) | "
+                     + ("**PASS** " if rel.get("inside_window") else ("**FAIL** " if rel else "— "))
+                     + (f"{rel['vout_min_v']:.4f}–{rel['vout_max_v']:.4f} V" if rel else "") + " |")
+        L += ["", "Event sequence per case (common time axis; traces in `trace_<proc>_<case>.csv`):", ""]
+        for case, cc in c["cases"].items():
+            ev = [f"{x['event']} @ {x['t_s']*1e3:.2f} ms" + (f" / {x['t_c']:.1f} °C" if "t_c" in x else "")
+                  + (f" (cycle {x['cycle']})" if "cycle" in x else "") for x in cc["events"]]
+            L.append(f"- `{case}`: " + " → ".join(ev))
+        L.append("")
+    return L
+
+
+def render_limits() -> list[str]:
+    return [
+        "## Limits and what is still needed",
+        "",
+        "- **Model extrapolation above 125 °C.** Every sampled temperature above DR-004's characterized "
+        "125 °C axis — most of each trajectory — runs the pinned BSIM models in extrapolation, the "
+        "same caveat the thermal staircase records carry. The fault-state trip and reset "
+        "temperatures and the clamp dissipation above 125 °C are not confirmed against silicon.",
+        "- **Heat capacity and sensor coupling are assumptions.** The time axis scales linearly with "
+        "the assumed 0.4 mJ/K (the 10× case shows it); whether the die trips at all depends only on "
+        "θ_JA, Ta and the measured P(T). The single-temperature model has the sensor track the pass "
+        "device; a sensor that runs cooler than the pass device trips later, at a higher pass "
+        "temperature, so each peak pass temperature here is a lower bound.",
+        "- **Pre-fault state.** The bench's forcing source holds VOUT at 1.8 V before the short, so "
+        "the LDO enters the fault delivering only its own small share and the die is at the ambient "
+        "when the short lands. A die pre-heated by the rated-load dissipation would start about 8 K "
+        "warmer at 90 °C/W.",
+        "- **Zero-order hold.** The die temperature is constant within each segment; the electrical "
+        "state is settled before it is read (span witnesses in every point record).",
+        "- **Measured high-temperature device and assembly data still needed** to bound the fault "
+        "temperature and the restart margin: (1) the pass-device current–temperature characteristic "
+        "under the clamp from 125 °C to the trip region on real silicon — the DR-008(B) extrapolation "
+        "and this campaign both extend the BSIM models there; (2) the thermal-shutdown trip and reset "
+        "temperatures under current limiting, with local comparator offset samples (paired "
+        "trip/reset differences); (3) the assembly's transient thermal impedance (θ_JA(t), the "
+        "die/package time constant) and the pass-to-sensor thermal coupling of the real die; (4) the "
+        "output recovery time after a thermal trip at the rated load over temperature.",
+        "- **Links**: #805 and PR #810 (DR-008 sustained-short estimate: ≈148.24 °C predicted at "
+        "85 °C / 90 °C/W from the November ss/3.63 V short-current record), #908 (the "
+        "imposed-temperature output-restart campaign), the light-load staircase record "
+        "`sim/thermal/hysteresis/20261105-202028-97cd9a9e-qual-15corner` quoted above, and the "
+        "2 ms imposed-temperature short `sim/current-limit/records/20261122-220637-f1d875fa`.",
+    ]
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--backend", choices=("batch", "local"), default="batch")
+    ap.add_argument("--processes", default=",".join(PROCESSES), help="comma list; default all five")
+    ap.add_argument("--resume", type=Path, default=None, help="existing record dir to continue (batch)")
+    ap.add_argument("--out", type=Path, default=None)
+    ap.add_argument("--tag", default="")
+    ap.add_argument("--max-in-flight", type=int, default=4)
+    ap.add_argument("--capacity-retries", type=int, default=2)
+    ap.add_argument("--capacity-wait-s", type=int, default=600, help="--wait-for-capacity on every batch submit")
+    ap.add_argument("--timeout-s", type=int, default=900)
+    ap.add_argument("--max-rounds", type=int, default=0, help="stop after N rounds (0 = no cap); development only")
+    ap.add_argument("--klt", default="", help='klt command to netlist and submit with, e.g. "uvx --from klayout-tools==0.9.* klt"')
+    args = ap.parse_args()
+    global KLT_CMD
+    KLT_CMD = shlex.split(args.klt) if args.klt else []
+    procs = [p for p in args.processes.split(",") if p]
+    unknown = sorted(set(procs) - set(PROCESSES))
+    if unknown:
+        raise SystemExit(f"unknown process corner(s) {unknown}")
+    if args.backend == "local" and len(procs) != 1:
+        raise SystemExit("--backend local is for exactly one corner (--processes ss); grids go to the batch fleet")
+    if args.resume and args.backend != "batch":
+        raise SystemExit("--resume applies to the batch route")
+
+    pin = load_pin()
+    pdk = resolve_pdk(pin)
+    git = git_state()
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
+    rec_id = f"{stamp}-{git['sha']}-self-heating-short" + (f"-{args.tag}" if args.tag else "")
+    if args.resume:
+        out = args.resume
+        rec_id = out.name
+        if (out / "result.json").exists():
+            raise SystemExit(f"{out} is already complete; evidence is append-only, start a new record")
+    else:
+        out = args.out or (DIAG_DIR / rec_id)
+        out.mkdir(parents=True, exist_ok=False)  # append-only: never reuse a record directory
+
+    with tempfile.TemporaryDirectory(prefix="selfheat-nl-") as nl:
+        body, _ = netlist_body_for_coupling(pdk, Path(nl))
+        if args.resume:
+            if (out / "netlist.spice").read_text() != "\n".join(body) + "\n":
+                raise SystemExit("netlist differs from the record being resumed; start a new record")
+        else:
+            (out / "netlist.spice").write_text("\n".join(body) + "\n")
+    nodes = shs.seed_nodes(body)
+    if args.backend == "batch":
+        return run_batch(args, pdk, pin, git, rec_id, out, body, nodes, procs)
+    return run_local(args, pdk, pin, git, rec_id, out, body, nodes, procs[0])
+
+
+if __name__ == "__main__":
+    sys.exit(main())
