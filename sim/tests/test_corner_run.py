@@ -23,12 +23,131 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from _batch_test_harness import SIM_DIR, BatchHarness, SMOKE_NETLIST, corner_run, _pdk_env
+
+
+class TestLocalRunnerModule(unittest.TestCase):
+    def test_cli_reexports_local_helpers(self):
+        import _corner_local
+
+        for name in (
+            "leg_measurement_name",
+            "expand_measurements",
+            "load_experiment",
+            "build_matrix",
+            "fmt_spice_value",
+            "window_leg_lines",
+            "build_deck",
+            "MEAS_RE",
+            "parse_measurements",
+            "signal_name",
+            "exit_note",
+            "run_corner",
+            "GRID_FAILURE_CAP",
+            "grid_coverage",
+            "spread_checks",
+        ):
+            self.assertIs(getattr(corner_run, name), getattr(_corner_local, name), name)
+
+    def test_local_import_and_soft_release_probe_do_not_load_batch_or_reporting(self):
+        # Use a fresh interpreter since the batch test harness already imported the CLI.
+        probe = """
+import runpy, sys
+import _corner_local
+screen = runpy.run_path('enp-soft-release-709.py')
+assert 'importlib' not in screen
+assert screen['run_corner'] is _corner_local.run_corner
+assert screen['load_experiment'] is _corner_local.load_experiment
+print(sorted(name for name in sys.modules if name.startswith(('_batch_', 'batch_'))
+             or name in {'_corner_report', '_evidence_store'}))
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", probe], cwd=SIM_DIR / "bin", capture_output=True, text=True
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "[]")
+
+    def test_mixed_grid_failures_keep_their_details_order_and_cap(self):
+        leg = {"id": "load", "cout_f": 1e-6, "esr_ohm": 0.01}
+        measurement = corner_run.Measurement(
+            "peak", "v(out)", max=2.0, leg="load", direction="rise", cout_f=1e-6, esr_ohm=0.01
+        )
+        exp = corner_run.Experiment(
+            SIM_DIR, {"window_grid": {"legs": [leg]}, "ramp_monotonicity": {"legs": [leg]}}, [measurement]
+        )
+        corners = [corner_run.Corner("tt", i, 3.3) for i in range(corner_run.GRID_FAILURE_CAP // 2 + 4)]
+        ramp_name = "ramp_drawdown_load_v"
+        results = [
+            {
+                "corner_id": corners[0].id,
+                "measurements": [
+                    {"name": "peak", "value": float("nan")},
+                    {"name": ramp_name, "value": float("inf")},
+                ],
+            },
+            {
+                "corner_id": corners[1].id,
+                "measurements": [
+                    {"name": "peak", "value": 3.0, "pass": True},
+                    {"name": ramp_name, "value": 0.5, "pass": False, "reason": "drawdown"},
+                ],
+            },
+            {
+                "corner_id": corners[2].id,
+                "measurements": [
+                    {"name": "peak", "value": 1.8, "pass": True},
+                    {"name": ramp_name, "value": 0, "pass": True},
+                ],
+            },
+        ]
+        coverage = corner_run.grid_coverage(exp, results, corners)
+        # Measurements precede ramp checks within each corner. The third corner passes.
+        failing_corners = [corners[0], corners[1], *corners[3:]]
+        expected_rows = [(c.id, name) for c in failing_corners for name in ("peak", ramp_name)]
+        failures = coverage["failures"]
+        self.assertEqual(
+            [(f["corner_id"], f["measurement"]) for f in failures],
+            expected_rows[: corner_run.GRID_FAILURE_CAP],
+        )
+        details = [
+            ("non-finite", None, "value is NaN/inf"),
+            ("non-finite", None, "value is NaN/inf"),
+            ("fail", 3.0, "above max 2"),
+            ("fail", 0.5, "drawdown"),
+            ("missing", None, "no result for this condition"),
+            ("missing", None, "no valid ramp-monotonicity trace for this condition"),
+        ]
+        for i, (status, value, reason) in enumerate(details):
+            corner = failing_corners[i // 2]
+            name = expected_rows[i][1]
+            self.assertEqual(
+                failures[i],
+                {
+                    "corner_id": corner.id,
+                    "process": "tt",
+                    "temperature_c": corner.temp_c,
+                    "supply_v": 3.3,
+                    "leg": "load",
+                    "cout_f": 1e-6,
+                    "esr_ohm": 0.01,
+                    "direction": "rise" if name == "peak" else "ramp",
+                    "measurement": name,
+                    "status": status,
+                    "value": value,
+                    "reason": reason,
+                },
+            )
+        self.assertEqual(coverage["n_failing_or_missing"], len(expected_rows))
+        self.assertEqual(coverage["failures_truncated"], len(expected_rows) - len(failures))
+        self.assertEqual(coverage["conditions_expected"], 2 * len(corners))
+        self.assertEqual(coverage["conditions_evaluated"], 4)
+        self.assertEqual(coverage["conditions_passing"], 2)
 
 
 class TestToolVersionPin(unittest.TestCase):
