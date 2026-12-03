@@ -672,6 +672,10 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
                             grouped.setdefault(gkey, []).append(proc)
         if not grouped:
             break
+        if args.max_rounds and rnd >= args.max_rounds:
+            print(f"paused after {rnd} round(s) (--max-rounds); re-run with --resume {out}", flush=True)
+            shutil.rmtree(work, ignore_errors=True)
+            return 0
         rnd += 1
         rdir = work / f"round{rnd:02d}"
         rdir.mkdir()
@@ -855,6 +859,8 @@ def main() -> int:
     ap.add_argument("--corners", default="", help="comma list of <process>:<supply>; default all 15")
     ap.add_argument("--resume", type=Path, default=None, help="existing record dir to continue (batch)")
     ap.add_argument("--max-in-flight", type=int, default=4)
+    ap.add_argument("--max-rounds", type=int, default=0,
+                    help="stop cleanly after N batch rounds (0 = run to completion; use --resume to continue)")
     ap.add_argument("--capacity-retries", type=int, default=2)
     ap.add_argument("--capacity-wait-s", type=int, default=1800)
     ap.add_argument("--grid-top", default="", help="per-process bisection upper bound, e.g. ff:180; "
