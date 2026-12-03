@@ -56,7 +56,6 @@ from _record_common import (
     is_finite_number as _finite_number,  # noqa: F401  (re-exported)
     pvt_input_sections,
     reserve_record_id,
-    write_new_text,
 )
 import _evidence_store
 from _corner_model import (  # noqa: F401  (re-exported: corner_run.<name> is a public surface)
@@ -597,13 +596,7 @@ def main(argv: list[str]) -> int:
         _stage_batch_artifacts(exp, record, store, execution, batch_logs)
 
     store.stage_text(f"records/{record_id}.json", json.dumps(record, indent=2, sort_keys=True) + "\n")
-    try:
-        entries = store.commit()
-    except _evidence_store.EvidenceStoreError as err:
-        raise HarnessError(f"evidence not stored, nothing committed: {err}") from err
-    records_dir.mkdir(parents=True, exist_ok=True)
-    summary = _evidence_store.render_summary(entries, store.manifest_rel())
-    write_new_text(record_md, render_record(record) + "\n\n" + "\n".join(summary) + "\n")
+    store.publish_record(record_md, record, render_record)
 
     print()
     print(f"record  : {record_md.relative_to(REPO_ROOT)}")

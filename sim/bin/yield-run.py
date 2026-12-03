@@ -615,13 +615,7 @@ def main(argv: list[str]) -> int:
         with record_json.open("x") as fh:
             json.dump(record, fh, indent=2, sort_keys=True)
             fh.write("\n")
-        try:
-            entries = store.commit()
-        except _evidence_store.EvidenceStoreError as err:
-            raise HarnessError(f"evidence not stored, nothing committed: {err}") from err
-        records_dir.mkdir(parents=True, exist_ok=True)
-        summary = _evidence_store.render_summary(entries, store.manifest_rel())
-        write_new_text(record_md, render_record(record) + "\n\n" + "\n".join(summary) + "\n")
+        entries = store.publish_record(record_md, record, render_record)
 
         print(f"stored {len(entries)} object(s); manifest {store.manifest_rel()}")
         print(f"wrote {rel(record_md)}")
