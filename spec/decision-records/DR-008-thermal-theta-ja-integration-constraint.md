@@ -264,18 +264,15 @@ block, a superseding record replaces this one. This record is not edited.
 
 ## Append (2026-11-26, issue #805): restart-evidence reconciliation for the fresh ratification review
 
-**This is an append, not an edit.** Nothing above changes: the 2026-08-25
-record's FAIL verdict, Finding 1's "hysteresis absent at all 15 corners"
-reading, the Decision (A)/(B) text and the Status / Ratification-path notes
-all stand as written, and DR-005's nominal targets — 150 °C trip / 135 °C
-reset, 15 °C interval — are preserved unchanged. What this append adds is the
-restart evidence issue #805 routed into this record for the fresh EE and
-market review owed under #301, so the ratifying PR links one dated place
-instead of a scattered set of `sim/` records. The integrated staircase
-figures were checked at `aa5d06ff` (2026-11-26) and `e64fc01e`
-(2026-11-25). The 2026-12-03 revision identifies the load for those
-measurements and uses the November short-current record for the
-equilibrium estimates below.
+The 2026-08-25 FAIL and Finding 1 describe the historical DUT. DR-005's
+nominal targets are 150 °C trip, 135 °C reset and a 15 °C interval.
+Issue #805 brings the integrated comparator evidence to the fresh EE and
+market review under #301. The integrated staircase figures were checked
+at `aa5d06ff` (2026-11-26) and `e64fc01e` (2026-11-25).
+The 2026-12-03 reconciliation identifies the staircase load, updates
+Decision (A)'s rated-power calculation and supersedes Decision (B)'s
+prediction that exceeding the short-circuit bound will trigger shutdown
+and automatic restart.
 
 ### What the market escalation actually measured (historical DUT and method)
 
@@ -385,7 +382,7 @@ keys need:
    row failed at all 45 corners. The dependent EN-re-enable and cold-start
    tests record state only. Demonstrating thermal recovery at the output
    requires a graded VOUT turn-off and re-energization measurement on the
-   integrated DUT across all 15 corners.
+   integrated DUT across all 15 corners, including at the rated 50 mA load.
 2. **Meeting the nominal values.** Not met: the 15 °C nominal interval is
    short by 1.6–2.5 °C at midpoints (2.8 °C at the worst conservative edge).
    Trip and reset sit *above* their 150/135 °C nominals at every corner, as
@@ -402,6 +399,7 @@ keys need:
    [ratification record](DR-006-spec-ratification.md).
    The fresh #301 review must assess the interval shortfall and resolve any
    remaining question about whether the every-corner guard band binds.
+   The measured trip floor supplies no safe upper limit for trip temperature.
 3. **Matching a vendor's typical interval.** The vendor datasheets give
    *typical* intervals ranging from 10 to 25 °C across the comparable parts.
    A typical value alone establishes no guaranteed minimum. The integrated
@@ -441,7 +439,9 @@ keys need:
   `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (ciel) following
   [DR-015 / #767](DR-015-pdk-pin-migration.md). DR-015 compared FET
   model content and loop-gain results across builds. The cited thermal
-  records do not establish trip or reset on the new pin. In #706 the
+  records do not establish trip or reset on the new pin. Qualification on
+  that pin requires a graded rerun recording the DUT, input fingerprint
+  and executed worker PDK revision. In #706 the
   submitter resolved the volare build. Only sibling jobs reported the
   ciel worker stamp, leaving the thermal workers' revision unverified.
 - **ff search ceiling.** The ff bisection upper bound is 180 °C (190 °C
@@ -464,33 +464,42 @@ keys need:
   threshold figures come from the clean graded run.
 - **The historical FAIL itself** stays as an artifact on its own DUT and
   method, per the append-only convention.
-- **Device mismatch / local variation (unexamined).** The 15-corner record
-  (`sim/thermal/hysteresis/20261105-202028-97cd9a9e-qual-15corner/result.json`)
-  sweeps global process (tt/ff/ss/fs/sf) × supply (2.97/3.30/3.63 V) only;
-  it contains no device-mismatch or Monte-Carlo leg, and no other record cited
-  here bounds one. The cooling interval is set by a device pair (the
-  cross-coupled load against its diode load, β ratio 1.7 by geometry), and
-  local V_th mismatch is a difference between devices in that pair, which
-  is exactly the quantity that sets the width of a latch window. A
-  common-mode V_th shift largely cancels in the interval (trip − reset on
-  the same latch) and moves both absolute thresholds. Mismatch is therefore
-  open on **both** claims, and this append does not rank them. For the
-  interval it is the direct term: the nominal `tt/3.30V` interval is
-  13.125 °C against the 15 °C target (1.875 °C short) and the worst-corner
-  floor is 12.1875 °C at 0.3125 °C bisection tolerance, so a pair-mismatch
-  shift of the window is not a second-order effect on those figures. For the
-  absolute trip it moves the 150 °C guard-band margin (trip bracket edge
-  ≥ 161.875 °C). No margin claim in this append extends to mismatch, and
-  none is quantified here.
+- **Device mismatch.** The staircase sweeps five global process corners
+  and three supplies with fixed device matching. An input offset can move
+  the two crossings together. The effect of local mismatch on the absolute
+  trip and reset temperatures and on the cooling interval remains
+  unquantified. A statistical margin would require measuring both crossings
+  for each mismatch sample and taking their paired difference.
+
+### Decision (A) rated power on the production DUT
+
+The November production Iq record supersedes the September record used in
+(A). Its largest reported full-load Iq is 31.3 µA, at both `ff/−40 °C/3.63 V`
+and `ff/27 °C/3.63 V`. VOUT regulates at 1.79913 V and 1.79899 V,
+respectively. Both corners fail the 30 µA Iq target. For package sizing,
+use (A)'s specified minimum VOUT of 1.764 V for the worst-case voltage
+drop. [Production Iq record](../../sim/iq/records/20261105-052332-05df7a01.md).
+
+```
+P_rated = (3.63 − 1.764) V × 50 mA + 3.63 V × 31.3 µA = 93.413619 mW
+θJA ≤ (125 °C − Ta) / 0.093413619 W
+```
+
+Use the actual package and board θJA and the integrator's maximum ambient
+in this comparison. With the reported inputs, the ceiling is about
+1070.51 °C/W at 25 °C and 428.20 °C/W at 85 °C. The 93.4 mW and
+1071 °C/W figures in (A) are rounded illustrations. Use the unrounded
+quotient for the binding comparison.
 
 ### Decision (B) fault-cycle narrative, read against the integrated DUT
 
 Decision (B) above says a sustained short drives Tj past 125 °C "until the
 DR-005 backstop trips (≥ 138.8 °C measured …)". That figure is the
-August DC minimum (`sf_27c_3.63v`). A package that meets (A) but exceeds
-(B) can sustain a short above 125 °C. Whether shutdown occurs depends
-on the trip temperature **under short**. The staircase supplies only a
-light-load reference for the following calculation.
+August DC minimum (`sf_27c_3.63v`). The unconditional trip and restart
+claim is superseded. Exceeding (B) alone does not establish that the
+backstop trips. A package that meets (A) can sustain a powered short
+above 125 °C while the sensor stays below the trip temperature under
+current limiting. The staircase supplies only a light-load reference.
 
 Decision (B)'s [August current-limit record](../../sim/current-limit/records/20260825-105322-933dfdd.md)
 predates the #139 pass/sense-device resize and #242 comparator integration.
@@ -510,7 +519,7 @@ resistance for a powered equilibrium at temperature T as
 Endpoints are rounded. Each column uses the same November current curve
 with the indicated temperature limits. Using the August current curve
 instead gave 54–107 °C/W and 135–191 °C/W against the integrated floor.
-At 85 °C ambient and 90 °C/W, the November curve predicts about 148 °C
+At 85 °C ambient and 90 °C/W, the November curve predicts about 148.24 °C
 while the pass device conducts into the short. This exceeds the August
 light-load trip floor and lies below the September and integrated floors.
 The upper endpoints extrapolate short current above its last measured
@@ -537,8 +546,14 @@ qualification above. The market key found the interval competitive despite
 the shortfall against 15 °C and escalated the missing output evidence.
 [EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7296261788) ·
 [market review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7296262280).
-The integrated DUT still needs graded VOUT turn-off and recovery across
-15 corners to support an output-restart claim. Fault cycling under
-current limit is a separate evidence gap. Fresh reviews and the operator's
-disposition under #301 are owed before ratification, including explicit
-acceptance if comparator-only evidence is used for output restart.
+At `79f2568f` EE requested the corrections to (A), (B) and the mismatch
+discussion above. Market again escalated output restart. [EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7386303423) ·
+[market review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7386304617).
+
+The missing measurements are graded VOUT turn-off and return to regulation
+across all 15 corners including rated load, pass-current cycling with a
+self-heating short held, and VOUT recovery after fault removal. Current-PDK
+reproduction and mismatch characterization also remain open. Fresh EE and
+market reviews and operator release under #301 are owed before ratification.
+The disposition must address DR-005's guard-band interpretation and nominal
+misses, and explicitly record any acceptance of the output-restart gap.
