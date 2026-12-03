@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-03
 
+- **PR #901**: refactor: read stacked MiM measurements directly from cap-rail sections
+- **Issue #900** (closed): Simplify the seven cap-rail measurement lookups in cs_drawn_evidence
 - **PR #896**: refactor: extract the local PVT runner and share grid grading
 - **PR #894**: refactor: extract batch response normalization and finalization
 - **PR #889**: refactor(measurements): move layout evidence into _layout_evidence.py and drop the corner-runner shim
