@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-03
 
+- **PR #910**: refactor(sim): publish runner records through EvidenceRun
+- **Issue #906** (closed): Share the evidence commit and Markdown write across the three simulation runners
 - **Issue #698** (closed): .loom/account-ranking.codex is not in the loom-managed .gitignore block, so check-main-clean.sh reports a false contamination on every role
 - **PR #569**: docs: propose DR-014 binding capacitor condition for the PSRR row
 - **Issue #314** (closed): PSRR: decide and evidence the binding output-capacitor/ESR condition
