@@ -729,8 +729,9 @@ and graders the runner and the backend share — `Experiment`, `Corner`,
 `leg_values()`, `detect_solver_diagnostic()` — live in `sim/bin/_corner_model.py`;
 neither of those two modules imports the other.
 
-**The backend's two inner modules (issue #831).** `_batch_backend.py` is itself
-an acyclic chain of three siblings. The declarative side — `BATCH_ALLOWLIST`
+**Batch backend modules (issues #831 and #891).** The four modules form an
+acyclic chain from `_batch_allowlist` through `_batch_adapters` and
+`_batch_normalize` to `_batch_backend`. The declarative side — `BATCH_ALLOWLIST`
 (the pinned manifest digests and stimulus per experiment), `BATCH_REFUSAL_HINT`
 and `BatchGroup` — lives in `sim/bin/_batch_allowlist.py`, so a manifest pin
 rotation never touches execution logic. The adapter layer — the per-adapter
@@ -738,12 +739,11 @@ predicates (`is_*`), the deck / step translators (`cold_start_step()`,
 `endpoint_step()`, `window_grid_step()`, `chained_request_shape()`, ...), the
 manifest shape gates (`check_batch_supported()`, `check_*_batch_shape()`) and
 the shared stimulus-pin netlist gate — lives in `sim/bin/_batch_adapters.py`,
-which depends only on the allowlist, `_corner_model.py`, `_record_common.py` and
-the `batch_*.py` adapters. `_batch_backend.py` keeps request preparation,
-remote execution and the response normalizers / finalizers, and re-exports
-every public name of both, so `corner_run.<name>` and `_batch_backend.<name>`
-still resolve; `_corner_report.py` imports the two directly. Nothing in the
-chain imports `_batch_backend.py` back.
+which `_corner_report.py` imports directly alongside the allowlist.
+`sim/bin/_batch_normalize.py` validates responses and engine logs, grades
+measurements, and combines results from multiple requests for each corner.
+`_batch_backend.py` prepares and executes requests and re-exports the public
+names from all three modules for existing callers.
 
 **The other two sibling modules (issue #827).** PDK resolution, the
 `--check-env` toolchain check, `.spiceinit` / git provenance and xschem
