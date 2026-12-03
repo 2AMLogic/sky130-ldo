@@ -3,7 +3,7 @@
 Current roadmap derived from GitHub lifecycle labels. Maintained by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T20:38:54Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T23:24:24Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -44,14 +44,13 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#872**: Split sim/bin/_record_common.py: extract _klt_sim.py and _thermal_staircase.py
-- **#876**: Extract the Markdown renderer from the yield runner
+- **#882**: Consolidate duplicated Leg/step-builder/result-name helpers across the three chained batch adapters
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#878**: refactor(sim): extract KLT and thermal staircase helpers from record code
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -60,7 +59,6 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 - **#569**: docs: propose DR-014 binding capacitor condition for the PSRR row — closes #314 *(held: champion ratification hold)*
 - **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review — closes #805 *(held: champion ratification hold)*
 - **#843**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
-- **#877**: refactor(sim): move yield-run.py renderer into _yield_report.py — closes #876
 
 ## Proposed
 
@@ -97,10 +95,10 @@ _None._
 | Very important | 1 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 8 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 4 |
+| PRs awaiting review | 0 |
+| Approved PRs awaiting merge | 3 |
 | Curated | 14 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |

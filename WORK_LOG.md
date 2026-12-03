@@ -11,6 +11,12 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-02
 
+- **PR #878**: refactor(sim): extract KLT and thermal staircase helpers from record code
+- **PR #881**: refactor(sim): move mc-run.py renderer into _mc_report.py
+- **PR #877**: refactor(sim): move yield-run.py renderer into _yield_report.py
+- **Issue #872** (closed): Split sim/bin/_record_common.py: extract _klt_sim.py and _thermal_staircase.py
+- **Issue #880** (closed): Extract the Markdown renderer from sim/bin/mc-run.py into _mc_report.py
+- **Issue #876** (closed): Extract the Markdown renderer from the yield runner
 - **PR #875**: refactor(sim): extract _batch_test_harness.py and split test_corner_run.py into focused suites
 - **Issue #837** (closed): Confirm the front-loaded ratify:key template actually takes effect on the next lane run (pin re-point + posted-review check)
 - **Issue #871** (closed): Extract BatchHarness/FakeKlt into _batch_test_harness.py and split test_corner_run.py
