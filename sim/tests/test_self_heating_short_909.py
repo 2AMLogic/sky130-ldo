@@ -4,10 +4,14 @@ assembly. Not evidence of remote execution."""
 
 from __future__ import annotations
 
+import json
 import math
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
@@ -50,7 +54,8 @@ def synth_point(pid, tripped, temp, p_on=0.7, p_off=1e-4, i_on=0.19, i_off=3e-5)
          "i_pre_a": 1e-5, "ts_cmp_pre_v": 3.6, "vout_pre_v": 1.8}
     if kind == "release":
         d["release"] = {"inside_window": not tripped, "tripped": tripped, "i_delivered_a": i, "ts_cmp_avg_v": d["ts_cmp_avg_v"],
-                        "vout_min_v": 1.79 if not tripped else 0.0, "vout_avg_v": 1.8 if not tripped else 0.0}
+                        "vout_min_v": 1.79 if not tripped else 0.0, "vout_avg_v": 1.8 if not tripped else 0.0,
+                        "vout_max_v": 1.81 if not tripped else 0.0}
     return {"process": "ss", "kind": kind, "mode": mode, "temp_c": temp, "derived": d}
 
 
@@ -77,6 +82,24 @@ class TestNetlist(unittest.TestCase):
                 self.assertEqual([ln for ln in net if ln.split(" ")[0] == prefix], [card])
         self.assertTrue(any(ln.startswith("VEN EN 0 dc 'vsup' pwl(") for ln in shs.request_netlist(BODY, "start", 3.63)))
         self.assertIn("VFORCE VF 0 dc 1.8 pwl(0 1.8 1m 1.8 1.001m 0 10 0)", shs.request_netlist(BODY, "start", 3.63))
+
+    def test_drain_probe_measures_only_xm_pass_in_all_segments(self):
+        net = shs.instrument_pass_drain(BODY)
+        probe = net.index("VPASS VOUT PASS_D 0")
+        self.assertTrue(net[probe + 1].startswith("XM_PASS PASS_D EA_OUT VIN VIN "))
+        self.assertTrue(net[probe + 2].startswith("+ nrs="))  # same device and multiplicity
+        self.assertIn("C_COMP VOUT EA_CZ 150p m=1", net)
+        self.assertIn("xldo.pass_d", shs.seed_nodes(net))
+        for kind in shs.KINDS:
+            cards = {m["name"]: m["spice"] for m in shs.cards(kind, shs.seed_nodes(net))}
+            currents = {"ish_avg", "ish_min", "ish_max", "p_avg"}
+            if kind == "start":
+                currents.update({"ipre_avg", "ppre_avg", "ish_1010"})
+            for name in currents:
+                self.assertIn("i(v.xldo.vpass)", cards[name])
+            self.assertFalse(any("i(vvin)" in card for card in cards.values()))
+        with self.assertRaisesRegex(ValueError, "XM_PASS"):
+            shs.instrument_pass_drain([line for line in BODY if not line.startswith("XM_PASS")])
 
     def test_missing_stimulus_card_is_refused(self):
         with self.assertRaises(ValueError):
@@ -379,6 +402,48 @@ class TestTrace(unittest.TestCase):
         self.assertTrue(all(r["i_a"] < 1e-3 for r in tr["samples"] if r["phase"] in ("tripped", "cooling")))
         self.assertTrue(all(r["i_a"] > 0.1 for r in tr["samples"] if r["phase"] == "reapplied"))
 
+    def test_failed_interruption_and_unreachable_reset(self):
+        s, start = self.corner()
+        case = shs.CASES["trip85_200"]
+        rel = synth_point("release_150.25C_reset", False, 150.25)
+        for current, power, can_cool in [(0.05, 0.1815, True), (0.18, 0.6534, False)]:
+            with self.subTest(current=current):
+                s["cool_current_curve"] = [(t, current) for t, _ in s["cool_current_curve"]]
+                s["cool_curve"] = [(t, power) for t, _ in s["cool_curve"]]
+                tr = shs.build_trace(s, case, start, rel)
+                events = [e["event"] for e in tr["events"]]
+                phases = [v["phase"] for v in shs.resample(tr["samples"])]
+                self.assertNotIn("current_interrupted", events)
+                self.assertIn("interruption_failed", events)
+                self.assertIn("interruption_failed", phases)
+                self.assertIsNone(tr["verdict"]["period_s"])
+                self.assertEqual("reset" in events, can_cool)
+                if not can_cool:
+                    self.assertEqual(events[-1], "reset_unreachable")
+                    self.assertEqual(phases[-1], "reset_unreachable")
+                    self.assertNotIn("release", tr["verdict"])
+
+    def test_reset_current_is_graded_independently_and_stops_failed_reapplication(self):
+        s, start = self.corner()
+        s["reset_point"]["i_delivered_a"] = 0.05
+        tr = shs.build_trace(s, shs.CASES["trip85_200"], start, None)
+        self.assertEqual(tr["events"][-1]["event"], "reapplication_failed")
+        self.assertEqual(tr["events"][-1]["reference_a"], 0.19)
+        self.assertEqual(tr["samples"][-1]["i_a"], 0.05)
+        self.assertEqual(tr["verdict"]["n_trips"], 1)
+        self.assertEqual(tr["verdict"]["outcome"], "reapplication_failed")
+
+    def test_requested_trip_above_powered_equilibrium_does_not_release(self):
+        s, start = self.corner()
+        case = {**shs.CASES["trip85_200"], "theta_c_per_w": 90.0}
+        rel = synth_point("release_150.25C_reset", False, 150.25)
+        tr = shs.build_trace(s, case, start, rel)
+        self.assertTrue(tr["verdict"]["settled"])
+        self.assertFalse(tr["verdict"]["tripped"])
+        self.assertEqual(tr["events"][-1]["event"], "trip_unreachable")
+        self.assertEqual(tr["samples"][-1]["phase"], "trip_unreachable")
+        self.assertNotIn("release", tr["verdict"])
+
     def test_release_keeps_the_measured_recovery_instants(self):
         s, start = self.corner()
         rel = synth_point("release_147.75C_eq", False, 147.75, p_on=0.092, i_on=0.05)
@@ -497,6 +562,86 @@ class TestDriverPlanning(unittest.TestCase):
         self.assertEqual((c["released_cool_recovered_c"], c["released_cool_held_c"]), ([148.25, 149.25], [155.25, 156.25]))
         self.assertEqual(c["electrical"]["t_trip_c"], 162.25)
 
+    def test_record_reports_failed_reset_using_the_independent_heating_branch(self):
+        points = self.record()
+        for point in points.values():
+            if point["kind"] == "hold" and point["mode"] in ("reset", "cool") and not point["derived"]["tripped"]:
+                point["derived"]["i_delivered_a"] = 0.05
+        corners = self.drv.assemble(points, ["ss"])
+        r = {"corners": corners, "cases": shs.CASES, "conditions": {"TA_C": 85.0, "VSUP": 3.63}}
+        case = corners["ss"]["cases"]["trip85_200"]
+        self.assertEqual(case["events"][-1]["event"], "reapplication_failed")
+        self.assertEqual(case["events"][-1]["reference_a"], 0.19)
+        self.assertIn("reapplication_failed", self.drv.trace_csv(shs.resample(case["trace"])))
+        table = "\n".join(self.drv.render_results(r, points))
+        self.assertIn("reapplication_failed", table)
+        self.assertNotIn("trips, cycles", table)
+
+    def test_incomplete_then_retried_finish_publishes_all_artifacts(self):
+        points = self.record()
+        reset = next(k for k in points if k[1].endswith("_reset") and k[1].startswith("release_"))
+        chain = self.drv.chain_of(points, "ss")
+        for kind, temp, mode, _ in shs.released_cool_plan(chain, {"tripped"}):
+            pid = shs.point_id(kind, temp, mode)
+            points[("ss", pid)] = synth_point(pid, temp > 150.1, temp)
+        for point in points.values():
+            point["remote"] = {}
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            (out / "points").mkdir()
+            (out / "failures.jsonl").write_text('{"failure":"missing measurement"}\n')
+            for key, point in points.items():
+                if key != reset:
+                    self.drv.point_path(out, *key).write_text(json.dumps(point))
+
+            def finish():
+                pdk = SimpleNamespace(variant="sky130A", lib_file="model", installed_commit="abc")
+                return self.drv.finish(SimpleNamespace(backend="batch"), pdk, {"open_pdks_commit": "abc"},
+                                       {"sha": "abc", "branch": "b", "dirty": False}, "r", out, [], [], ["ss"])
+
+            with patch.object(self.drv, "tool_versions", return_value={}):
+                self.assertEqual(finish(), 1)
+                self.assertFalse(list(out.glob("trace*.csv")))
+                self.assertFalse((out / "result.json").exists())
+                partial, = (out / "incomplete").glob("*/result.json")
+                self.assertFalse(json.loads(partial.read_text())["complete"])
+                self.drv.point_path(out, *reset).write_text(json.dumps(points[reset]))
+
+                # A process death after publishing the record but before
+                # publishing result.json must still allow a complete retry.
+                replace = Path.replace
+
+                def interrupt_marker(path, dest):
+                    if dest == out / "result.json":
+                        raise OSError("interrupted")
+                    return replace(path, dest)
+
+                with patch.object(Path, "replace", interrupt_marker), self.assertRaisesRegex(OSError, "interrupted"):
+                    finish()
+                self.assertFalse((out / "result.json").exists())
+                self.assertEqual(finish(), 0)
+            result = json.loads((out / "result.json").read_text())
+            self.assertTrue(result["complete"])
+            self.assertIn("## Results", (out / "record.md").read_text())
+            self.assertEqual(len(list(out.glob("trace*.csv"))), len(shs.CASES))
+            self.assertTrue((out / "failures.jsonl").is_file())
+
+    def test_local_diagnostic_ends_the_default_uncapped_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            pdk = SimpleNamespace(root=out, variant="sky130A", dir=out, lib_file=out / "model")
+            args = SimpleNamespace(max_rounds=0, backend="local")
+            response = SimpleNamespace(stdout="{}", returncode=0)
+            with (patch.object(self.drv, "write_request", return_value=out / "req.json"),
+                  patch.object(self.drv, "klt_cmd", return_value=["klt"]),
+                  patch.object(self.drv.subprocess, "run", return_value=response) as run,
+                  patch.object(self.drv, "ingest_report", return_value=(0, ["missing measurement"])),
+                  patch.object(self.drv, "finish", return_value=1) as finish):
+                self.assertEqual(self.drv.run_local(args, pdk, {}, {}, "r", out, [], [], "ss"), 1)
+            run.assert_called_once()
+            finish.assert_called_once()
+            self.assertIn("missing measurement", (out / "failures.jsonl").read_text())
+
     def test_trace_csv_columns(self):
         rows = [{"t_s": 1e-3, "en_v": 3.63, "t_c": 100.0, "p_w": 0.7, "i_a": 0.19, "ts_cmp_v": 3.6, "vout_v": 0.0,
                  "fault": "short", "phase": "heating"}]
@@ -523,7 +668,6 @@ class TestDriverPlanning(unittest.TestCase):
         self.assertEqual(self.drv._version_token(None), "—")
 
     def test_portable_request_ignores_the_scratch_directory(self):
-        import tempfile
         with tempfile.TemporaryDirectory() as d:
             a, b = Path(d) / "a.json", Path(d) / "b.json"
             a.write_text('{"netlist": "/x/selfheat-batch-abc/round01/n.spice"}')
