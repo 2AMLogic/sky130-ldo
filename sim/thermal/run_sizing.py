@@ -88,8 +88,9 @@ def main() -> int:
             raw.splitlines(True), edited.splitlines(True), "netlist.prod.spice", f"netlist.{args.variant}.spice")))
 
     command = "python3 sim/thermal/run_sizing.py " + " ".join(sys.argv[1:])
-    if args.resume:
-        command = f"python3 sim/thermal/run_sizing.py --resume {out}  (resumed; original command in sizing.json)"
+    if args.resume:  # sizing.json is rewritten below, so the original command is carried in the new one
+        prior = json.loads((out / "sizing.json").read_text()).get("command", "") if (out / "sizing.json").exists() else ""
+        command = (f"{prior}; " if prior else "") + f"python3 sim/thermal/run_sizing.py --resume {out}"
     provenance = {
         "issue": 907,
         "variant": args.variant,
