@@ -510,10 +510,18 @@ def _f(x, nd=3):
     return "—" if x is None else f"{x:.{nd}f}"
 
 
+def _version_token(line) -> str:
+    """`ngspice-47` from ngspice's three-line `-v` banner (first line kept by
+    tool_versions); None when the banner is unreadable."""
+    m = re.search(r"ngspice-\d+", line or "")
+    return m.group(0) if m else (line or "—")
+
+
 def render_record(r: dict, points: dict) -> str:
     c = r["conditions"]
-    die_c = c["DIE_AREA_MM2"] * c["DIE_THICKNESS_UM"] * 1e-9 / 1e-6 * c["SILICON_VOLUMETRIC_HEAT_J_CM3K"] * 1e3
-    t = r["tools"]
+    # mm^2 x um -> cm^3 is 1e-2 x 1e-4; J/K -> mJ/K is 1e3
+    die_c = c["DIE_AREA_MM2"] * 1e-2 * c["DIE_THICKNESS_UM"] * 1e-4 * c["SILICON_VOLUMETRIC_HEAT_J_CM3K"] * 1e3
+    t = {**r["tools"], "ngspice": _version_token(r["tools"].get("ngspice"))}
     L = [
         f"# Record {r['record_id']} — self-heating held short (issue #909)",
         "",

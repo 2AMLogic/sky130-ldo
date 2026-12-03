@@ -481,6 +481,21 @@ class TestDriverPlanning(unittest.TestCase):
                          ["t_s", "t_pass_c", "t_sensor_c", "p_pass_w", "i_pass_a", "ts_cmp_v", "vout_v", "fault", "phase"])
         self.assertEqual(lines[1].split(",")[1:3], ["100.0000", "100.0000"])     # one node: sensor = pass
 
+    def test_record_renders_units_and_tool_tokens(self):
+        rec = {("ss", shs.point_id("start", 85.0)): synth_point("start_85C", False, 85.0)}
+        r = {"record_id": "x", "conditions": {k: getattr(shs, k) for k in self.drv.CONDITION_KEYS}, "cases": shs.CASES,
+             "corners": {"ss": {"phase": "start"}}, "n_points": 1, "worker_pdk": [], "complete": False,
+             "tools": {"ngspice": "******\n** ngspice-47 : Circuit level simulation program", "xschem": "XSCHEM V3.4.7",
+                       "declared": {"ngspice": "42", "xschem": "3.4.4"}, "on_baseline": False},
+             "pdk": {"variant": "sky130A", "pinned_commit": "f6ee", "installed_commit": "f6ee", "lib": "l"},
+             "repo": {"sha": "abc", "branch": "b", "dirty": False}, "command": "c", "inputs": {}, "netlist_sha256": "n",
+             "seed_nodes": [], "timestamp": "t", "light_load_staircase": {}, "backend": "batch"}
+        text = self.drv.render_record(r, rec)
+        self.assertIn("silicon die (1.63 J/(cm³·K)) is 0.41 mJ/K", text)      # 1 mm^2 x 250 um of silicon
+        self.assertIn("ngspice ngspice-47 / xschem XSCHEM V3.4.7", text)
+        self.assertIn("Electrical campaign phase: **start**", text)
+        self.assertEqual(self.drv._version_token(None), "—")
+
     def test_portable_request_ignores_the_scratch_directory(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:
