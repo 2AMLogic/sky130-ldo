@@ -586,7 +586,9 @@ def render_record(r: dict, points: dict) -> str:
         "current is not resolved) and the segment's measured VOUT instants. Every trace column "
         "shares the one time axis: EN (low at t = 0, the bench's 100 µs edge, then asserted "
         "throughout the fault and the release), pass and sensor temperature (one node), pass "
-        "dissipation and current, the comparator output, VOUT and the fault state.",
+        "dissipation and current, the comparator output, VOUT and the fault state. Rows at the "
+        "same timestamp show successive states in order, including clamp reapplication immediately "
+        "before fault release.",
         "",
         "Per corner: `start` (cold start at Ta, EN edge at 100 µs, VOUT at the 1.8 V forcing level, "
         "the short lands at 1.0 ms and is held), a heating grid under the held short seeded from "
@@ -599,6 +601,9 @@ def render_record(r: dict, points: dict) -> str:
     ]
     L += render_results(r, points)
     L += render_limits()
+    if "render_commit" in r:
+        L += ["", f"The traces were regenerated from the {r['n_points']} recorded points "
+              f"with commit `{r['render_commit']}`."]
     L += ["", f"- **Timestamp**: {r['timestamp']}",
           "- Written by `sim/current-limit/self_heating_short.py`. Append-only: never edit this file — "
           "a correction is a new record directory (see sim/README.md).", ""]

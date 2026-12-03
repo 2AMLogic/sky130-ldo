@@ -380,16 +380,36 @@ class TestTrace(unittest.TestCase):
 
     def test_release_keeps_the_measured_recovery_instants(self):
         s, start = self.corner()
-        rel = synth_point("release_147.75C_eq", False, 147.75)
+        rel = synth_point("release_147.75C_eq", False, 147.75, p_on=0.092, i_on=0.05)
         rel["derived"]["release"]["vout_instants_v"] = {"50": 0.4, "100": 1.4, "200": 1.74, "300": 1.79, "400": 1.798, "500": 1.7982}
         tr = shs.build_trace(s, shs.CASES["ref85_90"], start, {**rel, "mode": "eq"})
         rows = shs.resample(tr["samples"], 100)
-        vouts = [(round(r["t_s"] - tr["events"][-1]["t_s"], 7), round(r["vout_v"], 3), r["phase"]) for r in rows
+        self.assertEqual({r["p_w"] for r in rows if r["fault"] == "released"}, {0.092})
+        vouts = [(round(r["t_s"] - tr["events"][-1]["t_s"], 7), r["vout_v"], r["phase"]) for r in rows
                  if r["fault"] == "released"]
         self.assertEqual([v for _, v, _ in vouts][:6], [1.8, 0.4, 1.4, 1.74, 1.79, 1.798])   # release instant + 50..400 us
+        self.assertEqual([(v, phase) for t, v, phase in vouts if t == 0.0005],
+                         [(1.7982, "recovering"), (1.79, "recovered")])
         self.assertEqual(vouts[-1][2], "recovered")                                            # the graded window closes the trace
         self.assertEqual(rows[-1]["vout_v"], rel["derived"]["release"]["vout_avg_v"])
         self.assertEqual(tr["verdict"]["release"]["mode"], "eq")
+
+    def test_resample_preserves_both_resets_through_release(self):
+        s, start = self.corner()
+        rel = synth_point("release_150.25C_reset", False, 150.25)
+        tr = shs.build_trace(s, shs.CASES["trip85_200"], start, rel)
+        rows = shs.resample(tr["samples"])
+        resets = [e["t_s"] for e in tr["events"] if e["event"] == "reset"]
+        self.assertEqual([[r["phase"] for r in rows if r["t_s"] == t] for t in resets],
+                         [["cooling", "reapplied"], ["cooling", "reapplied", "released"]])
+
+    def test_resample_emits_the_exact_endpoint_once(self):
+        s, start = self.corner()
+        rel = synth_point("release_150.25C_reset", False, 150.25)
+        samples = shs.build_trace(s, shs.CASES["trip85_200"], start, rel)["samples"]
+        rows = shs.resample(samples)
+        end = samples[-1]["t_s"]
+        self.assertEqual([r for r in rows if abs(r["t_s"] - end) < 1e-12], [samples[-1]])
 
     def test_tripped_mode_releases_mid_cooling(self):
         s, start = self.corner()
@@ -407,6 +427,7 @@ class TestTrace(unittest.TestCase):
         self.assertGreaterEqual(len(rows), 200)
         ts = [r["t_s"] for r in rows]
         self.assertEqual(ts, sorted(ts))
+        self.assertEqual(next(r["t_s"] for r in rows if r["en_v"] > 0), shs.EN_EDGE_US * 1e-6)
         self.assertAlmostEqual(ts[-1], tr["samples"][-1]["t_s"])
         small = tr["samples"][:5]
         self.assertEqual(shs.resample(small, 200), small)

@@ -30,6 +30,7 @@ Standard library only, matching every other `sim/bin/` script's convention.
 from __future__ import annotations
 
 import math
+from bisect import bisect_left, bisect_right
 
 from _thermal_staircase import tripped  # noqa: F401  (re-exported for the driver)
 
@@ -838,7 +839,7 @@ def build_trace(summary: dict, case: dict, start_point: dict, release_point: dic
         # From the release instant the dissipation is the release segment's window value (the
         # recovery transient's own current is not resolved); VOUT is the pre-release level at the
         # instant, then the segment's measured instants, then the graded window.
-        p_rel = rel["i_delivered_a"] * release_point["derived"]["vin_v"]
+        p_rel = release_point["derived"]["p_pass_w"]
         push(t_rel, T_rel, p_rel, rel["i_delivered_a"], rel["ts_cmp_avg_v"], samples[-1]["vout_v"],
              "released", "released")
         for us, v in sorted((float(k), v) for k, v in rel.get("vout_instants_v", {}).items()):
@@ -855,27 +856,31 @@ def build_trace(summary: dict, case: dict, start_point: dict, release_point: dic
 
 def resample(samples: list[dict], n: int = 600) -> list[dict]:
     """Uniform-time resampling of a trajectory to about `n` rows, keeping the
-    phase-boundary instants. `t_c`/`p_w`/`i_a` interpolate linearly; the state
-    columns (`ts_cmp_v`, `vout_v`, `fault`, `phase`) take the earlier sample's."""
+    measured recovery samples and both sides of each state transition in order.
+    Between samples, interpolate `t_c`, `p_w` and `i_a` linearly and hold the
+    earlier state."""
     if len(samples) <= n:
         return samples
     t0, t1 = samples[0]["t_s"], samples[-1]["t_s"]
-    bounds = {a["t_s"] for a, b in zip(samples, samples[1:]) if a["phase"] != b["phase"]}
-    # the release segment's own samples (recovery instants, graded window) are few
-    # and carry the measured VOUT shape: keep every one of them
-    released = {s["t_s"] for s in samples if s["fault"] == "released"}
-    times = sorted({round(t0 + (t1 - t0) * k / (n - 1), 12) for k in range(n)} | bounds | released)
-    out, j = [], 0
-    for t in times:
-        while j + 1 < len(samples) and samples[j + 1]["t_s"] <= t:
-            j += 1
-        a = samples[j]
-        b = samples[j + 1] if j + 1 < len(samples) else None
-        row = dict(a)
-        if b is not None and b["t_s"] > a["t_s"]:
-            f = (t - a["t_s"]) / (b["t_s"] - a["t_s"])
-            for k in ("t_c", "p_w", "i_a"):
-                row[k] = a[k] + f * (b[k] - a[k])
-        row["t_s"] = t
+    times = {t0, t1}
+    times.update(t0 + (t1 - t0) * k / (n - 1) for k in range(1, n - 1))
+    times.update(s["t_s"] for s in samples if s["fault"] == "released")
+    for a, b in zip(samples, samples[1:]):
+        if a["phase"] != b["phase"] or a.get("en_v") != b.get("en_v") or a["t_s"] == b["t_s"]:
+            times.update((a["t_s"], b["t_s"]))
+
+    source_times = [s["t_s"] for s in samples]
+    out = []
+    for t in sorted(times):
+        j = bisect_left(source_times, t)
+        if source_times[j] == t:
+            # A reset can end cooling, reapply the clamp and release the fault at one instant.
+            out.extend(samples[j:bisect_right(source_times, t, lo=j)])
+            continue
+        a, b = samples[j - 1], samples[j]
+        row = {**a, "t_s": t}
+        f = (t - a["t_s"]) / (b["t_s"] - a["t_s"])
+        for k in ("t_c", "p_w", "i_a"):
+            row[k] = a[k] + f * (b[k] - a[k])
         out.append(row)
     return out
