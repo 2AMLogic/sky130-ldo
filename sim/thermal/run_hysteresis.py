@@ -325,7 +325,8 @@ def compute_fingerprints(out: Path, *, grading_mode: str, loads: list[str], tol:
 
 
 def ingest_report(out, report_dir: Path, report: dict, proc, vsup, scen, temps, pdk, pin, req_name,
-                  *, load_label: str | None = None, grading_mode: str = "cmp"):
+                  *, load_label: str | None = None, grading_mode: str = "cmp",
+                  wanted_pairs: set[tuple[str, float]] | None = None):
     """Record each successful point; return (n_recorded, [failure strings])."""
     problem = batch_dropout.remote_completion_problem(report)
     if problem:
@@ -349,6 +350,8 @@ def ingest_report(out, report_dir: Path, report: dict, proc, vsup, scen, temps, 
     n, fails = 0, []
     for p_name in procs:
         for T in temps:
+            if wanted_pairs is not None and (p_name, float(T)) not in wanted_pairs:
+                continue
             rc = by_pt.get((p_name, float(T)))
             if rc is None:
                 fails.append(f"{req_name} {p_name} {T:g}C: corner missing from response")
@@ -652,9 +655,11 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
     rnd = 0
     while True:
         points = load_vout_points(out)
-        # Group pending points by (vsup, load_label, scen, tuple(temps)) so identical
-        # netlists/grids pack multiple processes into a single batch job.
-        grouped: dict[tuple, list[str]] = {}
+        # Pack pending points by (vsup, load_label, scen, above_ff_cap) so all
+        # processes sharing the same netlist run in one multi-corner batch job
+        # (keeping ff strictly <= its lowered grid top of 180 C).
+        ff_top = args.grid_top_c.get("ff", 180.0)
+        grouped: dict[tuple, list[tuple[str, list[float]]]] = {}
         for load_label in loads:
             for proc, vsup in corners:
                 for scen in bts.SCENARIOS:
@@ -668,8 +673,9 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
                         if any((proc, vsup, load_label, scen, T) in failed_pts for T in p["pending"]):
                             corner_err[(proc, vsup, load_label, scen)] = "a point failed (see failures.jsonl)"
                         else:
-                            gkey = (vsup, load_label, scen, tuple(p["pending"]))
-                            grouped.setdefault(gkey, []).append(proc)
+                            above_ff = any(T > ff_top for T in p["pending"])
+                            gkey = (vsup, load_label, scen, above_ff)
+                            grouped.setdefault(gkey, []).append((proc, list(p["pending"])))
         if not grouped:
             break
         if args.max_rounds and rnd >= args.max_rounds:
@@ -680,8 +686,10 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
         rdir = work / f"round{rnd:02d}"
         rdir.mkdir()
         reqs = []
-        for idx, ((vsup, load_label, scen, temps_t), procs) in enumerate(grouped.items()):
-            temps = list(temps_t)
+        for idx, ((vsup, load_label, scen, above_ff), items) in enumerate(grouped.items()):
+            procs = list(dict.fromkeys(p for p, _ in items))
+            temps = sorted({T for _, Ts in items for T in Ts})
+            wanted = {(p, float(T)) for p, Ts in items for T in Ts}
             ptag = "-".join(procs)
             name = f"r{rnd:02d}_{idx:02d}_{ptag}_{vsup:.2f}V_{load_label}_{scen}"
             nl = rdir / f"{name}.spice"
@@ -696,52 +704,56 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
                                     step_spec=bts.vout_step(timing))
             rp = rdir / f"{name}.json"
             rp.write_text(json.dumps(req, indent=2) + "\n")
-            reqs.append((name, rp, procs, vsup, load_label, scen, temps))
-        n_pts = sum(len(r[2]) * len(r[6]) for r in reqs)
-        print(f"[round {rnd}] {len(reqs)} request(s), {n_pts} point(s)", flush=True)
-        cmd = [
-            klt, "sim", "--batch-set", *[str(r[1]) for r in reqs],
-            "--max-in-flight", str(args.max_in_flight),
-            "--capacity-retries", str(args.capacity_retries),
-            "--wait-for-capacity", str(args.capacity_wait_s),
-            "-o", str(rdir / "out"), "--format", "json",
-        ]
+            reqs.append((name, rp, procs, vsup, load_label, scen, temps, wanted))
+        n_wanted = sum(len(r[7]) for r in reqs)
+        n_grid = sum(len(r[2]) * len(r[6]) for r in reqs)
+        print(f"[round {rnd}] {len(reqs)} request(s), {n_wanted} wanted point(s) ({n_grid} sim corners)", flush=True)
+        chunk_sz = max(1, args.max_in_flight)
         env = dict(os.environ, PDK_ROOT=str(pdk.root))
-        proc_ = subprocess.run(cmd, capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
-        try:
-            env_json = json.loads(proc_.stdout)
-        except json.JSONDecodeError:
-            append_jsonl(out / "failures.jsonl", {"round": rnd, "error": "klt sim --batch-set produced no JSON",
-                                                  "rc": proc_.returncode, "stderr": proc_.stderr[-1500:]})
-            print(f"klt sim --batch-set failed (rc {proc_.returncode}); NOT falling back to local", file=sys.stderr)
-            return 2
-        by_req = {Path(e["request"]).stem: e for e in env_json.get("requests", [])}
-        for name, rp, procs, vsup, load_label, scen, temps in reqs:
-            e = by_req.get(name)
-            err = (e or {}).get("error")
-            code = (err or {}).get("code") if isinstance(err, dict) else None
-            if e is None or err or not e.get("report"):
-                refused = refused or (code in ("batch_no_capacity", "batch_concurrency_cap"))
-                append_jsonl(out / "refusals.jsonl", {"round": rnd, "request": name, "code": code,
-                                                      "error": err, "job_ids": (e or {}).get("job_ids")})
-                for p_name in procs:
-                    for T in temps:
+        for c_idx in range(0, len(reqs), chunk_sz):
+            chunk = reqs[c_idx : c_idx + chunk_sz]
+            cdir = rdir / f"out_c{c_idx // chunk_sz:02d}"
+            cmd = [
+                klt, "sim", "--batch-set", *[str(r[1]) for r in chunk],
+                "--max-in-flight", str(args.max_in_flight),
+                "--capacity-retries", str(args.capacity_retries),
+                "--wait-for-capacity", str(args.capacity_wait_s),
+                "-o", str(cdir), "--format", "json",
+            ]
+            proc_ = subprocess.run(cmd, capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
+            try:
+                env_json = json.loads(proc_.stdout)
+            except json.JSONDecodeError:
+                append_jsonl(out / "failures.jsonl", {"round": rnd, "error": "klt sim --batch-set produced no JSON",
+                                                      "rc": proc_.returncode, "stderr": proc_.stderr[-1500:]})
+                print(f"klt sim --batch-set failed (rc {proc_.returncode}); NOT falling back to local", file=sys.stderr)
+                return 2
+            by_req = {Path(e["request"]).stem: e for e in env_json.get("requests", [])}
+            for name, rp, procs, vsup, load_label, scen, temps, wanted in chunk:
+                e = by_req.get(name)
+                err = (e or {}).get("error")
+                code = (err or {}).get("code") if isinstance(err, dict) else None
+                if e is None or err or not e.get("report"):
+                    refused = refused or (code in ("batch_no_capacity", "batch_concurrency_cap"))
+                    append_jsonl(out / "refusals.jsonl", {"round": rnd, "request": name, "code": code,
+                                                          "error": err, "job_ids": (e or {}).get("job_ids")})
+                    for p_name, T in wanted:
                         failed_pts.add((p_name, vsup, load_label, scen, T))
-                continue
-            rpt = Path(e["report"])
-            n, fails = ingest_report(out, rpt.parent, json.loads(rpt.read_text()), procs, vsup, scen, temps,
-                                     pdk, pin, name, load_label=load_label, grading_mode="vout")
-            for p_name in procs:
-                for T in temps:
+                    continue
+                rpt = Path(e["report"])
+                n, fails = ingest_report(out, rpt.parent, json.loads(rpt.read_text()), procs, vsup, scen, temps,
+                                         pdk, pin, name, load_label=load_label, grading_mode="vout",
+                                         wanted_pairs=wanted)
+                for p_name, T in wanted:
                     if not point_path(out, p_name, vsup, scen, T, load_label=load_label, grading_mode="vout").exists():
                         failed_pts.add((p_name, vsup, load_label, scen, T))
-            for f in fails:
-                append_jsonl(out / "failures.jsonl", {"round": rnd, "failure": f})
-                print(f"  FAIL {f}", file=sys.stderr)
-        if refused:
-            print("capacity refusal(s) recorded in refusals.jsonl; stopping (no local fallback); "
-                  f"re-run with --resume {out}", file=sys.stderr)
-            return 3
+                for f in fails:
+                    append_jsonl(out / "failures.jsonl", {"round": rnd, "failure": f})
+                    print(f"  FAIL {f}", file=sys.stderr)
+            if refused:
+                print("capacity refusal(s) recorded in refusals.jsonl; stopping (no local fallback); "
+                      f"re-run with --resume {out}", file=sys.stderr)
+                return 3
     shutil.rmtree(work, ignore_errors=True)
 
     points = load_vout_points(out)
