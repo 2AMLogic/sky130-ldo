@@ -49,6 +49,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -61,21 +62,23 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
-from _klt_sim import assert_klt_read_the_pinned_pdk, klt_binary  # noqa: E402
-from _record_common import write_new_text  # noqa: E402
+from _klt_sim import WorkerPdkStamp, assert_klt_read_the_pinned_pdk, klt_binary  # noqa: E402
+from _record_common import canonical_digest, write_new_text  # noqa: E402
 from _thermal_staircase import (  # noqa: E402
     ThermalRunner, at, single_corner_campaign, thermal_deck_frame, tripped,
 )
 from _batch_backend import spiceinit_lines  # noqa: E402
 from _corner_model import XSCHEMRC_FILE, detect_solver_diagnostic  # noqa: E402
 from _pdk_env import (  # noqa: E402
-    git_state, load_pin, netlist_body, resolve_pdk, tool_versions,
+    git_state, load_pin, netlist_body, resolve_pdk, spiceinit_provenance, tool_versions,
 )
 from xschem_exprs import eval_xschem_exprs  # noqa: E402
 import batch_dropout  # noqa: E402
 import batch_thermal_staircase as bts  # noqa: E402
 
 SCHEMATIC = HERE / "testbench" / "tb_thermal_trip.sch"
+DUT_SCHEMATIC = REPO_ROOT / "design" / "ldo_3v3in_1v8out.sch"
+HISTORICAL_LIGHT_RESULT = HERE / "hysteresis" / "20261105-202028-97cd9a9e-qual-15corner" / "result.json"
 VSUP = 3.30
 PROCESS = "tt"
 T_STOP_US = 170
@@ -182,21 +185,44 @@ def netlist_body_for_staircase(pdk, nl: Path) -> tuple[list[str], int]:
 # ---- batch route (issue #511) ---------------------------------------------
 
 
-def point_path(out: Path, proc: str, vsup: float, scen: str, temp: float) -> Path:
+def point_path(out: Path, proc: str, vsup: float, scen: str, temp: float,
+               load_label: str | None = None, grading_mode: str = "cmp") -> Path:
+    if grading_mode != "cmp" or load_label is not None:
+        tag = f"{load_label}_{grading_mode}" if load_label else grading_mode
+        return out / "points" / f"{proc}_{vsup:.2f}V_{tag}_{scen}_{temp:g}C.json"
     return out / "points" / f"{proc}_{vsup:.2f}V_{scen}_{temp:g}C.json"
 
 
 def load_points(out: Path) -> dict[tuple, dict]:
+    """Load legacy comparator-only points (`grading_mode == 'cmp'`)."""
     pts = {}
     for f in sorted((out / "points").glob("*.json")):
         d = json.loads(f.read_text())
+        if d.get("grading_mode", "cmp") != "cmp":
+            continue
         pts[(d["process"], d["supply_v"], d["scenario"], d["temp_c"])] = d
+    return pts
+
+
+def load_vout_points(out: Path) -> dict[tuple, dict]:
+    """Load load-aware VOUT-graded points keyed by (process, supply_v, load_label, scenario, temp_c).
+    Legacy comparator-only points are never returned here."""
+    pts = {}
+    for f in sorted((out / "points").glob("*.json")):
+        d = json.loads(f.read_text())
+        if d.get("grading_mode") != "vout" or not d.get("load_label"):
+            continue
+        pts[(d["process"], d["supply_v"], d["load_label"], d["scenario"], d["temp_c"])] = d
     return pts
 
 
 def append_jsonl(path: Path, obj: dict) -> None:
     with path.open("a") as fh:  # append-only log: lines are never rewritten
         fh.write(json.dumps(obj, sort_keys=True) + "\n")
+
+
+def _sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def worker_pdk_evidence(remote: dict) -> dict:
@@ -217,62 +243,198 @@ def worker_pdk_evidence(remote: dict) -> dict:
     }
 
 
-def ingest_report(out, report_dir: Path, report: dict, proc, vsup, scen, temps, pdk, pin, req_name):
+def summarize_worker_pdk(points_iter, pinned_commit: str) -> dict:
+    """Aggregate executed worker PDK stamps across all saved point records."""
+    counts: dict[tuple, int] = {}
+    n_unavailable = 0
+    n_total = 0
+    pin_l = pinned_commit.lower()
+    for pt in points_iter:
+        n_total += 1
+        rem = pt.get("remote") if isinstance(pt, dict) else None
+        stamp = WorkerPdkStamp(rem if isinstance(rem, dict) else {})
+        if stamp.commit is None:
+            n_unavailable += 1
+        key = (stamp.scope, stamp.text or None, stamp.commit, stamp.comparison)
+        counts[key] = counts.get(key, 0) + 1
+    distinct = [
+        {
+            "stamp_scope": scope,
+            "stamp_text": text,
+            "open_pdks_commit": commit,
+            "pdk_stamp_comparison": comp,
+            "matches_pin": (commit == pin_l and scope == "executed"),
+            "n_points": cnt,
+        }
+        for (scope, text, commit, comp), cnt in sorted(counts.items(), key=lambda kv: (-kv[1], str(kv[0])))
+    ]
+    all_ok = n_total > 0 and n_unavailable == 0 and all(d["matches_pin"] for d in distinct)
+    return {
+        "pinned_commit": pinned_commit,
+        "n_points": n_total,
+        "n_unavailable": n_unavailable,
+        "all_executed_and_matched_pin": all_ok,
+        "distinct_stamps": distinct,
+    }
+
+
+def compute_fingerprints(out: Path, *, grading_mode: str, loads: list[str], tol: float,
+                         grid_top_c: dict[str, float], pin: dict) -> dict:
+    """Record DUT, testbench, netlist, spiceinit and effective-input SHA-256 fingerprints."""
+    netlist_sha = _sha256_file(out / "netlist.spice")
+    dut_sha = _sha256_file(DUT_SCHEMATIC)
+    tb_sha = _sha256_file(SCHEMATIC)
+    si = spiceinit_provenance()
+    load_profiles = {ld: bts.load_profile(ld) for ld in loads}
+    criteria = {
+        "vout_reg_min_v": bts.VOUT_REG_MIN_V,
+        "vout_reg_max_v": bts.VOUT_REG_MAX_V,
+        "vout_off_max_v": bts.VOUT_OFF_MAX_V,
+        "en_min_frac": bts.EN_MIN_FRAC,
+    }
+    sections = {
+        "netlist_and_solver": canonical_digest({
+            "netlist_sha256": netlist_sha,
+            "spiceinit_sha256": si["spiceinit_sha256"],
+            "pdk_variant": pin["variant"],
+            "pdk_pinned_commit": pin["open_pdks_commit"],
+        }),
+        "stimulus_and_grading": canonical_digest({
+            "grading_mode": grading_mode,
+            "loads": list(loads),
+            "load_profiles": load_profiles,
+            "scenarios": bts.SCENARIOS,
+            "grid": bts.GRID,
+            "grid_top_c": grid_top_c,
+            "bisection_tol_c": tol,
+            "criteria": criteria,
+            "cards": list(bts.VOUT_CARD_NAMES) if grading_mode == "vout" else sorted(bts.CARDS),
+        }),
+    }
+    return {
+        "dut_schematic_path": str(DUT_SCHEMATIC.relative_to(REPO_ROOT)),
+        "dut_schematic_sha256": dut_sha,
+        "testbench_schematic_path": str(SCHEMATIC.relative_to(REPO_ROOT)),
+        "testbench_schematic_sha256": tb_sha,
+        "netlist_spice_sha256": netlist_sha,
+        "spiceinit_file": si["spiceinit_file"],
+        "spiceinit_sha256": si["spiceinit_sha256"],
+        "effective_input_sections": sections,
+        "effective_input_sha256": canonical_digest(sections),
+    }
+
+
+def ingest_report(out, report_dir: Path, report: dict, proc, vsup, scen, temps, pdk, pin, req_name,
+                  *, load_label: str | None = None, grading_mode: str = "cmp"):
     """Record each successful point; return (n_recorded, [failure strings])."""
     problem = batch_dropout.remote_completion_problem(report)
     if problem:
         return 0, [f"{req_name}: {problem}"]
     assert_klt_read_the_pinned_pdk(report, pdk, pin, False, backend="batch")
-    remote = (report.get("environment") or {}).get("remote") or {}
-    by_t = {float(c["temperature_c"]): c for c in report.get("corners", []) if isinstance(c, dict)}
+    env_block = report.get("environment") or {}
+    remote = env_block.get("remote") or {}
+    worker_engine = {
+        "engine": env_block.get("engine"),
+        "engine_version": env_block.get("engine_version"),
+        "engine_host": env_block.get("engine_host"),
+    }
+    procs = [proc] if isinstance(proc, str) else list(proc)
+    by_pt: dict[tuple[str, float], dict] = {}
+    for c in report.get("corners", []):
+        if not isinstance(c, dict) or "temperature_c" not in c:
+            continue
+        cp = c.get("process") if c.get("process") else (procs[0] if len(procs) == 1 else None)
+        if cp is not None:
+            by_pt[(str(cp), float(c["temperature_c"]))] = c
     n, fails = 0, []
-    for T in temps:
-        rc = by_t.get(float(T))
-        if rc is None:
-            fails.append(f"{req_name} {T:g}C: corner missing from response")
-            continue
-        reasons = batch_dropout.corner_diagnostic_problems(rc)
-        if rc.get("status") not in ("pass", "fail"):
-            reasons.append(f"klt corner status {rc.get('status')!r}")
-        params = bts.scenario_params(scen)
-        vals, vr = bts.extract_values(rc.get("measurements") or [], params["cards"])
-        reasons += vr
-        log_ref = (rc.get("artifacts") or {}).get("log")
-        diag = None
-        if isinstance(log_ref, str) and log_ref:
-            lp = Path(log_ref) if Path(log_ref).is_absolute() else report_dir / log_ref
-            try:
-                diag = detect_solver_diagnostic(lp.read_text(errors="replace"))
-            except OSError as exc:
-                reasons.append(f"engine log unreadable: {exc}")
-        else:
-            reasons.append("engine log not retained (artifacts.log absent)")
-        if diag:
-            reasons.append(f"solver diagnostic: {diag}")
-        if reasons:
-            fails.append(f"{req_name} {T:g}C: " + "; ".join(reasons))
-            continue
-        rec = {
-            "process": proc, "supply_v": vsup, "scenario": scen, "temp_c": T,
-            "ix_amp_a": params["ix_amp"], "en_dip": params["en_dip"], "ts_cmp_v": vals,
-            "forced_tripped": bts.tripped(vals[f"ts_cmp_{bts.T_FORCED}"], vsup),
-            "hold_tripped": bts.tripped(vals[f"ts_cmp_{bts.T_HOLD}"], vsup),
-            "solver_diagnostic": None, "klt_request": req_name,
-            "remote": {
+    for p_name in procs:
+        for T in temps:
+            rc = by_pt.get((p_name, float(T)))
+            if rc is None:
+                fails.append(f"{req_name} {p_name} {T:g}C: corner missing from response")
+                continue
+            reasons = batch_dropout.corner_diagnostic_problems(rc)
+            if rc.get("status") not in ("pass", "fail"):
+                reasons.append(f"klt corner status {rc.get('status')!r}")
+            params = bts.scenario_params(scen)
+            expected_cards = ({k: k for k in bts.VOUT_CARD_NAMES} if grading_mode == "vout"
+                              else params["cards"])
+            vals, vr = bts.extract_values(rc.get("measurements") or [], expected_cards)
+            reasons += vr
+            log_ref = (rc.get("artifacts") or {}).get("log")
+            diag = None
+            if isinstance(log_ref, str) and log_ref:
+                lp = Path(log_ref) if Path(log_ref).is_absolute() else report_dir / log_ref
+                try:
+                    diag = detect_solver_diagnostic(lp.read_text(errors="replace"))
+                except OSError as exc:
+                    reasons.append(f"engine log unreadable: {exc}")
+            else:
+                reasons.append("engine log not retained (artifacts.log absent)")
+            if diag:
+                reasons.append(f"solver diagnostic: {diag}")
+            if reasons:
+                fails.append(f"{req_name} {p_name} {T:g}C: " + "; ".join(reasons))
+                continue
+            remote_meta = {
                 **{k: remote.get(k) for k in ("provider", "job_id", "state", "runner_compatibility")},
                 "worker_environment": worker_pdk_evidence(remote),
-            },
-        }
-        if params["base"] in bts.SCENARIOS:  # staircase and amplitude points: the monotone hold predicate
-            rec["held"] = bts.held(params["base"], vals[f"ts_cmp_{bts.T_FORCED}"], vals[f"ts_cmp_{bts.T_HOLD}"], vsup)
-        if scen == "cold":
-            rec["cold_start_tripped"] = bts.tripped(vals[f"ts_cmp_{bts.T_COLD}"], vsup)
-        if scen == "en":  # DR-005 non-latching auto-restart: the raw states, no threshold applied here
-            rec["ts_cmp_while_en_low_v"] = vals[f"ts_cmp_{bts.T_EN_LOW}"]
-            rec["after_en_reenable_tripped"] = bts.tripped(vals[f"ts_cmp_{bts.T_REEN}"], vsup)
-        (out / "points").mkdir(exist_ok=True)
-        write_new_text(point_path(out, proc, vsup, scen, T), json.dumps(rec, indent=2) + "\n")
-        n += 1
+            }
+            if grading_mode == "vout":
+                prof = bts.load_profile(load_label)
+                timing = bts.vout_timing(load_label, scen)
+                rload_ohm = prof["rload_ohm"]
+                ts_cmp_map = {
+                    "pre": vals["ts_cmp_pre"], "post": vals["ts_cmp_post"],
+                    "obs_min": vals["ts_cmp_obs_min"], "obs_max": vals["ts_cmp_obs_max"],
+                    "end": vals["ts_cmp_end"],
+                }
+                vout_map = {
+                    "pre": vals["vout_pre"], "post": vals["vout_post"],
+                    "obs_min": vals["vout_obs_min"], "obs_max": vals["vout_obs_max"],
+                    "end": vals["vout_end"],
+                }
+                remote_meta["worker_engine"] = worker_engine
+                rec = {
+                    "process": p_name, "supply_v": vsup, "load_label": load_label,
+                    "rload_ohm": rload_ohm, "grading_mode": "vout",
+                    "scenario": scen, "temp_c": T,
+                    "ix_amp_a": params["ix_amp"], "en_dip": params["en_dip"],
+                    "timing_us": timing,
+                    "en_min_v": vals["en_min"],
+                    "ts_cmp_v": ts_cmp_map,
+                    "vout_v": vout_map,
+                    "i_load_ma": {
+                        "pre": round(vout_map["pre"] / rload_ohm * 1e3, 4),
+                        "end": round(vout_map["end"] / rload_ohm * 1e3, 4),
+                    },
+                    "forced_tripped": bts.tripped(ts_cmp_map["pre"], vsup),
+                    "hold_tripped": bts.tripped(ts_cmp_map["end"], vsup),
+                    "held": bts.held(params["base"], ts_cmp_map["pre"], ts_cmp_map["end"], vsup),
+                    "solver_diagnostic": None, "klt_request": req_name,
+                    "remote": remote_meta,
+                }
+                dest = point_path(out, p_name, vsup, scen, T, load_label=load_label, grading_mode="vout")
+            else:
+                rec = {
+                    "process": p_name, "supply_v": vsup, "scenario": scen, "temp_c": T,
+                    "ix_amp_a": params["ix_amp"], "en_dip": params["en_dip"], "ts_cmp_v": vals,
+                    "forced_tripped": bts.tripped(vals[f"ts_cmp_{bts.T_FORCED}"], vsup),
+                    "hold_tripped": bts.tripped(vals[f"ts_cmp_{bts.T_HOLD}"], vsup),
+                    "solver_diagnostic": None, "klt_request": req_name,
+                    "remote": remote_meta,
+                }
+                if params["base"] in bts.SCENARIOS:
+                    rec["held"] = bts.held(params["base"], vals[f"ts_cmp_{bts.T_FORCED}"], vals[f"ts_cmp_{bts.T_HOLD}"], vsup)
+                if scen == "cold":
+                    rec["cold_start_tripped"] = bts.tripped(vals[f"ts_cmp_{bts.T_COLD}"], vsup)
+                if scen == "en":
+                    rec["ts_cmp_while_en_low_v"] = vals[f"ts_cmp_{bts.T_EN_LOW}"]
+                    rec["after_en_reenable_tripped"] = bts.tripped(vals[f"ts_cmp_{bts.T_REEN}"], vsup)
+                dest = point_path(out, p_name, vsup, scen, T)
+            (out / "points").mkdir(exist_ok=True)
+            write_new_text(dest, json.dumps(rec, indent=2) + "\n")
+            n += 1
     return n, fails
 
 
@@ -434,6 +596,7 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corn
         "tools": tool_versions(),
         "pdk": {"variant": pdk.variant, "installed_commit": pdk.installed_commit,
                 "pinned_commit": pin["open_pdks_commit"], "lib": str(pdk.lib_file)},
+        "worker_pdk": summarize_worker_pdk(points.values(), pin["open_pdks_commit"]),
         "repo": git, "command": "python3 sim/thermal/run_hysteresis.py " + " ".join(sys.argv[1:]),
         "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
     }
@@ -445,12 +608,250 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corn
     return 0 if ok else 1
 
 
+def parse_loads(text: str, grading_mode: str) -> list[str]:
+    if not text:
+        return [bts.DEFAULT_LIGHT_LOAD, bts.DEFAULT_RATED_LOAD] if grading_mode == "vout" else [bts.DEFAULT_LIGHT_LOAD]
+    out = []
+    for item in text.split(","):
+        item = item.strip()
+        bts.load_profile(item)
+        if item not in out:
+            out.append(item)
+    return out
+
+
+def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
+                   corners: list[tuple[str, float]], loads: list[str]) -> int:
+    """Issue #908: load-aware VOUT turn-off and recovery batch staircase."""
+    (out / "points").mkdir(exist_ok=True)
+    fps = compute_fingerprints(out, grading_mode="vout", loads=loads, tol=args.tol,
+                               grid_top_c=args.grid_top_c, pin=pin)
+    cfg_path = out / "run_config.json"
+    cfg_doc = {
+        "grading_mode": "vout",
+        "loads": loads,
+        "bisection_tol_c": args.tol,
+        "grid_top_c": args.grid_top_c,
+        "effective_input_sha256": fps["effective_input_sha256"],
+    }
+    if args.resume:
+        if cfg_path.exists():
+            prev = json.loads(cfg_path.read_text())
+            if prev.get("effective_input_sha256") != cfg_doc["effective_input_sha256"]:
+                raise SystemExit("grading/load configuration differs from the record being resumed; start a new record")
+    else:
+        write_new_text(cfg_path, json.dumps(cfg_doc, indent=2) + "\n")
+
+    work = Path(tempfile.mkdtemp(prefix="thermal-vout-batch-"))
+    model = {"pdk": pdk.variant, "lib": str(pdk.lib_file.relative_to(pdk.dir))}
+    init = spiceinit_lines()
+    klt = klt_binary("run batch PVT grids")
+    failed_pts: set = set()
+    corner_err: dict[tuple, str] = {}
+    refused = False
+    rnd = 0
+    while True:
+        points = load_vout_points(out)
+        # Group pending points by (vsup, load_label, scen, tuple(temps)) so identical
+        # netlists/grids pack multiple processes into a single batch job.
+        grouped: dict[tuple, list[str]] = {}
+        for load_label in loads:
+            for proc, vsup in corners:
+                for scen in bts.SCENARIOS:
+                    if (proc, vsup, load_label, scen) in corner_err:
+                        continue
+                    res = {k[4]: v["held"] for k, v in points.items() if k[:4] == (proc, vsup, load_label, scen)}
+                    p = bts.plan(res, scen, args.tol, bts.grid_for(proc, args.grid_top_c))
+                    if "error" in p:
+                        corner_err[(proc, vsup, load_label, scen)] = p["error"]
+                    elif "pending" in p:
+                        if any((proc, vsup, load_label, scen, T) in failed_pts for T in p["pending"]):
+                            corner_err[(proc, vsup, load_label, scen)] = "a point failed (see failures.jsonl)"
+                        else:
+                            gkey = (vsup, load_label, scen, tuple(p["pending"]))
+                            grouped.setdefault(gkey, []).append(proc)
+        if not grouped:
+            break
+        rnd += 1
+        rdir = work / f"round{rnd:02d}"
+        rdir.mkdir()
+        reqs = []
+        for idx, ((vsup, load_label, scen, temps_t), procs) in enumerate(grouped.items()):
+            temps = list(temps_t)
+            ptag = "-".join(procs)
+            name = f"r{rnd:02d}_{idx:02d}_{ptag}_{vsup:.2f}V_{load_label}_{scen}"
+            nl = rdir / f"{name}.spice"
+            prm = bts.scenario_params(scen)
+            prof = bts.load_profile(load_label)
+            timing = bts.vout_timing(load_label, scen)
+            nl.write_text("\n".join(bts.request_netlist(
+                body, vsup, prm["ix_amp"], prm["en_dip"],
+                rload=prof["rload_spice"], ix_timing=timing,
+            )) + "\n")
+            req = bts.build_request(nl, procs, temps, model, init, 900, args.capacity_wait_s,
+                                    step_spec=bts.vout_step(timing))
+            rp = rdir / f"{name}.json"
+            rp.write_text(json.dumps(req, indent=2) + "\n")
+            reqs.append((name, rp, procs, vsup, load_label, scen, temps))
+        n_pts = sum(len(r[2]) * len(r[6]) for r in reqs)
+        print(f"[round {rnd}] {len(reqs)} request(s), {n_pts} point(s)", flush=True)
+        cmd = [
+            klt, "sim", "--batch-set", *[str(r[1]) for r in reqs],
+            "--max-in-flight", str(args.max_in_flight),
+            "--capacity-retries", str(args.capacity_retries),
+            "--wait-for-capacity", str(args.capacity_wait_s),
+            "-o", str(rdir / "out"), "--format", "json",
+        ]
+        env = dict(os.environ, PDK_ROOT=str(pdk.root))
+        proc_ = subprocess.run(cmd, capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
+        try:
+            env_json = json.loads(proc_.stdout)
+        except json.JSONDecodeError:
+            append_jsonl(out / "failures.jsonl", {"round": rnd, "error": "klt sim --batch-set produced no JSON",
+                                                  "rc": proc_.returncode, "stderr": proc_.stderr[-1500:]})
+            print(f"klt sim --batch-set failed (rc {proc_.returncode}); NOT falling back to local", file=sys.stderr)
+            return 2
+        by_req = {Path(e["request"]).stem: e for e in env_json.get("requests", [])}
+        for name, rp, procs, vsup, load_label, scen, temps in reqs:
+            e = by_req.get(name)
+            err = (e or {}).get("error")
+            code = (err or {}).get("code") if isinstance(err, dict) else None
+            if e is None or err or not e.get("report"):
+                refused = refused or (code in ("batch_no_capacity", "batch_concurrency_cap"))
+                append_jsonl(out / "refusals.jsonl", {"round": rnd, "request": name, "code": code,
+                                                      "error": err, "job_ids": (e or {}).get("job_ids")})
+                for p_name in procs:
+                    for T in temps:
+                        failed_pts.add((p_name, vsup, load_label, scen, T))
+                continue
+            rpt = Path(e["report"])
+            n, fails = ingest_report(out, rpt.parent, json.loads(rpt.read_text()), procs, vsup, scen, temps,
+                                     pdk, pin, name, load_label=load_label, grading_mode="vout")
+            for p_name in procs:
+                for T in temps:
+                    if not point_path(out, p_name, vsup, scen, T, load_label=load_label, grading_mode="vout").exists():
+                        failed_pts.add((p_name, vsup, load_label, scen, T))
+            for f in fails:
+                append_jsonl(out / "failures.jsonl", {"round": rnd, "failure": f})
+                print(f"  FAIL {f}", file=sys.stderr)
+        if refused:
+            print("capacity refusal(s) recorded in refusals.jsonl; stopping (no local fallback); "
+                  f"re-run with --resume {out}", file=sys.stderr)
+            return 3
+    shutil.rmtree(work, ignore_errors=True)
+
+    points = load_vout_points(out)
+    cases = {}
+    by_load: dict[str, dict] = {ld: {} for ld in loads}
+    for load_label in loads:
+        for proc, vsup in corners:
+            ckey = f"{proc}_{vsup:.2f}V"
+            lkey = f"{ckey}_{load_label}"
+            graded = bts.grade_corner_load(points, proc, vsup, load_label, args.tol,
+                                           args.grid_top_c, corner_err)
+            cases[lkey] = graded
+            by_load[load_label][ckey] = graded
+
+    has_incomplete = any(
+        c["turn_off"]["verdict"] == "INCOMPLETE" or c["recovery"]["verdict"] == "INCOMPLETE"
+        for c in cases.values()
+    )
+    n_turn_off_pass = sum(1 for c in cases.values() if c["turn_off"]["passed"])
+    n_recovery_pass = sum(1 for c in cases.values() if c["recovery"]["passed"])
+    n_unresolved = sum(
+        1 for c in cases.values()
+        if c["turn_off"]["verdict"] == "UNRESOLVED" or c["recovery"]["verdict"] == "UNRESOLVED"
+    )
+    n_failed = sum(
+        1 for c in cases.values()
+        if c["turn_off"]["verdict"] == "FAIL" or c["recovery"]["verdict"] == "FAIL"
+    )
+    worker_pdk = summarize_worker_pdk(points.values(), pin["open_pdks_commit"])
+    worker_engines = sorted({
+        json.dumps(v["remote"].get("worker_engine") or {}, sort_keys=True)
+        for v in points.values()
+    })
+    hist_cmp = None
+    hist_path = args.compare_historical or (HISTORICAL_LIGHT_RESULT if "1.8k" in loads and HISTORICAL_LIGHT_RESULT.is_file() else None)
+    if hist_path and hist_path.is_file() and "1.8k" in by_load:
+        hist_cmp = bts.compare_with_historical(by_load["1.8k"], json.loads(hist_path.read_text()))
+    n_diag = sum(1 for v in points.values() if v.get("solver_diagnostic") is not None)
+    n_failures_log = (
+        len((out / "failures.jsonl").read_text().splitlines()) if (out / "failures.jsonl").is_file() else 0
+    )
+
+    result = {
+        "record_id": rec_id,
+        "issue": 908,
+        "backend": "batch",
+        "grading_mode": "vout",
+        "loads": loads,
+        "load_profiles": {ld: bts.load_profile(ld) for ld in loads},
+        "criteria": {
+            "vout_reg_window_v": [bts.VOUT_REG_MIN_V, bts.VOUT_REG_MAX_V],
+            "vout_off_max_v": bts.VOUT_OFF_MAX_V,
+            "en_min_frac": bts.EN_MIN_FRAC,
+            "comparator_trip_threshold": "ts_cmp < supply_v / 2",
+        },
+        "cases": cases,
+        "summary": {
+            "n_cases": len(cases),
+            "turn_off_pass": n_turn_off_pass,
+            "recovery_pass": n_recovery_pass,
+            "unresolved_cases": [k for k, c in cases.items()
+                                 if c["turn_off"]["verdict"] == "UNRESOLVED" or c["recovery"]["verdict"] == "UNRESOLVED"],
+            "failed_cases": [k for k, c in cases.items()
+                             if c["turn_off"]["verdict"] == "FAIL" or c["recovery"]["verdict"] == "FAIL"],
+            "incomplete_cases": [k for k, c in cases.items()
+                                 if c["turn_off"]["verdict"] == "INCOMPLETE" or c["recovery"]["verdict"] == "INCOMPLETE"],
+            "all_turn_off_passed": n_turn_off_pass == len(cases),
+            "all_recovery_passed": n_recovery_pass == len(cases),
+            "all_passed": (n_turn_off_pass == len(cases) and n_recovery_pass == len(cases)),
+        },
+        "comparison_vs_historical_light_load": hist_cmp,
+        "bisection_tol_c": args.tol,
+        "grid_top_c": args.grid_top_c,
+        "n_points": len(points),
+        "jobs": sorted({v["remote"]["job_id"] for v in points.values() if v["remote"].get("job_id")}),
+        "complete": not has_incomplete and len(failed_pts) == 0,
+        "solver_diagnostics": {
+            "n_points_checked": len(points),
+            "n_points_with_diagnostic": n_diag,
+            "n_failures_logged": n_failures_log,
+        },
+        "tools": tool_versions(),
+        "worker_engines": [json.loads(s) for s in worker_engines],
+        "pdk": {"variant": pdk.variant, "installed_commit": pdk.installed_commit,
+                "pinned_commit": pin["open_pdks_commit"], "lib": str(pdk.lib_file)},
+        "worker_pdk": worker_pdk,
+        "fingerprints": fps,
+        "repo": git,
+        "command": "python3 sim/thermal/run_hysteresis.py " + " ".join(sys.argv[1:]),
+        "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+    }
+    fname = "result.json" if result["complete"] else f"result-incomplete-{dt.datetime.now(dt.timezone.utc):%H%M%S}.json"
+    write_new_text(out / fname, json.dumps(result, indent=2) + "\n")
+    for k, c in cases.items():
+        print(f"{k:16s} turn_off={c['turn_off']['verdict']:10s} recovery={c['recovery']['verdict']:10s} "
+              f"trip={c['t_trip_rising_c'].get('bracket', c['t_trip_rising_c'].get('error'))} "
+              f"reset={c['t_reset_falling_c'].get('bracket', c['t_reset_falling_c'].get('error'))}")
+    print(f"summary: {n_turn_off_pass}/{len(cases)} turn_off PASS, {n_recovery_pass}/{len(cases)} recovery PASS, "
+          f"{n_unresolved} unresolved, {n_failed} failed, worker_pdk_ok={worker_pdk['all_executed_and_matched_pin']}")
+    return 0 if result["complete"] else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--tag", default="")
     ap.add_argument("--tol", type=float, default=0.3125, help="bisection bracket width (C)")
     ap.add_argument("--backend", choices=("batch", "local"), default="batch")
+    ap.add_argument("--grading-mode", choices=("cmp", "vout"), default="cmp",
+                    help="cmp = legacy comparator-only 1.8k staircase; vout = issue #908 load-aware VOUT turn-off/recovery grading")
+    ap.add_argument("--loads", default="",
+                    help="comma list of load labels (1.8k,36); default '1.8k,36' in vout mode, '1.8k' in cmp mode")
+    ap.add_argument("--compare-historical", type=Path, default=None,
+                    help="path to historical light-load result.json for like-for-like comparator comparison")
     ap.add_argument("--corners", default="", help="comma list of <process>:<supply>; default all 15")
     ap.add_argument("--resume", type=Path, default=None, help="existing record dir to continue (batch)")
     ap.add_argument("--max-in-flight", type=int, default=4)
@@ -460,10 +861,13 @@ def main() -> int:
                     "default is the ff:180 lowered bound of issue #231 (ff does not converge at 190 C)")
     args = ap.parse_args()
     corners = parse_corners(args.corners)
+    loads = parse_loads(args.loads, args.grading_mode)
     args.grid_top_c = (dict((a, float(b)) for a, b in (x.split(":") for x in args.grid_top.split(",")))
                        if args.grid_top else dict(bts.GRID_TOP_C))
     if args.backend == "local" and len(corners) != 1:
         raise SystemExit("--backend local is for exactly one corner (--corners tt:3.30); grids go to the batch fleet")
+    if args.backend == "local" and args.grading_mode != "cmp":
+        raise SystemExit("--grading-mode vout requires --backend batch")
     if args.resume and args.backend != "batch":
         raise SystemExit("--resume applies to the batch route")
     global PROCESS, VSUP
@@ -493,6 +897,8 @@ def main() -> int:
             (out / "netlist.spice").write_text("\n".join(body) + "\n")
 
     if args.backend == "batch":
+        if args.grading_mode == "vout":
+            return run_batch_vout(args, pdk, pin, git, rec_id, out, body, corners, loads)
         return run_batch(args, pdk, pin, git, rec_id, out, body, corners)
 
     r = Runner(out, pdk, body)

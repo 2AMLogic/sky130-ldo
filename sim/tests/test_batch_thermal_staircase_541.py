@@ -198,6 +198,253 @@ class TestCornerBrackets(unittest.TestCase):
         self.assertIsNone(rh.corner_brackets(
             {("tt", 3.3, sc, T): v for (_, _, sc, T), v in pts.items()}, "tt", 3.3, 10.0))
 
+
+def _vout_point(proc, vsup, load_label, scen, temp, *,
+                en_min=None, ts_cmp_pre, vout_pre, ts_cmp_post, vout_post,
+                ts_cmp_obs_min, ts_cmp_obs_max, vout_obs_min, vout_obs_max,
+                vout_end, ts_cmp_end, held, solver_diagnostic=None):
+    """Build a synthetic VOUT-graded staircase point record for offline unit tests."""
+    rload_ohm = 1800.0 if load_label == "1.8k" else 36.0
+    return {
+        "process": proc, "supply_v": vsup, "load_label": load_label, "rload_ohm": rload_ohm,
+        "grading_mode": "vout", "scenario": scen, "temp_c": temp,
+        "en_min_v": vsup if en_min is None else en_min,
+        "ts_cmp_v": {"pre": ts_cmp_pre, "post": ts_cmp_post,
+                     "obs_min": ts_cmp_obs_min, "obs_max": ts_cmp_obs_max, "end": ts_cmp_end},
+        "vout_v": {"pre": vout_pre, "post": vout_post,
+                   "obs_min": vout_obs_min, "obs_max": vout_obs_max, "end": vout_end},
+        "i_load_ma": {"pre": round(vout_pre / rload_ohm * 1e3, 4),
+                      "end": round(vout_end / rload_ohm * 1e3, 4)},
+        "held": held, "solver_diagnostic": solver_diagnostic,
+    }
+
+
+def _complete_vout_corner(proc, vsup, load_label, *, reset_flip=159.2, trip_flip=172.3,
+                          override_point=None):
+    """Build a complete monotone VOUT-graded corner across grid + bisection to tol=10.0."""
+    pts = {}
+    grid = bts.grid_for(proc)
+    for T in grid:
+        hot_held = T >= reset_flip
+        if hot_held:
+            hp = _vout_point(proc, vsup, load_label, "hot", T,
+                             ts_cmp_pre=0.003, vout_pre=0.02, ts_cmp_post=0.004, vout_post=0.02,
+                             ts_cmp_obs_min=0.003, ts_cmp_obs_max=0.004,
+                             vout_obs_min=0.004, vout_obs_max=0.01, vout_end=0.004, ts_cmp_end=0.004,
+                             held=True)
+        else:
+            hp = _vout_point(proc, vsup, load_label, "hot", T,
+                             ts_cmp_pre=0.003, vout_pre=0.02, ts_cmp_post=vsup - 0.05, vout_post=0.35,
+                             ts_cmp_obs_min=vsup - 0.06, ts_cmp_obs_max=vsup - 0.05,
+                             vout_obs_min=1.798, vout_obs_max=1.801, vout_end=1.800, ts_cmp_end=vsup - 0.05,
+                             held=False)
+        pts[(proc, vsup, load_label, "hot", T)] = hp
+
+        cold_held = T <= trip_flip
+        if cold_held:
+            cp = _vout_point(proc, vsup, load_label, "cold_exc", T,
+                             ts_cmp_pre=vsup - 0.05, vout_pre=1.800, ts_cmp_post=vsup - 0.1, vout_post=1.800,
+                             ts_cmp_obs_min=vsup - 0.1, ts_cmp_obs_max=vsup - 0.05,
+                             vout_obs_min=1.798, vout_obs_max=1.801, vout_end=1.800, ts_cmp_end=vsup - 0.08,
+                             held=True)
+        else:
+            cp = _vout_point(proc, vsup, load_label, "cold_exc", T,
+                             ts_cmp_pre=vsup - 0.05, vout_pre=1.800, ts_cmp_post=0.003, vout_post=1.20,
+                             ts_cmp_obs_min=0.003, ts_cmp_obs_max=0.004,
+                             vout_obs_min=0.005, vout_obs_max=0.015, vout_end=0.006, ts_cmp_end=0.003,
+                             held=False)
+        pts[(proc, vsup, load_label, "cold_exc", T)] = cp
+    if override_point:
+        for k, v in override_point.items():
+            pts[k] = v
+    return pts
+
+
+class TestVoutGrading908(unittest.TestCase):
+    """Issue #908: load-aware VOUT turn-off and recovery grading, negative failure cases,
+    and resume isolation between loads and legacy comparator-only points."""
+
+    def test_vout_request_overrides_rload_and_timing_preserving_prefix(self):
+        timing = bts.vout_timing("36", "cold_exc")
+        nl = bts.request_netlist(["RLOAD VOUT 0 'rload' m=1"], 3.3, -0.5e-6,
+                                 rload="36", ix_timing=timing)
+        self.assertEqual(nl[:3], [".param vsup=3.3", ".param ix_amp=-5e-07", ".param en_dip=vsup"])
+        self.assertTrue(any(".param rload=36" in ln for ln in nl[nl.index("RLOAD VOUT 0 'rload' m=1") + 1:]))
+        self.assertTrue(any("ix_t2=2000u" in ln for ln in nl))
+        st = bts.vout_step(timing)
+        self.assertEqual(st["analysis"]["args"], "2u 5000u uic")
+        meas_names = {m["name"] for m in st["measurements"]}
+        self.assertEqual(meas_names, set(bts.VOUT_CARD_NAMES))
+
+    def test_passing_corner_grades_both_turn_off_and_recovery(self):
+        pts = _complete_vout_corner("tt", 3.3, "36")
+        g = bts.grade_corner_load(pts, "tt", 3.3, "36", 10.0)
+        self.assertEqual(g["t_reset_falling_c"]["bracket"], [150, 160])
+        self.assertEqual(g["t_trip_rising_c"]["bracket"], [170, 180])
+        self.assertTrue(g["turn_off"]["passed"])
+        self.assertEqual(g["turn_off"]["verdict"], "PASS")
+        self.assertTrue(g["recovery"]["passed"])
+        self.assertEqual(g["recovery"]["verdict"], "PASS")
+
+    def test_ts_cmp_resets_but_vout_stays_low_fails_recovery(self):
+        # Required by #908 Test Plan: TS_CMP resets on cooling, but VOUT stays low -> FAIL
+        bad = _vout_point("tt", 3.3, "36", "hot", 150,
+                          ts_cmp_pre=0.003, vout_pre=0.01, ts_cmp_post=3.25, vout_post=0.05,
+                          ts_cmp_obs_min=3.24, ts_cmp_obs_max=3.25,
+                          vout_obs_min=0.04, vout_obs_max=0.08, vout_end=0.05, ts_cmp_end=3.25,
+                          held=False)
+        pts = _complete_vout_corner("tt", 3.3, "36", override_point={("tt", 3.3, "36", "hot", 150): bad})
+        g = bts.grade_corner_load(pts, "tt", 3.3, "36", 10.0)
+        self.assertFalse(g["recovery"]["passed"])
+        self.assertEqual(g["recovery"]["verdict"], "FAIL")
+        self.assertTrue(any("1.764" in r or "window" in r for r in g["recovery"]["reasons"]))
+        # turn_off is graded separately and still passes
+        self.assertTrue(g["turn_off"]["passed"])
+
+    def test_vout_briefly_crosses_window_but_fails_sustained_observation_fails_recovery(self):
+        # Required by #908 Test Plan: VOUT peaks inside 1.764-1.836 V (vout_obs_max=1.80,
+        # vout_end=1.79) but dips below 1.764 V during observation window -> FAIL
+        brief = _vout_point("tt", 3.3, "36", "hot", 150,
+                            ts_cmp_pre=0.003, vout_pre=0.01, ts_cmp_post=3.25, vout_post=0.50,
+                            ts_cmp_obs_min=3.24, ts_cmp_obs_max=3.25,
+                            vout_obs_min=1.62, vout_obs_max=1.80, vout_end=1.79, ts_cmp_end=3.25,
+                            held=False)
+        pts = _complete_vout_corner("tt", 3.3, "36", override_point={("tt", 3.3, "36", "hot", 150): brief})
+        g = bts.grade_corner_load(pts, "tt", 3.3, "36", 10.0)
+        self.assertFalse(g["recovery"]["passed"])
+        self.assertEqual(g["recovery"]["verdict"], "FAIL")
+        # Overshoot above 1.836 V during observation window also fails
+        over = _vout_point("tt", 3.3, "36", "hot", 150,
+                           ts_cmp_pre=0.003, vout_pre=0.01, ts_cmp_post=3.25, vout_post=0.50,
+                           ts_cmp_obs_min=3.24, ts_cmp_obs_max=3.25,
+                           vout_obs_min=1.79, vout_obs_max=1.89, vout_end=1.80, ts_cmp_end=3.25,
+                           held=False)
+        pts2 = _complete_vout_corner("tt", 3.3, "36", override_point={("tt", 3.3, "36", "hot", 150): over})
+        g2 = bts.grade_corner_load(pts2, "tt", 3.3, "36", 10.0)
+        self.assertFalse(g2["recovery"]["passed"])
+        self.assertEqual(g2["recovery"]["verdict"], "FAIL")
+
+    def test_legacy_comparator_only_point_cannot_satisfy_vout_load(self):
+        # Required by #908 Test Plan: a requested load with only legacy comparator points
+        # must fail grading or be reported incomplete
+        legacy_pts = {}
+        for T in bts.GRID:
+            legacy_pts[("tt", 3.3, "hot", T)] = {
+                "process": "tt", "supply_v": 3.3, "scenario": "hot", "temp_c": T,
+                "ts_cmp_v": {"ts_cmp_19": 3.3, "ts_cmp_39": 0.1, "ts_cmp_90": 0.1 if T >= 160 else 3.2},
+                "held": T >= 160, "solver_diagnostic": None,
+            }
+            legacy_pts[("tt", 3.3, "cold_exc", T)] = {
+                "process": "tt", "supply_v": 3.3, "scenario": "cold_exc", "temp_c": T,
+                "ts_cmp_v": {"ts_cmp_19": 3.3, "ts_cmp_39": 3.2, "ts_cmp_90": 3.2 if T <= 170 else 0.1},
+                "held": T <= 170, "solver_diagnostic": None,
+            }
+        g = bts.grade_corner_load(legacy_pts, "tt", 3.3, "1.8k", 10.0)
+        self.assertFalse(g["turn_off"]["passed"])
+        self.assertFalse(g["recovery"]["passed"])
+        self.assertEqual(g["turn_off"]["verdict"], "INCOMPLETE")
+        self.assertEqual(g["recovery"]["verdict"], "INCOMPLETE")
+        # Direct point grading also rejects a legacy comparator-only point
+        self.assertFalse(bts.grade_turn_off_point(legacy_pts[("tt", 3.3, "cold_exc", 180)])["passed"])
+        self.assertFalse(bts.grade_recovery_point(legacy_pts[("tt", 3.3, "hot", 150)])["passed"])
+
+    def test_empty_initial_cap_or_en_dip_or_diagnostic_cannot_pass(self):
+        # Initially empty capacitor on heating branch cannot mimic turn-off success
+        empty_cap = _vout_point("tt", 3.3, "1.8k", "cold_exc", 180,
+                                ts_cmp_pre=3.25, vout_pre=0.05, ts_cmp_post=0.003, vout_post=0.04,
+                                ts_cmp_obs_min=0.003, ts_cmp_obs_max=0.004,
+                                vout_obs_min=0.004, vout_obs_max=0.006, vout_end=0.004, ts_cmp_end=0.003,
+                                held=False)
+        self.assertFalse(bts.grade_turn_off_point(empty_cap)["passed"])
+        # EN dip on cooling branch cannot mimic automatic recovery
+        en_dip = _vout_point("tt", 3.3, "36", "hot", 150, en_min=0.0,
+                             ts_cmp_pre=0.003, vout_pre=0.01, ts_cmp_post=3.25, vout_post=0.35,
+                             ts_cmp_obs_min=3.24, ts_cmp_obs_max=3.25,
+                             vout_obs_min=1.798, vout_obs_max=1.801, vout_end=1.800, ts_cmp_end=3.25,
+                             held=False)
+        self.assertFalse(bts.grade_recovery_point(en_dip)["passed"])
+        # Diagnostic-invalid run cannot earn a passing grade
+        diag_bad = _vout_point("tt", 3.3, "36", "hot", 150, solver_diagnostic="gmin stepping failed",
+                               ts_cmp_pre=0.003, vout_pre=0.01, ts_cmp_post=3.25, vout_post=0.35,
+                               ts_cmp_obs_min=3.24, ts_cmp_obs_max=3.25,
+                               vout_obs_min=1.798, vout_obs_max=1.801, vout_end=1.800, ts_cmp_end=3.25,
+                               held=False)
+        self.assertFalse(bts.grade_recovery_point(diag_bad)["passed"])
+
+    def test_ff_unresolved_at_ceiling_separates_turn_off_from_recovery(self):
+        # ff/2.97V at 36 ohm: cold_exc never flips by 180 C -> turn_off UNRESOLVED, recovery PASS
+        pts = _complete_vout_corner("ff", 2.97, "36", reset_flip=166.7, trip_flip=185.0)
+        g = bts.grade_corner_load(pts, "ff", 2.97, "36", 10.0)
+        self.assertFalse(g["turn_off"]["passed"])
+        self.assertEqual(g["turn_off"]["verdict"], "UNRESOLVED")
+        self.assertTrue(g["recovery"]["passed"])
+        self.assertEqual(g["recovery"]["verdict"], "PASS")
+
+    def test_resume_isolates_loads_and_legacy_points_on_disk(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            (out / "points").mkdir()
+            p_legacy = rh.point_path(out, "tt", 3.3, "hot", 150)
+            p_1k8 = rh.point_path(out, "tt", 3.3, "hot", 150, load_label="1.8k", grading_mode="vout")
+            p_36 = rh.point_path(out, "tt", 3.3, "hot", 150, load_label="36", grading_mode="vout")
+            self.assertEqual(len({p_legacy, p_1k8, p_36}), 3)
+            rh.write_new_text(p_legacy, json.dumps({
+                "process": "tt", "supply_v": 3.3, "scenario": "hot", "temp_c": 150, "held": False,
+            }))
+            rh.write_new_text(p_1k8, json.dumps(_vout_point(
+                "tt", 3.3, "1.8k", "hot", 150,
+                ts_cmp_pre=0.003, vout_pre=0.02, ts_cmp_post=3.25, vout_post=0.35,
+                ts_cmp_obs_min=3.24, ts_cmp_obs_max=3.25,
+                vout_obs_min=1.800, vout_obs_max=1.801, vout_end=1.801, ts_cmp_end=3.25, held=False,
+            )))
+            vout_pts = rh.load_vout_points(out)
+            self.assertIn(("tt", 3.3, "1.8k", "hot", 150), vout_pts)
+            self.assertNotIn(("tt", 3.3, "36", "hot", 150), vout_pts)
+            self.assertEqual(len(vout_pts), 1)
+            # Legacy loader still sees only the legacy comparator point
+            legacy_pts = rh.load_points(out)
+            self.assertEqual(list(legacy_pts), [("tt", 3.3, "hot", 150)])
+
+    def test_vout_ingest_records_vout_fields_and_worker_pdk_summary(self):
+        from unittest import mock
+        env = json.loads((SIM_DIR / "tests/fixtures/issue-791-paired-pdk.json").read_text())["environment"]
+        vals = {
+            "en_min": 3.3, "ts_cmp_pre": 0.003, "vout_pre": 0.005,
+            "ts_cmp_post": 3.24, "vout_post": 0.30,
+            "ts_cmp_obs_min": 3.24, "ts_cmp_obs_max": 3.25,
+            "vout_obs_min": 1.798, "vout_obs_max": 1.799,
+            "vout_end": 1.798, "ts_cmp_end": 3.24,
+        }
+        rep = {
+            "environment": env,
+            "corners": [
+                {"process": p, "temperature_c": 150.0, "status": "pass", "artifacts": {"log": "x.log"},
+                 "measurements": [{"name": f"tran1.{n}", "value": v} for n, v in vals.items()]}
+                for p in ("tt", "ss")
+            ],
+        }
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            with mock.patch.object(rh.batch_dropout, "remote_completion_problem", return_value=None), \
+                 mock.patch.object(rh, "assert_klt_read_the_pinned_pdk"), \
+                 mock.patch.object(rh.batch_dropout, "corner_diagnostic_problems", return_value=[]), \
+                 mock.patch.object(rh, "detect_solver_diagnostic", return_value=None), \
+                 mock.patch.object(Path, "read_text", return_value=""):
+                n, fails = rh.ingest_report(out, out, rep, ["tt", "ss"], 3.3, "hot", [150.0],
+                                            None, None, "r", load_label="36", grading_mode="vout")
+            self.assertEqual((n, fails), (2, []))
+            vpts = rh.load_vout_points(out)
+            self.assertEqual(sorted(vpts), [("ss", 3.3, "36", "hot", 150.0), ("tt", 3.3, "36", "hot", 150.0)])
+            g = bts.grade_recovery_point(vpts[("tt", 3.3, "36", "hot", 150.0)])
+            self.assertTrue(g["passed"])
+            self.assertAlmostEqual(g["recovered_i_load_ma"], 49.9444, places=3)
+            wpdk = rh.summarize_worker_pdk(vpts.values(), "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7")
+            self.assertTrue(wpdk["all_executed_and_matched_pin"])
+            self.assertEqual(wpdk["n_unavailable"], 0)
+            self.assertEqual(wpdk["n_points"], 2)
+
+
+
     def test_above_bound_only_for_lowered_process(self):
         self.assertTrue(rh.above_bound("ff", 188, None))
         self.assertFalse(rh.above_bound("ff", 180, None))
