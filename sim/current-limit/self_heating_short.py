@@ -13,15 +13,11 @@ back into the sensor temperature. This campaign does, on the production DUT:
   via sim/current-limit/testbench/tb_current_limit.sch: M_PASS, TS_CMP,
   M_TSHUT, the VFORCE/RFORCE switchable short, the 36 Ohm rated load), run as
   a staircase of independent `tran ... uic` segments at fixed temperatures
-  (ngspice has no time-varying TEMP). Each segment is seeded, through klt's
-  `options.nodeset`, with the settled END state of the previous segment on the
-  same comparator branch -- that seed preserves the regenerative comparator's
-  state as the die heats and cools. Per corner: a cold start at the ambient
-  with the short landing at 1.0 ms; a heating grid (2 C steps) under the held
-  short; bisection of the rising trip; a cooling grid seeded from the tripped
-  state; bisection of the falling reset (the current reapplication); then the
-  fault RELEASED (forcing branch open, EN high) at the temperatures the
-  thermal cases call for, grading VOUT against the ratified 1.764-1.836 V.
+  (ngspice has no time-varying TEMP). Every heating-grid point shares the
+  ambient held-short seed. Every cooling-grid point shares the tripped-edge
+  seed. Rising and falling bisections use the latest conducting and tripped
+  endpoints respectively. Each request names its measured seed. Release
+  segments open the forcing branch with EN high to grade the output at 36 Ω.
 * THERMAL (sim/bin/_self_heating_short.py): a single-node RC,
   C_th dT/dt = P_pass(T) - (T - Ta)/theta, driven by each segment's measured
   pass dissipation (pass voltage drop x delivered current) and integrated
@@ -48,6 +44,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import fcntl
 import datetime as dt
 import hashlib
 import io
@@ -126,7 +123,7 @@ def netlist_body_for_coupling(pdk, nl: Path) -> tuple[list[str], int]:
     if proc.returncode != 0 or not dest.is_file():
         raise RuntimeError(f"klt netlist failed (rc {proc.returncode})\n{proc.stdout[-800:]}\n{proc.stderr[-800:]}")
     text, n_expr = eval_xschem_exprs("\n".join(netlist_body(dest, eval_exprs=False)) + "\n")
-    return text.rstrip("\n").split("\n"), n_expr
+    return shs.instrument_pass_drain(text.splitlines()), n_expr
 
 
 # ---- point records -----------------------------------------------------------
@@ -304,7 +301,10 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], node
     refused = False
     # a resumed run continues the round numbering: every response envelope and
     # request directory is append-only evidence
-    rnd = max([int(f.stem[5:]) for f in (out / "responses").glob("round[0-9][0-9].json")] or [0])
+    previous_rounds = [int(f.stem[5:]) for folder in ("requests", "responses")
+                       for f in (out / folder).glob("round*") if f.stem[5:].isdigit()]
+    rnd = max(previous_rounds, default=0)
+    first_round = rnd + 1
     while True:
         points = load_points(out)
         jobs = [j for j in plan_round(points, procs, modes) if j["temps"]]
@@ -316,7 +316,7 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], node
         if not jobs:
             break
         rnd += 1
-        if args.max_rounds and rnd > args.max_rounds:
+        if args.max_rounds and rnd - first_round >= args.max_rounds:
             print(f"stopping at --max-rounds {args.max_rounds}", file=sys.stderr)
             break
         rdir = work / f"round{rnd:02d}"
@@ -405,6 +405,8 @@ def run_local(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], node
                     for f in fails:
                         append_jsonl(out / "failures.jsonl", {"round": rnd, "failure": f})
                         print(f"  FAIL {f}", file=sys.stderr)
+                    if fails or n != 1:
+                        return finish(args, pdk, pin, git, rec_id, out, body, nodes, [proc])
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return finish(args, pdk, pin, git, rec_id, out, body, nodes, [proc])
@@ -465,7 +467,6 @@ def finish(args, pdk, pin, git, rec_id, out, body, nodes, procs) -> int:
         and modes <= {p["mode"] for (pr, _), p in points.items() if pr == proc and p["kind"] == "release"}
         and not shs.released_cool_plan(chain_of(points, proc), modes)
         for proc, c in per_corner.items())
-    ok = complete and not (out / "failures.jsonl").exists()
     result = {
         "record_id": rec_id, "issue": 909, "backend": args.backend,
         "conditions": {k: getattr(shs, k) for k in CONDITION_KEYS},
@@ -487,14 +488,34 @@ def finish(args, pdk, pin, git, rec_id, out, body, nodes, procs) -> int:
         "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
     }
     result["worker_pdk"] = sorted(result["worker_pdk"])
-    stamp = dt.datetime.now(dt.timezone.utc)
-    write_new_text(out / ("result.json" if complete else f"result-incomplete-{stamp:%H%M%S}.json"),
-                   json.dumps(result, indent=2) + "\n")
-    for proc, c in per_corner.items():
-        for case, cc in (c.get("cases") or {}).items():
-            write_new_text(out / f"trace_{proc}_{case}.csv", trace_csv(shs.resample(cc.pop("trace"))) + "\n")
-    write_new_text(out / ("record.md" if complete else f"record-incomplete-{stamp:%H%M%S}.md"), render_record(result, points))
-    return 0 if ok else 1
+    # Publish the completion marker last. Stage on the same filesystem so a
+    # crash leaves either a whole file or a retryable, unmarked directory.
+    if complete:
+        dest = out
+    else:
+        incomplete = out / "incomplete"
+        incomplete.mkdir(exist_ok=True)
+        dest = Path(tempfile.mkdtemp(prefix="attempt-", dir=incomplete))
+    with tempfile.TemporaryDirectory(dir=out) as staging:
+        stage = Path(staging)
+        for proc, corner in per_corner.items():
+            for case, cc in corner.get("cases", {}).items():
+                (stage / f"trace_{proc}_{case}.csv").write_text(trace_csv(shs.resample(cc["trace"])) + "\n")
+        (stage / "record.md").write_text(render_record(result, points))
+        marker = stage / "result.json"
+        marker.write_text(json.dumps(result, indent=2) + "\n")
+        directory = os.open(dest, os.O_RDONLY)
+        try:
+            fcntl.flock(directory, fcntl.LOCK_EX)
+            if (dest / "result.json").exists():
+                raise FileExistsError(f"{dest} already contains a published result")
+            for artifact in sorted(stage.iterdir()):
+                if artifact != marker:
+                    artifact.replace(dest / artifact.name)
+            marker.replace(dest / marker.name)
+        finally:
+            os.close(directory)
+    return 0 if complete else 1
 
 
 def trace_csv(rows: list[dict]) -> str:
@@ -535,8 +556,9 @@ def render_record(r: dict, points: dict) -> str:
         f"- **Backend**: `{r['backend']}` (`klt sim`); {r['n_points']} point record(s) under `points/`",
         f"- **PDK**: {r['pdk']['variant']} @ open_pdks `{r['pdk']['pinned_commit']}` (the sim/pdk.json pin; "
         f"submitter-resolved install `{r['pdk']['installed_commit']}`); models `{r['pdk']['lib']}`",
-        f"- **Executed worker PDK**: {len(r['worker_pdk'])} distinct stamp(s) across the point records "
-        "(each point keeps its own `remote.worker_environment`)",
+        (f"- **Executed worker PDK**: {len(r['worker_pdk'])} distinct stamp(s) across the point records "
+         "(each point keeps its own `remote.worker_environment`)" if r["backend"] == "batch"
+         else "- **Execution**: local ngspice with the pinned PDK."),
         f"- **Tools**: ngspice {t.get('ngspice')} / xschem {t.get('xschem')} (declared baseline {t.get('declared')}); "
         f"{'on baseline' if t.get('on_baseline') else 'DRIFTED (recorded, not gated)'}",
         f"- **Repo state**: `{r['repo']['sha']}` on `{r['repo']['branch']}`"
@@ -572,13 +594,14 @@ def render_record(r: dict, points: dict) -> str:
         "## Method",
         "",
         "ngspice has no time-varying temperature, so the coupling is a staircase of independent "
-        "`tran … uic` segments at a fixed temperature. Each segment is seeded, through klt's "
-        "`options.nodeset`, with the settled END state (29 node voltages) of the segment before it "
-        "on the same comparator branch; under `uic` that card is the initial node state, which is "
-        "what preserves the regenerative comparator's state as the die heats and cools (the "
-        "contract's seed shape, #178/#189/#647). The thermal side is integrated in Python: "
-        "C_th·dT/dt = P_pass(T) − (T−Ta)/θ with P_pass the pass voltage drop times the delivered "
-        "current, measured over each segment's settled window and piecewise-linear between the "
+        "`tran … uic` segments at fixed temperatures. Each coarse heating point uses the ambient "
+        "start seed. Each coarse cooling point uses the same tripped-edge seed. The rising "
+        "bisection uses the latest conducting endpoint and the falling bisection uses the latest "
+        "tripped endpoint. klt applies the recorded end voltages through `options.nodeset`. "
+        "After sampling, Python integrates C_th·dT/dt = P_pass(T) − (T−Ta)/θ. Only pass-device "
+        "heat enters this model. A 0 V source between the XM_PASS drain and VOUT measures the "
+        "delivered current. Its product with VIN−VOUT is averaged over the settled window "
+        "and the resulting power is interpolated between "
         "sampled temperatures. The die temperature is held within a segment (zero-order hold); the "
         "electrical state settles inside each 300 µs segment, more than 100× faster than the "
         "shortest thermal time constant (36 ms). After release the trace carries the release "
@@ -595,7 +618,7 @@ def render_record(r: dict, points: dict) -> str:
         "that state, bisection of the rising trip, a cooling grid seeded from the tripped edge, "
         "bisection of the falling reset (the current reapplication), then `release` segments "
         "(forcing branch open at t = 0, EN high) at the temperatures the cases call for, plus a "
-        "released-but-still-tripped cooling chain showing where the output comes back once the "
+        "released cooling grid sharing the tripped-release seed, showing where the output comes back once the "
         "fault is gone.",
         "",
     ]
@@ -634,8 +657,7 @@ def render_results(r: dict, points: dict) -> list[str]:
             f"{1e3*trip_i:.1f} mA",
             f"- Light-load staircase (≈1 mA, imposed temperature; record {s.get('record', '—')}) at this corner: "
             f"trip bracket {s.get('t_trip_bracket_c', '—')} °C, reset bracket {s.get('t_reset_bracket_c', '—')} °C",
-            f"- Tripped-state dissipation: {1e3*min(cool.values()):.3f}–{1e3*max(cool.values()):.3f} mW "
-            "(current interrupted)",
+            f"- Tripped-state pass dissipation: {1e6*min(cool.values()):.3f}–{1e6*max(cool.values()):.3f} µW",
             "- Released while still tripped: VOUT recovers by "
             + (f"{max(c['released_cool_recovered_c']):g} °C and is still off at "
                f"{min(c['released_cool_held_c']):g} °C" if c["released_cool_recovered_c"] and c["released_cool_held_c"]
@@ -647,7 +669,7 @@ def render_results(r: dict, points: dict) -> list[str]:
         for case, cc in c["cases"].items():
             v, cas = cc["verdict"], r["cases"][case]
             rel = v.get("release") or {}
-            outcome = "trips, cycles" if v.get("tripped") else "powered equilibrium"
+            outcome = v["outcome"]
             pv = (f"{v['peak_t_c']:.2f} / {_f(v.get('valley_t_c'), 2)}" if v.get("tripped") else f"{v['peak_t_c']:.2f} / —")
             L.append(f"| {case} | {cas['theta_c_per_w']:g} | {cas['cth_j_per_k']*1e3:g} mJ/K | {outcome} | {pv} | "
                      f"{_f(v.get('period_s'), 4)} | {_f(rel.get('t_c'), 2)} °C ({rel.get('mode', '—')}) | "

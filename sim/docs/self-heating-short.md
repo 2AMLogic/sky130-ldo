@@ -19,31 +19,30 @@ on ngspice-47 while building this), so the coupling is a staircase of
 independent `tran … uic` segments, each at one fixed temperature on the
 current-limit bench's own fixture (`tb_current_limit.sch`: the production DUT,
 `C_OUT` 1 µF + 10 mΩ, the 36 Ω rated load, the VFORCE/RFORCE switchable
-short). Each segment is seeded, through klt's `options.nodeset`, with the
-settled END state (29 node voltages) of the segment before it **on the same
-comparator branch**: under `uic` the `.nodeset` card is the initial node state
-of every device, which is what preserves the regenerative comparator's state as
-the die heats and cools. (A capacitor `ic=` does not: it charges only the
-capacitor, leaving the MOSFET junctions at their zero state, so the block
-restarts — measured on the real bench.) The seed is the initial-condition
-contract's shape (#178/#189/#647): a measured realizable state, never a guess.
+short). The heating grid consists of independent solves from the ambient
+start point. The cooling grid consists of independent solves from the same
+tripped-edge point. Rising bisections use the latest conducting bracket
+endpoint. Falling bisections use the latest tripped endpoint. Each point names
+its seed in `seed_point`, and klt supplies the measured end voltages through
+`options.nodeset`. Thermal integration follows collection of the branch curves.
 
 | Segment | Stimulus (the bench's cards, rewritten per kind) | Seed | Read |
 |---|---|---|---|
 | `start` | as drawn: EN edge at 100 µs, VOUT at the 1.8 V forcing level, VFORCE 1.8 V → 0 at 1.0 ms (1 µs edge), `RFORCE` 1 mΩ | none (cold start at Ta) | pre-fault window 0.9–1.0 ms; settled clamp 1.2–1.3 ms |
-| `hold` | EN flat high, VFORCE 0 V, `RFORCE` 1 mΩ (short held) | previous end state, same branch | settled window 200–300 µs of a 300 µs segment |
-| `release` | EN flat high, `RFORCE` 1e12 (fault removed at t = 0) | previous end state | VOUT throughout 0.5–1.0 ms, plus instants |
+| `hold` | EN flat high, VFORCE 0 V, `RFORCE` 1 mΩ (short held) | selected heating or cooling seed | settled window 200–300 µs of a 300 µs segment |
+| `release` | EN flat high, `RFORCE` 1e12 (fault removed at t = 0) | selected held-short state, or the tripped-release seed for the released cooling grid | VOUT throughout 0.5–1.0 ms, plus instants |
 
 Per corner: `start`, a heating grid (2 °C steps from Ta to 179 °C) under the
 held short, bisection of the rising trip to 0.5 °C, a cooling grid (1 °C steps
 over 25 °C) seeded from the tripped edge, bisection of the falling reset (the
 current reapplication), then the `release` segments the cases call for and a
-released-but-still-tripped cooling chain (1 °C steps) showing where the output
+released cooling grid sharing the tripped-release seed (1 °C steps) showing where the output
 comes back once the fault is gone.
 
 **Thermal model.** One node: `C_th·dT/dt = P_pass(T) − (T − Ta)/θ_JA`, with
-`P_pass` the pass voltage drop times the delivered current (`i(vvin)`, the
-current-limit record's convention), measured over each segment's settled
+`P_pass` the voltage drop VIN−VOUT times the drain current measured by a
+0 V source in series with XM_PASS. This model includes only pass-device heat.
+The instantaneous product is averaged over each segment's settled
 window and piecewise-linear between the sampled temperatures. The time axis
 follows the measured `P(T)`; the die temperature is held within a segment
 (zero-order hold — the electrical state settles inside 300 µs, >100× faster

@@ -336,7 +336,8 @@ class TestTrace(unittest.TestCase):
             pid = shs.point_id("hold", t)
             rec[pid] = synth_point(pid, t > t_trip, t)
         s = shs.curves(rec, 85.0)
-        s.update({"t_trip_c": t_trip, "t_reset_c": t_reset})
+        s.update({"t_trip_c": t_trip, "t_reset_c": t_reset, "t_trip_bracket_c": [t_trip-0.25, t_trip+0.25],
+                  "reset_point": {"temp_c": t_reset-0.25, "p_pass_w": 0.7, "ts_cmp_avg_v": 3.6, "i_delivered_a": 0.19}})
         return s, rec["start_85C"]
 
     def test_reference_case_settles_below_the_trip(self):

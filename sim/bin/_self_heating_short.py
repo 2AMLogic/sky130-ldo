@@ -2,15 +2,12 @@
 (`sim/current-limit/self_heating_short.py`) and its tests (issue #909).
 
 ngspice has no time-varying temperature, so the coupled electro-thermal
-experiment is a staircase of INDEPENDENT `tran ... uic` segments, each at one
-fixed device temperature, each seeded -- through klt's `options.nodeset`
-(the `.nodeset` card, honoured under `uic` as the initial node state) -- with
-the settled END state of the segment before it on the same comparator branch.
-That seed is what preserves the regenerative comparator's state as the die
-heats and cools; it is the contract's seed shape (#178/#189/#647), a measured
-realizable state of this circuit, never a guess. The thermal side is integrated
-here in Python: the dissipation read from each segment's settled window drives
-a single-node thermal RC, whose next temperature picks the next segment.
+experiment samples independent fixed-temperature `tran ... uic` segments.
+The heating grid shares the ambient start seed. The cooling grid shares the
+tripped-edge seed. Bisections start from the conducting (rising) or tripped
+(falling) bracket endpoint. Each seed is a measured end state supplied via
+klt's `options.nodeset`. Python then integrates the branch power curves to
+obtain the thermal trajectory.
 
 Three segment kinds, all on the current-limit bench's own fixture
 (`sim/current-limit/testbench/tb_current_limit.sch`: xldo, C_OUT 1 uF + 10 mOhm
@@ -19,10 +16,10 @@ ESR, 36 Ohm rated load, the VFORCE/RFORCE switchable short):
   start    cold start at the ambient: EN ramps at 100 us, VOUT settles at the
            1.8 V forcing level, the short lands at 1.0 ms (1 us edge) and is
            held; read the pre-fault window and the settled clamp state.
-  hold     the short held at one temperature, seeded from the previous end
+  hold     the short held at one temperature, seeded from a branch end
            state; read the settled clamp (or tripped) state over its tail.
   release  the forcing branch opened at t = 0 (fault removed, EN high) at one
-           temperature, seeded from the previous end state; grade VOUT.
+           temperature, seeded from the selected branch state; grade VOUT.
 
 Standard library only, matching every other `sim/bin/` script's convention.
 """
@@ -83,6 +80,7 @@ __all__ = [
     "grade_release",
     "heat_balance_w",
     "heat_grid",
+    "instrument_pass_drain",
     "interruption",
     "kind_args",
     "nearest",
@@ -174,6 +172,26 @@ _NODES_PER_DEVICE = {"X": 4, "R": 2, "C": 2, "V": 2, "I": 2, "L": 2, "B": 2, "E"
 # ---------------------------------------------------------------------------
 # Netlist edits and request shape
 # ---------------------------------------------------------------------------
+
+def instrument_pass_drain(body: list[str]) -> list[str]:
+    """Insert an ideal ammeter in series with the production pass drain."""
+    out = []
+    probes = 0
+    for line in body:
+        fields = line.split()
+        if fields and fields[0].upper() == "XM_PASS":
+            if fields[1].upper() != "VOUT":
+                raise ValueError("XM_PASS drain is not connected to VOUT")
+            # VOUT -> drain makes the raw source current negative on delivery.
+            out.append("VPASS VOUT PASS_D 0")
+            fields[1] = "PASS_D"
+            line = " ".join(fields)
+            probes += 1
+        out.append(line)
+    if probes != 1:
+        raise ValueError(f"expected one XM_PASS drain, found {probes}")
+    return out
+
 
 def source_lines(kind: str) -> dict[str, str]:
     """Per-kind rewrites of the bench's three stimulus cards (prefix -> card).
@@ -274,12 +292,10 @@ def _instants(prefix, expr, times, unit="V"):
     return [_find(f"{prefix}_{t}", expr, t, unit) for t in times]
 
 
-# Instantaneous pass dissipation: the pass-device voltage drop times the
-# delivered current. `i(vvin)` is the supply current (negative when the LDO
-# delivers), the same convention the current-limit record's
-# ishort_sustained_ma uses; it includes the <= 31 uA quiescent draw, <= 0.015%
-# of the short current.
-P_PASS_EXPR = "par('-(v(vin)-v(vout))*i(vvin)')"
+# Positive reported current flows from the drain to VOUT. The RC accounts
+# only for pass-device heat, including when the rest of the LDO draws bias.
+I_PASS_EXPR = "i(v.xldo.vpass)"
+P_PASS_EXPR = f"par('-(v(vin)-v(vout))*{I_PASS_EXPR}')"
 
 
 def _window(kind: str):
@@ -302,9 +318,9 @@ def cards(kind: str, nodes: list[str]) -> list[dict]:
             _win("vout_pre_avg", "avg", "v(vout)", plo, phi),
             _win("vout_pre_min", "min", "v(vout)", plo, phi),
             _win("vout_pre_max", "max", "v(vout)", plo, phi),
-            _win("ipre_avg", "avg", "i(vvin)", plo, phi, "A"),
+            _win("ipre_avg", "avg", I_PASS_EXPR, plo, phi, "A"),
             _win("ppre_avg", "avg", P_PASS_EXPR, plo, phi, "W"),
-            _find("ish_1010", "i(vvin)", T_SHORT_US + 10, "A"),
+            _find("ish_1010", I_PASS_EXPR, T_SHORT_US + 10, "A"),
         ]
         out += _instants("ts_cmp", "v(xldo.ts_cmp)", (T_SHORT_US, 1100, 1200, 1300))
     elif kind == "hold":
@@ -313,9 +329,9 @@ def cards(kind: str, nodes: list[str]) -> list[dict]:
         out += _instants("ts_cmp", "v(xldo.ts_cmp)", (1, 100, 500))
         out += _instants("vout", "v(vout)", (50, 100, 200, 300, 400, 500))
     out += [
-        _win("ish_avg", "avg", "i(vvin)", lo, hi, "A"),
-        _win("ish_min", "min", "i(vvin)", lo, hi, "A"),
-        _win("ish_max", "max", "i(vvin)", lo, hi, "A"),
+        _win("ish_avg", "avg", I_PASS_EXPR, lo, hi, "A"),
+        _win("ish_min", "min", I_PASS_EXPR, lo, hi, "A"),
+        _win("ish_max", "max", I_PASS_EXPR, lo, hi, "A"),
         _win("vin_avg", "avg", "v(vin)", lo, hi),
         _win("vout_avg", "avg", "v(vout)", lo, hi),
         _win("vout_min", "min", "v(vout)", lo, hi),
@@ -450,10 +466,10 @@ def interruption(s: dict, i_clamp_a: float) -> str:
     current against the untripped clamp current at that temperature."""
     if i_clamp_a <= 0:
         return "unknown"
-    f = s["i_delivered_a"] / i_clamp_a
+    f = abs(s["i_delivered_a"]) / i_clamp_a
     if f < INTERRUPTION_FRACTION:
         return "interrupted"
-    if f > REAPPLY_FRACTION:
+    if s["i_delivered_a"] > REAPPLY_FRACTION * i_clamp_a:
         return "reapplied"
     return "conducting"
 
@@ -637,7 +653,7 @@ def plan_chain(rec: dict, ta: float, grid_top: float = GRID_TOP_C, tol: float = 
     if rb is None:
         return {"phase": "no_reset", "pending": [], "summary": {**summary, "t_reset_c": None}}
     lo, hi = rb
-    hi_id = point_id("hold", hi, "cool")
+    lo_id, hi_id = point_id("hold", lo, "cool"), point_id("hold", hi, "cool")
     # Falling crossing: each bisection point is seeded from the tripped state
     # at the lowest known tripped temperature.
     while hi - lo > tol:
@@ -648,7 +664,8 @@ def plan_chain(rec: dict, ta: float, grid_top: float = GRID_TOP_C, tol: float = 
         if rec[pid]["derived"]["tripped"]:
             hi, hi_id = mid, pid
         else:
-            lo = mid
+            lo, lo_id = mid, pid
+    summary["reset_point"] = {"id": lo_id, "temp_c": lo, **rec[lo_id]["derived"]}
     summary.update({"t_reset_c": 0.5 * (lo + hi), "t_reset_bracket_c": [lo, hi]})
     summary.update(curves(rec, ta))
     return {"phase": "electrical_done", "pending": [], "summary": summary}
@@ -658,7 +675,7 @@ def curves(rec: dict, ta: float) -> dict:
     """The two measured dissipation branches of one corner.
 
     heat: the untripped clamp dissipation (and delivered current) vs T, from
-    the start point and every recorded untripped hold point below the trip.
+    the start point and every untripped heating-side hold point below the trip.
     cool: the tripped dissipation vs T, from every recorded tripped point.
     One point per temperature; the comparator's settled output on each branch."""
     heat, cool, cmp_hi, cmp_lo = [], [], [], []
@@ -667,6 +684,8 @@ def curves(rec: dict, ta: float) -> dict:
             continue
         d = p["derived"]
         row = (p["temp_c"], d["p_pass_w"], d["i_delivered_a"])
+        if not d["tripped"] and p["mode"] in ("cool", "reset"):
+            continue  # cooling-side measurements are graded against this independent clamp curve
         (cool if d["tripped"] else heat).append(row)
         (cmp_lo if d["tripped"] else cmp_hi).append(d["ts_cmp_avg_v"])
     heat = sorted({row[0]: row for row in heat}.values())
@@ -766,10 +785,16 @@ def build_trace(summary: dict, case: dict, start_point: dict, release_point: dic
         h = (t1 - t0) / n_sub
         T = t0
         for k in range(n_sub):
-            rate = dTdt(T + 0.5 * h, dissipation_at(curve, T + 0.5 * h), cth, ta, theta)
-            if (h > 0 and rate <= 0) or (h < 0 and rate >= 0):
+            next_T = t1 if k == n_sub - 1 else T + h
+            # On a piecewise-linear branch a zero anywhere in this interval is
+            # an equilibrium. Midpoint quadrature alone can step across it.
+            knots = [x for x, _ in curve if min(T, next_T) < x < max(T, next_T)]
+            if any(h * heat_balance_w(x, dissipation_at(curve, x), ta, theta) <= 0
+                   for x in (T, *knots, next_T)):
                 return t, False
-            T = t1 if k == n_sub - 1 else T + h
+            mid = (T + next_T) / 2
+            rate = dTdt(mid, dissipation_at(curve, mid), cth, ta, theta)
+            T = next_T
             t += abs(h / rate)
             push(t, T, dissipation_at(curve, T), dissipation_at(icurve, T), cmp_v, vout, fault, phase)
         return t, True
@@ -791,49 +816,98 @@ def build_trace(summary: dict, case: dict, start_point: dict, release_point: dic
     t_eq = equilibrium_temp(heat_c, ta, theta)
     verdict: dict = {"equilibrium_c": t_eq, "theta_c_per_w": theta, "cth_j_per_k": cth,
                      "tau_s": theta * cth}
+    problems = []
+    release_mode = None
+
+    def record_problem(name):
+        last = samples[-1]
+        events.append({"event": name, "t_s": last["t_s"], "t_c": last["t_c"]})
+        samples.append({**last, "phase": name})
+        problems.append(name)
+
     trips = 0
-    if t_trip is not None and (t_eq is None or t_eq >= t_trip):
-        first_heat_s = None        # short applied -> first trip (from the ambient)
-        reheat_s = cool_s = None   # the periodic cycle: reapplication -> trip, trip -> reset
-        for cyc in range(case["cycles"]):
+    if t_trip is not None and (t_eq is None or t_eq > t_trip):
+        first_heat_s = reheat_s = cool_s = period = valley = None
+        for cyc in range(max(1, case["cycles"])):
             t0 = t
-            t, ok = walk(t, T, t_trip, heat_c, heat_i, cmp_hi, vout_short, "short", "heating")
+            t, reached = walk(t, T, t_trip, heat_c, heat_i, cmp_hi, vout_short, "short", "heating")
+            if not reached:
+                record_problem("trip_unreachable")
+                break
             if cyc == 0:
                 first_heat_s = t - t0
             else:
                 reheat_s = t - t0
+                period = cool_s + reheat_s
             T = t_trip
-            i_off = dissipation_at(cool_i, T)
-            push(t, T, dissipation_at(cool_c, T), i_off, cmp_lo, 0.0, "short", "tripped")
-            events += [{"event": "trip", "cycle": cyc, "t_s": t, "t_c": T},
-                       {"event": "current_interrupted", "cycle": cyc, "t_s": t, "i_a": i_off}]
+            off_T = summary["t_trip_bracket_c"][1]
+            i_off = dissipation_at(cool_i, off_T)
+            i_ref = dissipation_at(heat_i, off_T)
+            grade = interruption({"i_delivered_a": i_off}, i_ref)
+            push(t, T, dissipation_at(cool_c, off_T), i_off, cmp_lo, 0.0, "short", "tripped")
+            events.append({"event": "trip", "cycle": cyc, "t_s": t, "t_c": T})
+            if grade == "interrupted":
+                event = "current_interrupted"
+            else:
+                event = "interruption_unknown" if grade == "unknown" else "interruption_failed"
+                samples[-1]["phase"] = event
+                problems.append(event)
+            events.append({"event": event, "cycle": cyc, "t_s": t, "i_a": i_off, "reference_a": i_ref,
+                           "measurement_c": off_T})
             trips += 1
-            if cyc == case["cycles"] - 1 and case["mode"] == "tripped":
-                T = round(t_trip - RELEASE_TRIPPED_OFFSET_C, 4)
-                t, _ = walk(t, t_trip, T, cool_c, cool_i, cmp_lo, 0.0, "short", "cooling")
+            mid_cooling = cyc == case["cycles"] - 1 and case["mode"] == "tripped"
+            target = round(T - RELEASE_TRIPPED_OFFSET_C, 4) if mid_cooling else t_reset
+            if target is None:
+                record_problem("reset_unmeasured")
                 break
             t0 = t
-            t, _ = walk(t, t_trip, t_reset, cool_c, cool_i, cmp_lo, 0.0, "short", "cooling")
-            cool_s = t - t0
-            T = t_reset
-            i_on = dissipation_at(heat_i, T)
-            push(t, T, dissipation_at(heat_c, T), i_on, cmp_hi, vout_short, "short", "reapplied")
-            events += [{"event": "reset", "cycle": cyc, "t_s": t, "t_c": T},
-                       {"event": "current_reapplied", "cycle": cyc, "t_s": t, "i_a": i_on}]
-        period = (reheat_s or 0) + (cool_s or 0) if reheat_s is not None else None
+            t, reached = walk(t, T, target, cool_c, cool_i, cmp_lo, 0.0, "short", "cooling")
+            if not reached:
+                record_problem("tripped_release_unreachable" if mid_cooling else "reset_unreachable")
+                break
+            T = target
+            if mid_cooling:
+                release_mode = "tripped"
+                break
+            cool_s, valley = t - t0, T
+            events.append({"event": "reset", "cycle": cyc, "t_s": t, "t_c": T})
+            reset = summary["reset_point"]
+            i_on = reset["i_delivered_a"]
+            i_ref = dissipation_at(heat_i, reset["temp_c"])
+            grade = interruption(reset, i_ref)
+            if grade == "reapplied":
+                phase, event = "reapplied", "current_reapplied"
+            else:
+                event = "reapplication_unknown" if grade == "unknown" else "reapplication_failed"
+                phase = event
+                problems.append(event)
+            push(t, T, reset["p_pass_w"], i_on, reset["ts_cmp_avg_v"], vout_short, "short", phase)
+            events.append({"event": event, "cycle": cyc, "t_s": t, "i_a": i_on, "reference_a": i_ref,
+                           "measurement_c": reset["temp_c"]})
+            if grade != "reapplied":
+                break
+            if cyc == case["cycles"] - 1:
+                release_mode = "reset"
         verdict.update({"first_heat_time_s": first_heat_s, "cool_time_s": cool_s, "reheat_time_s": reheat_s,
-                        "period_s": period})
-        verdict.update({"tripped": True, "peak_t_c": t_trip, "valley_t_c": t_reset, "n_trips": trips})
+                        "period_s": None if problems else period, "valley_t_c": valley})
+        outcome = "trips, cycles" if period is not None else "trip reached"
     else:
-        if t_eq is None:
-            t_end, ok = summary["heat_curve"][-1][0], False
+        target = max(ta, t_eq - SETTLE_DK) if t_eq is not None else heat_c[-1][0]
+        t, reached = walk(t, T, target, heat_c, heat_i, cmp_hi, vout_short, "short", "heating")
+        settled = reached and t_eq is not None
+        verdict["settled"] = settled
+        if not settled:
+            record_problem("equilibrium_unresolved")
+        elif case["mode"] != "eq":
+            record_problem("trip_unreachable")
         else:
-            t_end, ok = round(t_eq - SETTLE_DK, 4), True
-        t, _ = walk(t, T, t_end, heat_c, heat_i, cmp_hi, vout_short, "short", "heating")
-        verdict.update({"tripped": False, "peak_t_c": t_end, "settled": ok, "n_trips": 0})
-    verdict["release_t_c"] = samples[-1]["t_c"]
-    verdict["release_t_s"] = t
-    if release_point is not None:
+            release_mode = "eq"
+        outcome = "powered equilibrium"
+    verdict.update({"n_trips": trips, "tripped": trips > 0, "peak_t_c": max(s["t_c"] for s in samples),
+                    "outcome": ", ".join(dict.fromkeys(problems)) if problems else outcome})
+    if release_point is not None and release_mode == case["mode"] == release_point["mode"]:
+        verdict["release_t_c"] = samples[-1]["t_c"]
+        verdict["release_t_s"] = t
         rel = release_point["derived"]["release"]
         t_rel, T_rel = t, samples[-1]["t_c"]
         # From the release instant the dissipation is the release segment's window value (the
