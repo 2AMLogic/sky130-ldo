@@ -42,6 +42,7 @@ __all__ = [
     "DIE_AREA_MM2",
     "DIE_THICKNESS_UM",
     "DUT_INSTANCE",
+    "EN_EDGE_US",
     "GRID_STEP_C",
     "GRID_TOP_C",
     "INTERRUPTION_FRACTION",
@@ -125,6 +126,7 @@ C_TH_J_PER_K = 0.4e-3
 # transient.
 TSTEP = "500n"
 T_SHORT_US = 1000                      # the bench's own short time (1 us edge)
+EN_EDGE_US = 100                       # the bench's own EN edge (soft start from a cold start)
 SEG_START_US, START_WIN_US, START_TAIL_FROM_US = 1300, (1200, 1300), 1100
 PRE_WIN_US = (900, 1000)
 SEG_HOLD_US, HOLD_WIN_US, HOLD_TAIL_FROM_US = 300, (200, 300), 50
@@ -748,9 +750,11 @@ def build_trace(summary: dict, case: dict, start_point: dict, release_point: dic
     samples: list[dict] = []
     events: list[dict] = []
 
-    def push(t, T, P, I, cmp_v, vout, fault, phase):
+    en_v = start_point["derived"]["vin_v"]
+
+    def push(t, T, P, I, cmp_v, vout, fault, phase, en=None):
         samples.append({"t_s": t, "t_c": T, "p_w": P, "i_a": I, "ts_cmp_v": cmp_v, "vout_v": vout,
-                        "fault": fault, "phase": phase})
+                        "fault": fault, "phase": phase, "en_v": en_v if en is None else en})
 
     def walk(t, t0, t1, curve, icurve, cmp_v, vout, fault, phase):
         """Advance from `t0` to `t1` along `curve` in `n_sub` substeps. Returns
@@ -770,10 +774,13 @@ def build_trace(summary: dict, case: dict, start_point: dict, release_point: dic
         return t, True
 
     t = 0.0
-    # the whole pre-fault second is one state (the pre-fault dissipation is ~30 uW:
-    # the die sits at the ambient); a second sample at the fault instant keeps the
-    # resampler from inventing a ramp between regulation and the short
-    for t in (0.0, T_SHORT_US * 1e-6):
+    # EN low at t = 0, the bench's EN edge at 100 us; from there the whole
+    # pre-fault second is one state (the settled pre-fault window's values; the
+    # soft-start ramp itself is not resolved and the pre-fault dissipation is
+    # ~30 uW, so the die sits at the ambient). A sample at the fault instant
+    # keeps the resampler from inventing a ramp between regulation and the short.
+    push(0.0, ta, 0.0, 0.0, pre["ts_cmp_pre_v"], 0.0, "none", "regulating", en=0.0)
+    for t in (EN_EDGE_US * 1e-6, T_SHORT_US * 1e-6):
         push(t, ta, pre["p_pre_w"], pre["i_pre_a"], pre["ts_cmp_pre_v"], pre["vout_pre_v"], "none", "regulating")
     t = T_SHORT_US * 1e-6
     push(t, ta, pre["p_pass_w"], pre["i_delivered_a"], pre["ts_cmp_avg_v"], vout_short, "short", "short_applied")

@@ -81,7 +81,8 @@ STAIRCASE = REPO_ROOT / "sim" / "thermal" / "hysteresis" / "20261105-202028-97cd
 PROCESSES = ["tt", "ss", "ff", "sf", "fs"]
 CONDITION_KEYS = (
     "VSUP", "RLOAD_OHM", "VOUT_LO", "VOUT_HI", "TA_C", "THETA_REF_C_PER_W", "THETA_TRIP_C_PER_W", "DIE_AREA_MM2",
-    "DIE_THICKNESS_UM", "SILICON_VOLUMETRIC_HEAT_J_CM3K", "C_TH_J_PER_K", "TSTEP", "T_SHORT_US", "SEG_START_US",
+    "DIE_THICKNESS_UM", "SILICON_VOLUMETRIC_HEAT_J_CM3K", "C_TH_J_PER_K", "TSTEP", "T_SHORT_US", "EN_EDGE_US",
+    "SEG_START_US",
     "START_WIN_US", "PRE_WIN_US", "SEG_HOLD_US", "HOLD_WIN_US", "SEG_RELEASE_US", "REC_WIN_US", "SETTLE_DK",
     "GRID_STEP_C", "GRID_TOP_C", "COOL_STEP_C", "COOL_SPAN_C", "BISECT_TOL_C", "RELEASE_TRIPPED_OFFSET_C",
     "RELEASED_COOL_SPAN_C",
@@ -499,10 +500,10 @@ def finish(args, pdk, pin, git, rec_id, out, body, nodes, procs) -> int:
 def trace_csv(rows: list[dict]) -> str:
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
-    w.writerow(["t_s", "t_pass_c", "t_sensor_c", "p_pass_w", "i_pass_a", "ts_cmp_v", "vout_v", "fault", "phase"])
+    w.writerow(["t_s", "en_v", "t_pass_c", "t_sensor_c", "p_pass_w", "i_pass_a", "ts_cmp_v", "vout_v", "fault", "phase"])
     for r in rows:
-        w.writerow([f"{r['t_s']:.6e}", f"{r['t_c']:.4f}", f"{r['t_c']:.4f}", f"{r['p_w']:.6e}", f"{r['i_a']:.6e}",
-                    f"{r['ts_cmp_v']:.4f}", f"{r['vout_v']:.5f}", r["fault"], r["phase"]])
+        w.writerow([f"{r['t_s']:.6e}", f"{r['en_v']:.3f}", f"{r['t_c']:.4f}", f"{r['t_c']:.4f}", f"{r['p_w']:.6e}",
+                    f"{r['i_a']:.6e}", f"{r['ts_cmp_v']:.4f}", f"{r['vout_v']:.5f}", r["fault"], r["phase"]])
     return buf.getvalue()
 
 
@@ -582,7 +583,10 @@ def render_record(r: dict, points: dict) -> str:
         "electrical state settles inside each 300 µs segment, more than 100× faster than the "
         "shortest thermal time constant (36 ms). After release the trace carries the release "
         "segment's window dissipation from the release instant (the recovery transient's own "
-        "current is not resolved) and the segment's measured VOUT instants.",
+        "current is not resolved) and the segment's measured VOUT instants. Every trace column "
+        "shares the one time axis: EN (low at t = 0, the bench's 100 µs edge, then asserted "
+        "throughout the fault and the release), pass and sensor temperature (one node), pass "
+        "dissipation and current, the comparator output, VOUT and the fault state.",
         "",
         "Per corner: `start` (cold start at Ta, EN edge at 100 µs, VOUT at the 1.8 V forcing level, "
         "the short lands at 1.0 ms and is held), a heating grid under the held short seeded from "

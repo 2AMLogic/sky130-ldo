@@ -9,7 +9,9 @@ of `sim/thermal` (imposed temperature, ≈1 mA) feeds the dissipation back into
 the sensor temperature; this campaign does. Dated evidence lives under
 `sim/current-limit/diagnostics/<record-id>/` (append-only): per-point records
 in `points/`, every `klt sim` request and response, `result.json`, the aligned
-traces `trace_<process>_<case>.csv` and the human-readable `record.md`.
+traces `trace_<process>_<case>.csv` (one time axis for EN, pass and sensor
+temperature, pass dissipation and current, `TS_CMP`, VOUT and the fault state)
+and the human-readable `record.md`.
 
 **Why a seeded staircase and not one transient.** ngspice has no time-varying
 `TEMP` (`alter dtemp` and `set temp` do not reach a running transient — measured

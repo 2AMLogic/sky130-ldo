@@ -354,9 +354,11 @@ class TestTrace(unittest.TestCase):
         self.assertEqual(ts, sorted(ts))
         # the pre-fault second is one state: no invented ramp between regulation and the short
         pre = [r for r in tr["samples"] if r["phase"] == "regulating"]
-        self.assertEqual(len(pre), 2)
-        self.assertTrue(all(r["p_w"] == pre[0]["p_w"] and r["t_c"] == 85.0 for r in pre))
-        self.assertEqual(tr["samples"][2]["phase"], "short_applied")
+        self.assertEqual(len(pre), 3)                                   # EN low, EN edge, pre-fault second
+        self.assertEqual([r["en_v"] for r in pre], [0.0, 3.63, 3.63])
+        self.assertTrue(all(r["p_w"] == pre[1]["p_w"] and r["t_c"] == 85.0 for r in pre[1:]))
+        self.assertEqual(tr["samples"][3]["phase"], "short_applied")
+        self.assertTrue(all(r["en_v"] == 3.63 for r in tr["samples"][1:]))   # EN stays asserted throughout
 
     def test_trip_case_cycles_and_the_period_scales_with_heat_capacity(self):
         s, start = self.corner()
@@ -474,12 +476,14 @@ class TestDriverPlanning(unittest.TestCase):
         self.assertEqual(c["electrical"]["t_trip_c"], 162.25)
 
     def test_trace_csv_columns(self):
-        rows = [{"t_s": 1e-3, "t_c": 100.0, "p_w": 0.7, "i_a": 0.19, "ts_cmp_v": 3.6, "vout_v": 0.0,
+        rows = [{"t_s": 1e-3, "en_v": 3.63, "t_c": 100.0, "p_w": 0.7, "i_a": 0.19, "ts_cmp_v": 3.6, "vout_v": 0.0,
                  "fault": "short", "phase": "heating"}]
         lines = self.drv.trace_csv(rows).strip().splitlines()
         self.assertEqual(lines[0].split(","),
-                         ["t_s", "t_pass_c", "t_sensor_c", "p_pass_w", "i_pass_a", "ts_cmp_v", "vout_v", "fault", "phase"])
-        self.assertEqual(lines[1].split(",")[1:3], ["100.0000", "100.0000"])     # one node: sensor = pass
+                         ["t_s", "en_v", "t_pass_c", "t_sensor_c", "p_pass_w", "i_pass_a", "ts_cmp_v", "vout_v", "fault",
+                          "phase"])
+        self.assertEqual(lines[1].split(",")[1], "3.630")
+        self.assertEqual(lines[1].split(",")[2:4], ["100.0000", "100.0000"])     # one node: sensor = pass
 
     def test_record_renders_units_and_tool_tokens(self):
         rec = {("ss", shs.point_id("start", 85.0)): synth_point("start_85C", False, 85.0)}
