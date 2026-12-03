@@ -9,8 +9,17 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-12-03
+
+- **PR #890**: refactor(sim): extract _yield_negative_control from yield-run.py
+- **PR #887**: refactor(sim): share baseline netlist, netlist gate and record provenance across batch adapter suites
+- **Issue #888** (closed): Split sim/bin/yield-run.py: extract _yield_negative_control.py and deduplicate campaign metadata
+- **Issue #886** (closed): Extend shared NetlistGate, SiblingBenchGate, baseline_netlist, and RecordProvenance across batch adapter tests
+
 ### 2026-12-02
 
+- **PR #883**: refactor(sim): share chained batch Leg and step helpers across adapters
+- **Issue #882** (closed): Consolidate duplicated Leg/step-builder/result-name helpers across the three chained batch adapters
 - **PR #878**: refactor(sim): extract KLT and thermal staircase helpers from record code
 - **PR #881**: refactor(sim): move mc-run.py renderer into _mc_report.py
 - **PR #877**: refactor(sim): move yield-run.py renderer into _yield_report.py
