@@ -45,8 +45,7 @@ def build() -> dict:
     strip_h = n4["height_um"]
     if seg_w > rect_w:
         raise SystemExit("candidate R_BIAS body wider than the core rectangle")
-    # The #459 builder already prices the strip, rectangle and every scenario with
-    # the same rounded keepout/block areas, so reuse them (one rounding path).
+    # Reuse the #459 results so scenario fractions retain the baseline precision.
     strip_um2 = n4["added_area_um2"]
     rect_um2 = base["rectangle"]["with_rbias_n4_strip_um2"]
     scen = base["scenarios"]
