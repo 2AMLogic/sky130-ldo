@@ -76,6 +76,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # tree's (its former `_record_common` is `_layout_record_common`, #829).
 sys.path.append(str(Path(__file__).resolve().parents[2] / "layout" / "bin"))
 
+from _corner_model import HarnessError, REPO_ROOT  # noqa: E402
 from _digest import sha256_file_prefixed  # noqa: E402
 from _klt_sim import klt_binary as _shared_klt_binary  # noqa: E402
 from _record_common import (  # noqa: E402
@@ -84,15 +85,17 @@ from _record_common import (  # noqa: E402
     reserve_record_id,
     write_new_text,
 )
+from _yield_negative_control import (  # noqa: E402, F401  (re-exported: yield_run.<name> is a public surface)
+    build_sample_set,
+    campaign_summary,
+    cross_check_nominal as _cross_check_nominal,
+    extract_sim_report_samples,
+    negative_control_description,
+    prepare_negative_control,
+)
 from _yield_report import render_record  # noqa: E402
 
 import _evidence_store  # noqa: E402
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-
-
-class HarnessError(RuntimeError):
-    """A recoverable, explained failure (printed without a traceback)."""
 
 
 # --------------------------------------------------------------------------
@@ -186,170 +189,6 @@ def resolve_samples(path: Path) -> tuple[Path, Path, str]:
 # --------------------------------------------------------------------------
 
 
-def extract_sim_report_samples(report: dict, name: str, where: str) -> dict:
-    """Per-sample values for one measurement of a `klt sim` MC response.
-
-    Deliberately the same rule `klt yield` applies when it reads a sim report
-    itself (see `_measurements_from_sim_report` in klayout_tools/
-    yield_analysis.py, and docs/cli/yield.md's "klt sim Monte Carlo report"
-    section): only corners carrying a non-null `monte_carlo` block contribute
-    -- a deterministic PVT corner is not a draw from any distribution -- a
-    `null` value counts into `errored` rather than being analysed, and
-    `source_corners` names the originating corners with `klt sim`'s
-    `/mc<sample-index>` suffix stripped.
-
-    This runner only needs it because `klt sim` cannot express a
-    `negative_control` on its own response (see the module docstring): the two
-    campaigns' samples have to be brought into one sample-set document, which
-    means reading the values out of each response. Nothing is recomputed or
-    reordered -- and `main()` asserts the derived document reproduces the
-    sim-report path's own statistics, so a divergence between this function and
-    the tool's reader surfaces as a failed assertion instead of a quiet
-    difference in a committed number.
-    """
-    corners = report.get("corners")
-    if not isinstance(corners, list) or not corners:
-        raise HarnessError(f"{where}: no 'corners' array -- is this a klt sim response?")
-    mc_corners = [c for c in corners if isinstance(c, dict) and c.get("monte_carlo") is not None]
-    if not mc_corners:
-        raise HarnessError(
-            f"{where}: no corner carries a 'monte_carlo' block, so it declares no "
-            "Monte Carlo samples"
-        )
-    samples: list[float] = []
-    errored = 0
-    source_corners: list[str] = []
-    unit = None
-    for entry in report.get("measurements") or []:
-        if isinstance(entry, dict) and entry.get("name") == name:
-            unit = entry.get("unit")
-            break
-    found_measurement = False
-    for corner in mc_corners:
-        corner_id = corner.get("corner_id")
-        if isinstance(corner_id, str):
-            origin = corner_id.rsplit("/mc", 1)[0]
-            if origin not in source_corners:
-                source_corners.append(origin)
-        for m in corner.get("measurements") or []:
-            if not isinstance(m, dict) or m.get("name") != name:
-                continue
-            found_measurement = True
-            value = m.get("value")
-            if value is None:
-                errored += 1
-            elif isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise HarnessError(
-                    f"{where}: measurement {name!r} has a non-numeric value in corner "
-                    f"{corner_id!r}"
-                )
-            else:
-                samples.append(float(value))
-    if not found_measurement:
-        raise HarnessError(
-            f"{where}: no Monte Carlo corner reports a measurement named {name!r} -- "
-            "the nominal and the negative-control campaign must measure the same thing"
-        )
-    return {
-        "samples": samples,
-        "errored": errored,
-        "source_corners": source_corners,
-        "unit": unit,
-    }
-
-
-def negative_control_description(exp: dict, record: dict, record_id: str) -> str:
-    """The `negative_control.description` klt yield echoes back.
-
-    Built from the degraded campaign's own committed manifest/record rather
-    than from a flag, so the description cannot drift from the defect that
-    actually ran. `--negative-control-description` overrides it.
-    """
-    patch = record.get("netlist_patch") or {}
-    subs = "; ".join(
-        f"`{s['match']}` -> `{s['replace']}`" for s in patch.get("substitutions") or []
-    )
-    mc = (record.get("klt_request") or {}).get("monte_carlo") or {}
-    parts = [
-        f"seeded known-bad variant `{exp.get('slug', '?')}` record {record_id}",
-        f"N={mc.get('n')}, vary={mc.get('vary')}, seed={mc.get('seed')}",
-    ]
-    if subs:
-        parts.append(f"declared netlist_patch: {subs}")
-    if patch.get("rationale"):
-        parts.append(f"rationale: {patch['rationale']}")
-    return " | ".join(str(p) for p in parts)
-
-
-def build_sample_set(
-    nominal: dict,
-    control: dict,
-    limits_doc: dict,
-    description: str,
-    provenance: dict,
-) -> dict:
-    """The derived sample-set document `klt yield` is run against.
-
-    One entry per measurement the limits document names, carrying the nominal
-    campaign's own extracted samples plus the negative control's. Limits are
-    carried too even though the `--limits` document wins over them -- a
-    sample-set document that states no limits at all is harder to read in
-    isolation than one that agrees with the file beside it.
-    """
-    measurements = []
-    for name in limits_doc["measurements"]:
-        if name not in nominal:
-            raise HarnessError(
-                f"the nominal campaign reports no measurement named {name!r}, but the "
-                "spec-limits document names it"
-            )
-        if name not in control:
-            raise HarnessError(
-                f"the negative-control campaign reports no measurement named {name!r} "
-                "-- a control that does not measure the same thing cannot be compared "
-                "against the nominal"
-            )
-        entry = {
-            "name": name,
-            "samples": nominal[name]["samples"],
-            "errored": nominal[name]["errored"],
-            "source_corners": nominal[name]["source_corners"],
-            "limits": limits_doc["measurements"][name],
-            "negative_control": {
-                "samples": control[name]["samples"],
-                "errored": control[name]["errored"],
-                "description": description,
-            },
-        }
-        if nominal[name].get("unit"):
-            entry["unit"] = nominal[name]["unit"]
-        measurements.append(entry)
-    return {
-        "comment": [
-            "Sample-set document for `klt yield`, derived by sim/bin/yield-run.py.",
-            "",
-            "APPEND-ONLY EVIDENCE, not a scratch file: `klt signoff` hashes the",
-            "artifact a yield citation's `samples` field names, so this document is",
-            "what a citation of the report beside it is pinned to.",
-            "",
-            "WHY THIS SHAPE. `klt yield` reads a `negative_control` from either input",
-            "shape it accepts, but `klt sim` has no request-side field for one and",
-            "never emits one on its response rollup, so a klt sim response can carry a",
-            "negative control only if a committed response is hand-edited -- which",
-            "sim/README.md's append-only discipline forbids. Filed upstream as",
-            "2AMLogic/klayout-tools#2563. So the two campaigns' own per-sample values",
-            "are brought together here instead.",
-            "",
-            "NOTHING HERE IS A NEW MEASUREMENT. Every number below is copied out of a",
-            "committed klt sim response, by the same rule klt yield applies to a sim",
-            "report itself; the record minted alongside this file asserts that the",
-            "nominal leg reproduces the sim-report path's own statistics.",
-        ],
-        "provenance": provenance,
-        "measurements": measurements,
-    }
-
-
 def cross_check_nominal(
     report: dict,
     nominal_response: Path,
@@ -362,79 +201,21 @@ def cross_check_nominal(
 ) -> dict:
     """Assert the derived sample-set document's nominal leg is faithful.
 
-    The negative-control path hands `klt yield` a document this runner built,
-    rather than the campaign response the tool would have read itself, so the
-    obvious failure mode is a silently wrong extraction -- a committed
-    statistic that no longer describes the committed samples. So the same
-    `klt yield` is run a second time directly over the nominal response (the
-    pre-#211 input shape, no negative control) and the two runs' nominal
-    `distribution` and `yield.empirical` blocks are required to be identical.
-    Not "close": identical, because both are the same arithmetic over the same
-    values, and any difference at all means the extraction moved a number.
-
-    That second run mints no artifact -- it is a check, not evidence -- but
-    what it found is recorded, so the assertion is auditable after the fact
-    rather than only having been made once at run time.
+    Delegates to `_yield_negative_control.cross_check_nominal`, binding this
+    module's `run_klt_yield` so callers and tests patching `yield_run.subprocess`
+    keep working unchanged.
     """
-    _, raw_stdout, direct, _ = run_klt_yield(
-        exe, responses_dir, nominal_response.name, limits_rel, args
+    return _cross_check_nominal(
+        report,
+        nominal_response,
+        exp_dir,
+        source_record_id,
+        exe,
+        responses_dir,
+        limits_rel,
+        args,
+        run_klt_yield_fn=run_klt_yield,
     )
-    del raw_stdout
-    by_name = {m["name"]: m for m in direct.get("measurements") or []}
-    checked = {}
-    for m in report.get("measurements") or []:
-        name = m["name"]
-        if name not in by_name:
-            raise HarnessError(
-                f"nominal cross-check: the direct analysis of {nominal_response.name} "
-                f"reports no measurement {name!r}"
-            )
-        other = by_name[name]
-        for field in ("distribution", "capability", "sample_size"):
-            if m.get(field) != other.get(field):
-                raise HarnessError(
-                    "nominal cross-check FAILED: the derived sample-set document's "
-                    f"{field!r} for {name!r} differs from a direct `klt yield` over "
-                    f"{nominal_response.name}\n"
-                    f"  derived: {json.dumps(m.get(field), sort_keys=True)}\n"
-                    f"  direct : {json.dumps(other.get(field), sort_keys=True)}\n"
-                    "  the nominal samples were not carried across faithfully -- fix "
-                    "the extraction, do not record this"
-                )
-        mine = (m.get("yield") or {}).get("empirical")
-        theirs = (other.get("yield") or {}).get("empirical")
-        if mine != theirs:
-            raise HarnessError(
-                "nominal cross-check FAILED: the derived sample-set document's "
-                f"empirical yield for {name!r} differs from a direct `klt yield` over "
-                f"{nominal_response.name}\n"
-                f"  derived: {json.dumps(mine, sort_keys=True)}\n"
-                f"  direct : {json.dumps(theirs, sort_keys=True)}"
-            )
-        checked[name] = {
-            "n": m.get("n"),
-            "errored": m.get("errored"),
-            "distribution_identical": True,
-            "capability_identical": True,
-            "sample_size_identical": True,
-            "empirical_yield_identical": True,
-        }
-    return {
-        "method": (
-            "`klt yield` was run a second time directly over the nominal campaign "
-            f"response ({nominal_response.name}, the pre-#211 sim-report input shape, "
-            "no negative control) and its nominal distribution/capability/sample-size/"
-            "empirical-yield blocks were required to be byte-equal to the derived "
-            "sample-set document's. This check mints no artifact; a mismatch aborts "
-            "the run instead of being recorded"
-        ),
-        "nominal_response": str(nominal_response.name),
-        "nominal_record": str(
-            (exp_dir / "records" / f"{source_record_id}.md").relative_to(REPO_ROOT)
-        ),
-        "verdict": "identical",
-        "measurements": checked,
-    }
 
 
 def derive_limits(exp: dict, args: argparse.Namespace) -> dict:
@@ -676,92 +457,16 @@ def main(argv: list[str]) -> int:
         negative_control = None
         analysed_name = samples.name
         if args.negative_control:
-            nc_exp_dir, nc_samples, nc_record_id = resolve_samples(Path(args.negative_control))
-            if nc_samples == samples:
-                raise HarnessError(
-                    "--negative-control names the same response as the nominal samples "
-                    "document -- a campaign cannot be its own negative control"
-                )
-            nc_exp = json.loads((nc_exp_dir / "experiment.json").read_text())
-            nc_record = load_source_record(nc_exp_dir, nc_record_id)
-            if not nc_exp.get("netlist_patch") and not nc_record.get("netlist_patch"):
-                raise HarnessError(
-                    f"{nc_exp_dir / 'experiment.json'} declares no `netlist_patch`, and "
-                    f"neither does its record -- refusing to present an undeclared "
-                    "campaign as a seeded, known-bad variant. A negative control has to "
-                    "say what was deliberately broken (see mc-run.py's netlist_patch)"
-                )
-            nominal_report = json.loads(samples.read_text())
-            control_report = json.loads(nc_samples.read_text())
-            nominal_by_name = {
-                name: extract_sim_report_samples(nominal_report, name, f"nominal {samples.name}")
-                for name in limits_doc["measurements"]
-            }
-            control_by_name = {
-                name: extract_sim_report_samples(
-                    control_report, name, f"negative control {nc_samples.name}"
-                )
-                for name in limits_doc["measurements"]
-            }
-            description = args.negative_control_description or negative_control_description(
-                nc_exp, nc_record, nc_record_id
-            )
-            nc_mc = (nc_record.get("klt_request") or {}).get("monte_carlo") or {}
-            nc_pdk = nc_record.get("pdk") or {}
-            nc_tools = nc_record.get("tools") or {}
-            negative_control = {
-                "experiment_slug": nc_exp.get("slug"),
-                "experiment_manifest": rel(nc_exp_dir / "experiment.json"),
-                "record_id": nc_record_id,
-                "record": rel(nc_exp_dir / "records" / f"{nc_record_id}.md"),
-                "response": rel(nc_samples),
-                "response_sha256": sha256_file_prefixed(nc_samples),
-                "netlist_snapshot": rel(
-                    nc_exp_dir / "netlist-snapshots" / f"{nc_record_id}.spice"
-                ),
-                "netlist_patch": nc_record.get("netlist_patch"),
-                "description": description,
-                "status": str((nc_record.get("klt_response") or {}).get("status", "unknown")),
-                "statistical_convention": (
-                    f"N={nc_mc.get('n')} Monte Carlo samples, vary=`{nc_mc.get('vary')}`, "
-                    f"seed=`{nc_mc.get('seed')}`, k_sigma={nc_mc.get('k_sigma')}"
-                ),
-                "backend": nc_record.get("backend"),
-                "pdk": f"{nc_pdk.get('variant')} @ open_pdks `{nc_pdk.get('installed_commit')}`",
-                "tools": "; ".join(f"{k}={v}" for k, v in sorted(nc_tools.items()) if v),
-                "engine_version": (
-                    (control_report.get("environment") or {}).get("engine_version")
-                ),
-                "sample_counts": {
-                    name: {
-                        "n": len(control_by_name[name]["samples"]),
-                        "errored": control_by_name[name]["errored"],
-                    }
-                    for name in control_by_name
-                },
-            }
-            sample_set = build_sample_set(
-                nominal_by_name,
-                control_by_name,
-                limits_doc,
-                description,
-                {
-                    "nominal": {
-                        "response": rel(samples),
-                        "sha256": sha256_file_prefixed(samples),
-                        "record": rel(exp_dir / "records" / f"{source_record_id}.md"),
-                        "engine_version": (
-                            (nominal_report.get("environment") or {}).get("engine_version")
-                        ),
-                    },
-                    "negative_control": {
-                        "response": negative_control["response"],
-                        "sha256": negative_control["response_sha256"],
-                        "record": negative_control["record"],
-                        "engine_version": negative_control["engine_version"],
-                        "netlist_patch": negative_control["netlist_patch"],
-                    },
-                },
+            negative_control, sample_set = prepare_negative_control(
+                Path(args.negative_control),
+                exp_dir=exp_dir,
+                samples=samples,
+                source_record_id=source_record_id,
+                limits_doc=limits_doc,
+                description_override=args.negative_control_description,
+                rel=rel,
+                resolve_samples_fn=resolve_samples,
+                load_source_record_fn=load_source_record,
             )
             with sample_set_path.open("w") as fh:
                 json.dump(sample_set, fh, indent=2)
@@ -782,9 +487,6 @@ def main(argv: list[str]) -> int:
 
         klt_ver = klt_version(exe)
         native_ver = native_extension_version(exe)
-        src_pdk = source_record.get("pdk") or {}
-        src_tools = source_record.get("tools") or {}
-        src_mc = (source_record.get("klt_request") or {}).get("monte_carlo") or {}
         record = {
             "record_id": record_id,
             "timestamp": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -802,27 +504,9 @@ def main(argv: list[str]) -> int:
                 "provenance": exp.get("provenance", ""),
                 "provenance_source": exp.get("provenance_source", ""),
             },
-            "source_campaign": {
-                "record_id": source_record_id,
-                "record": rel(exp_dir / "records" / f"{source_record_id}.md"),
-                "response": rel(samples),
-                "response_sha256": sha256_file_prefixed(samples),
-                "netlist_snapshot": rel(
-                    exp_dir / "netlist-snapshots" / f"{source_record_id}.spice"
-                ),
-                "status": str((source_record.get("klt_response") or {}).get("status", "unknown")),
-                "statistical_convention": (
-                    f"N={src_mc.get('n')} Monte Carlo samples, vary=`{src_mc.get('vary')}`, "
-                    f"seed=`{src_mc.get('seed')}`, k_sigma={src_mc.get('k_sigma')}"
-                ),
-                "pdk": (
-                    f"{src_pdk.get('variant')} @ open_pdks `{src_pdk.get('installed_commit')}`"
-                ),
-                "tools": "; ".join(f"{k}={v}" for k, v in sorted(src_tools.items()) if v),
-                "engine_version": (
-                    (source_record.get("klt_response") or {}).get("environment") or {}
-                ).get("engine_version"),
-            },
+            "source_campaign": campaign_summary(
+                exp_dir, samples, source_record_id, source_record, rel
+            ),
             "negative_control": negative_control,
             "analysed_document": {
                 "file": lab(sample_set_path) if negative_control else rel(samples),

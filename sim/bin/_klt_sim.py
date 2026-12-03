@@ -30,9 +30,9 @@ def klt_binary(usage_context: str, error_cls: type[Exception] = RuntimeError) ->
     `usage_context` is the trailing phrase describing what the caller needs
     `klt` for (e.g. `"run Monte Carlo experiments"`), since that's the one
     part of the error message that differs between callers. `error_cls`
-    lets each caller preserve its own exception type for an existing
-    `except HarnessError` handler (`mc-run.py` uses `corner_run.HarnessError`;
-    `yield-run.py` defines its own `HarnessError`).
+    lets each caller raise its own exception type (runners pass
+    `_corner_model.HarnessError` for their `except HarnessError` handler;
+    standalone scripts use the default `RuntimeError`).
     """
     exe = shutil.which("klt")
     if not exe:
