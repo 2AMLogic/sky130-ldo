@@ -26,6 +26,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -582,6 +583,356 @@ class TestYieldReportModule(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("usage: yield-run.py", proc.stdout)
+
+
+class TestYieldNegativeControlModule(unittest.TestCase):
+    """Issue #888: `--negative-control` pipeline lives in `_yield_negative_control`
+    and `yield-run.py` reuses `_corner_model.HarnessError` / `REPO_ROOT`."""
+
+    def test_module_imports_only_stdlib_corner_model_and_digest(self):
+        import _yield_negative_control
+
+        tree = ast.parse(Path(_yield_negative_control.__file__).read_text(encoding="utf-8"))
+        imported_modules = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported_modules.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported_modules.add(node.module)
+        self.assertTrue(
+            imported_modules.isdisjoint({"subprocess", "_evidence_store", "_klt_sim"}),
+            f"forbidden imports found: {imported_modules}",
+        )
+        local_modules = {m for m in imported_modules if m.startswith("_") and m != "__future__"}
+        self.assertEqual(local_modules, {"_corner_model", "_digest"})
+
+    def test_yield_run_reexports_helpers_and_shares_corner_model_types(self):
+        import _corner_model
+        import _yield_negative_control
+
+        self.assertIs(yield_run.HarnessError, _corner_model.HarnessError)
+        self.assertEqual(yield_run.REPO_ROOT, _corner_model.REPO_ROOT)
+        for name in (
+            "extract_sim_report_samples",
+            "negative_control_description",
+            "build_sample_set",
+            "campaign_summary",
+            "prepare_negative_control",
+        ):
+            self.assertIs(getattr(yield_run, name), getattr(_yield_negative_control, name), name)
+            self.assertEqual(
+                getattr(_yield_negative_control, name).__module__,
+                "_yield_negative_control",
+                name,
+            )
+
+
+class TestCampaignSummary(unittest.TestCase):
+    """Issue #888: shared 10-field campaign provenance builder."""
+
+    def _sample_record(self, engine_version: str | None = "42") -> dict:
+        return {
+            "klt_request": {
+                "monte_carlo": {
+                    "n": 200,
+                    "vary": "mismatch",
+                    "seed": 20260817,
+                    "k_sigma": 3,
+                }
+            },
+            "klt_response": {
+                "status": "pass",
+                "environment": {"engine_version": engine_version},
+            },
+            "pdk": {"variant": "sky130A", "installed_commit": "abc123"},
+            "tools": {"xschem": "V3.4.7", "ngspice": "ngspice-46", "empty": ""},
+        }
+
+    def test_source_campaign_shape_defaults_engine_version_from_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exp_dir = root / "sim" / "mc-fixture"
+            samples = exp_dir / "klt-responses" / "rec-1.json"
+            samples.parent.mkdir(parents=True)
+            samples.write_text('{"ok": true}\n', encoding="utf-8")
+
+            summary = yield_run.campaign_summary(
+                exp_dir,
+                samples,
+                "rec-1",
+                self._sample_record("42"),
+                lambda p: str(Path(p).resolve().relative_to(root.resolve())),
+            )
+            self.assertEqual(
+                summary,
+                {
+                    "record_id": "rec-1",
+                    "record": "sim/mc-fixture/records/rec-1.md",
+                    "response": "sim/mc-fixture/klt-responses/rec-1.json",
+                    "response_sha256": (
+                        "sha256:" + hashlib.sha256(samples.read_bytes()).hexdigest()
+                    ),
+                    "netlist_snapshot": "sim/mc-fixture/netlist-snapshots/rec-1.spice",
+                    "status": "pass",
+                    "statistical_convention": (
+                        "N=200 Monte Carlo samples, vary=`mismatch`, seed=`20260817`, k_sigma=3"
+                    ),
+                    "pdk": "sky130A @ open_pdks `abc123`",
+                    "tools": "ngspice=ngspice-46; xschem=V3.4.7",
+                    "engine_version": "42",
+                },
+            )
+
+    def test_explicit_engine_version_override_wins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exp_dir = root / "sim" / "mc-fixture"
+            samples = exp_dir / "klt-responses" / "rec-1.json"
+            samples.parent.mkdir(parents=True)
+            samples.write_text("{}", encoding="utf-8")
+
+            summary = yield_run.campaign_summary(
+                exp_dir,
+                samples,
+                "rec-1",
+                self._sample_record("42"),
+                lambda p: str(Path(p).resolve().relative_to(root.resolve())),
+                engine_version="47",
+            )
+            self.assertEqual(summary["engine_version"], "47")
+
+    def test_explicit_none_engine_version_preserves_null_even_when_record_has_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exp_dir = root / "sim" / "mc-fixture"
+            samples = exp_dir / "klt-responses" / "rec-1.json"
+            samples.parent.mkdir(parents=True)
+            samples.write_text("{}", encoding="utf-8")
+
+            summary = yield_run.campaign_summary(
+                exp_dir,
+                samples,
+                "rec-1",
+                self._sample_record("42"),
+                lambda p: str(Path(p).resolve().relative_to(root.resolve())),
+                engine_version=None,
+            )
+            self.assertIsNone(summary["engine_version"])
+
+
+class TestPrepareNegativeControl(unittest.TestCase):
+    """Issue #888: `--negative-control` setup extraction & byte-identical output."""
+
+    def _write_campaign(
+        self,
+        root: Path,
+        slug: str,
+        record_id: str,
+        *,
+        values: list[float | None],
+        env_engine_version: str | None = "47",
+        record_engine_version: str | None = "42",
+        include_env_engine_version: bool = True,
+        exp_patch: dict | None = None,
+        record_patch: dict | None = None,
+    ) -> tuple[Path, Path]:
+        exp_dir = root / "sim" / slug
+        (exp_dir / "klt-responses").mkdir(parents=True)
+        (exp_dir / "records").mkdir(parents=True)
+        exp_manifest: dict = {"slug": slug}
+        if exp_patch is not None:
+            exp_manifest["netlist_patch"] = exp_patch
+        (exp_dir / "experiment.json").write_text(json.dumps(exp_manifest), encoding="utf-8")
+
+        report = {
+            "measurements": [{"name": "vout_mean", "unit": "V"}],
+            "corners": [
+                _mc_corner(f"tt_27c_3.30v/mc{i}", [val]) for i, val in enumerate(values)
+            ],
+        }
+        if include_env_engine_version:
+            report["environment"] = {"engine_version": env_engine_version}
+        else:
+            report["environment"] = {}
+        samples = exp_dir / "klt-responses" / f"{record_id}.json"
+        samples.write_text(json.dumps(report), encoding="utf-8")
+
+        record: dict = {
+            "backend": "local-parallel",
+            "klt_request": {
+                "monte_carlo": {
+                    "n": len(values),
+                    "vary": "mismatch",
+                    "seed": 7,
+                    "k_sigma": 3,
+                }
+            },
+            "klt_response": {
+                "status": "fail",
+                "environment": {"engine_version": record_engine_version},
+            },
+            "pdk": {"variant": "sky130A", "installed_commit": "deadbeef"},
+            "tools": {"ngspice": "ngspice-47"},
+        }
+        if record_patch is not None:
+            record["netlist_patch"] = record_patch
+        (exp_dir / "records" / f"{record_id}.json").write_text(
+            json.dumps(record), encoding="utf-8"
+        )
+        return exp_dir, samples
+
+    def test_rejects_same_response_as_nominal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exp_dir, samples = self._write_campaign(
+                root, "mc-nom", "nom-1", values=[1.80, 1.81]
+            )
+            with self.assertRaisesRegex(
+                yield_run.HarnessError, "cannot be its own negative control"
+            ):
+                yield_run.prepare_negative_control(
+                    samples,
+                    exp_dir=exp_dir,
+                    samples=samples.resolve(),
+                    source_record_id="nom-1",
+                    limits_doc={"measurements": {"vout_mean": {"min": 1.764, "max": 1.836}}},
+                    description_override="",
+                    rel=lambda p: str(Path(p).resolve().relative_to(root.resolve())),
+                    resolve_samples_fn=yield_run.resolve_samples,
+                    load_source_record_fn=yield_run.load_source_record,
+                )
+
+    def test_rejects_control_without_netlist_patch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            nom_dir, nom_samples = self._write_campaign(
+                root, "mc-nom", "nom-1", values=[1.80, 1.81]
+            )
+            _nc_dir, nc_samples = self._write_campaign(
+                root, "mc-bad", "bad-1", values=[1.60, 1.59]
+            )
+            with self.assertRaisesRegex(yield_run.HarnessError, "declares no `netlist_patch`"):
+                yield_run.prepare_negative_control(
+                    nc_samples,
+                    exp_dir=nom_dir,
+                    samples=nom_samples.resolve(),
+                    source_record_id="nom-1",
+                    limits_doc={"measurements": {"vout_mean": {"min": 1.764, "max": 1.836}}},
+                    description_override="",
+                    rel=lambda p: str(Path(p).resolve().relative_to(root.resolve())),
+                    resolve_samples_fn=yield_run.resolve_samples,
+                    load_source_record_fn=yield_run.load_source_record,
+                )
+
+    def test_builds_negative_control_and_sample_set_and_preserves_absent_control_engine_version(
+        self,
+    ):
+        patch = {
+            "purpose": "negative_control",
+            "rationale": "detune divider",
+            "substitutions": [{"match": "L=180", "replace": "L=198", "count": 1}],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            nom_dir, nom_samples = self._write_campaign(
+                root,
+                "mc-nom",
+                "nom-1",
+                values=[1.80, 1.81],
+                env_engine_version="42",
+            )
+            _nc_dir, nc_samples = self._write_campaign(
+                root,
+                "mc-bad",
+                "bad-1",
+                values=[1.60, None],
+                include_env_engine_version=False,
+                record_engine_version="47",
+                exp_patch=patch,
+                record_patch=patch,
+            )
+            rel = lambda p: str(Path(p).resolve().relative_to(root.resolve()))  # noqa: E731
+            nc, sample_set = yield_run.prepare_negative_control(
+                nc_samples,
+                exp_dir=nom_dir,
+                samples=nom_samples.resolve(),
+                source_record_id="nom-1",
+                limits_doc={"measurements": {"vout_mean": {"min": 1.764, "max": 1.836}}},
+                description_override="",
+                rel=rel,
+                resolve_samples_fn=yield_run.resolve_samples,
+                load_source_record_fn=yield_run.load_source_record,
+            )
+            self.assertEqual(nc["experiment_slug"], "mc-bad")
+            self.assertEqual(nc["record_id"], "bad-1")
+            self.assertEqual(nc["backend"], "local-parallel")
+            self.assertEqual(nc["netlist_patch"], patch)
+            self.assertEqual(nc["sample_counts"], {"vout_mean": {"n": 1, "errored": 1}})
+            # Control response omitted engine_version -> must remain None even
+            # though nc_record carried "47".
+            self.assertIsNone(nc["engine_version"])
+            self.assertIsNone(sample_set["provenance"]["negative_control"]["engine_version"])
+            self.assertEqual(sample_set["provenance"]["nominal"]["engine_version"], "42")
+            self.assertEqual(sample_set["measurements"][0]["samples"], [1.80, 1.81])
+            self.assertEqual(
+                sample_set["measurements"][0]["negative_control"]["samples"], [1.60]
+            )
+            self.assertEqual(sample_set["measurements"][0]["negative_control"]["errored"], 1)
+
+    def test_reproduces_committed_negative_control_sample_set_and_provenance_byte_for_byte(self):
+        committed_record = json.loads(
+            (
+                SIM_DIR / "mc-output-accuracy" / "records" / "20260927-093538-227be3e.json"
+            ).read_text(encoding="utf-8")
+        )
+        committed_sample_set_bytes = (
+            SIM_DIR / "mc-output-accuracy" / "klt-responses" / "20260927-093538-227be3e.samples.json"
+        ).read_bytes()
+        nominal_path = (
+            SIM_DIR / "mc-output-accuracy" / "klt-responses" / "20260925-131502-808cece.json"
+        )
+        control_path = (
+            SIM_DIR
+            / "mc-output-accuracy-negctl"
+            / "klt-responses"
+            / "20260927-092313-227be3e.json"
+        )
+        exp_dir, samples, source_record_id = yield_run.resolve_samples(nominal_path)
+        source_record = yield_run.load_source_record(exp_dir, source_record_id)
+        rel = lambda p: str(Path(p).resolve().relative_to(yield_run.REPO_ROOT))  # noqa: E731
+
+        self.assertEqual(
+            yield_run.campaign_summary(exp_dir, samples, source_record_id, source_record, rel),
+            committed_record["source_campaign"],
+        )
+
+        committed_limits_doc = json.loads(
+            (
+                SIM_DIR
+                / "mc-output-accuracy"
+                / "klt-requests"
+                / "20260927-093538-227be3e.yield-limits.json"
+            ).read_text(encoding="utf-8")
+        )
+        nc, sample_set = yield_run.prepare_negative_control(
+            control_path,
+            exp_dir=exp_dir,
+            samples=samples,
+            source_record_id=source_record_id,
+            limits_doc=committed_limits_doc,
+            description_override="",
+            rel=rel,
+            resolve_samples_fn=yield_run.resolve_samples,
+            load_source_record_fn=yield_run.load_source_record,
+        )
+        expected_nc = {
+            k: v
+            for k, v in committed_record["negative_control"].items()
+            if k != "nominal_statistics_cross_check"
+        }
+        self.assertEqual(nc, expected_nc)
+        rendered_sample_set = (json.dumps(sample_set, indent=2) + "\n").encode("utf-8")
+        self.assertEqual(rendered_sample_set, committed_sample_set_bytes)
 
 
 if __name__ == "__main__":
