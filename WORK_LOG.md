@@ -11,6 +11,12 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-03
 
+- **PR #896**: refactor: extract the local PVT runner and share grid grading
+- **PR #894**: refactor: extract batch response normalization and finalization
+- **PR #889**: refactor(measurements): move layout evidence into _layout_evidence.py and drop the corner-runner shim
+- **Issue #892** (closed): Split sim/bin/corner-run.py: extract _corner_local.py, trim main(), and drop enp-soft-release-709's importlib shim
+- **Issue #891** (closed): Split sim/bin/_batch_backend.py: extract _batch_normalize.py for response normalization and finalization
+- **Issue #885** (closed): Split measurements/build_characterization_report.py: extract _layout_evidence.py and drop load_corner_run_module
 - **PR #890**: refactor(sim): extract _yield_negative_control from yield-run.py
 - **PR #887**: refactor(sim): share baseline netlist, netlist gate and record provenance across batch adapter suites
 - **Issue #888** (closed): Split sim/bin/yield-run.py: extract _yield_negative_control.py and deduplicate campaign metadata
