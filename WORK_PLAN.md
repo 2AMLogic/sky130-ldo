@@ -3,14 +3,14 @@
 Current roadmap derived from GitHub lifecycle labels. Maintained by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-03T02:45:03Z (snapshot; compare against live labels)_
+_Generated: 2026-12-03T09:10:31Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#569**: docs: propose DR-014 binding capacitor condition for the PSRR row *(held: champion ratification hold)*
 - **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review *(held: champion ratification hold)*
-- **#843**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
+- **#898**: chore(loom): resync installed Loom to v0.20.78 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -44,13 +44,13 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#885**: Split measurements/build_characterization_report.py: extract _layout_evidence.py and drop load_corner_run_module
+- **#902**: Reuse baseline capacitor scenarios in the DR-013 area budget
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#889**: refactor(measurements): move layout evidence into _layout_evidence.py and drop the corner-runner shim
+- **#903**: refactor: reuse baseline strip, rectangle and scenarios in DR-013 area budget
 
 ## Approved (Awaiting Merge)
 
@@ -58,7 +58,7 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 
 - **#569**: docs: propose DR-014 binding capacitor condition for the PSRR row — closes #314 *(held: champion ratification hold)*
 - **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review — closes #805 *(held: champion ratification hold)*
-- **#843**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
+- **#898**: chore(loom): resync installed Loom to v0.20.78 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -81,8 +81,7 @@ Issues carrying `loom:curated`.
 
 ## Proposed (Architect / Hermit)
 
-- **#891**: Split sim/bin/_batch_backend.py: extract _batch_normalize.py for response normalization and finalization *(hermit)*
-- **#892**: Split sim/bin/corner-run.py: extract _corner_local.py, trim main(), and drop enp-soft-release-709's importlib shim *(hermit)*
+_None._
 
 ## Epics
 
@@ -97,10 +96,10 @@ _None._
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
-| Held, no other bucket | 8 |
+| Held, no other bucket | 9 |
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 3 |
 | Curated | 14 |
-| Architect / Hermit proposals | 2 |
+| Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
