@@ -3,7 +3,7 @@
 Current roadmap derived from GitHub lifecycle labels. Maintained by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T23:24:24Z (snapshot; compare against live labels)_
+_Generated: 2026-12-03T02:45:03Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -44,13 +44,13 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#882**: Consolidate duplicated Leg/step-builder/result-name helpers across the three chained batch adapters
+- **#885**: Split measurements/build_characterization_report.py: extract _layout_evidence.py and drop load_corner_run_module
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#889**: refactor(measurements): move layout evidence into _layout_evidence.py and drop the corner-runner shim
 
 ## Approved (Awaiting Merge)
 
@@ -81,7 +81,8 @@ Issues carrying `loom:curated`.
 
 ## Proposed (Architect / Hermit)
 
-_None._
+- **#891**: Split sim/bin/_batch_backend.py: extract _batch_normalize.py for response normalization and finalization *(hermit)*
+- **#892**: Split sim/bin/corner-run.py: extract _corner_local.py, trim main(), and drop enp-soft-release-709's importlib shim *(hermit)*
 
 ## Epics
 
@@ -97,9 +98,9 @@ _None._
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 8 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 3 |
 | Curated | 14 |
-| Architect / Hermit proposals | 0 |
+| Architect / Hermit proposals | 2 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
