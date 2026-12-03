@@ -366,10 +366,9 @@ keys need:
    marks Thermal **PASS** because the complete staircase meets both
    manifest bounds at every corner (trip lower edge ≥ 125 °C and
    interval lower edge ≥ 0 °C). Neither bound grades the nominal interval
-   or the output restarting. The staircase predicate is `tripped()` in
-   `sim/bin/_record_common.py` (`TS_CMP < VIN/2`), and the committed point
-   records of the graded record carry `ts_cmp_v` samples only, with no
-   VOUT. The earlier single-corner development run at `tt/3.30V`
+   or the output restarting. The staircase predicate is `TS_CMP < VIN/2`.
+   All 354 graded point records sample `ts_cmp_v` alone.
+   The earlier single-corner development run at `tt/3.30V`
    does include VOUT samples alongside `TS_CMP`. Its crossing brackets
    were determined from the comparator state. [Development record](../../sim/thermal/hysteresis/20261008-190150-0275a8b-dev1/result.json).
    `sim/thermal/experiment.json` defines the historical bench's
@@ -381,12 +380,26 @@ keys need:
    amplifier re-acquiring the pass gate. The separate Startup / soft-start
    row failed at all 45 corners. The dependent EN-re-enable and cold-start
    tests record state only. Demonstrating thermal recovery at the output
-   requires a graded VOUT turn-off and re-energization measurement on the
-   integrated DUT across all 15 corners, including at the rated 50 mA load.
+   requires measuring VOUT turn-off on heating and return to 1.764–1.836 V
+   on cooling across all 15 corners, including at the rated 50 mA load.
+   [Output qualification (#908)](https://github.com/2AMLogic/sky130-ldo/issues/908).
 2. **Meeting the nominal values.** Not met: the 15 °C nominal interval is
    short by 1.6–2.5 °C at midpoints (2.8 °C at the worst conservative edge).
-   Trip and reset sit *above* their 150/135 °C nominals at every corner, as
-   DR-005 predicts for the untrimmed circuit. DR-005's #69 append, as carried in
+   Trip and reset sit *above* their 150/135 °C nominals at every corner.
+   The interval varies by only 0.9375 °C across the 15 midpoints, while
+   the rising trip varies by 19.375 °C. The comparator's cross-coupled
+   and diode-connected PMOS loads have a width ratio of 17/10. This
+   ratio sets the input-voltage window, which the sense/reference slope
+   (about 4 mV/°C at nominal) converts to a temperature interval.
+   Widening the window alone can also raise an already-high trip. For
+   example, a 15 °C interval about the measured nominal-corner center
+   of 165.78 °C would give 173.28 °C trip and 158.28 °C reset. The
+   response to resizing needs measurement. The design follow-up evaluates
+   both the load ratio and the sense/reference centering against DR-005.
+   [Comparator design](../../design/README.md#regenerative-thermal-comparator-229-standalone-development-cell) ·
+   [Sizing follow-up (#907)](https://github.com/2AMLogic/sky130-ldo/issues/907).
+
+   DR-005's #69 append, as carried in
    Finding 1 (lines 78-81 of this record), reads the guard band as requiring
    trip ≥ 150 °C at every corner; Finding 1 itself leaves that reading unruled
    (lines 85-87). Six August DC corners fell below that floor. Zero
@@ -397,9 +410,10 @@ keys need:
    the operator chose to ratify the targets as written.
    [Operator ruling](https://github.com/2AMLogic/sky130-ldo/issues/1#issuecomment-5673311328),
    [ratification record](DR-006-spec-ratification.md).
-   The fresh #301 review must assess the interval shortfall and resolve any
-   remaining question about whether the every-corner guard band binds.
-   The measured trip floor supplies no safe upper limit for trip temperature.
+   Under #301 the operator must resolve whether the 25 °C guard band
+   above rated operation binds at every corner or at nominal. A safe
+   maximum fault temperature and margin for restart still require
+   high-temperature validation and paired trip/reset mismatch samples.
 3. **Matching a vendor's typical interval.** The vendor datasheets give
    *typical* intervals ranging from 10 to 25 °C across the comparable parts.
    A typical value alone establishes no guaranteed minimum. The integrated
@@ -537,6 +551,21 @@ a separate observation of VOUT returning to regulation after fault
 removal. The two θJA constraints in the original Decision use
 dissipation at rated load and under short, respectively.
 
+The gf180-ldo Thermal row delegates sustained-short survivability to the
+assembly and specifies ≤346 mW at its 95 mA untrimmed limit ceiling. Its
+specification leaves thermal shutdown to a superseding decision if an
+assembly cannot absorb that power. SKY130's current-limit window is TBD
+over PVT. In the 45-corner November record the largest observed sustained
+short current is 231.725 mA at `ss/−40 °C/3.63 V`, about 841 mW of
+dissipation at this imposed temperature (3.63 V × 231.725 mA). DR-005
+calls for a thermal backstop because the current clamp alone can allow
+heating above 125 °C. The resulting fault temperature depends on the
+assembly, and protection through a held short still needs a measurement
+with thermal feedback.
+[gf180-ldo Thermal row and notes 5 and 9](https://github.com/2AMLogic/gf180-ldo/blob/7212732aaa14bebe6d2d82fff81594e79e17f2ee/spec/spec-table-lock.json) ·
+[DR-005 rationale](DR-005-thermal-shutdown-trip.md) ·
+[Held-short qualification (#909)](https://github.com/2AMLogic/sky130-ldo/issues/909).
+
 ### Dispositions owed
 
 DR-008 stays `proposed` under the Status and Ratification path above. Link
@@ -550,10 +579,18 @@ At `79f2568f` EE requested the corrections to (A), (B) and the mismatch
 discussion above. Market again escalated output restart. [EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7386303423) ·
 [market review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7386304617).
 
-The missing measurements are graded VOUT turn-off and return to regulation
-across all 15 corners including rated load, pass-current cycling with a
-self-heating short held, and VOUT recovery after fault removal. Current-PDK
-reproduction and mismatch characterization also remain open. Fresh EE and
-market reviews and operator release under #301 are owed before ratification.
-The disposition must address DR-005's guard-band interpretation and nominal
-misses, and explicitly record any acceptance of the output-restart gap.
+On `1fd8d616`, EE requested changes and market escalated output restart.
+The Judge accepted the corrected package-power and conditional short
+calculations. EE also requested a sizing investigation and the reason
+for diverging from gf180-ldo's short-power specification.
+[EE qualification findings](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7386795047) ·
+[Judge disposition](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7386929283) ·
+[EE sizing and short-power findings](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7386986559) ·
+[Market escalation](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7386987544).
+
+For ratification, #907 tracks the nominal misses and threshold margins,
+#908 tracks graded output recovery on the current PDK with fingerprinted
+inputs and a recorded worker revision, and #909 tracks current cycling
+under a held short and VOUT after release. Each finding needs evidence or
+an explicit operator disposition of the specific gap under #301. A revised
+head requires fresh EE, market and Judge reviews before operator release.
