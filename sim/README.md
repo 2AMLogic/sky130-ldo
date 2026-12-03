@@ -1699,5 +1699,13 @@ PVT qualification: 5 process x 3 supply corners, `hot` (T_reset) and `cold_exc`
   point above the historical 180 C ceiling when a crossing lies above it (the deck
   converges at 185 C; 188-190 C still does not). `sim/thermal/compare_sizing.py`
   writes the comparison record under `sim/thermal/records/` (`evidence_kind`
-  `sizing-comparison`, so it is never selected as a campaign record). Measurement
-  only; no threshold is applied.
+  `sizing-comparison`, so it is never selected as a campaign record); it reads a
+  screen variant's `result-incomplete-*.json` when a crossing cannot be bracketed
+  (e.g. a reset below the 130 C grid floor) and reports the resolved crossing next
+  to the bound on the other. Measurement only; no threshold is applied.
+  **Submitter client:** the harness refuses a report whose runner ran a different
+  `klt` than the submitting client (`runner_compatibility: mismatch`). The fleet
+  runner image was klt 0.9.0 when these records were taken while the host client
+  had moved to 0.10.1, so the #907 records were submitted from a throwaway
+  `klayout-tools==0.9.0` venv (the host rule for a pinned tool check), never by
+  changing the host-wide `klt` or the guard.

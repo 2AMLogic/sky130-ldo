@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -57,9 +58,18 @@ def rec_dir(variant: str) -> Path | None:
     return done[-1] if done else found[-1]
 
 
-def load(rec: Path) -> dict | None:
+def load(rec: Path, complete_only: bool = False) -> dict | None:
+    """The record's result.json; with `complete_only` nothing else counts (the
+    15-corner pairing gate), otherwise its latest result-incomplete-*.json, so a
+    screen variant with one inherently unresolvable crossing still shows the
+    crossing that did resolve and the bound on the one that did not."""
     f = rec / "result.json"
-    return json.loads(f.read_text()) if f.exists() else None
+    if f.exists():
+        return json.loads(f.read_text())
+    if complete_only:
+        return None
+    part = sorted(rec.glob("result-incomplete-*.json"))
+    return json.loads(part[-1].read_text()) if part else None
 
 
 def jsonl(rec: Path, name: str) -> list[dict]:
@@ -80,7 +90,7 @@ def corner_view(c: dict, proc: str, top: float | None) -> dict:
             edge = hi if key == "t_trip_rising_c" else lo
             status = "resolved"
             if top is not None and edge == top and key == "t_trip_rising_c":
-                status = "resolved; upper bracket edge is the ff search ceiling (no margin above it)"
+                status = "resolved; upper bracket edge is the search ceiling (the predicate flipped AT the ceiling)"
             out[key] = {"bracket": [lo, hi], "midpoint": v["midpoint"], "error_c": v["midpoint"] - TARGETS[tgt],
                         "status": status}
         else:
@@ -118,35 +128,55 @@ def variant_view(rec: Path, res: dict) -> dict:
     }
 
 
-def extrema(corners: dict) -> dict:
-    """The corners setting each DR-005-relevant extremum, from the conservative edges."""
+def point_refs(rec: Path | None, corner: str, *keys: str, corners: dict = {}) -> list[str]:
+    """Repo-relative point records of the bracket edges of `keys` at `corner` --
+    the stored evidence behind a reported crossing."""
+    if rec is None:
+        return []
+    proc, _, vsup = corner.partition("_")
+    base = rec.relative_to(REPO) if rec.is_relative_to(REPO) else rec
+    out = []
+    for key in keys:
+        for T in (corners.get(corner, {}).get(key) or {}).get("bracket", []):
+            scen = "cold_exc" if key == "t_trip_rising_c" else "hot"
+            out.append(str(base / rh.point_path(rec, proc, float(vsup.rstrip("V")), scen, T).relative_to(rec)))
+    return out
+
+
+def extrema(corners: dict, rec: Path | None = None) -> dict:
+    """The corners setting each DR-005-relevant extremum, from the conservative
+    bracket edges, each with the point records of the edges it was taken from."""
     done = {k: c for k, c in corners.items() if "hysteresis_c" in c}
     unresolved = sorted(k for k, c in corners.items() if "hysteresis_c" not in c)
 
-    def pick(sel, key):
+    def pick(sel, key, *evidence_keys):
         items = [(key(c), k) for k, c in done.items()]
         if not items:
             return None
         best = (min if sel == "min" else max)(items)
         ties = sorted(k for v, k in items if v == best[0])
-        return {"value": best[0], "corner": best[1], "corners": ties}
+        return {"value": best[0], "corner": best[1], "corners": ties,
+                "evidence": point_refs(rec, best[1], *evidence_keys, corners=corners)}
 
     lo = lambda c: c["t_trip_rising_c"]["bracket"][0]  # noqa: E731
     hi = lambda c: c["t_trip_rising_c"]["bracket"][1]  # noqa: E731
     rlo = lambda c: c["t_reset_falling_c"]["bracket"][0]  # noqa: E731
     rhi = lambda c: c["t_reset_falling_c"]["bracket"][1]  # noqa: E731
     hmin = lambda c: c["hysteresis_c"]["min"]  # noqa: E731
-    return {
+    out = {
         "n_corners_resolved": len(done), "unresolved_corners": unresolved,
-        "min_trip_margin_above_rated_c": {**pick("min", lambda c: lo(c) - TARGETS["rated_ceiling_c"]),
-                                          "note": "lower trip bracket edge minus the 125 C rated ceiling"},
-        "highest_trip_c": {**pick("max", hi), "note": "upper trip bracket edge"},
-        "reset_range_c": {"min": pick("min", rlo), "max": pick("max", rhi)},
-        "smallest_cooling_interval_c": {**pick("min", hmin),
-                                        "note": "lower trip bracket edge minus upper reset bracket edge"},
+        "reset_range_c": {"min": pick("min", rlo, "t_reset_falling_c"), "max": pick("max", rhi, "t_reset_falling_c")},
         "nominal_guard_band_c": {k: corners[k]["t_trip_rising_c"]["midpoint"] - TARGETS["rated_ceiling_c"]
                                  for k in (NOMINAL,) if k in done},
     }
+    for key, got, note in (  # None (not a crash) when no corner resolved
+            ("min_trip_margin_above_rated_c", pick("min", lambda c: lo(c) - TARGETS["rated_ceiling_c"], "t_trip_rising_c"),
+             "lower trip bracket edge minus the 125 C rated ceiling"),
+            ("highest_trip_c", pick("max", hi, "t_trip_rising_c"), "upper trip bracket edge"),
+            ("smallest_cooling_interval_c", pick("min", hmin, "t_trip_rising_c", "t_reset_falling_c"),
+             "lower trip bracket edge minus upper reset bracket edge")):
+        out[key] = {**got, "note": note} if got else None
+    return out
 
 
 def worker_pdk(rec: Path) -> dict:
@@ -258,6 +288,141 @@ def fmt(x, nd=4):
     return "unresolved" if x is None else f"{x:.{nd}f}".rstrip("0").rstrip(".") if isinstance(x, float) else str(x)
 
 
+def bound_of(key: str, error: str) -> str | None:
+    """The bound a planner error puts on an unresolved crossing, decoded from the
+    planner's own words.  `hot` searches the falling reset (lowest T holding the
+    tripped state), `cold_exc` the rising trip (highest T holding the untripped
+    state); `key` names the crossing when the error text is not the planner's."""
+    hot = error.startswith("hot")
+    scen = "reset" if key == "t_reset_falling_c" or hot else "trip"
+    m = re.search(r"coldest grid point ([\d.]+) C", error)
+    if m:
+        if error.startswith(("hot: held already", "cold_exc: not held")):
+            return f"{scen} at or below {float(m.group(1)):g} C (below the search floor)"
+        return f"{scen} above the search ceiling"  # hot: not held / cold_exc: held already
+    m = re.search(r"never flips above ([\d.]+) C", error)
+    if m:
+        return f"{scen} above {float(m.group(1)):g} C (beyond the search ceiling)"
+    return None
+
+
+def cross(v: dict | None, key: str = "") -> str:
+    """One crossing as `midpoint [lo, hi]`, or why it is unresolved (the planner's own
+    words) and the bound that puts on it."""
+    if v and "midpoint" in v:
+        return f"{fmt(v['midpoint'])} [{fmt(v['bracket'][0])}, {fmt(v['bracket'][1])}]"
+    err = ((v or {}).get("error") or "not run").split("(")[0].strip()
+    b = bound_of(key, err) if key else None
+    return "unresolved" + (f": {b}" if b else "") + (f" ({err})" if err != "not run" else "")
+
+
+def screen_table(rows: list[dict], knob: str) -> list[str]:
+    """A tt/3.30 V screen table; a row with one unresolved crossing keeps the resolved one."""
+    ratio = knob == "rcc_w"
+    head = "W_RCC1/2 (µm) | ratio | " if ratio else "W_TSPR (µm) | "
+    out = ["| variant | " + head + "trip (°C) | reset (°C) | interval (°C) | Δtrip vs 150 | Δreset vs 135 | Δinterval vs 15 | record |",
+           "|---|" + "---|" * (11 if ratio else 10)]
+    for r in rows:
+        tr, rs, h = r.get("t_trip_rising_c"), r.get("t_reset_falling_c"), r.get("hysteresis_c")
+        sizing = r.get("sizing") or sv.sizing_of(r["variant"])
+        lead = f"{sizing['rcc_w']:g} | {sizing['rcc_w'] / sv.RCD_W:.2f} | " if ratio else f"{sizing['tspr_w']:g} | "
+        d = lambda v: f"{v['error_c']:+.4g}" if v and "error_c" in v else "—"  # noqa: E731
+        hc = f"{fmt(h['midpoint'])} (min {fmt(h['min'])}, max {fmt(h['max'])})" if h else "unresolved (one crossing unresolved)"
+        out.append(f"| {r['variant']} | {lead}{cross(tr, 't_trip_rising_c')} | {cross(rs, 't_reset_falling_c')} | "
+                   f"{hc} | {d(tr)} | {d(rs)} | "
+                   f"{d(h) if h else '—'} | `{r.get('record') or '—'}` |")
+    return out
+
+
+def trends(sc: dict) -> dict:
+    """What each knob moved, from the fully resolved screen rows: the least-squares
+    slope of trip / reset / interval / window centre against the knob, and the
+    per-row values it was taken over (a knob whose rows are not collinear is read
+    from those)."""
+    def fit(rows, x_of):
+        res = [r for r in rows if "hysteresis_c" in r]
+        out = {"n_resolved": len(res), "unresolved_variants": [r["variant"] for r in rows if "hysteresis_c" not in r]}
+        if len(res) < 2:
+            return out
+        res = sorted(res, key=x_of)
+        xs = [x_of(r) for r in res]
+        xm = sum(xs) / len(xs)
+        out["x_range"] = [min(xs), max(xs)]
+        out["rows"] = [{"variant": r["variant"], "x": x_of(r), "trip_c": r["t_trip_rising_c"]["midpoint"],
+                        "reset_c": r["t_reset_falling_c"]["midpoint"], "interval_c": r["hysteresis_c"]["midpoint"],
+                        "centre_c": (r["t_trip_rising_c"]["midpoint"] + r["t_reset_falling_c"]["midpoint"]) / 2} for r in res]
+        ys = {"trip_c": [r["t_trip_rising_c"]["midpoint"] for r in res],
+              "reset_c": [r["t_reset_falling_c"]["midpoint"] for r in res],
+              "interval_c": [r["hysteresis_c"]["midpoint"] for r in res],
+              "centre_c": [(r["t_trip_rising_c"]["midpoint"] + r["t_reset_falling_c"]["midpoint"]) / 2 for r in res]}
+        for key, y in ys.items():
+            ym = sum(y) / len(y)
+            out[key] = {"slope_per_unit_x": sum((x - xm) * (v - ym) for x, v in zip(xs, y)) / sum((x - xm) ** 2 for x in xs)}
+        return out
+    return {"load_width_ratio": fit(sc["ratio"], lambda r: r["sizing"]["rcc_w"] / sv.RCD_W),
+            "tspr_width_um": fit(sc["centering"], lambda r: r["sizing"]["tspr_w"]),
+            "units": "degC per unit of load width ratio (W_RCC / 10 um); degC per um of M_TSPR",
+            "target_centre_c": (TARGETS["trip_c"] + TARGETS["reset_c"]) / 2}
+
+
+def trends_md(tr: dict) -> list[str]:
+    a, b = tr["load_width_ratio"], tr["tspr_width_um"]
+    L = ["#### What each knob moved (least-squares slopes over the resolved rows)", ""]
+    for name, f, per in (("Load width ratio", a, "per +1.0 of ratio"), ("`M_TSPR` width at the held ratio", b, "per +1 µm")):
+        if f.get("n_resolved", 0) >= 2:
+            L.append(f"- **{name}** ({f['x_range'][0]:g} → {f['x_range'][1]:g}, `{f['rows'][0]['variant']}` → "
+                     f"`{f['rows'][-1]['variant']}`, {f['n_resolved']} resolved rows), {per}: trip "
+                     f"{f['trip_c']['slope_per_unit_x']:+.2f} °C, reset {f['reset_c']['slope_per_unit_x']:+.2f} °C, "
+                     f"interval {f['interval_c']['slope_per_unit_x']:+.2f} °C, window centre "
+                     f"{f['centre_c']['slope_per_unit_x']:+.2f} °C.")
+        else:
+            L.append(f"- **{name}**: fewer than two resolved rows; no slope.")
+    un = (a.get("unresolved_variants") or []) + (b.get("unresolved_variants") or [])
+    if un:
+        L.append("- Rows excluded from both slopes (a crossing unresolved): " + ", ".join(f"`{v}`" for v in un) + ".")
+    L.append(f"- DR-005 nominal window centre (150 / 135 °C): {tr['target_centre_c']:g} °C.")
+    return L
+
+
+def unresolved_bounds(corners: dict) -> dict:
+    """Per corner, the planner's own words for each crossing that did not resolve: the only bound on it."""
+    return {k: {key: c[key]["error"] for key in ("t_trip_rising_c", "t_reset_falling_c") if "error" in c.get(key, {})}
+            for k, c in corners.items()
+            if any("error" in c.get(key, {}) for key in ("t_trip_rising_c", "t_reset_falling_c"))}
+
+
+def derived_limits(pv: dict) -> list[str]:
+    """Limits read off the two 15-corner records rather than typed: crossings that
+    did not resolve and their bounds, resolved brackets that end on the search
+    ceiling, point failures, capacity refusals, and the model-extrapolation scope."""
+    L = []
+    for name in ("control", "candidate"):
+        v = pv[name]
+        tag = f"{name} `{v['record']}`"
+        if v["failures"]:
+            L.append(f"{tag}: {len(v['failures'])} point failure(s) (failures.jsonl): " + "; ".join(
+                sorted({str(f.get("failure", f))[:200] for f in v["failures"]})))
+        if v["refusals"]:
+            L.append(f"{tag}: {len(v['refusals'])} capacity refusal(s) (refusals.jsonl).")
+        if v["incomplete_results"]:
+            L.append(f"{tag}: incomplete result snapshots {v['incomplete_results']} precede the complete result.json.")
+        for k, e in sorted(unresolved_bounds(v["corners"]).items()):
+            for key, err in e.items():
+                b = bound_of(key, err)
+                L.append(f"{tag} {k}: {key} unresolved — {err}" + (f" ⇒ {b}" if b else "") + ".")
+        top = v.get("grid_top_c") or bts.GRID_TOP_C
+        for k, c in sorted(v["corners"].items()):
+            tr = c.get("t_trip_rising_c", {})
+            if "bracket" in tr and tr.get("status", "").startswith("resolved;"):
+                L.append(f"{tag} {k}: trip bracket {tr['bracket']} ends on the {top.get(k.split('_')[0]):g} C search "
+                         f"ceiling; the predicate flipped AT the ceiling, so this crossing is bracketed below it.")
+    L.append("Model extrapolation: every crossing in this record lies above the 125 C top of DR-004's characterized "
+             "temperature axis (-40 / 27 / 125 C). The staircase brackets what the pinned open_pdks models say (executed "
+             "worker stamp above); no silicon or characterized-model evidence supports the absolute temperature scale "
+             "above 125 C, so every trip / reset figure here is a model extrapolation.")
+    return L
+
+
 def md(doc: dict) -> str:
     t = doc["targets"]
     hr = doc["historical_reference"]
@@ -283,32 +448,14 @@ def md(doc: dict) -> str:
          f"{hr['extrema']['smallest_cooling_interval_c']['corner']}; test-plan checks "
          f"{'all pass' if hr['all_checks_pass'] else 'FAIL: ' + str([k for k, v in hr['checks'].items() if not v])}.",
          "", "## Nominal screen at tt / 3.30 V", ""]
-    L += ["### Load width ratio (sense/reference bias fixed at production)", "",
-          "| variant | W_RCC1/2 (µm) | ratio | trip (°C) | reset (°C) | interval (°C) | Δtrip vs 150 | Δreset vs 135 | Δinterval vs 15 | record |",
-          "|---|---|---|---|---|---|---|---|---|---|"]
-    for r in sc["ratio"]:
-        if "t_trip_rising_c" not in r or "midpoint" not in r["t_trip_rising_c"]:
-            L.append(f"| {r['variant']} | {r['sizing']['rcc_w']:g} | {r['load_width_ratio']:.2f} | unresolved | | | | | | {r['record']} |")
-            continue
-        tr, rs, h = r["t_trip_rising_c"], r["t_reset_falling_c"], r["hysteresis_c"]
-        L.append(f"| {r['variant']} | {r['sizing']['rcc_w']:g} | {r['load_width_ratio']:.2f} | "
-                 f"{fmt(tr['midpoint'])} [{fmt(tr['bracket'][0])}, {fmt(tr['bracket'][1])}] | "
-                 f"{fmt(rs['midpoint'])} [{fmt(rs['bracket'][0])}, {fmt(rs['bracket'][1])}] | "
-                 f"{fmt(h['midpoint'])} (min {fmt(h['min'])}, max {fmt(h['max'])}) | "
-                 f"{tr['error_c']:+.4g} | {rs['error_c']:+.4g} | {h['error_c']:+.4g} | `{r['record']}` |")
-    L += ["", f"### Sense/reference centreing (ratio {sc['centering'][0]['load_width_ratio']:.2f} = `{sc['centering'][0]['variant']}` "
-          "held fixed; `M_TSPR` widened)", "",
-          "| variant | W_TSPR (µm) | trip (°C) | reset (°C) | interval (°C) | Δtrip vs 150 | Δreset vs 135 | Δinterval vs 15 | record |",
-          "|---|---|---|---|---|---|---|---|---|"]
-    for r in sc["centering"]:
-        if "t_trip_rising_c" not in r or "midpoint" not in r["t_trip_rising_c"]:
-            L.append(f"| {r['variant']} | {r['sizing']['tspr_w']:g} | unresolved | | | | | | {r['record']} |")
-            continue
-        tr, rs, h = r["t_trip_rising_c"], r["t_reset_falling_c"], r["hysteresis_c"]
-        L.append(f"| {r['variant']} | {r['sizing']['tspr_w']:g} | {fmt(tr['midpoint'])} [{fmt(tr['bracket'][0])}, {fmt(tr['bracket'][1])}] | "
-                 f"{fmt(rs['midpoint'])} [{fmt(rs['bracket'][0])}, {fmt(rs['bracket'][1])}] | "
-                 f"{fmt(h['midpoint'])} (min {fmt(h['min'])}, max {fmt(h['max'])}) | "
-                 f"{tr['error_c']:+.4g} | {rs['error_c']:+.4g} | {h['error_c']:+.4g} | `{r['record']}` |")
+    L += ["### Load width ratio (sense/reference bias fixed at production)", ""] + \
+         screen_table(sc["ratio"], "rcc_w")
+    c0 = sc["centering"][0]
+    L += ["", f"### Sense/reference centreing (ratio {sv.sizing_of(c0['variant'])['rcc_w'] / sv.RCD_W:.2f} = `{c0['variant']}` "
+          "held fixed; `M_TSPR` widened)", ""] + screen_table(sc["centering"], "tspr_w")
+    L += ["", "A crossing is `midpoint [bracket lo, bracket hi]`; the interval's conservative bound is the lower trip "
+          "edge minus the upper reset edge. Δ columns are midpoint errors against the DR-005 nominals.", ""]
+    L += trends_md(doc["trends"])
     L += ["", "## 15-corner comparison: production control vs candidate", "",
           f"- **Control**: `{ca['record']}` ({ca['n_points']} points, complete: {ca['complete']}); "
           f"**Candidate**: `{cb['record']}` ({cb['n_points']} points, complete: {cb['complete']}), "
@@ -352,6 +499,13 @@ def md(doc: dict) -> str:
               f"- Nominal (tt/3.30 V) trip margin above {t['rated_ceiling_c']:g} °C: "
               f"{fmt(pv[name]['corners'].get(NOMINAL, {}).get('hysteresis_c', {}).get('margin_above_rated_c', {}).get('midpoint'))} °C (midpoint)",
               ""]
+        ev = sorted({e for x in (mm, ht, sm, rr["min"], rr["max"]) if x for e in x.get("evidence", [])})
+        L += [f"- Point records of the bracket edges behind these extrema ({len(ev)} files under "
+              f"`{pv[name]['path']}/points/`): " + ", ".join(f"`{Path(e).name}`" for e in ev), ""]
+        if ex["unresolved_corners"]:
+            L += [f"  Extrema above are over the {ex['n_corners_resolved']} resolved corners only; each unresolved "
+                  "corner's crossings are bounded only as listed under Disclosed limits, so an extremum it could set "
+                  "(highest trip, smallest interval) is a bound there, not a measured value.", ""]
     pr = doc["pairing"]
     L += ["### Pairing and provenance", "",
           f"- Base revision `{pr['source_commit']}` (same for both: {pr['same_source_commit']}); staircase testbench "
@@ -372,8 +526,9 @@ def md(doc: dict) -> str:
           f"(control {pr['netlist_diffs']['control']}, candidate {pr['netlist_diffs']['candidate']}); every point "
           f"record under `<run>/points/`.", ""]
     L += ["### Disclosed limits", ""]
-    for line in doc["limits"]:
+    for line in derived_limits(pv) + list(doc["limits"]):
         L.append(f"- {line}")
+    L.append(f"- Mismatch margin: {doc['mismatch_margin']}.")
     L += ["", "### Cross-links", "",
           "- Fed to #805 (DR-008 restart-evidence reconciliation) and #301 (fresh ratification) for the #810 review.",
           "- Raw evidence: " + "; ".join(f"`{v['path']}`" for v in doc["variants"].values()) + ".",
@@ -393,9 +548,9 @@ def main() -> int:
     args = ap.parse_args()
 
     control, cand = rec_dir(args.control), rec_dir(args.candidate)
-    if control is None or cand is None or load(control) is None or load(cand) is None:
-        raise SystemExit("control and candidate records must both exist with a result.json")
-    rc, rn = load(control), load(cand)
+    if control is None or cand is None or load(control, True) is None or load(cand, True) is None:
+        raise SystemExit("control and candidate records must both exist with a complete result.json")
+    rc, rn = load(control, True), load(cand, True)
     vc, vn = variant_view(control, rc), variant_view(cand, rn)
     variants = {}
     for v in sorted(set(args.ratio_screen.split(",")) | set(args.centering_screen.split(",")) | {args.control, args.candidate}):
@@ -404,6 +559,8 @@ def main() -> int:
             res = load(rec)
             if res:
                 variants[v] = variant_view(rec, res)
+    screen = {NOMINAL: {"ratio": screen_rows(args.ratio_screen.split(",")),
+                        "centering": screen_rows(args.centering_screen.split(","))}}
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
     doc = {
         "record_id": f"{stamp}-{pc.git_provenance(REPO)[:8]}-i907-sizing-compare",
@@ -412,11 +569,11 @@ def main() -> int:
         "driver_sha256": pc.sha(Path(__file__).read_bytes()),
         "targets": TARGETS,
         "historical_reference": historical_reference(),
-        "nominal_screen": {NOMINAL: {"ratio": screen_rows(args.ratio_screen.split(",")),
-                                     "centering": screen_rows(args.centering_screen.split(","))}},
+        "nominal_screen": screen,
+        "trends": trends(screen[NOMINAL]),
         "pvt_comparison": {
             "control": vc, "candidate": vn, "per_corner": deltas(vc["corners"], vn["corners"]),
-            "control_extrema": extrema(vc["corners"]), "candidate_extrema": extrema(vn["corners"]),
+            "control_extrema": extrema(vc["corners"], control), "candidate_extrema": extrema(vn["corners"], cand),
         },
         "pairing": pairing(control, cand, rc, rn) | {
             "declared": (rn.get("tools") or {}).get("declared"),
