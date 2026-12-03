@@ -294,7 +294,11 @@ def corner_brackets(points: dict, proc: str, vsup: float, tol: float, grid_top_c
     return out
 
 
-def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corners) -> int:
+def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corners,
+              provenance: dict | None = None) -> int:
+    """The batch staircase over `corners` for the DUT `body`.  `provenance` (a
+    driver reusing this loop on a variant DUT, e.g. run_sizing.py) adds its own
+    issue / command / pairing fields to result.json instead of this bench's."""
     (out / "points").mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="thermal-batch-"))
     model = {"pdk": pdk.variant, "lib": str(pdk.lib_file.relative_to(pdk.dir))}
@@ -437,6 +441,8 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corn
         "repo": git, "command": "python3 sim/thermal/run_hysteresis.py " + " ".join(sys.argv[1:]),
         "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
     }
+    if provenance:
+        result.update(provenance)
     write_new_text(out / ("result.json" if ok else f"result-incomplete-{dt.datetime.now(dt.timezone.utc):%H%M%S}.json"),
                    json.dumps(result, indent=2) + "\n")
     for k, c in per_corner.items():
