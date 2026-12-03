@@ -1687,3 +1687,17 @@ PVT qualification: 5 process x 3 supply corners, `hot` (T_reset) and `cold_exc`
   points above a process's bound are not run (`ff-bound-disclosure.md`). No spec row
   or DR-005 threshold changed. Hysteresis records do not feed
   `measurements/characterization.md`, so it is not regenerated.
+- **Comparator sizing study (#907)**: `sim/thermal/run_sizing.py --variant <name>`
+  runs the same staircase procedure (through `run_batch`, whose `provenance`
+  argument lets the driver stamp its own issue / command / pairing) on a sizing
+  variant of the regenerative comparator defined in `sim/thermal/sizing_variants.py`:
+  the cross-coupled/diode load width ratio (`M_RCC1/2` against `M_RCD1/2`) and the
+  `M_TSPR` sense/reference centreing width. The variant is applied to the
+  integrated netlist with exact baseline matching and a structural invariant
+  check; `netlist.diff` and `sizing.json` sit beside the point records under
+  `hysteresis/<rec-id>-i907-<variant>/`. `--grid-top ff:185` appends a top grid
+  point above the historical 180 C ceiling when a crossing lies above it (the deck
+  converges at 185 C; 188-190 C still does not). `sim/thermal/compare_sizing.py`
+  writes the comparison record under `sim/thermal/records/` (`evidence_kind`
+  `sizing-comparison`, so it is never selected as a campaign record). Measurement
+  only; no threshold is applied.
