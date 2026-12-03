@@ -2,7 +2,7 @@
 batch backend.
 
 PDK-free and headless: klt, xschem, git and the PDK are mocked by
-test_corner_run.BatchHarness, so nothing is submitted and no ngspice runs.
+_batch_test_harness.BatchHarness, so nothing is submitted and no ngspice runs.
 The fake answers each ESR-group `analysis_steps[]` request the way klt does
 (step cards reported as `<step>.<name>`, intermediates unreported, an
 unreached `.meas` crossing reported `not_reached` with a null value, a
@@ -14,16 +14,18 @@ of local/fleet equivalence.
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 import unittest
 from pathlib import Path
 
-from test_corner_run import QUICK, SIM_DIR, BatchHarness, FakeKlt, HarnessErr, corner_run
+from _batch_test_harness import QUICK, SIM_DIR, BatchHarness, FakeKlt, corner_run
 from _endpoint_adapter_contract import (
     BackendContract,
     EndpointShapeGate,
+    NetlistGate,
     RecordProvenance,
+    SiblingBenchGate,
+    baseline_netlist,
     manifest,
 )
 
@@ -31,17 +33,8 @@ sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_loop_gain as blg  # noqa: E402
 
 SLUG = "loop-gain"
-STIMULUS = corner_run.BATCH_ALLOWLIST[SLUG]["stimulus"]
 
-LG_NETLIST = (
-    "** sch_path: x\n"
-    + "\n".join([
-        STIMULUS[0], ".save i(vvin)", *STIMULUS[1:], "xldo VOUT VREF EN VIN ldo_3v3in_1v8out",
-        blg.NODESET_CARD,
-        ".subckt ldo_3v3in_1v8out VOUT VREF EN VIN", "R1 VIN VOUT 1", ".ends",
-    ])
-    + "\n.end\n"
-)
+LG_NETLIST = baseline_netlist(SLUG, extra=(blg.NODESET_CARD,))
 
 
 def healthy_values(p: str, t: float, vsup: float) -> dict[str, float | None]:
@@ -59,84 +52,57 @@ def healthy_values(p: str, t: float, vsup: float) -> dict[str, float | None]:
 class FakeLoopGainKlt(FakeKlt):
     JOB_ID = "klt-sim-00109a"
     RUNTIME_S = 55.0
+    ENGINE_VERSION = "47"
+    KLT_VERSION = "0.9.3.dev4220+g01d19126ca02"
+    CORNER_ID = "{p}/novdd/{t:g}C"
+    ERROR_CODE = "step_failed"
+    REMOTE_STATE = True
+    CORNER_COUNT = False
 
     def __init__(self, test, pin, values_of=None, log_text=None, **kw):
         super().__init__(test, pin, **kw)
         self.values_of = values_of or healthy_values
         self.log_text = log_text
 
-    def __call__(self, cmd, **kw):
-        self.calls.append((cmd, kw))
-        if cmd[0] != "/fake/klt":
-            self.test.fail(f"unexpected launch: {cmd}")
-        if self.raise_exc:
-            raise self.raise_exc
-        req = json.loads(Path(cmd[2]).read_text())
+    def check_request(self, req):
         self.test.assertNotIn("analysis", req)
         self.test.assertNotIn("measurements", req)  # graded locally, never by klt
-        lines = Path(req["netlist"]).read_text().splitlines()
-        vsup = float(lines[0].split("=")[1])
-        outdir = Path(cmd[cmd.index("-o") + 1])
-        outdir.mkdir(parents=True, exist_ok=True)
-        corners = []
-        for p in req["corners"]["process"]:
-            for t in req["corners"]["temperature_c"]:
-                vals = self.values_of(p, t, vsup)
-                ok = vals is not None
-                logp = outdir / f"{p}_{t}.log"
-                logp.write_text(self.log_text or f"ac sweep {p} {t}\n")
-                meas = []
-                for step in req["analysis_steps"]:
-                    for m in step["measurements"]:
-                        if m.get("intermediate"):
-                            continue
-                        name = f"{step['name']}.{m['name']}"
-                        if not ok:
-                            continue
-                        value = vals.get(name)
-                        if value is None:
-                            meas.append({"name": name, "value": None, "status": "not_reached",
-                                         "severity": "info"})
-                        else:
-                            meas.append({"name": name, "value": value, "status": "pass"})
-                corners.append({
-                    "corner_id": f"{p}/novdd/{t:g}C", "process": p, "temperature_c": t,
-                    "status": "pass" if ok else "error", "runtime_s": self.RUNTIME_S,
-                    "diagnostics": [] if ok else [
-                        {"severity": "error", "code": "step_failed", "message": "no value"}],
-                    "artifacts": {"log": str(logp)}, "measurements": meas,
-                })
-        resp = {
-            "status": "pass", "corners": corners,
-            "environment": {"engine": "ngspice", "engine_version": "47",
-                            "remote": {"provider": "aws-batch-fleet", "job_id": self.JOB_ID,
-                                       "state": "done", "exit_code": "0",
-                                       "runner_compatibility": "match"}},
-            "provenance": {"klt_version": "0.9.3.dev4220+g01d19126ca02",
-                           "pdk": {"version": self.pin["open_pdks_commit"]}},
-        }
-        self.finish_response(resp, req)
-        out = self.stdout if self.stdout is not None else json.dumps(resp)
-        return subprocess.CompletedProcess(cmd, self.rc, stdout=out, stderr="")
+
+    def prepare(self, req):
+        vsup = float(Path(req["netlist"]).read_text().splitlines()[0].split("=")[1])
+        return req["analysis_steps"], vsup
+
+    def engine_log(self, p, t, ctx):
+        return self.log_text or f"ac sweep {p} {t}\n"
+
+    def corner(self, p, t, ctx, log_path):
+        steps, vsup = ctx
+        vals = self.values_of(p, t, vsup)
+        ok = vals is not None
+        meas = []
+        for step in steps:
+            for m in step["measurements"]:
+                if m.get("intermediate"):
+                    continue
+                name = f"{step['name']}.{m['name']}"
+                if not ok:
+                    continue
+                value = vals.get(name)
+                if value is None:
+                    meas.append({"name": name, "value": None, "status": "not_reached", "severity": "info"})
+                else:
+                    meas.append({"name": name, "value": value, "status": "pass"})
+        return ok, meas, {}
 
 
 class LoopGainHarness(BatchHarness):
     SLUG = SLUG
     NETLIST = LG_NETLIST
     REFUSAL_TEXT = "no longer has the validated ac-leg-grid shape"
+    NETLIST_REFUSAL_TEXT = "netlist is not the validated ac-leg-grid baseline"
 
     def make_fake(self, **kw):
         return FakeLoopGainKlt(self, self.pin, **kw)
-
-    def requests(self):
-        return [json.loads(Path(c[0][2]).read_text()) for c in self.klt_calls()]
-
-    def write_manifest(self, raw):
-        (self.exp_dir / "experiment.json").write_text(json.dumps(raw))
-
-    def quick(self, **fake_kw):
-        self.fake = self.make_fake(**fake_kw)
-        return self.run_main("--backend", "batch", *QUICK, "--no-write")
 
 
 def deck_of(edit):
@@ -145,7 +111,9 @@ def deck_of(edit):
     return raw
 
 
-class TestLoopGainAdapter(EndpointShapeGate, BackendContract, RecordProvenance, LoopGainHarness):
+class TestLoopGainAdapter(
+    EndpointShapeGate, NetlistGate, SiblingBenchGate, BackendContract, RecordProvenance, LoopGainHarness
+):
     FIRST_CARD = "vseed"
     DEFAULT_VALUES = staticmethod(healthy_values)
 
@@ -209,13 +177,7 @@ class TestLoopGainAdapter(EndpointShapeGate, BackendContract, RecordProvenance, 
         self.assertEqual(len(ex["requests"]), 9)
         self.assertEqual(ex["adapter"]["name"], "loop-gain-ac-leg-grid")
         self.assertEqual(ex["adapter"]["issue"], 754)
-        for r in ex["requests"]:
-            self.assertEqual(r["reported_backend"], "aws-batch-fleet")
-            self.assertTrue(r["klt_pdk_names_pin"])
         for c in rec["corners"]:
-            self.assertEqual(len(c["measurements"]), 56)
-            self.assertTrue(all(m["value"] is not None for m in c["measurements"]))
-            self.assertTrue(c["pass"])
             self.assertEqual(len(c["klt_request"]), 3)
 
     def boundary(self, name_value):
@@ -349,17 +311,8 @@ class TestLoopGainAdapter(EndpointShapeGate, BackendContract, RecordProvenance, 
                              "stimulus element COUT"),
         }
         for name, (lines, why) in cases.items():
-            self.NETLIST = "\n".join(lines) + "\n"
-            self.fake = self.make_fake()
-            err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
-            self.assertIn("not the validated ac-leg-grid baseline", str(err), name)
-            self.assertIn(why, str(err), name)
-            self.assertEqual(self.klt_calls(), [], name)
-
-    def test_admitted_and_sibling_benches_still_refused(self):
-        self.assertIn(SLUG, corner_run.BATCH_ALLOWLIST)
-        for slug in ("thermal",):
-            self.assertNotIn(slug, corner_run.BATCH_ALLOWLIST)
+            with self.subTest(name):
+                self.refused_netlist("\n".join(lines) + "\n", why)
 
     def test_dry_run_prints_the_nine_requests(self):
         self.fake = self.make_fake()

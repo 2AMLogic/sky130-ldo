@@ -35,8 +35,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import json
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -44,12 +42,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
-import _record_common as rc  # noqa: E402
-from _record_common import (  # noqa: E402
+from _thermal_staircase import (  # noqa: E402
+    ThermalRunner,
     at,
-    bisect,
-    cold_enable_temps,
-    read_dat,  # noqa: F401 -- pinned shared by sim/tests/test_thermal_helpers.py
+    single_corner_campaign,
     thermal_deck_frame,
     tripped,
 )
@@ -82,7 +78,7 @@ def deck_text(netlist_body: list[str], pdk, temp_c: float, vx_amp: float, en_dip
     )
 
 
-class Runner(rc.ThermalRunner):
+class Runner(ThermalRunner):
     """This bench's constants and measurements; the deck/ngspice/log/CSV shell
     and the hold predicates are ThermalRunner's (issue #597)."""
 
@@ -90,6 +86,8 @@ class Runner(rc.ThermalRunner):
     KEYS = KEYS
     AMP_KEY = "vx_amp_v"
     HOT_AMP, COLD_AMP = VX_HOT, VX_COLD
+    # amplitude-robustness points of the shared campaign's stage [3], in volts around VX_HOT / VX_COLD
+    AMPS_HOT, AMPS_COLD = (-0.15, -0.40), (+0.15, +0.40)
     # observation instants (us): end of cold start / hold after excursion / after EN re-enable
     T_COLD, T_FORCED, T_HOLD, T_EN_LOW, T_REEN = 19, 39, 59, 70, 105
 
@@ -98,6 +96,9 @@ class Runner(rc.ThermalRunner):
 
     def rid_suffix(self, amp: float) -> str:
         return f"_vx{amp:+g}" if amp else ""
+
+    def amp_label(self, amp: float) -> str:
+        return f"{amp:+g}V"
 
     def measure(self, t, v) -> dict:
         return {
@@ -133,74 +134,11 @@ def main() -> int:
         (out / "netlist.spice").write_text("\n".join(body) + "\n")
 
     r = Runner(out, pdk, body)
-    print(f"record {rec_id}: tt / {VSUP} V, bisection tol {args.tol} C", flush=True)
-
-    print("[1] coarse bracket (10 C grid)", flush=True)
-    grid = [130, 140, 150, 160, 170, 180, 190]
-    held_t = {T: r.tripped_held(T) for T in grid}
-    held_u = {T: r.untripped_held(T) for T in grid}
-    t_lo_reset = max(T for T in grid if not held_t[T] and all(not held_t[x] for x in grid if x <= T))
-    t_hi_reset = min(T for T in grid if held_t[T] and T > t_lo_reset)
-    t_lo_trip = max(T for T in grid if held_u[T] and all(held_u[x] for x in grid if x <= T))
-    t_hi_trip = min(T for T in grid if not held_u[T] and T > t_lo_trip)
-
-    print("[2] bisect T_reset (falling) and T_trip (rising)", flush=True)
-    reset_lo, reset_hi = bisect(r.tripped_held, t_lo_reset, t_hi_reset, args.tol, True)
-    trip_lo, trip_hi = bisect(r.untripped_held, t_lo_trip, t_hi_trip, args.tol, False)
-    reset_mid, trip_mid = (reset_lo + reset_hi) / 2, (trip_lo + trip_hi) / 2
-
-    print("[3] amplitude-robustness at the flip points", flush=True)
-    robust = {}
-    for amp in (-0.15, -0.40):
-        robust[f"tripped_held_{amp:+g}V_at_{reset_hi:g}C"] = r.tripped_held(reset_hi, amp)
-        robust[f"tripped_held_{amp:+g}V_at_{reset_lo:g}C"] = r.tripped_held(reset_lo, amp)
-    for amp in (+0.15, +0.40):
-        robust[f"untripped_held_{amp:+g}V_at_{trip_lo:g}C"] = r.untripped_held(trip_lo, amp)
-        robust[f"untripped_held_{amp:+g}V_at_{trip_hi:g}C"] = r.untripped_held(trip_hi, amp)
-
-    print("[4] cold start and EN disable/re-enable inside and outside the window", flush=True)
-    pts = cold_enable_temps(reset_mid, trip_mid)
-    cold = {T: r.run("cold", T) for T in pts}
-    en = {T: r.run("en", T, VX_HOT, "0") for T in pts}
-
-    diag_runs = [x["id"] for x in r.runs if x["solver_diagnostic"]]
-    result = {
-        "record_id": rec_id,
-        "issue": 229,
-        "corner": {"process": PROCESS, "supply_v": VSUP, "note": "single corner; NOT PVT qualification"},
-        "bisection_tol_c": args.tol,
-        "t_reset_falling_c": {"bracket": [reset_lo, reset_hi], "midpoint": reset_mid,
-                              "def": "lowest T at which the tripped state is still held"},
-        "t_trip_rising_c": {"bracket": [trip_lo, trip_hi], "midpoint": trip_mid,
-                            "def": "highest T at which the untripped state is still held"},
-        "hysteresis_c": {
-            "midpoint": trip_mid - reset_mid,
-            "min": trip_lo - reset_hi, "max": trip_hi - reset_lo,
-            "grid_resolution_c": 2.0,
-            "exceeds_grid_resolution": (trip_lo - reset_hi) > 2.0,
-        },
-        "amplitude_robustness": robust,
-        "cold_start_by_temp": {str(T): {"tripped": x["cold_start_tripped"], "sns_minus_ref_mv": x["sns_minus_ref_mv_at_hold"]}
-                               for T, x in cold.items()},
-        "en_reenable_from_tripped_by_temp": {
-            str(T): {"tripped_before_dip": x["hold_tripped"], "ts_cmp_while_en_low_v": x["ts_cmp_while_en_low_v"],
-                     "tripped_after_reenable": x["after_en_reenable_tripped"]} for T, x in en.items()},
-        "n_runs": len(r.runs),
-        "runs_with_solver_diagnostic": diag_runs,
-        "runs": r.runs,
-        "tools": tool_versions(),
-        "pdk": {"variant": pdk.variant, "installed_commit": pdk.installed_commit,
-                "pinned_commit": pdk.pin["open_pdks_commit"], "lib": str(pdk.lib_file)},
-        "repo": git,
-        "command": "python3 sim/thermal-regen-cmp/run_demo.py" + (" --tag " + args.tag if args.tag else ""),
-        "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-    }
-    (out / "result.json").write_text(json.dumps(result, indent=2) + "\n")
-    h = result["hysteresis_c"]
-    print(f"T_reset(falling) = {reset_mid:.3f} C [{reset_lo:g},{reset_hi:g}]")
-    print(f"T_trip(rising)   = {trip_mid:.3f} C [{trip_lo:g},{trip_hi:g}]")
-    print(f"hysteresis = {h['midpoint']:.3f} C (min {h['min']:.3f}, max {h['max']:.3f}); solver-diagnostic runs: {diag_runs}")
-    shutil.rmtree(r.work, ignore_errors=True)
+    single_corner_campaign(
+        r, args.tol, rec_id=rec_id, issue=229, process=PROCESS,
+        command="python3 sim/thermal-regen-cmp/run_demo.py" + (" --tag " + args.tag if args.tag else ""),
+        tools=tool_versions(), git=git,
+    )
     return 0
 
 

@@ -12,7 +12,7 @@ enable-edge charge packet and the ramp bounds at the two screen corners
 (tt/27C/3.30V, sf/-40C/2.97V) on the production DUT (R_CZ L=52).
 
 Local single-corner debug probes only: one sequential `ngspice -b` per
-variant x corner through corner-run.py's own run_corner(), so deck minting,
+variant x corner through the shared run_corner(), so deck minting,
 the 12-leg window walk and all grading are the bench's own code path; the
 ramp-monotonicity settings come verbatim from sim/startup/experiment.json.
 Scratch decks live under gitignored sim/build/issue709-ws/; the committed
@@ -27,19 +27,13 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib.util
 import json
 import shutil
 import sys
-from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-
-_spec = importlib.util.spec_from_file_location("corner_run_709", HERE / "corner-run.py")
-cr = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(cr)
-
-from _corner_model import BUILD_DIR, Corner, SPICEINIT_FILE  # noqa: E402
+from _corner_local import load_experiment, run_corner
+from _corner_model import BUILD_DIR, Corner, REPO_ROOT, SPICEINIT_FILE, window_legs
+from _pdk_env import load_pin, netlist_body, netlist_with_xschem, resolve_pdk
 
 SCREEN_CORNERS = {
     "tt": Corner("tt", 27.0, 3.30),
@@ -103,31 +97,31 @@ def main(argv: list[str]) -> int:
     args = ap.parse_args(argv)
 
     c_f = args.tau_us * 1e-6 / R_GATE_OHM
-    pin = cr.load_pin()
-    pdk = cr.resolve_pdk(pin)
-    exp = cr.load_experiment(cr.REPO_ROOT / "sim" / "startup")
-    cout_by_leg = {leg["id"]: float(leg["cout_f"]) for leg in cr.window_legs(exp.raw)}
+    pin = load_pin()
+    pdk = resolve_pdk(pin)
+    exp = load_experiment(REPO_ROOT / "sim" / "startup")
+    cout_by_leg = {leg["id"]: float(leg["cout_f"]) for leg in window_legs(exp.raw)}
 
     runs: dict[str, dict] = {}
     for ckey in [c.strip() for c in args.corners.split(",")]:
         corner = SCREEN_CORNERS[ckey]
         shared = BUILD_DIR / "issue709-ws" / f"netlist-{corner.id}"
         shared.mkdir(parents=True, exist_ok=True)
-        netlist = cr.netlist_with_xschem(exp.schematic, shared, pdk)
-        base_body = cr.netlist_body(netlist)
+        netlist = netlist_with_xschem(exp.schematic, shared, pdk)
+        base_body = netlist_body(netlist)
         for variant in [v.strip() for v in args.variants.split(",")]:
             body = variant_body(base_body, variant, c_f)
             run_dir = BUILD_DIR / "issue709-ws" / f"{variant}-tau{args.tau_us:g}us" / corner.id
             run_dir.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(SPICEINIT_FILE, run_dir / ".spiceinit")
-            res = cr.run_corner(exp, pdk, corner, body, run_dir, None, args.timeout)
+            res = run_corner(exp, pdk, corner, body, run_dir, None, args.timeout)
             deck = run_dir / f"{corner.id}.deck.spice"
             res["deck_sha256"] = (
                 hashlib.sha256(deck.read_bytes()).hexdigest() if deck.is_file() else None
             )
             runs[f"{variant}|{corner.id}"] = res
 
-    leg_ids = [leg["id"] for leg in cr.window_legs(exp.raw)]
+    leg_ids = [leg["id"] for leg in window_legs(exp.raw)]
     for key, res in runs.items():
         variant, corner_id = key.split("|")
         by_name = {m["name"]: m for m in res["measurements"]}

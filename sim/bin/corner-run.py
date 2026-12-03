@@ -17,7 +17,8 @@ file's name has a hyphen and cannot be `import`ed: PDK resolution, toolchain
 checks, provenance and xschem netlisting in `_pdk_env.py`, the Markdown record
 renderers in `_corner_report.py` (both issue #827), the `klt sim` batch
 backend in `_batch_backend.py` (issue #580) and the shared types and graders
-in `_corner_model.py`. This module re-exports every public name from all four,
+in `_corner_model.py`. Manifest loading, local ngspice runs and campaign grading
+live in `_corner_local.py`. This module re-exports the public runner helpers,
 so `corner_run.<name>` keeps resolving for `load_corner_run_module()`
 consumers.
 
@@ -39,23 +40,20 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
-import signal
-import subprocess
+import subprocess  # noqa: F401  (re-exported for callers patching the runner)
 import sys
-import time
+import time  # noqa: F401  (re-exported for callers patching the runner)
 from datetime import datetime, timezone
 from pathlib import Path
 
 import batch_line_regulation as blr  # noqa: F401  (re-exported; tests call corner_run.blr)
-from ramp_monotonicity import evaluate_legs, ramp_check
+from ramp_monotonicity import evaluate_legs, ramp_check  # noqa: F401  (re-exported)
 from xschem_exprs import eval_xschem_exprs  # noqa: F401  (re-exported; tests call corner_run.eval_xschem_exprs)
+from _klt_sim import CAPACITY_RETRY_BACKOFF_S, CAPACITY_RETRY_BUDGET_S  # noqa: F401  (re-exported for tests)
 from _record_common import (
     build_input_fingerprint,
-    CAPACITY_RETRY_BACKOFF_S,  # noqa: F401  (re-exported for tests)
-    CAPACITY_RETRY_BUDGET_S,  # noqa: F401  (re-exported for tests)
-    is_finite_number as _finite_number,
+    is_finite_number as _finite_number,  # noqa: F401  (re-exported)
     pvt_input_sections,
     reserve_record_id,
     write_new_text,
@@ -83,6 +81,23 @@ from _corner_model import (  # noqa: F401  (re-exported: corner_run.<name> is a 
     parse_tool_version,
     unique_in_order,
     window_legs,
+)
+from _corner_local import (  # noqa: F401  (re-exported: corner_run.<name> is a public surface)
+    GRID_FAILURE_CAP,
+    MEAS_RE,
+    build_deck,
+    build_matrix,
+    exit_note,
+    expand_measurements,
+    fmt_spice_value,
+    grid_coverage,
+    leg_measurement_name,
+    load_experiment,
+    parse_measurements,
+    run_corner,
+    signal_name,
+    spread_checks,
+    window_leg_lines,
 )
 from _batch_backend import (  # noqa: F401  (re-exported: corner_run.<name> is a public surface)
     BATCH_ALLOWLIST,
@@ -149,534 +164,6 @@ from _corner_report import (  # noqa: F401  (re-exported: corner_run.<name> is a
     render_record,
     render_window_grid,
 )
-
-
-# --------------------------------------------------------------------------
-# experiment manifest
-# --------------------------------------------------------------------------
-
-
-def leg_measurement_name(template: str, leg_id: str) -> str:
-    """Name of a per-leg measurement. The leg id (which carries the COUT/ESR
-    coordinates) is part of the name so every result row is self-describing."""
-    return f"{template}__{leg_id}"
-
-
-def expand_measurements(raw: dict) -> list[Measurement]:
-    """Manifest measurements -> concrete Measurements. A `per_leg` template
-    becomes one measurement per declared window_grid leg (template order, then
-    leg order); everything else passes through unchanged."""
-    legs = window_legs(raw)
-    out: list[Measurement] = []
-    for m in raw["measurements"]:
-        if not m.get("per_leg"):
-            out.append(Measurement(**m))
-            continue
-        if not legs:
-            raise HarnessError(
-                f"measurement {m['name']!r} is per_leg but the manifest declares no window_grid legs"
-            )
-        for leg in legs:
-            fields = {k: v for k, v in m.items() if k != "per_leg"}
-            fields.update(
-                name=leg_measurement_name(m["name"], leg["id"]),
-                leg=leg["id"],
-                cout_f=leg["cout_f"],
-                esr_ohm=leg["esr_ohm"],
-            )
-            out.append(Measurement(**fields))
-    return out
-
-
-def load_experiment(path: Path) -> Experiment:
-    exp_dir = path.resolve()
-    manifest = exp_dir / "experiment.json"
-    if not manifest.is_file():
-        raise HarnessError(f"no experiment.json in {exp_dir}")
-    raw = json.loads(manifest.read_text())
-    for key in ("slug", "claim", "schematic", "corners", "measurements"):
-        if key not in raw:
-            raise HarnessError(f"{manifest}: missing required key {key!r}")
-    exp = Experiment(dir=exp_dir, raw=raw)
-    exp.measurements = expand_measurements(raw)
-    if not exp.schematic.is_file():
-        raise HarnessError(f"{manifest}: schematic not found: {exp.schematic}")
-    return exp
-
-
-# --------------------------------------------------------------------------
-# corner matrix
-# --------------------------------------------------------------------------
-
-
-def build_matrix(exp: Experiment, args: argparse.Namespace, pin: dict) -> tuple[list[Corner], bool]:
-    corners = exp.raw["corners"]
-    if args.quick:
-        subset = exp.raw.get("quick_subset")
-        if not subset:
-            raise HarnessError(f"{exp.slug}: --quick needs a quick_subset in experiment.json")
-        return [Corner(p, float(t), float(v)) for p, t, v in subset], True
-
-    process = args.process or corners["process"]
-    temps = args.temp if args.temp is not None else corners["temperature_c"]
-    supplies = args.supply if args.supply is not None else corners["supply_v"]
-
-    known = set(pin["process_corners"])
-    unknown = [p for p in process if p not in known]
-    if unknown:
-        raise HarnessError(
-            f"process corner(s) {unknown} are not in sim/pdk.json process_corners "
-            f"{sorted(known)}; add them there once verified against the PDK "
-            f"library sections"
-        )
-
-    matrix = [
-        Corner(p, float(t), float(v))
-        for p in process
-        for t in temps
-        for v in supplies
-    ]
-    is_subset = (
-        list(process) != list(corners["process"])
-        or [float(t) for t in temps] != [float(t) for t in corners["temperature_c"]]
-        or [float(v) for v in supplies] != [float(v) for v in corners["supply_v"]]
-    )
-    return matrix, is_subset
-
-
-# --------------------------------------------------------------------------
-# deck generation and simulation
-# --------------------------------------------------------------------------
-
-
-def fmt_spice_value(value: float) -> str:
-    return repr(float(value))
-
-
-def window_leg_lines(
-    exp: Experiment, leg_ids: list[str] | None = None, corner_id: str = "{corner_id}"
-) -> list[str]:
-    """The in-deck COUT/ESR window walk (issue #313): one independent block per
-    declared leg -- `reset`, that leg's own `alter` cards, its own `tran` and
-    measurements. `leg_ids` selects/reorders legs (used by the leg-order
-    independence smoke check); the default is the declared order.
-
-    ESR = 0 is realised electrically, not with a stand-in resistor: COUT moves
-    to the direct VOUT-to-ground branch (`cdir`) and the series COUT+RESR branch
-    is set to 0 F (open); every ESR > 0 leg does the reverse.
-    """
-    grid = exp.raw.get("window_grid")
-    if not grid:
-        return []
-    by_id = {leg["id"]: leg for leg in grid["legs"]}
-    order = leg_ids or exp.leg_order or [leg["id"] for leg in grid["legs"]]
-    template = grid["leg_analyses"]
-    lines: list[str] = []
-    for leg_id in order:
-        leg = by_id[leg_id]
-        cout, esr = float(leg["cout_f"]), float(leg["esr_ohm"])
-        subs = {k: fmt_spice_value(v) for k, v in leg_values(grid, leg).items()}
-        lines.append(
-            f"* --- window leg {leg_id}: COUT={cout:g} F, ESR={esr:g} ohm "
-            "(independent reset/seed/tran) ---"
-        )
-        for ln in template:
-            for key, val in subs.items():
-                ln = ln.replace("{" + key + "}", val)
-            # `{leg_id}`/`{corner_id}` name a per-leg trace file (issue #336).
-            lines.append(ln.replace("{leg_id}", leg_id).replace("{corner_id}", corner_id))
-        for m in exp.measurements:
-            if m.leg == leg_id:
-                lines.append(f"let meas_{m.name} = {m.expr}")
-                lines.append(f"print meas_{m.name}")
-    return lines
-
-
-def build_deck(exp: Experiment, pdk: Pdk, corner: Corner, body: list[str]) -> str:
-    deck = exp.raw.get("deck", {})
-    head = [
-        f"* {exp.slug} corner deck -- generated by sim/bin/corner-run.py, do not edit",
-        f"* corner: {corner.id}",
-        f".param vsup={corner.supply_v}",
-    ]
-    for name, value in (deck.get("params") or {}).items():
-        head.append(f".param {name}={value}")
-    for opt in deck.get("options") or []:
-        head.append(f".option {opt}")
-    head.append(f".temp {fmt_temp(corner.temp_c)}")
-    head.append(f'.lib "{pdk.lib_file}" {corner.process}')
-
-    control = [".control", "save all"]
-    # `{corner_id}` lets a manifest write a per-corner trace file (issue #309).
-    control += [ln.replace("{corner_id}", corner.id) for ln in (deck.get("analyses") or ["op"])]
-    control += window_leg_lines(exp, corner_id=corner.id)
-    # Per-leg measurements are evaluated inside their own leg block (each leg's
-    # tran is its own plot, so a trailing `let` could not see them).
-    for m in exp.measurements:
-        if m.leg is None:
-            control.append(f"let meas_{m.name} = {m.expr}")
-    for m in exp.measurements:
-        if m.leg is None:
-            control.append(f"print meas_{m.name}")
-    control += ["quit", ".endc", ".end", ""]
-
-    return "\n".join(head + body + control)
-
-
-MEAS_RE = re.compile(r"^meas_([A-Za-z0-9_]+)\s*=\s*(-?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?)")
-
-
-def parse_measurements(log: str) -> dict[str, float]:
-    values: dict[str, float] = {}
-    for line in log.splitlines():
-        m = MEAS_RE.match(line.strip())
-        if m:
-            values[m.group(1)] = float(m.group(2))
-    return values
-
-
-def signal_name(signum: int) -> str:
-    """POSIX name for a signal number, e.g. 9 -> 'SIGKILL'."""
-    try:
-        return signal.Signals(signum).name
-    except ValueError:
-        return f"signal {signum}"
-
-
-def exit_note(rc: int, timed_out: bool, killed_by_signal: int | None) -> str:
-    """One-line explanation of *why* a corner produced no measurement.
-
-    The three failure modes are otherwise indistinguishable in the record: the
-    harness's own timeout, a child killed by a signal from outside the harness
-    (OOM killer, an operator, a session reaper), and a clean nonzero exit from
-    ngspice itself.
-    """
-    if timed_out:
-        return " (TIMEOUT — the harness killed ngspice after --timeout expired)"
-    if killed_by_signal is not None:
-        return (
-            f" ({signal_name(killed_by_signal)} — ngspice was killed by a signal from"
-            " OUTSIDE the harness; the harness did not time it out)"
-        )
-    return ""
-
-
-def run_corner(
-    exp: Experiment,
-    pdk: Pdk,
-    corner: Corner,
-    body: list[str],
-    run_dir: Path,
-    log_path: Path | None,
-    timeout: int,
-) -> dict:
-    deck_text = build_deck(exp, pdk, corner, body)
-    deck_path = run_dir / f"{corner.id}.deck.spice"
-    deck_path.write_text(deck_text)
-
-    started = time.monotonic()
-    try:
-        proc = subprocess.run(
-            ["ngspice", "-b", deck_path.name],
-            cwd=run_dir,
-            capture_output=True,
-            text=True,
-            stdin=subprocess.DEVNULL,
-            timeout=timeout,
-        )
-        stdout, stderr, rc = proc.stdout, proc.stderr, proc.returncode
-        timed_out = False
-    except subprocess.TimeoutExpired as exc:
-        stdout = exc.stdout or ""
-        stderr = exc.stderr or ""
-        if isinstance(stdout, bytes):
-            stdout = stdout.decode(errors="replace")
-        if isinstance(stderr, bytes):
-            stderr = stderr.decode(errors="replace")
-        rc = -1
-        timed_out = True
-    elapsed_s = time.monotonic() - started
-
-    # subprocess reports a signal-killed child as a NEGATIVE return code. The
-    # harness's own timeout path above is the only place that sets rc = -1, so
-    # any other negative rc means something outside the harness killed ngspice.
-    killed_by_signal = None if timed_out else (-rc if rc < 0 else None)
-
-    values = parse_measurements(stdout + "\n" + stderr)
-    solver_diagnostic = detect_solver_diagnostic(stdout + "\n" + stderr)
-    checks = []
-    ok = rc == 0 and not timed_out and solver_diagnostic is None
-    for m in exp.measurements:
-        value = values.get(m.name)
-        check = grade_check(m, value)
-        checks.append(check)
-        ok = ok and check["pass"]
-
-    ramp_legs = []
-    ramp_cfg = exp.raw.get("ramp_monotonicity")
-    if ramp_cfg:
-        ramp_legs = evaluate_legs(ramp_cfg, run_dir, corner.id)
-        for leg in ramp_legs:
-            check = ramp_check(leg)
-            checks.append(check)
-            ok = ok and check["pass"]
-        if log_path is not None:
-            for leg in ramp_legs:
-                src = run_dir / leg["trace_file"]
-                if src.is_file():
-                    log_path.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(src, log_path.parent / leg["trace_file"])
-
-    log_text = "\n".join(
-        [
-            f"# corner: {corner.id}",
-            f"# process={corner.process} temp={fmt_temp(corner.temp_c)}C "
-            f"supply={corner.supply_v:.2f}V",
-            f"# ngspice exit: {rc}{exit_note(rc, timed_out, killed_by_signal)}",
-            f"# wall clock: {elapsed_s:.1f}s (--timeout was {timeout}s)",
-            f"# result: {'PASS' if ok else 'FAIL'}",
-            *(
-                [f"# solver diagnostic: {solver_diagnostic}"]
-                if solver_diagnostic is not None
-                else []
-            ),
-            "",
-            "# ngspice was given TWO inputs: the deck below and the .spiceinit below",
-            "# it. To reproduce this corner by hand, write the `|`-prefixed deck to",
-            f"# {corner.id}.spice, write the `|`-prefixed .spiceinit block to",
-            "# `.spiceinit` in the SAME directory, then run",
-            f"#     ngspice -b {corner.id}.spice",
-            "# Both are required: .spiceinit selects the linear solver, so a run",
-            "# without it can differ in its solver diagnostics (issue #190).",
-            "",
-            "# ==== deck (1st input: the .spice file given to ngspice) ====",
-            *[f"| {ln}" for ln in deck_text.splitlines()],
-            "",
-            *spiceinit_log_section(run_dir),
-            "",
-            "# ==== ngspice stdout ====",
-            stdout.rstrip(),
-            "",
-            "# ==== ngspice stderr ====",
-            stderr.rstrip(),
-            "",
-        ]
-    )
-    if log_path is not None:
-        log_path.parent.mkdir(parents=True, exist_ok=True)
-        log_path.write_text(log_text)
-    if not ok:
-        # Failure diagnostics survive --no-write (issue #288): the full
-        # simulator log lands next to the deck in the scratch run dir, which CI
-        # uploads as an artifact on failure.
-        (run_dir / f"{corner.id}.fail.log").write_text(log_text)
-        print(f"  ngspice diagnostics ({corner.id}, exit {rc}):", file=sys.stderr)
-        for ln in (stdout + "\n" + stderr).splitlines():
-            if re.search(r"error|undefined|fatal|cannot|timestep too small", ln, re.I):
-                print(f"    {ln.strip()[:200]}", file=sys.stderr)
-        print(f"  full log: {run_dir / (corner.id + '.fail.log')}", file=sys.stderr)
-
-    return {
-        "corner_id": corner.id,
-        "process": corner.process,
-        "temperature_c": corner.temp_c,
-        "supply_v": corner.supply_v,
-        "ngspice_exit": rc,
-        "timed_out": timed_out,
-        "killed_by_signal": killed_by_signal,
-        "killed_by_signal_name": (
-            signal_name(killed_by_signal) if killed_by_signal is not None else None
-        ),
-        "elapsed_s": round(elapsed_s, 3),
-        "timeout_s": timeout,
-        "measurements": checks,
-        **({"ramp_monotonicity": ramp_legs} if ramp_legs else {}),
-        "solver_diagnostic": solver_diagnostic,
-        "pass": ok,
-        "log": str(log_path.relative_to(REPO_ROOT)) if log_path is not None else None,
-    }
-
-
-# --------------------------------------------------------------------------
-# window-grid aggregation (issue #313)
-# --------------------------------------------------------------------------
-
-GRID_FAILURE_CAP = 200  # failing conditions itemised in the record (count is exact)
-
-
-def grid_coverage(exp: Experiment, results: list[dict], corners: list[Corner]) -> dict | None:
-    """Conservative campaign-level verdict for a manifest's COUT/ESR window grid.
-
-    The grid PASSes only if EVERY declared (corner x COUT x ESR x direction)
-    measurement is present, finite, within its manifest bounds AND flagged
-    passing by the per-corner run. The expected set is derived from the manifest
-    and the corner matrix, never from what the results happen to contain, so a
-    missing leg, a missing corner, a NaN/unparsable value, or one failed
-    condition can only lower the verdict. Returns None for an experiment with no
-    `window_grid`.
-    """
-    grid = exp.raw.get("window_grid")
-    if not grid:
-        return None
-    by_corner = {r.get("corner_id"): r for r in results}
-    leg_ms = [m for m in exp.measurements if m.leg is not None]
-    expected = evaluated = passing = 0
-    failures: list[dict] = []
-    n_failures = 0
-    for corner in corners:
-        res = by_corner.get(corner.id)
-        present = {c.get("name"): c for c in (res or {}).get("measurements") or []}
-        for m in leg_ms:
-            expected += 1
-            check = present.get(m.name)
-            value = None if check is None else check.get("value")
-            if check is None or value is None:
-                status, reason = "missing", "no result for this condition"
-            elif not _finite_number(value):
-                status, reason = "non-finite", "value is NaN/inf"
-            else:
-                evaluated += 1
-                in_bounds, reason = grade_bounds(m, value)
-                if in_bounds and check.get("pass") is True:
-                    passing += 1
-                    continue
-                status = "fail"
-                reason = reason or check.get("reason") or "flagged failing"
-            n_failures += 1
-            if len(failures) < GRID_FAILURE_CAP:
-                failures.append(
-                    {
-                        "corner_id": corner.id,
-                        "process": corner.process,
-                        "temperature_c": corner.temp_c,
-                        "supply_v": corner.supply_v,
-                        "leg": m.leg,
-                        "cout_f": m.cout_f,
-                        "esr_ohm": m.esr_ohm,
-                        "direction": m.direction,
-                        "measurement": m.name,
-                        "status": status,
-                        "value": value if _finite_number(value) else None,
-                        "reason": reason,
-                    }
-                )
-        # Issue #336: a grid leg whose startup ramp-monotonicity trace is
-        # missing/INVALID/failing must lower the grid verdict, not only the
-        # corner's, so the ramp verdict of every declared leg is a condition.
-        ramp_cfg = exp.raw.get("ramp_monotonicity") or {}
-        by_leg = {leg["id"]: leg for leg in grid["legs"]}
-        for rleg in ramp_cfg.get("legs") or []:
-            expected += 1
-            name = f"ramp_drawdown_{rleg['id']}_v"
-            check = present.get(name)
-            value = None if check is None else check.get("value")
-            if check is None or value is None:
-                status, reason = "missing", "no valid ramp-monotonicity trace for this condition"
-            elif not _finite_number(value):
-                status, reason = "non-finite", "value is NaN/inf"
-            else:
-                evaluated += 1
-                if check.get("pass") is True:
-                    passing += 1
-                    continue
-                status, reason = "fail", check.get("reason") or "flagged failing"
-            n_failures += 1
-            if len(failures) < GRID_FAILURE_CAP:
-                gl = by_leg.get(rleg["id"], {})
-                failures.append(
-                    {
-                        "corner_id": corner.id,
-                        "process": corner.process,
-                        "temperature_c": corner.temp_c,
-                        "supply_v": corner.supply_v,
-                        "leg": rleg["id"],
-                        "cout_f": gl.get("cout_f"),
-                        "esr_ohm": gl.get("esr_ohm"),
-                        "direction": "ramp",
-                        "measurement": name,
-                        "status": status,
-                        "value": value if _finite_number(value) else None,
-                        "reason": reason,
-                    }
-                )
-    complete = expected > 0 and evaluated == expected
-    return {
-        "title": grid.get("title", ""),
-        "legs": [
-            {"id": leg["id"], "cout_f": leg["cout_f"], "esr_ohm": leg["esr_ohm"]}
-            for leg in grid["legs"]
-        ],
-        "directions": list(grid.get("directions") or []),
-        "leg_order": list(exp.leg_order or [leg["id"] for leg in grid["legs"]]),
-        "pvt_points": len(corners),
-        "conditions_expected": expected,
-        "conditions_evaluated": evaluated,
-        "conditions_passing": passing,
-        "complete": complete,
-        "pass": complete and passing == expected,
-        "n_failing_or_missing": n_failures,
-        "failures": failures,
-        "failures_truncated": max(0, n_failures - len(failures)),
-        "sampling_statement": grid.get("sampling_statement", ""),
-        "coverage_note": (
-            "PVT coverage and COUT/ESR coverage are separate axes: this record ran "
-            f"{len(corners)} PVT point(s) x {len(grid['legs'])} declared COUT/ESR leg(s); "
-            "the legs are a finite sample of the DR-002 window, not a continuous proof."
-        ),
-    }
-
-
-# --------------------------------------------------------------------------
-# spread checks (is the harness actually corner-aware?)
-# --------------------------------------------------------------------------
-
-
-def spread_checks(exp: Experiment, results: list[dict]) -> list[dict]:
-    out = []
-    for check in exp.raw.get("spread_checks") or []:
-        name = check["measurement"]
-        values = [
-            c["value"]
-            for r in results
-            for c in r["measurements"]
-            if c["name"] == name and c["value"] is not None
-        ]
-        spread = (max(values) - min(values)) if len(values) > 1 else 0.0
-        passed = len(values) > 1 and spread >= float(check["min_spread"])
-        out.append(
-            {
-                "measurement": name,
-                "min_spread": float(check["min_spread"]),
-                "observed_spread": spread,
-                "n": len(values),
-                "pass": passed,
-                "note": check.get("note", ""),
-                "reason": (
-                    ""
-                    if passed
-                    else (
-                        "fewer than two corner points"
-                        if len(values) < 2
-                        else "spread below min_spread -- corners may not be taking effect"
-                    )
-                ),
-            }
-        )
-    return out
-
-
-# --------------------------------------------------------------------------
-# opt-in `klt sim` batch backend (issue #298) -- sim/bin/_batch_backend.py
-# --------------------------------------------------------------------------
-#
-# The backend moved to an importable sibling module (issue #580); its names are
-# re-exported in the import block above, so `corner_run.<name>` still resolves
-# for every `load_corner_run_module()` consumer. Nothing else about it changed:
-# it is still BOUNDED to the allowlisted experiment shapes, still refuses every
-# other manifest before any netlisting or submission, and still leaves the
-# local path untouched -- see `_batch_backend.py`'s own header and sim/README.md
-# "Batch backend".
-# --------------------------------------------------------------------------
 
 
 # --------------------------------------------------------------------------
@@ -758,6 +245,117 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
+def _format_corner_line(i: int, total: int, corner: Corner, res: dict) -> str:
+    summary = ", ".join(
+        f"{c['name']}={'n/a' if c['value'] is None else format(c['value'], '.6g')}"
+        for c in res["measurements"]
+    )
+    return f"[{i:>3}/{total}] {corner.id:<20} {'PASS' if res['pass'] else 'FAIL'}  {summary}"
+
+
+def _batch_adapter_info(exp: Experiment) -> dict | None:
+    if is_endpoint_adapter(exp):
+        return endpoint_adapter_info(exp)
+    if is_cold_start_crossing(exp):
+        return cold_start_adapter_info(exp)
+    if is_ac_leg_grid(exp):
+        return loop_gain_adapter_info(exp)
+    if is_ramp_trace_grid(exp):
+        return startup_ramp_adapter_info(exp)
+    return None
+
+
+def _print_batch_dry_run(
+    exp: Experiment,
+    matrix: list[Corner],
+    prepared: list[tuple[BatchGroup, Path, dict]],
+) -> None:
+    ad = _batch_adapter_info(exp)
+    if ad is not None:
+        print(f"\n-- batch adapter {ad['name']} (issue #{ad['issue']}) --")
+        for endpoint in ad.get("endpoints", []):
+            print(
+                f"  {endpoint['step']}: {endpoint['analysis']}; VIN={endpoint['vin']} I_LOAD={endpoint['iload']}"
+            )
+            for line in endpoint["sources"].values():
+                print(f"    source (request netlist): {line}")
+            for card in endpoint["cards"]:
+                print(f"    card : {card}")
+        if "step" in ad:
+            print(f"  step {ad['step']}: {ad['analysis']}")
+        if "esr_groups" in ad:
+            print(f"  {ad['analysis']}; extra ngspice init: {ad['ngspice_init_extra']}")
+            for g in ad["esr_groups"]:
+                print(
+                    f"  ESR group {g['key']}: request netlist `{g['hesr_line']}`; legs {', '.join(g['legs'])}"
+                )
+        if "waveform_signal" in ad:
+            print(f"  analysis {ad['analysis']}; waveform signal {ad['waveform_signal']}")
+        for card in ad.get("cards", []):
+            print(f"  card : {card}")
+        for line in ad.get("validated_stimulus", []):
+            print(f"  stimulus (verified in each request netlist): {line}")
+        if "ramp_tolerance_v" in ad:
+            print(f"  ramp tolerance: {ad['ramp_tolerance_v']} V (strict, unchanged)")
+            print(f"  traces: {ad['trace_source']}")
+    print("\n-- corner list --")
+    for corner in matrix:
+        print(f"  {corner.id}")
+    for group, _, request in prepared:
+        print(f"\n-- klt sim request {group.key} (dry run; netlist: {request['netlist']}) --")
+        print(json.dumps(request, indent=2))
+    print("\n(dry run: klt sim not invoked, nothing submitted, nothing written under sim/<experiment>/)")
+
+
+_REQUESTS_DIR = "klt-requests"
+_RESPONSES_DIR = "klt-responses"
+_REQUEST_NETLISTS_DIR = "klt-request-netlists"
+
+
+def _stage_batch_artifacts(
+    exp: Experiment,
+    record: dict,
+    store: _evidence_store.EvidenceRun,
+    execution: dict,
+    batch_logs: dict[str, str],
+) -> None:
+    record_id = record["record_id"]
+    record["backend"] = "batch"
+    record["tools"] = batch_tools(record["tools"], execution)
+    link_reqs, link_resps, link_nets = {}, {}, {}
+    for rq in execution["requests"]:
+        key = rq["key"]
+        request_file = Path(rq["request_file"])
+        for directory, src, ext, links in (
+            (_REQUESTS_DIR, request_file, "json", link_reqs),
+            (_RESPONSES_DIR, Path(rq["response_file"]), "json", link_resps),
+            (_REQUEST_NETLISTS_DIR, request_file.with_suffix(".spice"), "spice", link_nets),
+        ):
+            rel = f"{directory}/{record_id}.{key}.{ext}"
+            store.stage_file(rel, src)
+            links[key] = store.uri_label(rel)
+        rq["request_file"] = link_reqs[key]
+        rq["response_file"] = link_resps[key]
+    for cid, text in batch_logs.items():
+        store.stage_text(f"corners/{record_id}/{cid}.log", text)
+    for res in record["corners"]:
+        if res["corner_id"] in batch_logs:
+            res["log"] = store.uri_label(f"corners/{record_id}/{res['corner_id']}.log")
+    # Issue #336: the ramp traces were rebuilt from the returned waveform
+    # artifacts, not written by a local deck — stage them beside the logs
+    # so the record's per-leg sha256s are verifiable from the store.
+    for entries in (execution.get("traces") or {}).values():
+        for e in entries:
+            store.stage_file(f"corners/{record_id}/{e['file']}", Path(e["path"]))
+    record["execution"] = {"requested_backend": "batch", **execution}
+    adapter = _batch_adapter_info(exp)
+    if adapter is not None:
+        record["execution"]["adapter"] = adapter
+    record["links"].update(
+        {"klt_requests": link_reqs, "klt_responses": link_resps, "request_netlists": link_nets}
+    )
+
+
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
     pin = load_pin()
@@ -826,10 +424,6 @@ def main(argv: list[str]) -> int:
     record_json = records_dir / f"{record_id}.json"
     snapshot = snapshots_dir / f"{record_id}.spice"
 
-    requests_dir = exp.dir / "klt-requests"
-    responses_dir = exp.dir / "klt-responses"
-    request_netlists_dir = exp.dir / "klt-request-netlists"
-
     if not args.dry_run and not args.no_write:
         # Atomic claim BEFORE any scratch dir/evidence is written (issue #310).
         reserve_record_id(BUILD_DIR, exp.dir.name, record_id, HarnessError)
@@ -839,8 +433,8 @@ def main(argv: list[str]) -> int:
         if batch:
             extra = [
                 p
-                for d in (requests_dir, responses_dir, request_netlists_dir)
-                for p in (d.glob(f"{record_id}.*") if d.is_dir() else [])
+                for directory in (_REQUESTS_DIR, _RESPONSES_DIR, _REQUEST_NETLISTS_DIR)
+                for p in (exp.dir / directory).glob(f"{record_id}.*")
             ]
         for path in (record_md, record_json, snapshot, corners_dir, *extra):
             if path.exists():
@@ -881,52 +475,9 @@ def main(argv: list[str]) -> int:
             exp, pdk, matrix, args.quick, body, run_dir, args.timeout
         )
         print(f"backend         : batch ({len(prepared)} klt sim request(s))")
-
-    if args.dry_run and batch:
-        if is_endpoint_adapter(exp):
-            ad = endpoint_adapter_info(exp)
-            print(f"\n-- batch adapter {ad['name']} (issue #{ad['issue']}) --")
-            for e in ad["endpoints"]:
-                print(f"  {e['step']}: {e['analysis']}; VIN={e['vin']} I_LOAD={e['iload']}")
-                for line in e["sources"].values():
-                    print(f"    source (request netlist): {line}")
-                for c in e["cards"]:
-                    print(f"    card : {c}")
-        if is_cold_start_crossing(exp):
-            ad = cold_start_adapter_info(exp)
-            print(f"\n-- batch adapter {ad['name']} (issue #374) --")
-            print(f"  step {ad['step']}: {ad['analysis']}")
-            for c in ad["cards"]:
-                print(f"  card : {c}")
-            for ln in ad["validated_stimulus"]:
-                print(f"  stimulus (verified in each request netlist): {ln}")
-        if is_ac_leg_grid(exp):
-            ad = loop_gain_adapter_info(exp)
-            print(f"\n-- batch adapter {ad['name']} (issue #{ad['issue']}) --")
-            print(f"  {ad['analysis']}; extra ngspice init: {ad['ngspice_init_extra']}")
-            for g in ad["esr_groups"]:
-                print(f"  ESR group {g['key']}: request netlist `{g['hesr_line']}`; legs {', '.join(g['legs'])}")
-            for c in ad["cards"]:
-                print(f"  card : {c}")
-            for ln in ad["validated_stimulus"]:
-                print(f"  stimulus (verified in each request netlist): {ln}")
-        if is_ramp_trace_grid(exp):
-            ad = startup_ramp_adapter_info(exp)
-            print(f"\n-- batch adapter {ad['name']} (issue #{ad['issue']}) --")
-            print(f"  analysis {ad['analysis']}; waveform signal {ad['waveform_signal']}")
-            for c in ad["cards"]:
-                print(f"  card : {c}")
-            print(f"  ramp tolerance: {ad['ramp_tolerance_v']} V (strict, unchanged)")
-            print(f"  traces: {ad['trace_source']}")
-        print("\n-- corner list --")
-        for corner in matrix:
-            print(f"  {corner.id}")
-        for group, request_path, request in prepared:
-            print(f"\n-- klt sim request {group.key} (dry run; netlist: {request['netlist']}) --")
-            print(json.dumps(request, indent=2))
-        print("\n(dry run: klt sim not invoked, nothing submitted, nothing written under "
-              "sim/<experiment>/)")
-        return 0
+        if args.dry_run:
+            _print_batch_dry_run(exp, matrix, prepared)
+            return 0
 
     if args.dry_run:
         print("\n-- corner list --")
@@ -937,38 +488,21 @@ def main(argv: list[str]) -> int:
         print("\n(dry run: ngspice not invoked, nothing written under sim/<experiment>/)")
         return 0
 
-    results = []
-    batch_logs: dict[str, str] = {}
-    execution = None
     if batch:
         results, batch_logs, execution = run_batch(
             exp, pdk, pin, prepared, matrix, run_dir, args.timeout, args.allow_pdk_mismatch
         )
-    for i, corner in enumerate([] if batch else matrix, start=1):
-        log_path = None if args.no_write else store.stage / "corners" / record_id / f"{corner.id}.log"
-        res = run_corner(exp, pdk, corner, body, run_dir, log_path, args.timeout)
-        results.append(res)
-        summary = ", ".join(
-            f"{c['name']}={'n/a' if c['value'] is None else format(c['value'], '.6g')}"
-            for c in res["measurements"]
-        )
-        print(
-            f"[{i:>3}/{len(matrix)}] {corner.id:<20} "
-            f"{'PASS' if res['pass'] else 'FAIL'}  {summary}"
-        )
-
-    if batch:
         for i, (corner, res) in enumerate(zip(matrix, results), start=1):
-            summary = ", ".join(
-                f"{c['name']}={'n/a' if c['value'] is None else format(c['value'], '.6g')}"
-                for c in res["measurements"]
-            )
-            print(
-                f"[{i:>3}/{len(matrix)}] {corner.id:<20} "
-                f"{'PASS' if res['pass'] else 'FAIL'}  {summary}"
-            )
+            print(_format_corner_line(i, len(matrix), corner, res))
             for why in res["batch_reasons"]:
                 print(f"      {why}", file=sys.stderr)
+    else:
+        results = []
+        for i, corner in enumerate(matrix, start=1):
+            log_path = None if args.no_write else store.stage / "corners" / record_id / f"{corner.id}.log"
+            res = run_corner(exp, pdk, corner, body, run_dir, log_path, args.timeout)
+            results.append(res)
+            print(_format_corner_line(i, len(matrix), corner, res))
 
     spreads = spread_checks(exp, results)
     grid = grid_coverage(exp, results, matrix)
@@ -992,8 +526,8 @@ def main(argv: list[str]) -> int:
 
     snapshot_rel = f"netlist-snapshots/{record_id}.spice"
     store.stage_text(snapshot_rel, "\n".join(body) + "\n.end\n")
-    for res in results:
-        if not batch:
+    if not batch:
+        for res in results:
             res["log"] = store.uri_label(f"corners/{record_id}/{res['corner_id']}.log")
 
     record = {
@@ -1060,45 +594,7 @@ def main(argv: list[str]) -> int:
     }
 
     if batch:
-        record["backend"] = "batch"
-        record["tools"] = batch_tools(record["tools"], execution)
-        link_reqs, link_resps, link_nets = {}, {}, {}
-        for rq in execution["requests"]:
-            key = rq["key"]
-            for d, src, ext, links in (
-                (requests_dir, rq["request_file"], "json", link_reqs),
-                (responses_dir, rq["response_file"], "json", link_resps),
-                (request_netlists_dir, str(Path(rq["request_file"]).with_suffix(".spice")), "spice", link_nets),
-            ):
-                rel = f"{d.name}/{record_id}.{key}.{ext}"
-                store.stage_file(rel, Path(src))
-                links[key] = store.uri_label(rel)
-        for cid, text in batch_logs.items():
-            store.stage_text(f"corners/{record_id}/{cid}.log", text)
-        for res in results:
-            if res["corner_id"] in batch_logs:
-                res["log"] = store.uri_label(f"corners/{record_id}/{res['corner_id']}.log")
-        # Issue #336: the ramp traces were rebuilt from the returned waveform
-        # artifacts, not written by a local deck — stage them beside the logs
-        # so the record's per-leg sha256s are verifiable from the store.
-        for entries in (execution.get("traces") or {}).values():
-            for e in entries:
-                store.stage_file(f"corners/{record_id}/{e['file']}", Path(e["path"]))
-        for rq in execution["requests"]:
-            rq["request_file"] = link_reqs[rq["key"]]
-            rq["response_file"] = link_resps[rq["key"]]
-        record["execution"] = {"requested_backend": "batch", **execution}
-        if is_cold_start_crossing(exp):
-            record["execution"]["adapter"] = cold_start_adapter_info(exp)
-        if is_endpoint_adapter(exp):
-            record["execution"]["adapter"] = endpoint_adapter_info(exp)
-        if is_ramp_trace_grid(exp):
-            record["execution"]["adapter"] = startup_ramp_adapter_info(exp)
-        if is_ac_leg_grid(exp):
-            record["execution"]["adapter"] = loop_gain_adapter_info(exp)
-        record["links"].update(
-            {"klt_requests": link_reqs, "klt_responses": link_resps, "request_netlists": link_nets}
-        )
+        _stage_batch_artifacts(exp, record, store, execution, batch_logs)
 
     store.stage_text(f"records/{record_id}.json", json.dumps(record, indent=2, sort_keys=True) + "\n")
     try:

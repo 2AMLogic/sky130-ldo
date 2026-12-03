@@ -4,12 +4,72 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Archives
 
+- [2026-10](work_log/WORK_LOG_2026-10.md)
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
 ## Entries
 
+### 2026-12-03
+
+- **PR #569**: docs: propose DR-014 binding capacitor condition for the PSRR row
+- **Issue #314** (closed): PSRR: decide and evidence the binding output-capacitor/ESR condition
+- **PR #903**: refactor: reuse baseline strip, rectangle and scenarios in DR-013 area budget
+- **Issue #902** (closed): Reuse baseline capacitor scenarios in the DR-013 area budget
+- **PR #901**: refactor: read stacked MiM measurements directly from cap-rail sections
+- **Issue #900** (closed): Simplify the seven cap-rail measurement lookups in cs_drawn_evidence
+- **PR #896**: refactor: extract the local PVT runner and share grid grading
+- **PR #894**: refactor: extract batch response normalization and finalization
+- **PR #889**: refactor(measurements): move layout evidence into _layout_evidence.py and drop the corner-runner shim
+- **Issue #892** (closed): Split sim/bin/corner-run.py: extract _corner_local.py, trim main(), and drop enp-soft-release-709's importlib shim
+- **Issue #891** (closed): Split sim/bin/_batch_backend.py: extract _batch_normalize.py for response normalization and finalization
+- **Issue #885** (closed): Split measurements/build_characterization_report.py: extract _layout_evidence.py and drop load_corner_run_module
+- **PR #890**: refactor(sim): extract _yield_negative_control from yield-run.py
+- **PR #887**: refactor(sim): share baseline netlist, netlist gate and record provenance across batch adapter suites
+- **Issue #888** (closed): Split sim/bin/yield-run.py: extract _yield_negative_control.py and deduplicate campaign metadata
+- **Issue #886** (closed): Extend shared NetlistGate, SiblingBenchGate, baseline_netlist, and RecordProvenance across batch adapter tests
+
+### 2026-12-02
+
+- **PR #883**: refactor(sim): share chained batch Leg and step helpers across adapters
+- **Issue #882** (closed): Consolidate duplicated Leg/step-builder/result-name helpers across the three chained batch adapters
+- **PR #878**: refactor(sim): extract KLT and thermal staircase helpers from record code
+- **PR #881**: refactor(sim): move mc-run.py renderer into _mc_report.py
+- **PR #877**: refactor(sim): move yield-run.py renderer into _yield_report.py
+- **Issue #872** (closed): Split sim/bin/_record_common.py: extract _klt_sim.py and _thermal_staircase.py
+- **Issue #880** (closed): Extract the Markdown renderer from sim/bin/mc-run.py into _mc_report.py
+- **Issue #876** (closed): Extract the Markdown renderer from the yield runner
+- **PR #875**: refactor(sim): extract _batch_test_harness.py and split test_corner_run.py into focused suites
+- **Issue #837** (closed): Confirm the front-loaded ratify:key template actually takes effect on the next lane run (pin re-point + posted-review check)
+- **Issue #871** (closed): Extract BatchHarness/FakeKlt into _batch_test_harness.py and split test_corner_run.py
+- **Issue #131** (closed): Thermal shutdown: track regenerative auto-restart hysteresis design, integration, and qualification
+- **PR #870**: refactor: share the thermal single-corner staircase campaign across both local drivers
+- **PR #866**: Bump Repo Skills 0.26.1 -> 0.27.3
+- **PR #867**: refactor(sim): share one FakeKlt response skeleton across the batch test fakes
+- **Issue #869** (closed): Share the single-corner local staircase campaign across run_demo.py and run_hysteresis.py
+- **Issue #863** (closed): Share FakeKlt.__call__ response framing across six batch test fakes and fold FakeStepKlt onto FakeSingleStepKlt
+- **PR #861**: docs(sim): make the --negative-control yield example reproducible from a clean checkout
+- **PR #860**: refactor(sim): share BatchHarness helpers and a NetlistGate mixin across batch adapter tests
+- **PR #858**: docs(sim): show yield-run outputs as stored objects pinned by the artifact manifest
+- **PR #855**: docs: point yield-run storage wording at the artifact manifest
+- **Issue #859** (closed): Document how to supply a fresh MC campaign to the negative-control example
+- **Issue #856** (closed): Promote shared BatchHarness helpers and NetlistGate mixin across batch adapter tests
+- **Issue #854** (closed): monte-carlo-mismatch.md still shows yield-run outputs in the committed experiment tree
+- **Issue #853** (closed): Shorten yield-run guidance and point readers to the artifact manifest
+- **PR #852**: refactor(sim): share paired-comparator engine and CLI test scaffolding
+- **PR #850**: docs: point paired-comparator docstrings at --help
+- **PR #848**: refactor(sim): share the chained KLT response fixture across batch tests
+- **Issue #851** (closed): Share paired-comparator remote-engine and CLI validation test scaffolding
+- **Issue #849** (closed): Use argparse help for the four paired simulation comparators
+- **Issue #847** (closed): Share the chained KLT response fixture across three batch adapter tests
+- **Issue #841** (closed): Guide docs tick hand-writes the WORK_PLAN check receipt line, so every plan-body PR misses the docs-only fast path
+
 ### 2026-11-30
 
+- **PR #836**: fix(ratification): front-load key-review verdict and requested changes ahead of the 4000-char clamp
+- **Issue #835** (closed): ratify:key reviews post truncated and pinned to a stale head, blocking DR ratification review
+- **PR #834**: refactor(sim): split _batch_backend.py into _batch_allowlist.py and _batch_adapters.py
+- **Issue #831** (closed): Simplify and split sim/bin/_batch_backend.py: deduplicate netlist/normalizer/finalizer boilerplate and extract allowlist and adapter-shape modules
+- **PR #826**: chore(loom): resync installed Loom to v0.20.59
 - **PR #832**: refactor: rename layout _record_common to avoid sim/bin import clash
 - **Issue #829** (closed): Two different _record_common.py modules share one import name, so layout/ and sim/ modules cannot coexist in one test process
 - **PR #828**: refactor(sim): split corner-run.py into _pdk_env.py and _corner_report.py
@@ -570,24 +630,4 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 ### 2026-10-07
 
 - **PR #227**: ci: run on GitHub-hosted runners; the shared self-hosted runner is retired
-
-### 2026-10-02
-
-- **Issue #150** (closed): Follow-on: Work identified in PR #148
-- **Issue #138** (closed): dropout-vs-load: #116's pass-device resize widens mechanism-4 DC-solution-multiplicity fragility at 125C (more corners, larger excursions)
-
-### 2026-10-01
-
-- **Issue #224** (closed): Remove duplicate klt_binary() in sim/bin/mc-run.py and yield-run.py
-- **PR #226**: sim: dedup klt_binary() into _record_common.py
-
-### 2026-09-30
-
-- **Issue #222** (closed): signoff: paired ERC+LVS citation checks hash presence, not that each pin names its own file
-- **Issue #129** (closed): layout: erc-supply-spec.json's nwell comment cites a superseded layout's x-span; pre-flight re-derives only the asserted region
-- **Issue #112** (closed): T1 item 11 (power delivery, structural): no klt erc supply spec or report in this repo
-- **PR #225**: layout: ERC pre-flight re-derives the drawn n-well narrative (#129)
-- **PR #223**: signoff: correlate each paired citation to its own pin, by file
-- **PR #128**: layout: klt erc supply spec + evidence for T1 item 11 (power delivery, structural)
-- **PR #102**: fix(ratification): remove unwrapped private-repo reference from market-key/SKILL.md
 

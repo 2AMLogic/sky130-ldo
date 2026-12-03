@@ -19,9 +19,8 @@ printed resolution (1e-6 V at 1.8 V) equals the raw tolerance, so a delta of
 exactly one printed digit is reported but cannot by itself prove sub-uV
 agreement; that limit is recorded in the report as `print_resolution_v`.
 
-Usage: compare_load_regulation_paired.py <diagnostics-dir> --local-engine N
-           --remote-pass PASS|FAIL [--out report.json]
-(reads remote/tran{1,2}/response.json and local/ngspice.log).
+Arguments: run with `--help` for the authoritative synopsis.
+Reads remote/tran{1,2}/response.json and local/ngspice.log.
 """
 
 from __future__ import annotations

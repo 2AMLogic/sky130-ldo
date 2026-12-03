@@ -2,7 +2,7 @@
 `klt sim` batch backend.
 
 PDK-free and headless: klt, xschem, git and the PDK are mocked by
-test_corner_run.BatchHarness, so nothing is submitted and no ngspice runs.
+_batch_test_harness.BatchHarness, so nothing is submitted and no ngspice runs.
 The fake answers each four-step request the way klt's `analysis_steps[]`
 runner is assumed to (step cards and step `expr` measurements reported as
 `<step>.<name>`, the request's top-level `meas_<name>` rows evaluated over
@@ -14,30 +14,27 @@ checks only, not evidence of remote execution or of local/fleet equivalence.
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 import unittest
-from pathlib import Path
 
-from test_corner_run import QUICK, SIM_DIR, BatchHarness, FakeKlt, HarnessErr, corner_run
-from _endpoint_adapter_contract import BackendContract, EndpointShapeGate, RecordProvenance, manifest
+from _batch_test_harness import SIM_DIR, BatchHarness, FakeChainedKlt
+from _endpoint_adapter_contract import (
+    BackendContract,
+    EndpointShapeGate,
+    NetlistGate,
+    RecordProvenance,
+    SiblingBenchGate,
+    baseline_netlist,
+    manifest,
+)
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_enable_shutdown as bes  # noqa: E402
 import batch_line_regulation as blr  # noqa: E402
 
 SLUG = "enable-shutdown"
-STIMULUS = corner_run.BATCH_ALLOWLIST[SLUG]["stimulus"]
 
-ES_NETLIST = (
-    "** sch_path: x\n"
-    + "\n".join(
-        [STIMULUS[0], ".save i(vvin)", STIMULUS[1], STIMULUS[2],
-         "xldo VOUT VREF EN VIN ldo_3v3in_1v8out", *STIMULUS[3:],
-         ".subckt ldo_3v3in_1v8out VOUT VREF EN VIN", "R1 VIN VOUT 1", ".ends"]
-    )
-    + "\n.end\n"
-)
+ES_NETLIST = baseline_netlist(SLUG)
 
 
 def healthy_values(p: str, t: float, vsup: float) -> dict[str, float]:
@@ -51,92 +48,22 @@ def healthy_values(p: str, t: float, vsup: float) -> dict[str, float]:
     }
 
 
-class FakeShutdownKlt(FakeKlt):
-    JOB_ID = "klt-sim-0e5d07"
-    RUNTIME_S = 55.0
-
-    def __init__(self, test, pin, values_of=None, log_text=None, **kw):
-        super().__init__(test, pin, **kw)
-        self.values_of = values_of or healthy_values
-        self.log_text = log_text
-
-    def __call__(self, cmd, **kw):
-        self.calls.append((cmd, kw))
-        if cmd[0] != "/fake/klt":
-            self.test.fail(f"unexpected launch: {cmd}")
-        if self.raise_exc:
-            raise self.raise_exc
-        req = json.loads(Path(cmd[2]).read_text())
-        self.test.assertNotIn("analysis", req)
-        self.test.assertEqual([s["name"] for s in req["analysis_steps"]],
-                              ["tran1", "op1", "op2", "op3"])
-        vsup = float(Path(req["netlist"]).read_text().splitlines()[0].split("=")[1])
-        outdir = Path(cmd[cmd.index("-o") + 1])
-        outdir.mkdir(parents=True, exist_ok=True)
-        corners = []
-        for p in req["corners"]["process"]:
-            for t in req["corners"]["temperature_c"]:
-                vals = self.values_of(p, t, vsup)
-                ok = vals is not None
-                logp = outdir / f"{p}_{t}.log"
-                logp.write_text(self.log_text or f"triangle waveform {p} {t}\n")
-                refs = {f"{s['name']}.{m['name']}".lower() for s in req["analysis_steps"]
-                        for m in s.get("measurements") or []}
-                meas = [{"name": n, "value": v, "status": "pass" if ok else "error"}
-                        for n, v in (vals or {}).items()]
-                for m in req.get("measurements") or []:
-                    v = blr.evaluate(m["expr"], vals or {}, refs) if ok else None
-                    meas.append({"name": m["name"], "value": v,
-                                 "status": "pass" if v is not None else "error"})
-                corners.append({
-                    "corner_id": f"{p}/novdd/{t:g}C", "process": p, "temperature_c": t,
-                    "status": "pass" if ok else "error", "runtime_s": self.RUNTIME_S,
-                    "diagnostics": [] if ok else [
-                        {"severity": "error", "code": "measurement", "message": "no value"}],
-                    "artifacts": {"log": str(logp)}, "measurements": meas,
-                })
-        resp = {
-            "status": "pass", "corners": corners,
-            "environment": {"engine": "ngspice", "engine_version": "46",
-                            "remote": {"provider": "aws-batch-fleet", "job_id": self.JOB_ID,
-                                       "state": "done", "exit_code": "0",
-                                       "runner_compatibility": "match"}},
-            "provenance": {"klt_version": "0.9.3.dev614+g32005e5ebde1",
-                           "pdk": {"version": self.pin["open_pdks_commit"]}},
-        }
-        self.finish_response(resp, req)
-        out = self.stdout if self.stdout is not None else json.dumps(resp)
-        return subprocess.CompletedProcess(cmd, self.rc, stdout=out, stderr="")
-
-
 class ShutdownHarness(BatchHarness):
     SLUG = SLUG
     NETLIST = ES_NETLIST
     REFUSAL_TEXT = "no longer has the validated chained-steps shape"
+    NETLIST_REFUSAL_TEXT = "netlist is not the validated chained-steps baseline"
+    HEALTHY_VALUES = staticmethod(healthy_values)
 
-    def make_fake(self, **kw):
-        return FakeShutdownKlt(self, self.pin, **kw)
-
-    def requests(self):
-        return [json.loads(Path(c[0][2]).read_text()) for c in self.klt_calls()]
-
-    def write_manifest(self, raw):
-        (self.exp_dir / "experiment.json").write_text(json.dumps(raw))
-
-    def quick(self, **fake_kw):
-        self.fake = self.make_fake(**fake_kw)
-        return self.run_main("--backend", "batch", *QUICK, "--no-write")
-
-    def graded(self, **overrides):
-        def values(p, t, vsup):
-            v = healthy_values(p, t, vsup)
-            v.update(overrides)
-            return v
-        return self.quick(values_of=values)
+    def make_fake(self, values_of=None, **kw):
+        return FakeChainedKlt(
+            self, self.pin, expected_steps=["tran1", "op1", "op2", "op3"],
+            values_of=values_of or healthy_values, job_id="klt-sim-0e5d07", runtime_s=55.0, **kw,
+        )
 
 
 class TestEnableShutdownAdapter(
-    EndpointShapeGate, BackendContract, RecordProvenance, ShutdownHarness
+    EndpointShapeGate, NetlistGate, SiblingBenchGate, BackendContract, RecordProvenance, ShutdownHarness
 ):
     FIRST_CARD = "vpre"
     DEFAULT_VALUES = staticmethod(lambda p, t, vsup=3.3: healthy_values(p, t, vsup))
@@ -279,43 +206,21 @@ class TestEnableShutdownAdapter(
         self.refused(lambda raw: raw["measurements"][3].update(expr="-1e6*op2.i(vforce)"))
 
     def test_en_stimulus_change_refused_before_submission(self):
-        self.NETLIST = ES_NETLIST.replace("2m 'vsup' 2.001m 0", "3m 'vsup' 3.001m 0")
-        err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
-        self.assertIn("not the validated chained-steps baseline", str(err))
-        self.assertEqual(self.klt_calls(), [])
+        self.refused_netlist(ES_NETLIST.replace("2m 'vsup' 2.001m 0", "3m 'vsup' 3.001m 0"))
 
     def test_forcing_element_change_refused_before_submission(self):
         for old, new in (("RFORCE VOUT VF 1e12 m=1", "RFORCE VOUT VF 1k m=1"),
                          ("VFORCE VF 0 0", "VFORCE VF 0 0.5"),
                          ("RLOAD VOUT 0 1e12 m=1", "RLOAD VOUT 0 100 m=1")):
-            self.NETLIST = ES_NETLIST.replace(old, new)
-            err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
-            self.assertIn("not the validated chained-steps baseline", str(err))
-            self.assertEqual(self.klt_calls(), [])
+            self.refused_netlist(ES_NETLIST.replace(old, new))
 
     def test_missing_pinned_element_refused_before_submission(self):
-        self.NETLIST = ES_NETLIST.replace("VVREF VREF 0 1.2\n", "")
-        err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
-        self.assertIn("VVREF", str(err))
-        self.assertEqual(self.klt_calls(), [])
-
-    def test_sibling_local_only_benches_stay_refused(self):
-        for slug in ("thermal",):
-            self.assertNotIn(slug, corner_run.BATCH_ALLOWLIST)
+        self.refused_netlist(ES_NETLIST.replace("VVREF VREF 0 1.2\n", ""), "VVREF")
 
     # -- provenance ------------------------------------------------------------
     def test_record_carries_batch_provenance_and_every_result(self):
-        rec_path, rec = self.run_and_load_record()
-        ex = rec["execution"]
-        self.assertEqual(len(ex["requests"]), 3)
-        for r in ex["requests"]:
-            self.assertEqual(r["reported_backend"], "aws-batch-fleet")
-            self.assertTrue(r["job_id"])
-            self.assertTrue(r["klt_pdk_names_pin"])
-        for c in rec["corners"]:
-            self.assertEqual(len(c["measurements"]), 8)
-            self.assertTrue(all(m["value"] is not None for m in c["measurements"]))
-            self.assertTrue(c["pass"])
+        _, rec = self.run_and_load_record()
+        self.assertEqual(len(rec["execution"]["requests"]), 3)
 
 
 if __name__ == "__main__":

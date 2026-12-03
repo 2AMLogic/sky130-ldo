@@ -37,7 +37,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from test_corner_run import SIM_DIR, corner_run
+from _batch_test_harness import SIM_DIR, corner_run
 
 WINDOW = "from=199m to=200m"
 OUT_MIN, OUT_MAX = 1.764, 1.836

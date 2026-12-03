@@ -1,7 +1,7 @@
 """Issue #213: the iq endpoint adapter on the opt-in `klt sim` batch backend.
 
 PDK-free and headless (klt, xschem, git and the PDK are mocked by
-test_corner_run.BatchHarness). OFFLINE translation/grading checks only; they
+_batch_test_harness.BatchHarness). OFFLINE translation/grading checks only; they
 are not evidence of remote execution or of local/fleet equivalence.
 """
 
@@ -12,7 +12,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from test_corner_run import QUICK, SIM_DIR, corner_run
+from _batch_test_harness import QUICK, SIM_DIR, corner_run
 from test_batch_load_regulation_381 import (
     LD_NETLIST, FakeLoadRegKlt, LoadRegHarness,
 )

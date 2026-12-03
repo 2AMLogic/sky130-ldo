@@ -15,8 +15,8 @@ measurements, missing/non-finite values or mismatched pass/fail verdicts).
 Precedence: unresolved > rejected > engine_mismatch > equivalent.
 Matching FAIL verdicts support execution equivalence only.
 
-Usage: compare_line_regulation_paired.py <diagnostics-dir> [--out report.json]
-(reads remote/tran{1..4}/response.json and local/corner-run.log).
+Arguments: run with `--help` for the authoritative synopsis.
+Reads remote/tran{1..4}/response.json and local/corner-run.log.
 """
 
 from __future__ import annotations

@@ -37,7 +37,7 @@ non-zero.  `--backend local` runs the original strictly serial flow and is
 accepted for exactly one corner (host rules: no local grids).  Once a corner's
 two brackets are recorded, one more batch set carries its cold-start, EN re-enable
 (DR-005) and disturbance-amplitude points (batch_thermal_staircase.dependent_points
-over the shared _record_common.cold_enable_temps schedule), as further append-only
+over the shared _thermal_staircase.cold_enable_temps schedule), as further append-only
 point records.
 
 Usage:
@@ -61,10 +61,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
-from _record_common import (  # noqa: E402
-    assert_klt_read_the_pinned_pdk, at, bisect, cold_enable_temps, klt_binary,
-    read_dat,  # noqa: F401 -- pinned shared by sim/tests/test_thermal_helpers.py
-    thermal_deck_frame, tripped, write_new_text,
+from _klt_sim import assert_klt_read_the_pinned_pdk, klt_binary  # noqa: E402
+from _record_common import write_new_text  # noqa: E402
+from _thermal_staircase import (  # noqa: E402
+    ThermalRunner, at, single_corner_campaign, thermal_deck_frame, tripped,
 )
 from _batch_backend import spiceinit_lines  # noqa: E402
 from _corner_model import XSCHEMRC_FILE, detect_solver_diagnostic  # noqa: E402
@@ -72,7 +72,6 @@ from _pdk_env import (  # noqa: E402
     git_state, load_pin, netlist_body, resolve_pdk, tool_versions,
 )
 from xschem_exprs import eval_xschem_exprs  # noqa: E402
-import _record_common as rc  # noqa: E402
 import batch_dropout  # noqa: E402
 import batch_thermal_staircase as bts  # noqa: E402
 
@@ -97,7 +96,7 @@ def deck_text(netlist_body: list[str], pdk, temp_c: float, ix_amp: float, en_dip
     )
 
 
-class Runner(rc.ThermalRunner):
+class Runner(ThermalRunner):
     """This bench's constants and measurements; the deck/ngspice/log/CSV shell
     and the hold predicates are ThermalRunner's (issue #597)."""
 
@@ -105,6 +104,9 @@ class Runner(rc.ThermalRunner):
     KEYS = KEYS
     AMP_KEY = "ix_amp_a"
     HOT_AMP, COLD_AMP = IX_HOT, IX_COLD
+    # amplitude-robustness points of the shared campaign's stage [3]: the batch planner's, so the
+    # local and batch routes probe the same disturbances
+    AMPS_HOT, AMPS_COLD = bts.AMPS_HOT, bts.AMPS_COLD
     # observation instants (us): end of cold start / during disturbance / hold
     # after release / EN low / after EN re-enable.  Single source:
     # batch_thermal_staircase, which also derives the batch cards' record field
@@ -118,6 +120,9 @@ class Runner(rc.ThermalRunner):
 
     def rid_suffix(self, amp: float) -> str:
         return f"_ix{amp*1e6:+g}uA" if amp else ""
+
+    def amp_label(self, amp: float) -> str:
+        return f"{amp*1e6:+g}uA"
 
     def measure(self, t, v) -> dict:
         c = lambda k, x: round(at(t, v[k], x), 4)  # noqa: E731
@@ -491,77 +496,13 @@ def main() -> int:
         return run_batch(args, pdk, pin, git, rec_id, out, body, corners)
 
     r = Runner(out, pdk, body)
-    print(f"record {rec_id}: tt / {VSUP} V, bisection tol {args.tol} C, expr() substitutions {n_expr}", flush=True)
-
-    print("[1] coarse bracket (10 C grid)", flush=True)
-    grid = [130, 140, 150, 160, 170, 180, 190]
-    held_t = {T: r.tripped_held(T) for T in grid}
-    held_u = {T: r.untripped_held(T) for T in grid}
-    t_lo_reset = max(T for T in grid if not held_t[T] and all(not held_t[x] for x in grid if x <= T))
-    t_hi_reset = min(T for T in grid if held_t[T] and T > t_lo_reset)
-    t_lo_trip = max(T for T in grid if held_u[T] and all(held_u[x] for x in grid if x <= T))
-    t_hi_trip = min(T for T in grid if not held_u[T] and T > t_lo_trip)
-
-    print("[2] bisect T_reset (falling) and T_trip (rising)", flush=True)
-    reset_lo, reset_hi = bisect(r.tripped_held, t_lo_reset, t_hi_reset, args.tol, True)
-    trip_lo, trip_hi = bisect(r.untripped_held, t_lo_trip, t_hi_trip, args.tol, False)
-    reset_mid, trip_mid = (reset_lo + reset_hi) / 2, (trip_lo + trip_hi) / 2
-
-    print("[3] disturbance-amplitude robustness at the flip points", flush=True)
-    robust = {}
-    for amp in (0.25e-6, 1.0e-6):
-        robust[f"tripped_held_{amp*1e6:+g}uA_at_{reset_hi:g}C"] = r.tripped_held(reset_hi, amp)
-        robust[f"tripped_held_{amp*1e6:+g}uA_at_{reset_lo:g}C"] = r.tripped_held(reset_lo, amp)
-    for amp in (-0.25e-6, -1.0e-6):
-        robust[f"untripped_held_{amp*1e6:+g}uA_at_{trip_lo:g}C"] = r.untripped_held(trip_lo, amp)
-        robust[f"untripped_held_{amp*1e6:+g}uA_at_{trip_hi:g}C"] = r.untripped_held(trip_hi, amp)
-
-    print("[4] cold start and EN disable/re-enable inside and outside the window", flush=True)
-    pts = cold_enable_temps(reset_mid, trip_mid)
-    cold = {T: r.run("cold", T) for T in pts}
-    en = {T: r.run("en", T, IX_HOT, "0") for T in pts}
-
-    diag_runs = [x["id"] for x in r.runs if x["solver_diagnostic"]]
-    result = {
-        "record_id": rec_id,
-        "issue": 230,
-        "corner": {"process": PROCESS, "supply_v": VSUP, "note": "single corner; NOT PVT qualification"},
-        "bisection_tol_c": args.tol,
-        "t_reset_falling_c": {"bracket": [reset_lo, reset_hi], "midpoint": reset_mid,
-                              "def": "lowest T at which the tripped state is still held"},
-        "t_trip_rising_c": {"bracket": [trip_lo, trip_hi], "midpoint": trip_mid,
-                            "def": "highest T at which the untripped state is still held"},
-        "hysteresis_c": {
-            "midpoint": trip_mid - reset_mid,
-            "min": trip_lo - reset_hi, "max": trip_hi - reset_lo,
-            "grid_resolution_c": 2.0,
-            "exceeds_grid_resolution": (trip_lo - reset_hi) > 2.0,
-        },
-        "amplitude_robustness": robust,
-        "cold_start_by_temp": {str(T): {"tripped": x["cold_start_tripped"], "sns_minus_ref_mv": x["sns_minus_ref_mv_at_hold"]}
-                               for T, x in cold.items()},
-        "en_reenable_from_tripped_by_temp": {
-            str(T): {"tripped_before_dip": x["hold_tripped"], "ts_cmp_while_en_low_v": x["ts_cmp_while_en_low_v"],
-                     "en_while_low_v": x["en_while_low_v"], "tripped_after_reenable": x["after_en_reenable_tripped"]}
-            for T, x in en.items()},
-        "n_runs": len(r.runs),
-        "runs_with_solver_diagnostic": diag_runs,
-        "xschem_expr_substitutions": n_expr,
-        "nodeset_card_dropped_for_tran_uic": True,
-        "runs": r.runs,
-        "tools": tool_versions(),
-        "pdk": {"variant": pdk.variant, "installed_commit": pdk.installed_commit,
-                "pinned_commit": pdk.pin["open_pdks_commit"], "lib": str(pdk.lib_file)},
-        "repo": git,
-        "command": "python3 sim/thermal/run_hysteresis.py" + (f" --tag {args.tag}" if args.tag else ""),
-        "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-    }
-    (out / "result.json").write_text(json.dumps(result, indent=2) + "\n")
-    h = result["hysteresis_c"]
-    print(f"T_reset(falling) = {reset_mid:.3f} C [{reset_lo:g},{reset_hi:g}]")
-    print(f"T_trip(rising)   = {trip_mid:.3f} C [{trip_lo:g},{trip_hi:g}]")
-    print(f"hysteresis = {h['midpoint']:.3f} C (min {h['min']:.3f}, max {h['max']:.3f}); solver-diagnostic runs: {diag_runs}")
-    shutil.rmtree(r.work, ignore_errors=True)
+    single_corner_campaign(
+        r, args.tol, rec_id=rec_id, issue=230, process=PROCESS,
+        command="python3 sim/thermal/run_hysteresis.py" + (f" --tag {args.tag}" if args.tag else ""),
+        tools=tool_versions(), git=git,
+        extra={"xschem_expr_substitutions": n_expr, "nodeset_card_dropped_for_tran_uic": True},
+        banner_suffix=f", expr() substitutions {n_expr}",
+    )
     return 0
 
 

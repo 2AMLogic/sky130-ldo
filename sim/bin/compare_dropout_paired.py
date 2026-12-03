@@ -22,10 +22,9 @@ delta of one printed digit on `vout_at_max_vin_v` is reported but sub-uV
 agreement there cannot be demonstrated; that limit is recorded in the report
 as `print_resolution_v` (the ~0.4 V dropout metrics resolve to 1e-7 V).
 
-Usage: compare_dropout_paired.py <diagnostics-dir> --local-engine N
-           --remote-pass PASS|FAIL --local-pass PASS|FAIL [--out report.json]
-(reads remote/*/response.json -- exactly the one request this bench writes;
-zero or several responses is an error, never a merge -- and local/ngspice.log).
+Arguments: run with `--help` for the authoritative synopsis.
+Reads remote/*/response.json -- exactly the one request this bench writes;
+zero or several responses is an error, never a merge -- and local/ngspice.log.
 """
 
 from __future__ import annotations

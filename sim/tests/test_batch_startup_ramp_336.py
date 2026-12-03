@@ -13,14 +13,13 @@ from __future__ import annotations
 
 import json
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from test_corner_run import SIM_DIR, BatchHarness, FakeKlt, HarnessErr
+from _batch_test_harness import SIM_DIR, BatchHarness, FakeKlt, HarnessErr
 
 from _sim_script_loader import load_script
 
@@ -61,6 +60,12 @@ class FakeScalarKlt(FakeKlt):
     """Answers a scalar-`tran` startup leg request: measurements by plain card
     name, plus a waveform JSON artifact per corner."""
 
+    JOB_ID = "klt-sim-0startup"
+    KLT_VERSION = "0.9.0"
+    RUNTIME_S = 2.0
+    REMOTE_STATE = True
+    CORNER_COUNT = False
+
     def __init__(self, test, pin, vpk=1.812, vfloor=1.807, tset=4.274e-4,
                  waveform=None, drop_waveform=False, **kw):
         super().__init__(test, pin, **kw)
@@ -68,46 +73,24 @@ class FakeScalarKlt(FakeKlt):
         self.waveform = waveform if waveform is not None else ramp_waveform()
         self.drop_waveform = drop_waveform
 
-    def __call__(self, cmd, **kw):
-        self.calls.append((cmd, kw))
-        if cmd[0] != "/fake/klt":
-            self.test.fail(f"unexpected launch: {cmd}")
-        req = json.loads(Path(cmd[2]).read_text())
+    def check_request(self, req):
         self.test.assertIn("analysis", req)
         self.test.assertNotIn("analysis_steps", req)
         self.test.assertEqual(req["analysis"]["kind"], "tran")
-        outdir = Path(cmd[cmd.index("-o") + 1])
-        outdir.mkdir(parents=True, exist_ok=True)
-        values = {"vpk": self.vpk, "vfloor": self.vfloor, "tset": self.tset}
-        corners = []
-        for p in req["corners"]["process"]:
-            for t in req["corners"]["temperature_c"]:
-                logp = outdir / f"{p}_{t}.log"
-                logp.write_text(f"ngspice log {p} {t}\n")
-                art = {"log": str(logp)}
-                if not self.drop_waveform:
-                    wpath = outdir / f"{p}_{t}.waveform.json"
-                    wpath.write_text(json.dumps(self.waveform))
-                    art["waveform"] = str(wpath)
-                corners.append({
-                    "corner_id": f"{p}/{t:g}C", "process": p, "temperature_c": t,
-                    "status": "pass", "runtime_s": 2.0, "diagnostics": [],
-                    "artifacts": art,
-                    "measurements": [
-                        {"name": n, "status": "pass", "value": v} for n, v in values.items()
-                    ],
-                })
-        resp = {
-            "status": "pass", "corners": corners,
-            "environment": {"engine": "ngspice", "engine_version": "42",
-                            "remote": {"provider": "aws-batch-fleet", "job_id": "klt-sim-0 startup"
-                                       .replace(" ", ""),
-                                       "state": "done", "exit_code": "0",
-                                       "runner_compatibility": "match"}},
-            "provenance": {"klt_version": "0.9.0", "pdk": {"version": self.pin["open_pdks_commit"]}},
-        }
-        self.finish_response(resp, req)
-        return subprocess.CompletedProcess(cmd, self.rc, stdout=json.dumps(resp), stderr="")
+
+    def prepare(self, req):
+        return {"vpk": self.vpk, "vfloor": self.vfloor, "tset": self.tset}
+
+    def engine_log(self, p, t, ctx):
+        return f"ngspice log {p} {t}\n"
+
+    def corner(self, p, t, values, log_path):
+        artifacts = {}
+        if not self.drop_waveform:
+            wpath = log_path.with_name(f"{p}_{t}.waveform.json")
+            wpath.write_text(json.dumps(self.waveform))
+            artifacts["waveform"] = str(wpath)
+        return True, [{"name": n, "status": "pass", "value": v} for n, v in values.items()], artifacts
 
 
 class StartupBatchHarness(BatchHarness):
@@ -116,9 +99,6 @@ class StartupBatchHarness(BatchHarness):
 
     def make_fake(self, **kw):
         return FakeScalarKlt(self, self.pin, **kw)
-
-    def requests(self):
-        return [json.loads(Path(c[0][2]).read_text()) for c in self.klt_calls()]
 
     def run_batch_subset(self, *extra, expect_exit=None):
         return self.run_main("--backend", "batch", *SUBSET, *extra, expect_exit=expect_exit)

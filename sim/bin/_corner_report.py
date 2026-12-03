@@ -21,11 +21,8 @@ import batch_load_regulation as bld
 from _batch_allowlist import BATCH_ALLOWLIST
 from _batch_adapters import cold_start_step, endpoint_deck, endpoint_module
 from _corner_model import Experiment, fmt_temp
-from _record_common import (
-    WorkerPdkStamp,
-    render_record_footer,
-    render_record_header,
-)
+from _klt_sim import WorkerPdkStamp
+from _record_common import render_record_footer, render_record_header
 
 
 def cold_start_adapter_info(exp: Experiment) -> dict:

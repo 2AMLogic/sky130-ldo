@@ -1,12 +1,9 @@
-"""Issue #831: the `klt sim` batch backend's three-module layout.
+"""Check the batch backend's module layout and shared adapter behavior (#831, #891).
 
-`sim/bin/_batch_backend.py` is split into an acyclic
-`_corner_model` / `_record_common` -> `_batch_allowlist` -> `_batch_adapters`
--> `_batch_backend` chain, and the per-adapter boilerplate the backend used to
-carry six or three copies of is table- or helper-driven. Every public name of
-the two new siblings is re-exported on `_batch_backend`, so `corner_run.<name>`
-and `_batch_backend.<name>` keep resolving for the existing callers and test
-suites unchanged. PDK-free: canned inputs only, nothing is submitted.
+The allowlist, adapters, response normalizers and execution module form an
+acyclic chain. The backend re-exports its siblings' public names for callers
+such as `corner-run.py`. These tests exercise the gates and finalizers with
+canned responses.
 """
 
 from __future__ import annotations
@@ -18,14 +15,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_corner_run import SIM_DIR, corner_run, _batch_backend
+from _batch_test_harness import SIM_DIR, corner_run, _batch_backend
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_current_limit as bcl  # noqa: E402
+import batch_enable_shutdown as bes  # noqa: E402
 import batch_loop_gain as blg  # noqa: E402
 import batch_psrr_dc as bpd  # noqa: E402
 import _batch_allowlist  # noqa: E402
 import _batch_adapters  # noqa: E402
+import _batch_normalize  # noqa: E402
 import _corner_report  # noqa: E402
 
 
@@ -77,12 +76,13 @@ UNPINNED = ("pdk-smoke", "load-transient", "startup")
 
 class TestModuleLayout(unittest.TestCase):
     def test_backend_reexports_every_public_sibling_name(self):
-        for mod in (_batch_allowlist, _batch_adapters):
+        for mod in (_batch_allowlist, _batch_adapters, _batch_normalize):
             for name in mod.__all__:
                 self.assertIs(getattr(_batch_backend, name), getattr(mod, name), name)
-        # the private helpers the backend keeps calling resolve there too
-        for name in ("_check_pinned_netlist", "_vector_adapter"):
-            self.assertIs(getattr(_batch_backend, name), getattr(_batch_adapters, name), name)
+        # the private helper the backend keeps calling resolves there too
+        self.assertIs(_batch_backend._check_pinned_netlist, _batch_adapters._check_pinned_netlist)
+        self.assertFalse(hasattr(_batch_adapters, "_vector_adapter"))
+        self.assertFalse(hasattr(_batch_backend, "_vector_adapter"))
 
     def test_allowlist_module_holds_the_pin_data(self):
         self.assertEqual(
@@ -93,10 +93,27 @@ class TestModuleLayout(unittest.TestCase):
         self.assertIs(corner_run.BatchGroup, _batch_allowlist.BatchGroup)
 
     def test_dependency_dag_is_acyclic(self):
-        self.assertNotIn("_batch_backend", _imports(_batch_adapters))
-        self.assertNotIn("_batch_backend", _imports(_batch_allowlist))
-        self.assertNotIn("_batch_adapters", _imports(_batch_allowlist))
-        self.assertTrue({"_batch_allowlist", "_batch_adapters"} <= _imports(_batch_backend))
+        layers = (_batch_allowlist, _batch_adapters, _batch_normalize, _batch_backend)
+        for index, module in enumerate(layers):
+            imports = _imports(module)
+            for downstream in layers[index + 1:]:
+                self.assertNotIn(downstream.__name__, imports, module.__name__)
+        self.assertLessEqual(
+            {"_batch_allowlist", "_batch_adapters", "_batch_normalize"}, _imports(_batch_backend)
+        )
+
+    def test_normalizer_owns_response_functions_and_avoids_execution_imports(self):
+        public = {
+            "normalize_batch_response", "normalize_startup_response", "normalize_endpoint_response",
+            "finalize_endpoint_results", "normalize_chained_response", "normalize_ac_grid_response",
+            "finalize_ac_grid_results", "merge_leg_parts",
+        }
+        self.assertEqual(set(_batch_normalize.__all__), public)
+        for name in public | {"_corner_part", "_finalize_corner_parts"}:
+            self.assertEqual(getattr(_batch_normalize, name).__module__, "_batch_normalize", name)
+        for name in ("_corner_part", "_finalize_corner_parts"):
+            self.assertIs(getattr(_batch_backend, name), getattr(_batch_normalize, name), name)
+        self.assertEqual(_imports(_batch_normalize) & {"_klt_sim", "json", "subprocess"}, set())
 
     def test_allowlist_depends_only_on_the_corner_model(self):
         self.assertLessEqual(
@@ -124,7 +141,7 @@ class TestModuleLayout(unittest.TestCase):
             self.assertIs(getattr(corner_run, name), getattr(_batch_backend, name), name)
 
     def test_execution_symbols_stay_in_the_backend(self):
-        # The existing monkeypatch targets (`sim/tests/test_corner_run.py`,
+        # The existing monkeypatch targets (`sim/tests/_batch_test_harness.py`,
         # `sim/tests/test_batch_capacity_retry_345.py`) patch these on
         # `_batch_backend` itself, so they must be defined there, not imported
         # from a sibling (a patch would not reach the caller's globals).
@@ -335,6 +352,70 @@ class TestSharedCornerGate(unittest.TestCase):
         self.assertEqual(part["reasons"], [])
         self.assertEqual(logs, {corner_run.Corner("tt", 27.0, 3.3).id: "run finished\n"})
         self.assertEqual(part["klt_status"], "fail")
+
+
+class TestChainedAdapterConsolidation(unittest.TestCase):
+    """Issue #882: shared Leg/step-builder/result-name helpers and uniform
+    `chained_module` dispatch across the three chained-steps adapters."""
+
+    def test_chained_adapters_share_leg_step_and_cursor_helpers(self):
+        for mod in (bes, bpd):
+            self.assertIs(mod.Leg, bcl.Leg)
+            self.assertIs(mod.chained_steps, bcl.chained_steps)
+            self.assertIs(mod.step_result_names, bcl.step_result_names)
+            self.assertIs(mod._ALTER_RE, bcl._ALTER_RE)
+        self.assertIs(bes.card_refs, bcl.card_refs)
+        leg = bcl.Leg("s1", "op", "", [])
+        self.assertEqual((leg.cards, leg.vectors, leg.exprs), ([], [], []))
+
+    def test_chained_module_dispatches_all_three_adapters_uniformly(self):
+        self.assertIn("chained_module", _batch_adapters.__all__)
+        self.assertIs(_batch_backend.chained_module, _batch_adapters.chained_module)
+        self.assertIs(_batch_adapters.chained_module(_exp("current-limit")), bcl)
+        self.assertIs(_batch_adapters.chained_module(_exp("enable-shutdown")), bes)
+        self.assertIs(_batch_adapters.chained_module(_exp("psrr-dc")), bpd)
+
+    def test_step_result_names_and_request_measurements_preserve_order(self):
+        expected_step_names = {
+            "current-limit": [
+                "dc1.ilim_short", "dc1.ilim_knee",
+                "tran1.vout_50ma", "tran1.vout_50ma_lo", "tran1.vout_50ma_hi",
+                "tran1.vin_50ma", "tran1.cl_cmp_50ma",
+                "tran2.ipre", "tran2.ish_avg", "tran2.ish_max", "tran2.ish_min", "tran2.vsh_max",
+            ],
+            "enable-shutdown": [
+                "tran1.vpre", "tran1.iq_avg", "tran1.iq_worst", "tran1.vhold",
+                "op1.iq_shutdown_static_ua", "op1.vout_disabled_static_v",
+                "op2.leak_vin_vout_ua", "op3.ivout_held_1v8_ua",
+            ],
+            "psrr-dc": [
+                "op1.vout_seed_1ma_v", "ac1.psrr_1khz_1ma_db", "ac1.psrr_100khz_1ma_db",
+                "op2.vout_seed_50ma_v", "ac2.psrr_1khz_50ma_db", "ac2.psrr_100khz_50ma_db",
+            ],
+        }
+        for slug, want_names in expected_step_names.items():
+            with self.subTest(slug=slug):
+                exp = corner_run.load_experiment(SIM_DIR / slug)
+                mod = _batch_adapters.chained_module(exp)
+                legs = mod.parse_deck(exp.raw["deck"]["analyses"])
+                meas = [(m.name, m.expr, m.unit) for m in exp.measurements]
+                rows = mod.request_measurements(legs, meas)
+                self.assertEqual(rows, _batch_adapters.chained_request_shape(exp)["measurements"])
+                self.assertEqual(
+                    [row["name"] for row in rows], [f"meas_{m.name}" for m in exp.measurements]
+                )
+                self.assertEqual(mod.step_result_names(legs), want_names)
+                if slug == "current-limit":
+                    self.assertEqual(rows, [
+                        {"name": f"meas_{name}", "expr": expr, "unit": unit}
+                        for name, expr, unit in meas
+                    ])
+
+    def test_expect_deck_line_uses_caller_error_class(self):
+        with self.assertRaises(bes.EnableShutdownTranslationError):
+            bcl.expect_deck_line([], 0, "`op`", bes.EnableShutdownTranslationError)
+        with self.assertRaises(bpd.PsrrDcTranslationError):
+            bcl.expect_deck_line(["op"], 0, "`alter`", bpd.PsrrDcTranslationError, bcl._ALTER_RE)
 
 
 if __name__ == "__main__":

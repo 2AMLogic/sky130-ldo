@@ -330,6 +330,21 @@ class EvidenceGapsTests(unittest.TestCase):
         self.assertIn("why", gaps[0])
 
 
+class DrawnEvidenceTests(unittest.TestCase):
+    def test_missing_or_nonnumeric_measurement_names_its_source(self):
+        for summary in ({}, {"totals": ["malformed"]}, {"totals": {}},
+                        {"totals": {"cap_block_um2": True}}, {"totals": {"cap_block_um2": False}},
+                        {"totals": {"cap_block_um2": "12.5"}}):
+            with self.subTest(summary=summary):
+                evidence = rcs.cs_drawn_evidence(summary, "test")
+                self.assertEqual(evidence["cap_blocks_um2"], cs.unmeasured(
+                    "key not found in summary.json (looked for totals.cap_block_um2)"))
+
+    def test_zero_is_measured(self):
+        evidence = rcs.cs_drawn_evidence({"totals": {"cap_block_um2": 0}}, "test")
+        self.assertEqual(evidence["cap_blocks_um2"], 0)
+
+
 class MosOptionTests(unittest.TestCase):
     SOA = {"lvt": {"vgs_min_v": -2.3, "vgs_max_v": 2.3}, "hvt": {"vgs_min_v": -2.3, "vgs_max_v": 2.3}}
 

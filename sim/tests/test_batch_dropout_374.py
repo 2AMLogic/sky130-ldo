@@ -2,7 +2,7 @@
 `klt sim` batch backend.
 
 PDK-free and headless: klt, xschem, git and the PDK are mocked by
-test_corner_run.BatchHarness, so nothing is submitted and no ngspice runs.
+_batch_test_harness.BatchHarness, so nothing is submitted and no ngspice runs.
 Two fixtures under fixtures/issue-374/ are REAL `klt sim --backend local`
 responses (klt 0.7.0, ngspice-46) captured once while building the adapter:
 `tt27-3v30` is the harness-generated request for tt / 27 C / 3.30 V (its
@@ -21,8 +21,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from _endpoint_adapter_contract import EndpointShapeGate, RecordProvenance, baseline_netlist
-from test_corner_run import QUICK, SIM_DIR, BatchHarness, FakeSingleStepKlt, HarnessErr, corner_run
+from _endpoint_adapter_contract import EndpointShapeGate, NetlistGate, RecordProvenance, baseline_netlist
+from _batch_test_harness import QUICK, SIM_DIR, BatchHarness, FakeSingleStepKlt, HarnessErr, corner_run
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_dropout as bd  # noqa: E402
@@ -67,16 +67,6 @@ class DropoutHarness(BatchHarness):
 
     def make_fake(self, **kw):
         return FakeDropoutKlt(self, self.pin, **kw)
-
-    def requests(self):
-        return [json.loads(Path(c[0][2]).read_text()) for c in self.klt_calls()]
-
-    def write_manifest(self, raw):
-        (self.exp_dir / "experiment.json").write_text(json.dumps(raw))
-
-    def quick(self, **fake_kw):
-        self.fake = FakeDropoutKlt(self, self.pin, **fake_kw)
-        return self.run_main("--backend", "batch", *QUICK, "--no-write")
 
 
 class TestDropoutRequests(DropoutHarness):
@@ -284,13 +274,8 @@ class TestDropoutShapeGate(EndpointShapeGate, DropoutHarness):
             self.assertIn("re-validate", self.refused(edit), name)
 
 
-class TestDropoutNetlistGate(DropoutHarness):
-    def refused_netlist(self, netlist):
-        self.NETLIST = netlist
-        err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
-        self.assertIn("netlist is not the validated cold-start shape", str(err))
-        self.assertEqual(self.fake.calls, [])
-        return str(err)
+class TestDropoutNetlistGate(NetlistGate, DropoutHarness):
+    NETLIST_REFUSAL_TEXT = "netlist is not the validated cold-start shape"
 
     def test_changed_stimulus_is_refused_before_submission(self):
         self.refused_netlist(DT_NETLIST.replace("'vsup-2.13'", "'vsup-2.0'"))
@@ -298,19 +283,11 @@ class TestDropoutNetlistGate(DropoutHarness):
         self.refused_netlist(DT_NETLIST.replace(STIMULUS[2] + "\n", ""))
         self.refused_netlist(DT_NETLIST.replace(STIMULUS[2], STIMULUS[2] + "\nILOAD VOUT 0 10m"))
 
-    def test_initial_condition_and_control_cards_are_refused(self):
-        for card in (".ic v(vout)=1.8", ".nodeset v(vout)=1.8", ".control", ".tran 1u 1m",
-                     ".meas tran x avg v(vout)", ".temp 50"):
-            msg = self.refused_netlist(DT_NETLIST.replace(".end\n", card + "\n.end\n"))
-            self.assertIn(card.split()[0], msg)
-
 
 class TestDropoutRecord(RecordProvenance, DropoutHarness):
     def test_record_keeps_provenance_fingerprint_subset_and_append_only(self):
         rec_path, rec = self.run_and_load_record()
         self.assertEqual(rec["matrix"]["subset_reason"], "test")
-        self.assertEqual(rec["input_fingerprint"]["sections"]["analyses"],
-                         corner_run.BATCH_ALLOWLIST[SLUG]["manifest_sections"]["analyses"])
         ad = rec["execution"]["adapter"]
         self.assertEqual((ad["name"], ad["analysis"]), ("cold-start-crossing", "tran 10u 14m uic"))
         self.assertEqual(ad["validated_stimulus"], STIMULUS)

@@ -23,25 +23,9 @@ loader for `corner-run.py` (its filename has a hyphen, so it can't be
 `measurements/build_characterization_report.py` previously carried
 byte-identical copies of this same importlib dance.
 
-Also home to `klt_binary()` (issue #224), the `shutil.which("klt")`
-fail-fast check -- `sim/bin/mc-run.py` and `sim/bin/yield-run.py` previously
-carried byte-identical copies of this function, differing only in the
-trailing usage phrase of their error message.
-
 Also home to `is_finite_number()` (issue #522), the "real finite number (not
 bool/NaN/inf)" predicate -- six `sim/bin/` scripts previously carried
 byte-equivalent copies under `_finite` / `_finite_number`.
-
-Also home to the thermal staircase runner frame (issue #597): the shared
-`thermal_scrub_log` / `thermal_deck_frame` / `ThermalRunner` that the two
-thermal drivers previously carried as duplicated `deck_text`/`Runner` copies,
-widening the issue-#297 extraction from the leaf helpers to the shell around
-them.
-
-Also home to `cold_enable_temps()` (issue #715), the cold-start / EN
-re-enable sampling schedule derived from the T_reset and T_trip midpoints --
-the integrated bench, the standalone comparator demo and the batch planner
-previously carried three syntactically identical copies of the expression.
 """
 
 from __future__ import annotations
@@ -51,14 +35,39 @@ import importlib.util
 import json
 import math
 import os
-import re
 import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
+
+# Archived diagnostic scripts import these helpers from this module.
+from _klt_sim import (  # noqa: F401
+    CAPACITY_REFUSAL_TEXT,
+    CAPACITY_RETRY_BACKOFF_S,
+    CAPACITY_RETRY_BUDGET_S,
+    JOB_ID_RE,
+    WorkerPdkStamp,
+    assert_klt_read_the_pinned_pdk,
+    klt_binary,
+    run_klt_sim,
+)
+from _thermal_staircase import (  # noqa: F401
+    COARSE_GRID_C,
+    THERMAL_EXTRA_MARKERS,
+    THERMAL_PROGRESS_RE,
+    ThermalRunner,
+    at,
+    bisect,
+    coarse_bracket,
+    cold_enable_temps,
+    read_dat,
+    single_corner_campaign,
+    thermal_deck_frame,
+    thermal_scrub_log,
+    tripped,
+)
 
 
 def git(repo_root: Path, *args: str) -> str:
@@ -275,242 +284,6 @@ def load_corner_run_module(bin_dir: Path):
     return module
 
 
-def klt_binary(usage_context: str, error_cls: type[Exception] = RuntimeError) -> str:
-    """Return the path to the `klt` binary on `PATH`, or raise `error_cls`
-    with an install hint if it is missing.
-
-    `usage_context` is the trailing phrase describing what the caller needs
-    `klt` for (e.g. `"run Monte Carlo experiments"`), since that's the one
-    part of the error message that differs between callers. `error_cls`
-    lets each caller preserve its own exception type for an existing
-    `except HarnessError` handler (`mc-run.py` uses `corner_run.HarnessError`;
-    `yield-run.py` defines its own `HarnessError`).
-    """
-    exe = shutil.which("klt")
-    if not exe:
-        raise error_cls(
-            "klt not found on PATH; install klayout-tools "
-            f"(https://github.com/2AMLogic/klayout-tools) to {usage_context}"
-        )
-    return exe
-
-
-JOB_ID_RE = re.compile(r"klt-sim-[0-9a-f]+")
-
-# Shared-fleet saturation (issue #345): the only failure retried. The refusal
-# happens at launch, before a job exists, so a resubmit cannot double-run.
-CAPACITY_REFUSAL_TEXT = "exceeds BATCH_MAX_CONCURRENT_INSTANCES"
-CAPACITY_RETRY_BACKOFF_S = 90
-CAPACITY_RETRY_BUDGET_S = 3 * 3600
-
-
-def run_klt_sim(
-    request_path: Path,
-    outdir: Path,
-    backend: str,
-    pdk_root: Path | None = None,
-    *,
-    klt_exe: str,
-    error_cls: type[Exception] = RuntimeError,
-    retry_capacity: bool = False,
-    extra_args: tuple[str, ...] = (),
-    resolve_paths: bool = False,
-    require_corners: bool = True,
-) -> tuple[dict, dict]:
-    """Invoke `klt sim` once (never replaced by a local run) and return
-    `(response, meta)`; the one shared copy of what five scripts re-implemented.
-
-    `klt_exe` comes from the caller's `klt_binary(...)` wrapper (which owns
-    the install-hint wording and exception type). `pdk_root`, when given, is
-    exported as `PDK_ROOT` (issue #211). `klt.stdout`/`klt.stderr` are always
-    persisted in `outdir`, and the stdout JSON must be an object; with
-    `require_corners` (default) it must also hold a `corners` list, so an
-    error envelope is refused rather than read as a sim result.
-
-    `retry_capacity` retries ONLY a fleet-cap refusal (`CAPACITY_REFUSAL_TEXT`
-    with no job id seen) every `CAPACITY_RETRY_BACKOFF_S` for at most
-    `CAPACITY_RETRY_BUDGET_S`; any other failure is fatal and unretried.
-    `resolve_paths` makes `request_path`/`outdir` absolute (a relative `-o`
-    breaks klt's per-corner cwd, klayout-tools#2892). Raises `error_cls`,
-    keeping whatever stdout/stderr/job ids exist. `meta` is `returncode`,
-    `cmd` and `job_ids_seen`.
-    """
-    if resolve_paths:
-        request_path, outdir = request_path.resolve(), outdir.resolve()
-    cmd = [
-        klt_exe, "sim", str(request_path), "-o", str(outdir),
-        "--backend", backend, "--format", "json", *extra_args,
-    ]
-    env = None
-    if pdk_root is not None:
-        env = dict(os.environ)
-        env["PDK_ROOT"] = str(pdk_root)
-    outdir.mkdir(parents=True, exist_ok=True)
-
-    def job_ids(stdout: str, stderr: str) -> list[str]:
-        return list(dict.fromkeys(JOB_ID_RE.findall((stdout or "") + "\n" + (stderr or ""))))
-
-    def diag(stdout: str, stderr: str) -> str:
-        (outdir / "klt.stdout").write_text(stdout or "")
-        (outdir / "klt.stderr").write_text(stderr or "")
-        ids = job_ids(stdout, stderr)
-        return (
-            f"  cmd: {' '.join(cmd)}\n"
-            f"  remote job id(s) seen: {', '.join(ids) if ids else 'none'}\n"
-            f"  stdout: {(stdout or '').strip()[:2000]}\n"
-            f"  stderr: {(stderr or '').strip()[:2000]}\n"
-            f"  diagnostics kept in {outdir}"
-        )
-
-    def launch() -> subprocess.CompletedProcess:
-        return subprocess.run(
-            cmd, capture_output=True, text=True, timeout=None, env=env,
-            stdin=subprocess.DEVNULL,
-        )
-
-    def capacity_refused(p: subprocess.CompletedProcess) -> bool:
-        text = (p.stdout or "") + "\n" + (p.stderr or "")
-        return (
-            p.returncode != 0
-            and CAPACITY_REFUSAL_TEXT in text
-            and not JOB_ID_RE.search(text)
-        )
-
-    try:
-        proc = launch()
-        attempts, waited = 1, 0
-        while retry_capacity and capacity_refused(proc):
-            if waited + CAPACITY_RETRY_BACKOFF_S > CAPACITY_RETRY_BUDGET_S:
-                raise error_cls(
-                    f"klt sim ({backend}) refused for fleet capacity on all {attempts} "
-                    f"attempt(s) over {waited} s (budget {CAPACITY_RETRY_BUDGET_S} s); "
-                    "NOT falling back to a local run\n" + diag(proc.stdout, proc.stderr)
-                )
-            time.sleep(CAPACITY_RETRY_BACKOFF_S)
-            waited += CAPACITY_RETRY_BACKOFF_S
-            attempts += 1
-            proc = launch()
-    except subprocess.TimeoutExpired as exc:
-        def _s(v):
-            return v.decode(errors="replace") if isinstance(v, bytes) else (v or "")
-        raise error_cls(
-            f"klt sim ({backend}) timed out; NOT resubmitting and NOT falling back to a "
-            "local run -- the remote job may still be running\n"
-            + diag(_s(exc.stdout), _s(exc.stderr))
-        ) from exc
-    except OSError as exc:
-        raise error_cls(f"could not launch klt sim: {exc}") from exc
-    if not proc.stdout.strip():
-        raise error_cls(
-            f"klt sim produced no stdout (rc {proc.returncode})\n" + diag(proc.stdout, proc.stderr)
-        )
-    try:
-        response = json.loads(proc.stdout)
-    except json.JSONDecodeError as exc:
-        raise error_cls(
-            f"klt sim produced non-JSON stdout ({exc}; rc {proc.returncode})\n"
-            + diag(proc.stdout, proc.stderr)
-        ) from exc
-    detail = diag(proc.stdout, proc.stderr)
-    if not isinstance(response, dict) or (
-        require_corners and not isinstance(response.get("corners"), list)
-    ):
-        raise error_cls(
-            f"klt sim returned an error envelope / non-sim response (rc {proc.returncode})\n"
-            + detail
-        )
-    return response, {
-        "returncode": proc.returncode,
-        "cmd": cmd,
-        "job_ids_seen": job_ids(proc.stdout, proc.stderr),
-    }
-
-
-def _as_dict(value) -> dict:
-    return value if isinstance(value, dict) else {}
-
-
-class WorkerPdkStamp:
-    """The worker's SOURCES stamp and klt's separate worker/submitter comparison."""
-
-    def __init__(self, remote: dict):
-        worker = _as_dict(remote.get("worker_environment"))
-        pdk = _as_dict(worker.get("pdk"))
-        text = pdk.get("stamp_text")
-        self.text = text.strip() if isinstance(text, str) else ""
-        self.scope = pdk.get("stamp_scope")
-        comparison = _as_dict(worker.get("pdk_stamp_comparison")).get("status")
-        self.comparison = comparison if isinstance(comparison, str) and comparison else "unavailable"
-        # A SOURCES file can also name other dependencies' commits. Only
-        # its open_pdks entry identifies the pin, and only at executed scope.
-        revisions = re.findall(r"^open_pdks[ \t]+([0-9a-fA-F]{40})[ \t]*$", self.text, re.MULTILINE)
-        self.commit = revisions[0].lower() if self.scope == "executed" and len(revisions) == 1 else None
-
-    def describe(self) -> str:
-        # Keep a multi-line SOURCES stamp in one Markdown list item or table cell.
-        stamp = " ".join(self.text.splitlines()).replace("|", r"\|")
-        if self.commit:
-            observation = f"`{stamp}`"
-        else:
-            observation = "unavailable"
-            if stamp:
-                observation += f" (reported `{stamp}`, scope `{self.scope or 'unavailable'}`)"
-        return f"executed worker PDK stamp {observation}, worker/submitter comparison `{self.comparison}`"
-
-
-def assert_klt_read_the_pinned_pdk(
-    response: dict,
-    pdk,
-    pin: dict,
-    allow_mismatch: bool,
-    error_cls: type[Exception] = RuntimeError,
-    *,
-    backend: str | None = None,
-) -> None:
-    """Check `klt sim`'s OWN provenance names the PDK this harness pinned.
-
-    The pre-run `resolve_pdk()`/`matches_pin` check (issue #2) verifies the
-    install *this harness* resolved. It says nothing about the one `klt`
-    resolved, and before issue #211 nothing did: `run_klt_sim` passed no
-    `PDK_ROOT`, the request's `models.lib` is relative, and on a host with two
-    sky130A installs `klt` read the other one -- so a record could name the
-    pinned open_pdks commit while the simulation behind it read a different
-    build's FET cards. Passing `PDK_ROOT` fixes the cause; this asserts the
-    effect, because a provenance claim nothing checks is the kind that rots
-    silently. `allow_mismatch` (`--allow-pdk-mismatch`) downgrades it to a
-    warning, the same escape hatch the pre-run check offers. Missing
-    provenance counts as a mismatch: absent evidence never implies a pin.
-
-    On a remote run, provenance.pdk.version names the submitter's PDK.
-    Independently verify the worker's executed stamp against the repository pin.
-    """
-    expected = pin["open_pdks_commit"]
-    env = _as_dict(response.get("environment"))
-    problems = []
-    if env.get("engine_host") == "worker" or backend in ("batch", "remote"):
-        remote = _as_dict(env.get("remote"))
-        worker = WorkerPdkStamp(remote)
-        if worker.commit != expected or worker.comparison == "mismatch":
-            problems.append(
-                f"klt job {remote.get('job_id') or '(no job id reported)'}: {worker.describe()}. "
-                f"Expected sim/pdk.json's pinned open_pdks commit {expected}."
-            )
-    claimed = ((response.get("provenance") or {}).get("pdk") or {}).get("version") or ""
-    if expected not in claimed:
-        problems.append(
-            f"klt sim's own provenance.pdk.version is {claimed!r}, which does not name "
-            f"sim/pdk.json's pinned open_pdks commit {expected}\n"
-            f"  this harness resolved: {pdk.dir}\n"
-            "  check PDK_ROOT and the resolved install"
-        )
-    if not problems:
-        return
-    message = "\n".join(problems)
-    if not allow_mismatch:
-        raise error_cls(message)
-    print(f"WARNING: {message}", file=sys.stderr)
-
-
 def render_record_header(record: dict, tools_line: str) -> list[str]:
     """Render the shared Record ID/Experiment/Claim/Netlist provenance/PDK/
     Tools/Repo state header lines common to both runners' `record.md`.
@@ -614,214 +387,6 @@ def copy_new(src, dest: Path) -> None:
     """Copy `src` to `dest`, refusing (FileExistsError) to replace it."""
     with open(src, "rb") as fi, open(dest, "xb") as fo:
         shutil.copyfileobj(fi, fo)
-
-
-# ---- thermal trip/release search helpers (issue #297) ----------------------
-# Shared by sim/thermal/run_hysteresis.py and sim/thermal-regen-cmp/run_demo.py.
-
-
-def read_dat(path: Path, names):
-    """Parse an ngspice `wrdata` file: (time, value) column pairs, one pair per
-    vector in `names` order. Returns (time vector from column 0, {name: values})."""
-    rows = [list(map(float, ln.split())) for ln in path.read_text().splitlines() if ln.strip()]
-    t = [r[0] for r in rows]
-    return t, {n: [r[2 * i + 1] for r in rows] for i, n in enumerate(names)}
-
-
-def at(t, y, t_us):
-    """Nearest-sample value of `y` at `t_us` microseconds (no interpolation;
-    ties pick the first index, out-of-range targets pick an endpoint)."""
-    target = t_us * 1e-6
-    best = min(range(len(t)), key=lambda i: abs(t[i] - target))
-    return y[best]
-
-
-def tripped(v_cmp: float, supply_v: float) -> bool:
-    """Comparator output counts as tripped when strictly below half-supply."""
-    return v_cmp < supply_v / 2
-
-
-def bisect(pred, lo, hi, tol, want_lowest):
-    """pred is monotone: for want_lowest, False..False True..True over [lo,hi]
-    (find the lowest True); otherwise True..True False..False (highest True)."""
-    assert pred(hi) if want_lowest else pred(lo), "bracket end does not satisfy predicate"
-    assert (not pred(lo)) if want_lowest else (not pred(hi)), "bracket other end already satisfies predicate"
-    while hi - lo > tol:
-        mid = round((lo + hi) / 2, 4)
-        ok = pred(mid)
-        if want_lowest:
-            lo, hi = (lo, mid) if ok else (mid, hi)
-        else:
-            lo, hi = (mid, hi) if ok else (lo, mid)
-    return lo, hi
-
-
-# ---- cold-start / EN re-enable temperature schedule (issue #715) -------------
-# The temperatures the cold-start and EN disable/re-enable checks run at,
-# derived from the two bracket midpoints.  One definition shared by
-# sim/thermal/run_hysteresis.py, sim/thermal-regen-cmp/run_demo.py and
-# sim/bin/batch_thermal_staircase.py (previously three identical copies, so a
-# schedule change needed three edits and a fourth copy lived on in a test).
-
-
-def cold_enable_temps(reset_mid: float, trip_mid: float) -> list[int]:
-    """Sorted whole-degree temperatures for the cold-start and EN re-enable
-    checks: seven offsets around the two midpoints (-8/-1/+2 around
-    `reset_mid`, the window middle, -2/+1/+8 around `trip_mid`), rounded to
-    degrees C, de-duplicated and sorted.  A pure function of the midpoints,
-    so a resumed batch run reproduces the same set."""
-    return sorted({round(x) for x in (reset_mid - 8, reset_mid - 1, reset_mid + 2, (reset_mid + trip_mid) / 2,
-                                      trip_mid - 2, trip_mid + 1, trip_mid + 8)})
-
-
-# ---- thermal staircase runner frame (issue #597) -----------------------------
-# The `deck_text`/`Runner` shell around the helpers above, which the two
-# thermal drivers (run_hysteresis.py, run_demo.py) previously carried as two
-# ~62-line copies, 41 of them byte-identical.
-
-
-THERMAL_PROGRESS_RE = re.compile(r"\s*Reference value :\s*[-+0-9.eE]+")
-
-# Marker net scanned when corner-run's `detect_solver_diagnostic` finds nothing.
-# "Error:" is deliberately included for BOTH benches (issue #597): one copy had
-# drifted without it, and a wider net can only surface a diagnostic sooner,
-# never hide one the narrower net caught.
-THERMAL_EXTRA_MARKERS = ("source stepping failed", "timestep too small", "Transient op", "Error:")
-
-
-def thermal_scrub_log(raw: str, drop_prefixes: tuple = ()) -> str:
-    """Normalised run log for a thermal staircase point: CR -> LF, the
-    transient `Reference value :` progress lines blanked, blank lines dropped,
-    and lines starting with any of `drop_prefixes` removed (the
-    integrated-LDO bench filters its echoed `option SCALE` card)."""
-    return "\n".join(
-        ln
-        for ln in (THERMAL_PROGRESS_RE.sub("", x).rstrip() for x in raw.replace("\r", "\n").splitlines())
-        if ln and not ln.startswith(drop_prefixes)
-    )
-
-
-def thermal_deck_frame(
-    netlist_body: list[str], pdk, temp_c: float, dist_param: str, dist_val, en_dip: str, dat: str,
-    *, vectors: list[str], banner: str, process: str, vsup, tstep: str, t_stop_us,
-    extra_options: tuple = (),
-) -> str:
-    """The deck head/`.control` frame shared by the two thermal staircase
-    benches: the `vsup` / disturbance / `en_dip` `.param`s, `.temp`, `.lib`,
-    then `tran ... uic` + `wrdata`.  Bench-specific: `banner`, the disturbance
-    `.param` name, any `extra_options` `.option` cards, the wrdata `vectors`
-    and the corner/`tran` values."""
-    head = [
-        banner,
-        f"* corner: {process} / {vsup} V / {temp_c} C",
-        f".param vsup={vsup}",
-        f".param {dist_param}={dist_val}",
-        f".param en_dip={en_dip}",
-        *extra_options,
-        f".temp {temp_c}",
-        f'.lib "{pdk.lib_file}" {process}',
-    ]
-    ctl = [
-        ".control",
-        "save all",
-        f"tran {tstep} {t_stop_us}u uic",
-        f"wrdata {dat} " + " ".join(vectors),
-        "quit",
-        ".endc",
-        ".end",
-        "",
-    ]
-    return "\n".join(head + netlist_body + ctl)
-
-
-class ThermalRunner:
-    """The local single-corner ngspice staircase runner shared by the two
-    thermal benches (sim/thermal/run_hysteresis.py `--backend local` and
-    sim/thermal-regen-cmp/run_demo.py): deck write, the `ngspice -b`
-    invocation, log scrub + solver-diagnostic fallback, the missing-`.dat`
-    error, the per-run `.log`/`.csv` writers, the run counter / `runs` list,
-    the progress line and the two monotone hold predicates.
-
-    Subclasses declare their bench constants as class attributes, bind their
-    module-level `deck_text` (so it late-binds the module's PROCESS/VSUP),
-    and return the bench-specific half of each per-run record from
-    `measure(t, v)` (merged after the shared id/corner/tripped-flags frame).
-    """
-
-    KEYS: list = []     # read_dat vector names, in wrdata order
-    AMP_KEY = ""        # per-run record key carrying the disturbance amplitude
-    HOT_AMP = 0.0       # default disturbance amplitudes for the hold predicates
-    COLD_AMP = 0.0
-    T_COLD = T_FORCED = T_HOLD = T_EN_LOW = T_REEN = 0.0  # observation instants (us)
-    # Deliberately ONE decimation target for both benches (issue #597): the
-    # pre-refactor copies had drifted to 220 vs 260 rows.  The CSV is a
-    # human-inspection convenience artifact, not graded evidence, so the
-    # unified value carries no bench-specific meaning.
-    CSV_ROWS = 260
-    # Log-line prefixes dropped before the diagnostic scan; per-bench (the
-    # integrated-LDO bench echoes its `option SCALE` card into the log).
-    LOG_DROP_PREFIXES: tuple = ()
-    EXTRA_MARKERS = THERMAL_EXTRA_MARKERS
-
-    def __init__(self, out: Path, pdk, body, supply_v, detect_diag, work_prefix: str):
-        self.out, self.pdk, self.body = out, pdk, body
-        self.supply_v, self.detect_diag = supply_v, detect_diag
-        self.n = 0
-        self.runs: list[dict] = []
-        self.work = Path(tempfile.mkdtemp(prefix=work_prefix))
-        shutil.copy(Path(__file__).resolve().parents[1] / "spiceinit", self.work / ".spiceinit")
-        (out / "runs").mkdir(parents=True, exist_ok=True)
-
-    def rid_suffix(self, amp: float) -> str:
-        """Disturbance tag in the run id, in bench units; empty when amp == 0."""
-        return ""
-
-    def measure(self, t, v) -> dict:  # pragma: no cover - overridden by both benches
-        raise NotImplementedError
-
-    def run(self, scenario: str, temp_c: float, amp: float = 0.0, en_dip: str = "vsup") -> dict:
-        self.n += 1
-        rid = f"{self.n:03d}_{scenario}_{temp_c:g}C" + self.rid_suffix(amp)
-        dat = self.work / f"{rid}.dat"
-        deck = self.work / f"{rid}.cir"
-        deck.write_text(self.deck_text(self.body, self.pdk, temp_c, amp, en_dip, str(dat)))
-        proc = subprocess.run(
-            ["ngspice", "-b", str(deck)],
-            cwd=self.work, capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL,
-        )
-        log = thermal_scrub_log(proc.stdout + "\n" + proc.stderr, self.LOG_DROP_PREFIXES)
-        diag = self.detect_diag(log) or next(
-            (ln.strip() for ln in log.splitlines() if any(m in ln for m in self.EXTRA_MARKERS)), None
-        )
-        if not dat.is_file():
-            raise RuntimeError(f"{rid}: ngspice produced no data (rc={proc.returncode})\n{log[-800:]}")
-        t, v = read_dat(dat, self.KEYS)
-        res = {
-            "id": rid, "scenario": scenario, "temp_c": temp_c, self.AMP_KEY: amp, "en_dip": en_dip,
-            "ngspice_rc": proc.returncode, "solver_diagnostic": diag,
-            "cold_start_tripped": tripped(at(t, v["ts_cmp"], self.T_COLD), self.supply_v),
-            "forced_tripped": tripped(at(t, v["ts_cmp"], self.T_FORCED), self.supply_v),
-            "hold_tripped": tripped(at(t, v["ts_cmp"], self.T_HOLD), self.supply_v),
-            **self.measure(t, v),
-        }
-        (self.out / "runs" / f"{rid}.log").write_text(log + "\n")
-        with (self.out / "runs" / f"{rid}.csv").open("w") as f:
-            f.write("t_us," + ",".join(self.KEYS) + "\n")
-            for i in range(0, len(t), max(1, len(t) // self.CSV_ROWS)):
-                f.write(f"{t[i]*1e6:.3f}," + ",".join(f"{v[k][i]:.5f}" for k in self.KEYS) + "\n")
-        self.runs.append(res)
-        print(f"  {rid}: forced={'T' if res['forced_tripped'] else 'u'} hold={'T' if res['hold_tripped'] else 'u'}"
-              f" cold={'T' if res['cold_start_tripped'] else 'u'} diag={diag}", flush=True)
-        return res
-
-    # ---- monotone hold predicates -------------------------------------
-    def tripped_held(self, temp, amp=None):
-        r = self.run("hot", temp, self.HOT_AMP if amp is None else amp)
-        return r["forced_tripped"] and r["hold_tripped"]
-
-    def untripped_held(self, temp, amp=None):
-        r = self.run("cold_exc", temp, self.COLD_AMP if amp is None else amp)
-        return (not r["forced_tripped"]) and (not r["hold_tripped"])
 
 
 def is_finite_number(x) -> bool:

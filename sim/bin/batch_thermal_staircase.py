@@ -25,7 +25,7 @@ reproduces the same next-round points.
 
 from __future__ import annotations
 
-from _record_common import cold_enable_temps, tripped  # stdlib-only sibling: this module stays PDK-free
+from _thermal_staircase import cold_enable_temps, tripped  # stdlib-only sibling: this module stays PDK-free
 
 SCENARIOS = {  # name -> (disturbance amplitude A, want_lowest of the held predicate)
     "hot": (+0.5e-6, True),        # tripped state held?  -> T_reset
@@ -91,7 +91,7 @@ def dependent_points(reset: list[float], trip: list[float]) -> list[tuple[str, f
     """(label, temperature) of the cold / en / amplitude points, a pure function of the
     recorded T_reset and T_trip brackets (run_hysteresis.py `[3]` and `[4]`), so a resumed
     run reproduces the same set.  The cold / en temperatures are the shared
-    `_record_common.cold_enable_temps` schedule, the same one the local drivers use."""
+    `_thermal_staircase.cold_enable_temps` schedule, the same one the local drivers use."""
     reset_mid, trip_mid = sum(reset) / 2, sum(trip) / 2
     pts = cold_enable_temps(reset_mid, trip_mid)
     out = [(lab, T) for lab in ("cold", "en") for T in pts]

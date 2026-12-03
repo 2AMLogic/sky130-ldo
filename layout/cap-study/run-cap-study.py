@@ -53,7 +53,7 @@ sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 import _cap_study as cs  # noqa: E402
 from _batch_backend import batch_remote_info, klt_binary, spiceinit_lines  # noqa: E402
 from _pdk_env import load_pin, netlist_body, netlist_with_xschem, resolve_pdk  # noqa: E402
-from _record_common import JOB_ID_RE  # noqa: E402
+from _klt_sim import JOB_ID_RE  # noqa: E402
 
 TESTBENCH = REPO_ROOT / "sim" / "load-regulation" / "testbench" / "tb_load_regulation.sch"
 SCHEMATIC = "design/ldo_3v3in_1v8out.sch"
@@ -780,34 +780,25 @@ def build_matrix(rec: Path) -> dict:
 
 
 def cs_drawn_evidence(summary: dict, rid: str) -> dict:
-    """The #254 record's own measured figures (whatever keys it carries)."""
+    """Read the stacked MiM measurements from the #254 cap-rail summary."""
     out = {"record": f"layout/cap-rail-demo/reports/{rid}/", "source": f"layout/cap-rail-demo/reports/{rid}/summary.json"}
-    flat = {}
-
-    def walk(prefix, v):
-        if isinstance(v, dict):
-            for k, x in v.items():
-                walk(f"{prefix}.{k}" if prefix else k, x)
-        elif isinstance(v, (int, float)) and not isinstance(v, bool):
-            flat[prefix] = v
-    walk("", summary)
-    picks = {
-        "core_rectangle_um2": ("verdict.core_rectangle_um2",),
-        "density_f_per_um2_drawn": ("totals.effective_density_f_um2",),
-        "cap_blocks_um2": ("totals.cap_block_um2",),
-        "mim_top_plate_um2": ("totals.mim_footprint_um2",),
-        "overlay_usable_um2": ("totals.overlay_usable_um2",),
-        "side_by_side_um2": ("verdict.side_by_side_um2",),
-        "single_level_blocks_um2": ("single_mim_level_counterfactual.block_area_um2",),
+    sources = {
+        "core_rectangle_um2": ("verdict", "core_rectangle_um2"),
+        "density_f_per_um2_drawn": ("totals", "effective_density_f_um2"),
+        "cap_blocks_um2": ("totals", "cap_block_um2"),
+        "mim_top_plate_um2": ("totals", "mim_footprint_um2"),
+        "overlay_usable_um2": ("totals", "overlay_usable_um2"),
+        "side_by_side_um2": ("verdict", "side_by_side_um2"),
+        "single_level_blocks_um2": ("single_mim_level_counterfactual", "block_area_um2"),
     }
     out["gates_all_ok"] = bool((summary.get("gates") or {}).get("all_ok"))
-    for k, cands in picks.items():
-        for c in cands:
-            if c in flat:
-                out[k] = flat[c]
-                break
+    for field, (section_name, key) in sources.items():
+        section = summary.get(section_name)
+        value = section.get(key) if isinstance(section, dict) else None
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            out[field] = value
         else:
-            out[k] = cs.unmeasured(f"key not found in summary.json (looked for {', '.join(cands)})")
+            out[field] = cs.unmeasured(f"key not found in summary.json (looked for {section_name}.{key})")
     return out
 
 
