@@ -13,6 +13,10 @@ traces `trace_<process>_<case>.csv` (one time axis for EN, pass and sensor
 temperature, pass dissipation and current, `TS_CMP`, VOUT and the fault state)
 and the human-readable `record.md`.
 
+The corrected drain-probe campaign covers `ss` at 3.63 V. The earlier
+five-corner campaign measured total input current and its claims about
+pass-device interruption and cycling are withdrawn. [Corrected record](../current-limit/diagnostics/20261203-233419-287672ba-self-heating-short-drain-probe/record.md) · [Correction to the earlier record](../current-limit/diagnostics/20261203-201654-36a632c4-self-heating-short/README.md)
+
 **Why a seeded staircase and not one transient.** ngspice has no time-varying
 `TEMP` (`alter dtemp` and `set temp` do not reach a running transient — measured
 on ngspice-47 while building this), so the coupling is a staircase of
@@ -34,16 +38,16 @@ its seed in `seed_point`, and klt supplies the measured end voltages through
 
 Per corner: `start`, a heating grid (2 °C steps from Ta to 179 °C) under the
 held short, bisection of the rising trip to 0.5 °C, a cooling grid (1 °C steps
-over 25 °C) seeded from the tripped edge, bisection of the falling reset (the
-current reapplication), then the `release` segments the cases call for and a
+over 25 °C) seeded from the tripped edge, bisection of the falling comparator reset
+and measurement of the pass current there, then the `release` segments the cases call for and a
 released cooling grid sharing the tripped-release seed (1 °C steps) showing where the output
 comes back once the fault is gone.
 
 **Thermal model.** One node: `C_th·dT/dt = P_pass(T) − (T − Ta)/θ_JA`, with
 `P_pass` the voltage drop VIN−VOUT times the drain current measured by a
 0 V source in series with XM_PASS. This model includes only pass-device heat.
-The instantaneous product is averaged over each segment's settled
-window and piecewise-linear between the sampled temperatures. The time axis
+The driver averages the instantaneous product over each segment's settled
+window and interpolates power linearly between the sampled temperatures. The time axis
 follows the measured `P(T)`; the die temperature is held within a segment
 (zero-order hold — the electrical state settles inside 300 µs, >100× faster
 than the shortest thermal time constant, 36 ms).
@@ -59,7 +63,11 @@ than the shortest thermal time constant, 36 ms).
 **Grading, stated before the run.** Trip = `TS_CMP < VIN/2` (the staircase
 predicate) on the window average; interruption = settled pass current below 10 %
 of the untripped clamp current at that temperature, reapplication = above 90 %
-of it; VOUT after release inside the ratified 1.764–1.836 V **throughout**
+of it. The reference current is interpolated on the heating branch. At the
+tripped edge it uses the last conducting sample, within the 0.5 °C crossing
+bracket. Reapplication uses the measured cooling-side reset current against
+that independent reference. An unreachable thermal target ends the trajectory
+at its last reached state. VOUT after release must stay inside the ratified 1.764–1.836 V **throughout**
 0.5–1.0 ms at the 36 Ω load; a powered equilibrium is identified as the
 heat-balance point `P(T) = (T − Ta)/θ_JA` of the measured curve, settled to
 within 0.25 °C. A failed recovery is recorded as the measured result.
@@ -69,6 +77,11 @@ python3 sim/current-limit/self_heating_short.py                      # all five 
 python3 sim/current-limit/self_heating_short.py --resume sim/current-limit/diagnostics/<record>
 python3 sim/current-limit/self_heating_short.py --backend local --processes ss   # ONE corner only
 ```
+
+Incomplete attempts write their JSON, Markdown and CSVs under `incomplete/`.
+Completing a batch resume publishes the final artifacts in the record root,
+with `result.json` marking completion. The append-only failure log retains
+earlier attempts. A local solver or measurement diagnostic stops the run.
 
 The fleet runner image and the host client can sit on different klt minors;
 klt refuses that skew before simulating (`batch_runner_version_mismatch`) and
