@@ -34,6 +34,7 @@ from unittest import mock
 SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import _batch_backend  # noqa: E402  # the batch backend is its own module (issue #580)
+import _corner_local  # noqa: E402
 import _pdk_env  # noqa: E402  # PDK/toolchain/netlisting helpers are their own module (issue #827)
 import _evidence_store  # noqa: E402  # corner-run.py imports _record_common (issue #46)
 from batch_line_regulation import evaluate  # noqa: E402
@@ -330,6 +331,7 @@ class BatchHarness(unittest.TestCase):
             # record's .spiceinit provenance is computed in _pdk_env.
             mock.patch.object(_pdk_env, "SPICEINIT_FILE", sim / "spiceinit"),
             mock.patch.object(_pdk_env, "REPO_ROOT", self.tmp),
+            mock.patch.object(_corner_local, "REPO_ROOT", self.tmp),
             mock.patch.object(corner_run, "load_pin", return_value=self.pin),
             mock.patch.object(corner_run, "resolve_pdk", side_effect=lambda pin: self.pdk),
             mock.patch.object(corner_run, "netlist_with_xschem", side_effect=fake_netlist),

@@ -80,17 +80,17 @@ class Cli(unittest.TestCase):
             spiceinit = Path(tmp) / "spiceinit"
             spiceinit.write_text("* synthetic spiceinit\n")
             with (
-                mock.patch.object(screen.cr, "load_pin", return_value={}),
-                mock.patch.object(screen.cr, "resolve_pdk", return_value=object()),
-                mock.patch.object(screen.cr, "load_experiment", return_value=exp),
+                mock.patch.object(screen, "load_pin", return_value={}),
+                mock.patch.object(screen, "resolve_pdk", return_value=object()),
+                mock.patch.object(screen, "load_experiment", return_value=exp),
                 mock.patch.object(
-                    screen.cr, "window_legs", return_value=[{"id": "leg0", "cout_f": 1e-6}]
+                    screen, "window_legs", return_value=[{"id": "leg0", "cout_f": 1e-6}]
                 ),
                 mock.patch.object(
-                    screen.cr, "netlist_with_xschem", return_value=Path(tmp) / "netlist.spice"
+                    screen, "netlist_with_xschem", return_value=Path(tmp) / "netlist.spice"
                 ),
-                mock.patch.object(screen.cr, "netlist_body", return_value=list(BODY)),
-                mock.patch.object(screen.cr, "run_corner", side_effect=fake_run_corner),
+                mock.patch.object(screen, "netlist_body", return_value=list(BODY)),
+                mock.patch.object(screen, "run_corner", side_effect=fake_run_corner),
                 mock.patch.object(screen, "BUILD_DIR", Path(tmp) / "build"),
                 mock.patch.object(screen, "SPICEINIT_FILE", spiceinit),
                 redirect_stdout(io.StringIO()),
