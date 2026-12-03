@@ -11,6 +11,10 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-03
 
+- **PR #569**: docs: propose DR-014 binding capacitor condition for the PSRR row
+- **Issue #314** (closed): PSRR: decide and evidence the binding output-capacitor/ESR condition
+- **PR #903**: refactor: reuse baseline strip, rectangle and scenarios in DR-013 area budget
+- **Issue #902** (closed): Reuse baseline capacitor scenarios in the DR-013 area budget
 - **PR #901**: refactor: read stacked MiM measurements directly from cap-rail sections
 - **Issue #900** (closed): Simplify the seven cap-rail measurement lookups in cs_drawn_evidence
 - **PR #896**: refactor: extract the local PVT runner and share grid grading
