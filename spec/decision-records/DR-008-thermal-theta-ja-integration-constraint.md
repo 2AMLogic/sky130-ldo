@@ -273,8 +273,9 @@ restart evidence issue #805 routed into this record for the fresh EE and
 market review owed under #301, so the ratifying PR links one dated place
 instead of a scattered set of `sim/` records. The integrated staircase
 figures were checked at `aa5d06ff` (2026-11-26) and `e64fc01e`
-(2026-11-25). The 2026-11-30 review also compared the historical DC
-records and estimated the short-circuit equilibria below.
+(2026-11-25). The 2026-12-03 revision identifies the load for those
+measurements and uses the November short-current record for the
+equilibrium estimates below.
 
 ### What the market escalation actually measured (historical DUT and method)
 
@@ -337,6 +338,9 @@ marginal loop gain and the DC method at any individual corner.
 
 ### Figures for both review keys, alongside the original vendor comparisons
 
+The three integrated-DUT rows report `TS_CMP` crossings with a 1.8 kΩ
+load (about 1 mA at 1.8 V) and an imposed junction temperature.
+
 | DUT / part | Trip (rising) | Reset (falling) | Cooling interval | Kind |
 |---|---|---|---|---|
 | This block, integrated — worst corner, conservative bracket edge | ≥ 161.875 °C (`ss/3.63V`) | ≥ 148.75 °C (`sf/3.63V`) | ≥ 12.1875 °C (`fs/2.97V`) | measured, 15-corner floor |
@@ -359,7 +363,8 @@ keys need:
    hysteresis-sign bound (`hysteresis_c`)". The row also carries the
    150/135 °C nominals, which this claim does not address. The
    staircase demonstrates a positive interval **at the comparator** at
-   all 15 corners, with a conservative floor of 12.1875 °C.
+   all 15 corners under that light load, with a conservative floor of
+   12.1875 °C.
    The [characterization report](../../measurements/characterization.md)
    marks Thermal **PASS** because the complete staircase meets both
    manifest bounds at every corner (trip lower edge ≥ 125 °C and
@@ -367,7 +372,10 @@ keys need:
    or the output restarting. The staircase predicate is `tripped()` in
    `sim/bin/_record_common.py` (`TS_CMP < VIN/2`), and the committed point
    records of the graded record carry `ts_cmp_v` samples only, with no
-   VOUT. `sim/thermal/experiment.json` defines the historical bench's
+   VOUT. The earlier single-corner development run at `tt/3.30V`
+   does include VOUT samples alongside `TS_CMP`. Its crossing brackets
+   were determined from the comparator state. [Development record](../../sim/thermal/hysteresis/20261008-190150-0275a8b-dev1/result.json).
+   `sim/thermal/experiment.json` defines the historical bench's
    `trip_temp_c`/`reset_temp_c` as V(VOUT) crossing 0.9 V, so the graded
    table and the historical FAIL it is compared against are not measured at
    the same node. The trip direction is a defensible proxy (`XM_TSHUT` is a
@@ -411,6 +419,16 @@ keys need:
 
 ### Qualification limits that survive
 
+- **Load and fault state.** The graded, dependent and both #706 staircase
+  netlists use `RLOAD VOUT 0 1.8k`, with 1 µF output capacitance and
+  10 mΩ ESR. Each temperature step imposes one temperature on all
+  devices. They measure switching at about 1 mA when VOUT regulates at
+  1.8 V. The load current falls with VOUT during shutdown.
+  They do not exercise the 50 mA rated load or the active current clamp
+  under a held short. The clamp (`XM_CLIM`) and thermal shutdown
+  (`XM_TSHUT`) both drive the pass gate at `EA_OUT`. Their interaction
+  during a fault, and the temperature difference between the dissipating
+  pass device and the sensor, remain unmeasured. [Graded netlist](../../sim/thermal/hysteresis/20261105-202028-97cd9a9e-qual-15corner/netlist.spice).
 - **Model extrapolation.** Every trip/reset point (bracket edges
   148.75–181.56 °C) runs the BSIM models above DR-004's characterized
   125 °C axis — the caveat DR-005's own records and the paired campaign
@@ -470,40 +488,57 @@ keys need:
 Decision (B) above says a sustained short drives Tj past 125 °C "until the
 DR-005 backstop trips (≥ 138.8 °C measured …)". That figure is the
 August DC minimum (`sf_27c_3.63v`). A package that meets (A) but exceeds
-(B) can sustain a short above 125 °C **without reaching the trip**.
-If the powered die settles below the trip, the comparator stays untripped
-for as long as the short persists. The comparator can assert shutdown
-only if the junction reaches that corner's trip temperature.
+(B) can sustain a short above 125 °C. Whether shutdown occurs depends
+on the trip temperature **under short**. The staircase supplies only a
+light-load reference for the following calculation.
 
-For the two illustrative ambients, use Decision (B)'s
-[current-limit record](../../sim/current-limit/records/20260825-105322-933dfdd.md).
-At `ss/3.63V`, sustained short current falls from 221.488 mA at 27 °C to
-204.137 mA at 125 °C. Extending that slope (−0.17705 mA/°C) gives the
-resistance for an equilibrium at temperature T as
+Decision (B)'s [August current-limit record](../../sim/current-limit/records/20260825-105322-933dfdd.md)
+predates the #139 pass/sense-device resize and #242 comparator integration.
+It measured 204.137 mA at `ss/3.63V` and 125 °C (741 mW). On the resized
+DUT, the [November current-limit record](../../sim/current-limit/records/20261122-220637-f1d875fa.md)
+passed all 45 corners. At the same process and supply, sustained short
+current fell from 216.257 mA at 27 °C to 197.912 mA at 125 °C (718 mW).
+Extending the November slope (−0.18719 mA/°C) gives the thermal
+resistance for a powered equilibrium at temperature T as
 `θJA = (T − Ta) / (3.63 V × I_short(T))`, with current in amperes.
 
-| Ambient | θJA giving an equilibrium above 125 °C but below the integrated trip floor (161.875 °C) | Portion above the August 138.8 °C floor | Portion above the September 155.0 °C floor |
+| Ambient | θJA for equilibrium between 125 °C and the integrated light-load trip floor (161.875 °C) | Portion above the August 138.8 °C floor | Portion above the September 155.0 °C floor |
 |---|---|---|---|
-| 85 °C | 54–107 °C/W | 73–107 °C/W | 97–107 °C/W |
-| 25 °C | 135–191 °C/W | 155–191 °C/W | 180–191 °C/W |
+| 85 °C | 56–111 °C/W | 76–111 °C/W | 100–111 °C/W |
+| 25 °C | 139–197 °C/W | 160–197 °C/W | 186–197 °C/W |
 
-Endpoints are rounded. Each right-hand column shows how much the
-above-rating, no-trip band widens when the higher floor replaces that
-historical floor in the same calculation. For example, at 85 °C ambient
-and 90 °C/W the estimated equilibrium is about 150 °C. That clears the
-August floor but falls below both the September and integrated floors.
-These estimates extrapolate the historical short-current curve beyond
-125 °C. The floor comparison holds that curve fixed and uses minima across
-corners. It estimates the powered steady state only. Cooling after a trip
-and VOUT recovery are unmeasured. Decisions (A) and (B) use dissipation
-at rated load and under short, respectively, independently of the trip
-temperature.
+Endpoints are rounded. Each column uses the same November current curve
+with the indicated temperature limits. Using the August current curve
+instead gave 54–107 °C/W and 135–191 °C/W against the integrated floor.
+At 85 °C ambient and 90 °C/W, the November curve predicts about 148 °C
+while the pass device conducts into the short. This exceeds the August
+light-load trip floor and lies below the September and integrated floors.
+The upper endpoints extrapolate short current above its last measured
+temperature of 125 °C. If the sensor tracks that equilibrium and the
+light-load trip floor holds under current limiting, a short can persist
+above the rated temperature without triggering shutdown. The fault-state
+threshold has yet to be measured.
+
+The short-current record imposes temperature and holds the short for
+2 ms. Neither bench couples dissipation back into sensor temperature.
+Qualifying the sustained-short cycle requires observing shutdown and
+reapplication of pass current as the die heats and cools with the fault
+held. VOUT stays near zero while shorted. Recovery at the output requires
+a separate observation of VOUT returning to regulation after fault
+removal. The two θJA constraints in the original Decision use
+dissipation at rated load and under short, respectively.
 
 ### Dispositions owed
 
 DR-008 stays `proposed` under the Status and Ratification path above. Link
 the fresh EE and market reviews of the ratifying PR back to #805 at the
-revision they assessed. For #301 the open market questions are whether to
-accept comparator-only evidence for output restart and the measured
-interval short of 15 °C. If either shortfall remains, identify the missing
-qualification or link the operator's explicit acceptance before ratification.
+revision they assessed. On `a024aa6a` the EE key requested the light-load
+qualification above. The market key found the interval competitive despite
+the shortfall against 15 °C and escalated the missing output evidence.
+[EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7296261788) ·
+[market review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7296262280).
+The integrated DUT still needs graded VOUT turn-off and recovery across
+15 corners to support an output-restart claim. Fault cycling under
+current limit is a separate evidence gap. Fresh reviews and the operator's
+disposition under #301 are owed before ratification, including explicit
+acceptance if comparator-only evidence is used for output restart.
