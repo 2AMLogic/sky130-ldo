@@ -204,6 +204,29 @@ def worker_pdk(rec: Path) -> dict:
     }
 
 
+def worker_jobs(rec: Path) -> dict:
+    """The executed fleet environment over a run's batch jobs, from the
+    `worker-jobs.jsonl` sidecar watch_worker_jobs.py kept beside the points (one
+    line per finished, runner-matched job): runner and client klt versions, the
+    worker's simulator banner, image, instance types and the build/stamp comparisons.
+    An empty summary means the sidecar was not kept for that run."""
+    f = rec / "worker-jobs.jsonl"
+    rows = [json.loads(ln) for ln in f.read_text().splitlines() if ln.strip()] if f.exists() else []
+    if not rows:
+        return {"n_jobs": 0, "note": "no worker-jobs.jsonl beside this record"}
+    uniq = lambda k: sorted({str(r.get(k)) for r in rows})  # noqa: E731
+    return {
+        "n_jobs": len(rows), "n_points_covered": sum(int(r.get("n_corners") or 0) for r in rows),
+        "rounds": uniq("round"), "runner_klt_version": uniq("runner_klt_version"), "client_klt_version": uniq("client_klt_version"),
+        "runner_compatibility": uniq("runner_compatibility"), "worker_simulator": uniq("worker_simulator"),
+        "engine_build_comparison": uniq("engine_build_comparison"), "pdk_stamp_comparison": uniq("pdk_stamp_comparison"),
+        "worker_pdk_stamp": sorted({f"{(r.get('worker_pdk') or {}).get('stamp_scheme')}:{(r.get('worker_pdk') or {}).get('stamp_sha256')}" for r in rows}),
+        "ami_id": uniq("ami_id"), "instance_types": uniq("instance_type"), "lifecycle": uniq("lifecycle"), "region": uniq("region"),
+        "job_states": uniq("state"), "report_status": uniq("status"),
+        "max_job_elapsed_seconds": max(int(r.get("elapsed_seconds") or 0) for r in rows),
+    }
+
+
 def pairing(control: Path, cand: Path, a: dict, b: dict) -> dict:
     """What must be identical for both DUTs, checked rather than asserted."""
     pa, pb = a.get("pairing", {}), b.get("pairing", {})
@@ -220,6 +243,7 @@ def pairing(control: Path, cand: Path, a: dict, b: dict) -> dict:
         "same_tools": (a.get("tools") or {}).get("ngspice") == (b.get("tools") or {}).get("ngspice"),
         "solver": (a.get("tools") or {}).get("ngspice"), "netlister": (a.get("tools") or {}).get("xschem"),
         "worker_pdk": {"control": worker_pdk(control), "candidate": worker_pdk(cand)},
+        "worker_jobs": {"control": worker_jobs(control), "candidate": worker_jobs(cand)},
         "netlist_diffs": {"control": (control / "netlist.diff").exists(), "candidate": (cand / "netlist.diff").exists()},
     }
 
@@ -423,7 +447,32 @@ def derived_limits(pv: dict) -> list[str]:
     return L
 
 
+def _worker_jobs_md(wj: dict) -> list[str]:
+    L = []
+    for name, lab in (("control", "control"), ("candidate", "candidate")):
+        w = wj.get(name) or {}
+        if not w.get("n_jobs"):
+            L.append(f"- Executed fleet environment ({lab}): {w.get('note', 'not kept')}.")
+            continue
+        L.append(f"- Executed fleet environment ({lab}, from `worker-jobs.jsonl`, {w['n_jobs']} runner-matched jobs covering "
+                 f"{w['n_points_covered']} submitted points over {len(w['rounds'])} round(s)): worker simulator "
+                 + "; ".join(f"`{x}`" for x in w["worker_simulator"]) + "; runner klt "
+                 + "; ".join(f"`{x}`" for x in w["runner_klt_version"]) + " / client klt "
+                 + "; ".join(f"`{x}`" for x in w["client_klt_version"]) + f" (compatibility {', '.join(w['runner_compatibility'])}); "
+                 f"engine build {', '.join(w['engine_build_comparison'])}, PDK stamp {', '.join(w['pdk_stamp_comparison'])} "
+                 f"({'; '.join(w['worker_pdk_stamp'])}); image {', '.join(w['ami_id'])} on "
+                 f"{', '.join(w['instance_types'])} ({', '.join(w['lifecycle'])}, {', '.join(w['region'])}); longest job "
+                 f"{w['max_job_elapsed_seconds']} s.")
+    return L
+
+
 def md(doc: dict) -> str:
+    wj = doc["pairing"]["worker_jobs"]
+    a, b = wj["control"], wj["candidate"]
+    same_exec = (a.get("n_jobs") and b.get("n_jobs") and all(
+        a.get(k) == b.get(k) for k in ("worker_simulator", "runner_klt_version", "client_klt_version", "ami_id",
+                                       "engine_build_comparison", "pdk_stamp_comparison", "worker_pdk_stamp")))
+    doc["pairing"]["same_executed_environment"] = bool(same_exec)
     t = doc["targets"]
     hr = doc["historical_reference"]
     sc = doc["nominal_screen"][NOMINAL]
@@ -520,8 +569,12 @@ def md(doc: dict) -> str:
           + f", stamp comparison {pr['worker_pdk']['control']['pdk_stamp_comparison_status']}; candidate: "
           + "; ".join(f"{s['stamp_scope']} `{s['stamp_text']}` on {s['n_points']} points" for s in pr['worker_pdk']['candidate']['stamps'])
           + f", stamp comparison {pr['worker_pdk']['candidate']['pdk_stamp_comparison_status']}.",
-          f"- Solver: remote `{pr['solver']}` (same for both: {pr['same_tools']}); local netlister `{pr['netlister']}`; "
-          f"declared baseline {json.dumps(pr.get('declared'))}.",
+          f"- Submitter-side `ngspice -v` `{pr['solver']}` (identical for both: {pr['same_tools']}); local netlister "
+          f"`{pr['netlister']}`; declared baseline {json.dumps(pr.get('declared'))}. The simulator that actually ran "
+          "is the worker's, below.",
+          *_worker_jobs_md(pr["worker_jobs"]),
+          f"- Same executed environment for control and candidate (simulator, runner, client, image, build and PDK "
+          f"stamp): **{pr['same_executed_environment']}**.",
           f"- Geometry and netlist diffs: `netlist.diff` + `sizing.json` in each run directory "
           f"(control {pr['netlist_diffs']['control']}, candidate {pr['netlist_diffs']['candidate']}); every point "
           f"record under `<run>/points/`.", ""]

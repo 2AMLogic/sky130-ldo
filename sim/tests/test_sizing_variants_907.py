@@ -4,6 +4,7 @@ Not evidence of any trip or reset temperature."""
 
 from __future__ import annotations
 
+import json
 import sys
 import tempfile
 import unittest
@@ -271,6 +272,27 @@ class TestRecordHelpers(unittest.TestCase):
                              (None, None, None))
             self.assertEqual((none["reset_range_c"], none["n_corners_resolved"], none["nominal_guard_band_c"]),
                              ({"min": None, "max": None}, 0, {}))
+
+    def test_worker_jobs_summary_comes_from_the_sidecar_and_is_empty_without_one(self):
+        job = {"round": "round01", "request": "tt_3.30V_hot", "job_id": "klt-sim-1", "state": "done", "status": "pass",
+               "runner_klt_version": "0.9.0", "client_klt_version": "0.9.0", "runner_compatibility": "match",
+               "worker_simulator": "ngspice-47 : Circuit level simulation program", "engine_build_comparison": "match",
+               "pdk_stamp_comparison": "match", "worker_pdk": {"stamp_scheme": "sources-sha256", "stamp_sha256": "4ca1"},
+               "ami_id": "ami-1", "instance_type": "c7i.4xlarge", "lifecycle": "spot", "region": "us-east-1",
+               "elapsed_seconds": 17, "n_corners": 7}
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self.assertEqual(cs.worker_jobs(d), {"n_jobs": 0, "note": "no worker-jobs.jsonl beside this record"})
+            (d / "worker-jobs.jsonl").write_text(json.dumps(job) + "\n" + json.dumps({**job, "job_id": "klt-sim-2", "round": "round02", "n_corners": 1}) + "\n")
+            w = cs.worker_jobs(d)
+            self.assertEqual((w["n_jobs"], w["n_points_covered"], w["rounds"]), (2, 8, ["round01", "round02"]))
+            self.assertEqual(w["worker_simulator"], ["ngspice-47 : Circuit level simulation program"])
+            self.assertEqual(w["worker_pdk_stamp"], ["sources-sha256:4ca1"])
+            self.assertEqual(w["max_job_elapsed_seconds"], 17)
+            md = "\n".join(cs._worker_jobs_md({"control": w, "candidate": {"n_jobs": 0, "note": "no worker-jobs.jsonl beside this record"}}))
+            self.assertIn("2 runner-matched jobs covering 8 submitted points over 2 round(s)", md)
+            self.assertIn("`ngspice-47 : Circuit level simulation program`", md)
+            self.assertIn("Executed fleet environment (candidate): no worker-jobs.jsonl beside this record.", md)
 
     def test_derived_limits_name_failures_unresolved_bounds_and_ceiling_brackets(self):
         ff = corner(184.9, 160.0, "resolved; upper bracket edge is the search ceiling (the predicate flipped AT the ceiling)")
