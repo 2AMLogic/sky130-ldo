@@ -85,7 +85,7 @@ class TestScenarioParams(unittest.TestCase):
 
 class TestIngest(unittest.TestCase):
     def ingest(self, label, values, temps=(160,)):
-        d = tempfile.mkdtemp()
+        d = self.enterContext(tempfile.TemporaryDirectory())
         rep = cmp_report(temps, values)
         from unittest import mock
         with mock.patch.object(rh.batch_dropout, "remote_completion_problem", return_value=None), \
@@ -136,7 +136,7 @@ class TestWorkerPdkStampRetention(unittest.TestCase):
     def ingest(self, env):
         """Ingest one passing 160 C hot point reported under `env`; return (record, guard mock)."""
         from unittest import mock
-        d = tempfile.mkdtemp()
+        d = self.enterContext(tempfile.TemporaryDirectory())
         rep = cmp_report((160,), self.vals)
         rep["environment"] = env
         with mock.patch.object(rh.batch_dropout, "remote_completion_problem", return_value=None), \
@@ -166,7 +166,7 @@ class TestWorkerPdkStampRetention(unittest.TestCase):
 
     def test_guard_refusal_raises_before_any_record_is_minted(self):
         from unittest import mock
-        d = tempfile.mkdtemp()
+        d = self.enterContext(tempfile.TemporaryDirectory())
         rep = cmp_report((160,), self.vals)
         rep["environment"] = self.env
         with mock.patch.object(rh.batch_dropout, "remote_completion_problem", return_value=None), \
