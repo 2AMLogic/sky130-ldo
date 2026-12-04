@@ -1,11 +1,12 @@
 """PDK-free regression tests for the PR #917 review findings (issue #908)."""
 
-import copy
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 SIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM / "bin"))
@@ -49,12 +50,16 @@ class TestOnsetOrder(unittest.TestCase):
         self.assertTrue(g["vout_left_regulation_window_at_post"])
         self.assertEqual(g["onset_order_at_post"], "unresolved_both_moved_before_post")
 
-    def test_comparator_only_moved(self):
+    def test_vout_inside_initial_range_does_not_establish_onset_order(self):
+        # A 20 mV drop still leaves VOUT in regulation.
         p = _vout_point("tt", 3.3, "36", "cold_exc", 172.8,
-                        ts_cmp_pre=3.25, vout_pre=1.8, ts_cmp_post=0.003, vout_post=1.8,
+                        ts_cmp_pre=3.25, vout_pre=1.8, ts_cmp_post=0.003, vout_post=1.78,
                         ts_cmp_obs_min=0.003, ts_cmp_obs_max=0.004,
                         vout_obs_min=0.0, vout_obs_max=0.01, vout_end=0.0, ts_cmp_end=0.003, held=False)
-        self.assertEqual(bts.grade_turn_off_point(p)["onset_order_at_post"], "comparator_moved_vout_not_at_post")
+        g = bts.grade_turn_off_point(p)
+        self.assertTrue(g["cmp_tripped_at_post"])
+        self.assertFalse(g["vout_left_regulation_window_at_post"])
+        self.assertEqual(g["onset_order_at_post"], "unresolved_from_samples")
 
     def test_cooling_both_moved(self):
         p = _vout_point("tt", 3.3, "36", "hot", 159.0,
@@ -75,6 +80,8 @@ class TestAlreadyTrippedInitialOutput(unittest.TestCase):
         g = bts.grade_turn_off_point(p)
         self.assertEqual(g["class"], "shutdown_from_power_up")
         self.assertFalse(g["vout_pre_off_before_removal"])
+        self.assertFalse(g["vout_left_regulation_window_at_post"])
+        self.assertEqual(g["onset_order_at_post"], "unresolved_from_samples")
 
 
 class TestPacking(unittest.TestCase):
@@ -86,15 +93,16 @@ class TestPacking(unittest.TestCase):
 
 
 class TestFingerprint(unittest.TestCase):
-    def test_measurement_expression_change_changes_cards(self):
-        before = json.dumps(hyst._rendered_measurement_cards("vout", ["36"]), sort_keys=True)
-        old = bts.PROBE
-        try:
-            bts.PROBE = "v(vout)"
-            after = json.dumps(hyst._rendered_measurement_cards("vout", ["36"]), sort_keys=True)
-        finally:
-            bts.PROBE = old
-        self.assertNotEqual(before, after)
+    def test_measurement_expression_change_changes_effective_input_hash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            record = Path(tmp)
+            (record / "netlist.spice").write_text("* test deck\n")
+            config = dict(grading_mode="vout", loads=["36"], tol=0.3125,
+                          grid_top_c={}, pin=hyst.load_pin())
+            before = hyst.compute_fingerprints(record, **config)
+            with patch.object(bts, "PROBE", "v(vout)"):
+                after = hyst.compute_fingerprints(record, **config)
+        self.assertNotEqual(before["effective_input_sha256"], after["effective_input_sha256"])
 
 
 class TestResume(unittest.TestCase):
@@ -121,17 +129,30 @@ class TestResume(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 hyst.resolve_campaign(d, "cmp", "", "")
 
-    def test_legacy_config_without_corners_derives_them_from_points(self):
+    def test_legacy_incomplete_campaign_restores_original_requested_corners(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = self._record(tmp, loads=["36"])
             pt = _vout_point("tt", 3.3, "36", "hot", 150, ts_cmp_pre=0, vout_pre=0, ts_cmp_post=0, vout_post=0,
                              ts_cmp_obs_min=0, ts_cmp_obs_max=0, vout_obs_min=0, vout_obs_max=0,
                              vout_end=0, ts_cmp_end=0, held=True)
             (d / "points" / "a.json").write_text(json.dumps(pt))
+            invocation = {"resume": False, "argv": ["--corners=tt:3.30,ff:2.97"]}
+            (d / "invocations.jsonl").write_text(json.dumps(invocation) + "\n")
             _m, _l, corners = hyst.resolve_campaign(d, None, "", "")
-            self.assertEqual(corners, [("tt", 3.3)])
+            self.assertEqual(corners, [("tt", 3.3), ("ff", 2.97)])
             with self.assertRaises(SystemExit):
-                hyst.resolve_campaign(d, None, "", "ff:3.30")
+                hyst.resolve_campaign(d, None, "", "tt:3.30")
+
+    def test_batch_runner_refuses_subset_before_recording_a_resume(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            record = self._record(tmp, loads=["36"], corners=[["tt", 3.3], ["ff", 2.97]],
+                                  effective_input_sha256="same")
+            args = SimpleNamespace(resume=record, tol=0.3125, grid_top_c={})
+            with patch.object(hyst, "compute_fingerprints", return_value={"effective_input_sha256": "same"}):
+                with self.assertRaisesRegex(SystemExit, "corners"):
+                    hyst.run_batch_vout(args, None, {}, {}, "rec", record, [], [("tt", 3.3)], ["36"])
+            self.assertFalse((record / "invocations.jsonl").exists())
+            self.assertFalse(list(record.glob("result*.json")))
 
     def test_new_record_uses_requested_values(self):
         mode, loads, corners = hyst.resolve_campaign(None, "vout", "", "tt:3.30")

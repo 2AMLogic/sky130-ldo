@@ -347,9 +347,9 @@ def coverage_limits(cases: dict, points: dict, grid_top_c: dict[str, float], cha
             "n_points": sum(len(c["turn_off"].get("shutdown_from_power_up_temps_c") or [])
                             for c in cases.values()),
             "note": ("the fixed preparation pulse is the comparator staircase's; far enough above T_trip "
-                     "it can no longer hold the DUT in regulation, so that point is already in shutdown "
-                     "at power-up (comparator tripped, VOUT off, EN asserted). Those points are graded as a "
-                     "held shutdown and the regulated-to-off transition is graded at the bracket edge"),
+                     "the comparator is already tripped at the pre-removal sample with EN asserted. "
+                     "VOUT may still exceed the off limit there and meets it throughout the observation "
+                     "window. The regulated-to-off transition is graded at the bracket edge"),
         },
         "unresolved_cases": sorted(k for k, c in cases.items()
                                    if "UNRESOLVED" in (c["turn_off"]["verdict"], c["recovery"]["verdict"])),
@@ -726,6 +726,23 @@ def corners_key(corners) -> list[list]:
     return sorted([p, float(v)] for p, v in corners)
 
 
+def saved_vout_corners(record: Path, cfg: dict) -> list[tuple[str, float]]:
+    if cfg.get("corners"):
+        return [(p, float(v)) for p, v in cfg["corners"]]
+    # Older records logged the launch arguments before the first batch submission.
+    # A partial set of point files can omit entire requested corners.
+    log = record / "invocations.jsonl"
+    if log.is_file():
+        with log.open() as stream:
+            launch = json.loads(stream.readline() or "{}")
+        if launch.get("resume") is False and isinstance(launch.get("argv"), list):
+            parser = argparse.ArgumentParser(add_help=False)
+            parser.add_argument("--corners", default="")
+            opts, _ = parser.parse_known_args(launch["argv"])
+            return parse_corners(opts.corners)
+    raise SystemExit("cannot establish the original VOUT corners from this record; start a new record")
+
+
 def resolve_campaign(record: Path | None, mode: str | None, loads_text: str, corners_text: str):
     """Return (grading_mode, loads, corners) for this invocation.
 
@@ -746,28 +763,24 @@ def resolve_campaign(record: Path | None, mode: str | None, loads_text: str, cor
     if saved_mode != "vout":
         return saved_mode, parse_loads(loads_text, saved_mode), parse_corners(corners_text)
     saved_loads = (cfg or {}).get("loads")
-    if saved_loads is None:
-        saved_loads = sorted({k[2] for k in load_vout_points(record)})
+    if not saved_loads:
+        raise SystemExit("cannot establish the original VOUT loads from this record; start a new record")
     loads = parse_loads(loads_text, "vout") if loads_text else list(saved_loads)
     if loads != list(saved_loads):
         raise SystemExit(f"--loads {loads} differ from the record being resumed ({list(saved_loads)}); start a new record")
-    saved_corners = (cfg or {}).get("corners")
-    if saved_corners is None:  # records written before corners were saved: the corners already holding points
-        saved_corners = sorted({(k[0], float(k[1])) for k in load_vout_points(record)})
-    saved_corners = [(p, float(v)) for p, v in saved_corners]
+    saved_corners = saved_vout_corners(record, cfg)
     if corners_text:
         corners = parse_corners(corners_text)
         if corners_key(corners) != corners_key(saved_corners):
             raise SystemExit(f"--corners differ from the record being resumed ({sorted(saved_corners)}); start a new record")
     else:
-        corners = saved_corners or parse_corners("")
+        corners = saved_corners
     return saved_mode, loads, corners
 
 
 def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
                    corners: list[tuple[str, float]], loads: list[str]) -> int:
     """Issue #908: load-aware VOUT turn-off and recovery batch staircase."""
-    (out / "points").mkdir(exist_ok=True)
     fps = compute_fingerprints(out, grading_mode="vout", loads=loads, tol=args.tol,
                                grid_top_c=args.grid_top_c, pin=pin)
     cfg_path = out / "run_config.json"
@@ -780,13 +793,17 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
         "effective_input_sha256": fps["effective_input_sha256"],
     }
     if args.resume:
-        if cfg_path.exists():
-            prev = json.loads(cfg_path.read_text())
-            if prev.get("effective_input_sha256") != cfg_doc["effective_input_sha256"]:
-                raise SystemExit("grading/load configuration differs from the record being resumed; start a new record")
+        if not cfg_path.is_file():
+            raise SystemExit("missing VOUT run configuration; start a new record")
+        prev = json.loads(cfg_path.read_text())
+        if cfg_doc["corners"] != corners_key(saved_vout_corners(out, prev)):
+            raise SystemExit("corners differ from the record being resumed; start a new record")
+        if any(prev.get(key) != cfg_doc[key] for key in ("grading_mode", "loads", "effective_input_sha256")):
+            raise SystemExit("grading/load configuration differs from the record being resumed; start a new record")
     else:
         write_new_text(cfg_path, json.dumps(cfg_doc, indent=2) + "\n")
 
+    (out / "points").mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="thermal-vout-batch-"))
     model = {"pdk": pdk.variant, "lib": str(pdk.lib_file.relative_to(pdk.dir))}
     init = spiceinit_lines()

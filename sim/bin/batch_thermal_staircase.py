@@ -384,16 +384,11 @@ def _extract_vout_fields(point: dict | None) -> tuple[dict | None, list[str]]:
     }, []
 
 
-def _onset_order(cmp_final: bool, vout_left_initial: bool) -> str:
-    """Onset order from ONE sample (`post`).  With both signals already away from their
-    initial states the order between samples is unresolved (no crossing time measured)."""
-    if cmp_final and vout_left_initial:
+def _onset_order(cmp_crossed: bool, vout_left_initial: bool) -> str:
+    """The samples can establish threshold crossings, but do not time their onsets."""
+    if cmp_crossed and vout_left_initial:
         return "unresolved_both_moved_before_post"
-    if cmp_final:
-        return "comparator_moved_vout_not_at_post"
-    if vout_left_initial:
-        return "vout_moved_comparator_not_final_at_post"
-    return "neither_moved_at_post"
+    return "unresolved_from_samples"
 
 
 def grade_turn_off_point(point: dict | None) -> dict:
@@ -406,13 +401,12 @@ def grade_turn_off_point(point: dict | None) -> dict:
     observation window AND VOUT discharges to <= VOUT_OFF_MAX_V (0.18 V) over
     the observation window.
 
-    Class `shutdown_from_power_up`: the comparator is ALREADY tripped at `pre`
-    (the fixed preparation stimulus could not hold the DUT in regulation at this
-    temperature; VOUT at `pre` is reported in `vout_pre_off_before_removal` -- it
-    may still be above the off limit, and only the observation window is required off) while EN is held and both the tripped comparator and the off
-    output persist through the observation window.  Shutdown is asserted from
-    power-up -- a hold, reported per case -- but no transition is shown, so the
-    point does not pass on its own.  Any other outcome is class `invalid`.
+    Class `shutdown_from_power_up` requires a tripped comparator at `pre`, EN
+    held asserted, and a tripped comparator and off output throughout the
+    observation window. VOUT may still exceed its off limit at `pre`.
+    `vout_pre_off_before_removal` reports that sample separately. The class
+    records a hold. A passing transition requires a regulated start.
+    Any other outcome is class `invalid`.
     """
     f, errs = _extract_vout_fields(point)
     if f is None:
@@ -420,6 +414,7 @@ def grade_turn_off_point(point: dict | None) -> dict:
     vsup, rload = f["supply_v"], f["rload_ohm"]
     tc, vo = f["ts_cmp"], f["vout"]
     pre_tripped = tripped(tc["pre"], vsup)
+    pre_regulated = vout_in_window(vo["pre"], vo["pre"])
     after: list[str] = []  # what must hold once the preparation is removed, transition or not
     if not en_held(f["en_min_v"], vsup):
         after.append(f"EN not held asserted (en_min={f['en_min_v']:.4f} V < {EN_MIN_FRAC * vsup:.4f} V)")
@@ -433,7 +428,7 @@ def grade_turn_off_point(point: dict | None) -> dict:
     reasons: list[str] = []
     if pre_tripped:
         reasons.append(f"comparator already tripped before stimulus removal (ts_cmp_pre={tc['pre']:.4f} V)")
-    if not vout_in_window(vo["pre"], vo["pre"]):
+    if not pre_regulated:
         reasons.append(
             f"VOUT not initially regulated before stimulus removal "
             f"(vout_pre={vo['pre']:.4f} V outside [{VOUT_REG_MIN_V}, {VOUT_REG_MAX_V}] V)"
@@ -446,6 +441,8 @@ def grade_turn_off_point(point: dict | None) -> dict:
     else:
         cls = "invalid"
     passed = cls == "transition"
+    post_tripped = tripped(tc["post"], vsup)
+    left_regulation = pre_regulated and not vout_in_window(vo["post"], vo["post"])
     return {
         "passed": passed,
         "verdict": "PASS" if passed else "FAIL",
@@ -461,13 +458,11 @@ def grade_turn_off_point(point: dict | None) -> dict:
         "vout_post_v": vo["post"],
         "ts_cmp_end_v": tc["end"],
         "en_min_v": f["en_min_v"],
-        # Measured predicates at the single `post` sample (NOT an onset-order measurement):
-        "cmp_tripped_at_post": tripped(tc["post"], vsup),
+        "cmp_tripped_at_post": post_tripped,
         "vout_above_off_limit_at_post": vo["post"] > VOUT_OFF_MAX_V,  # VOUT has not reached its FINAL (off) threshold
-        "vout_left_regulation_window_at_post": not vout_in_window(vo["post"], vo["post"]),
+        "vout_left_regulation_window_at_post": left_regulation,
         "vout_pre_off_before_removal": vout_is_off(vo["pre"]),
-        "onset_order_at_post": _onset_order(tripped(tc["post"], vsup),
-                                            not vout_in_window(vo["post"], vo["post"])),
+        "onset_order_at_post": _onset_order(not pre_tripped and post_tripped, left_regulation),
     }
 
 
@@ -488,9 +483,11 @@ def grade_recovery_point(point: dict | None) -> dict:
     reasons: list[str] = []
     if not en_held(f["en_min_v"], vsup):
         reasons.append(f"EN not held asserted (en_min={f['en_min_v']:.4f} V < {EN_MIN_FRAC * vsup:.4f} V)")
-    if not tripped(tc["pre"], vsup):
+    pre_tripped = tripped(tc["pre"], vsup)
+    pre_off = vout_is_off(vo["pre"])
+    if not pre_tripped:
         reasons.append(f"DUT was not tripped before stimulus removal (ts_cmp_pre={tc['pre']:.4f} V)")
-    if not vout_is_off(vo["pre"]):
+    if not pre_off:
         reasons.append(
             f"VOUT was not discharged before stimulus removal "
             f"(vout_pre={vo['pre']:.4f} V > {VOUT_OFF_MAX_V} V)"
@@ -503,6 +500,8 @@ def grade_recovery_point(point: dict | None) -> dict:
             f"over observation interval (min={vo['obs_min']:.4f} V, max={vo['obs_max']:.4f} V)"
         )
     passed = not reasons
+    post_released = not tripped(tc["post"], vsup)
+    left_off_range = pre_off and not vout_is_off(vo["post"])
     return {
         "passed": passed,
         "verdict": "PASS" if passed else "FAIL",
@@ -518,11 +517,10 @@ def grade_recovery_point(point: dict | None) -> dict:
         "vout_post_v": vo["post"],
         "ts_cmp_end_v": tc["end"],
         "en_min_v": f["en_min_v"],
-        "cmp_released_at_post": not tripped(tc["post"], vsup),
+        "cmp_released_at_post": post_released,
         "vout_below_regulation_at_post": vo["post"] < VOUT_REG_MIN_V,  # VOUT has not reached its FINAL (regulated) threshold
-        "vout_left_off_range_at_post": not vout_is_off(vo["post"]),
-        "onset_order_at_post": _onset_order(not tripped(tc["post"], vsup),
-                                            not vout_is_off(vo["post"])),
+        "vout_left_off_range_at_post": left_off_range,
+        "onset_order_at_post": _onset_order(pre_tripped and post_released, left_off_range),
     }
 
 
@@ -627,9 +625,8 @@ def grade_corner_load(points: dict, proc: str, vsup: float, load_label: str, tol
         all_reasons = [] if edge_grade["passed"] else list(edge_grade["reasons"])
         if not edge_grade["passed"] and edge_grade["class"] == "shutdown_from_power_up":
             all_reasons.append(
-                "turn-off transition not demonstrated at the bracket edge: the DUT is already in "
-                "shutdown before the preparation stimulus is removed, so no regulated-to-off "
-                "transition is shown at any tripped-side point"
+                "turn-off transition not demonstrated at the bracket edge: the comparator is "
+                "already tripped at the pre-removal sample and VOUT is off in the observation window"
             )
         all_reasons += [x for x in invalid if not x.startswith(f"{hi:g}C:")]  # the edge's own are already listed
         passed = edge_grade["passed"] and not invalid
