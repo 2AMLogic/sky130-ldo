@@ -139,8 +139,9 @@ def points_view(rec: Path) -> dict | None:
                                  "max": t["bracket"][1] - r["bracket"][0]}
         corners[f"{proc}_{vsup:.2f}V"] = c
     return {"record_id": rec.name, "corners": corners, "bisection_tol_c": tol, "grid_top_c": top, "n_points": len(pts),
-            "complete": False, "in_progress": True, "note": "run not finished: brackets rebuilt from the point records "
-            "with the bench's planner; `pending` crossings are still bisecting"}
+            "complete": False, "in_progress": True, "pairing": json.loads((rec / "sizing.json").read_text()).get("pairing"),
+            "note": "run not finished: brackets rebuilt from the point records with the bench's planner; `pending` "
+                    "crossings are still bisecting"}
 
 
 def jsonl(rec: Path, name: str) -> list[dict]:
@@ -307,8 +308,13 @@ def pairing(control: Path, cand: Path, a: dict, b: dict) -> dict:
     """What must be identical for both DUTs, checked rather than asserted."""
     pa, pb = a.get("pairing", {}), b.get("pairing", {})
     same = lambda k: pa.get(k) == pb.get(k) and pa.get(k) is not None  # noqa: E731
+    bench = ("driver_sha256", "sizing_variants_py_sha256", "run_hysteresis_py_sha256", "batch_thermal_staircase_py_sha256",
+             "testbench_sha256", "dut_sch_sha256")
     return {
         "same_source_commit": same("source_commit"), "source_commit": pa.get("source_commit"),
+        "candidate_source_commit": pb.get("source_commit"),
+        "bench_digests_identical": all(same(k) for k in bench),
+        "bench_digests_compared": list(bench),
         "same_testbench_sha256": same("testbench_sha256"), "testbench_sha256": pa.get("testbench_sha256"),
         "same_dut_schematic_sha256": same("dut_sch_sha256"), "dut_sch_sha256": pa.get("dut_sch_sha256"),
         "same_bisection_tol_c": a.get("bisection_tol_c") == b.get("bisection_tol_c"),
@@ -385,7 +391,7 @@ def screen_rows(names: list[str]) -> list[dict]:
         if rec is None:
             rows.append({"variant": v, "record": None, "status": "not run"})
             continue
-        res = load(rec)
+        res = load(rec) or points_view(rec)
         row = {"variant": v, "record": rec.name, "sizing": sv.sizing_of(v),
                "load_width_ratio": sv.sizing_of(v)["rcc_w"] / sv.RCD_W,
                "complete": (res or {}).get("complete")}
@@ -640,14 +646,16 @@ def supplementary_md(doc: dict) -> list[str]:
               f"- Record `{sp['record']}` (`{sp['path']}`): {sp['n_points']} points recorded so far, complete: "
               f"{sp['complete']}, in progress: {sp['in_progress']}; sizing `M_RCC1/2` W = {sp['sizing']['rcc_w']:g} µm "
               f"(ratio {sp['load_width_ratio']:.2f}), `M_TSPR` W = {sp['sizing']['tspr_w']:g} µm.",
-              "- Brackets below are rebuilt from the recorded points with the bench's own planner; `PENDING` crossings are "
-              "still bisecting and `UNRESOLVED` ones carry the planner's bound. The run is resumable and append-only: "
+              "- Brackets below are rebuilt from the recorded points with the bench's own planner; `pending, now [lo, hi]` "
+              "crossings are still bisecting (tightest bracket the points imply today) and `UNRESOLVED` ones carry the "
+              "planner's bound. The run is resumable and append-only: "
               f"`python3 sim/thermal/run_sizing.py --variant {v} --grid-top ff:185 --resume {sp['path']}`.",
-              f"- Base revision `{pr['source_commit']}` against the control's `{doc['pairing']['source_commit']}` (same: "
-              f"{pr['same_source_commit']}; the two revisions differ only in this study's tooling, every bench digest in "
-              f"the pairing block is identical); testbench / production schematic / bisection tolerance identical "
-              f"({pr['same_testbench_sha256']}, {pr['same_dut_schematic_sha256']}, {pr['same_bisection_tol_c']}); ff "
-              f"search ceiling {pr['grid_top_c']['candidate']} (same as control: {pr['same_grid_top_c']}).",
+              f"- Base revision `{pr['candidate_source_commit']}` against the control's `{pr['source_commit']}` (same: "
+              f"{pr['same_source_commit']}); bench digests (driver, sizing variants, staircase, planner, testbench, "
+              f"production schematic) identical: **{pr['bench_digests_identical']}**"
+              + ("" if pr["bench_digests_identical"] else " — NOT a paired comparison") + "; bisection tolerance identical: "
+              f"{pr['same_bisection_tol_c']}; ff search ceiling {pr['grid_top_c']['candidate']} (same as control: "
+              f"{pr['same_grid_top_c']}).",
               ""] + _corner_table(sp["per_corner"], ctrl, sp, "control", v)
         L += ["", f"### Extrema for `{v}` over the corners resolved so far (conservative bracket edges)", ""]
         L += _extrema_bullets(ex, v, sp, doc["targets"]) + [""]
@@ -723,6 +731,22 @@ def conclusion_md(doc: dict) -> list[str]:
                  f"{eb['min_trip_margin_above_rated_c']['corner']} (control {fmt(ea['min_trip_margin_above_rated_c']['value'])} °C "
                  f"at {ea['min_trip_margin_above_rated_c']['corner']}); nominal trip {fmt(cn.get('t_trip_rising_c', {}).get('error_c'))} °C "
                  f"above the {t['trip_c']:g} °C nominal (control {fmt(nom['t_trip_rising_c']['error_c'])}).")
+    for v, sp in (doc.get("supplementary") or {}).items():
+        if sp.get("status"):
+            continue
+        now = {k: c["t_trip_rising_c"].get("bracket_now") or c["t_trip_rising_c"].get("bracket")
+               for k, c in sp["corners"].items() if c.get("t_trip_rising_c", {}).get("bracket_now") or "midpoint" in c.get("t_trip_rising_c", {})}
+        floor = [k for k, c in sp["corners"].items() if "held already at the coldest grid point" in str(c.get("t_reset_falling_c", {}).get("error", ""))]
+        if now:
+            low = min(now, key=lambda k: now[k][0])
+            near = sorted(k for k, br in now.items() if br[1] - t["rated_ceiling_c"] <= 25.0)
+            L.append(f"- **Provisional, from the supplementary run's coarse grid (`{v}`, {len(now)} corners):** the lowest "
+                     f"trip bracket is {fmt(now[low][0])}–{fmt(now[low][1])} °C at {low}, i.e. at most "
+                     f"{fmt(now[low][1] - t['rated_ceiling_c'])} °C above the {t['rated_ceiling_c']:g} °C rated ceiling (control: "
+                     f"≥ {fmt(ea['min_trip_margin_above_rated_c']['value'])} °C at every corner); the trip lies within the 25 °C "
+                     f"guard band of the ceiling at {len(near)} corner(s){': ' + ', '.join(near) if near else ''}"
+                     + (f"; the reset is held already at the {floor and '130'} C coldest grid point at {len(floor)} corner(s) "
+                        f"({', '.join(sorted(floor))}), i.e. at or below the search floor." if floor else "."))
     L += ["- **What is and is not closed.** The interval can be resized to the nominal with the load ratio alone; the "
           "trip/reset placement cannot — it needs the sense/reference bias, whose behaviour over PVT at the re-centred "
           "sizing is measured only by the supplementary run above (in progress). The reading of the 25 °C guard band — "
@@ -778,8 +802,10 @@ def md(doc: dict) -> str:
           f"identical to `{rg['graded_record']}`"
           + (" (all identical)" if rg["all_identical"] else f"; differing: {rg['differing_corners']}, unbracketed: {rg['unbracketed_corners']}")
           + " — the current-pin control is the same DUT on the same bench as the historical reference.",
-          f"- **Control**: `{ca['record']}` ({ca['n_points']} points, complete: {ca['complete']}); "
-          f"**Candidate**: `{cb['record']}` ({cb['n_points']} points, complete: {cb['complete']}), "
+          f"- **Control**: `{ca['record']}` ({ca['n_points']} points, complete: {ca['complete']}"
+          f"{', IN PROGRESS: read from its point records' if ca.get('in_progress') else ''}); "
+          f"**Candidate**: `{cb['record']}` ({cb['n_points']} points, complete: {cb['complete']}"
+          f"{', IN PROGRESS: read from its point records' if cb.get('in_progress') else ''}), "
           f"`M_RCC1/2` W = {cb['sizing']['rcc_w']:g} µm (ratio {cb['load_width_ratio']:.2f}), `M_TSPR` W = {cb['sizing']['tspr_w']:g} µm.",
           ""] + _corner_table(pv["per_corner"], ca, cb, "control", "cand")
     L += ["", "Δinterval is on the conservative lower bound (lower trip bracket edge − upper reset bracket edge); "
@@ -798,7 +824,8 @@ def md(doc: dict) -> str:
     L += conclusion_md(doc)
     pr = doc["pairing"]
     L += ["### Pairing and provenance", "",
-          f"- Base revision `{pr['source_commit']}` (same for both: {pr['same_source_commit']}); staircase testbench "
+          f"- Base revision `{pr['source_commit']}` (same for both: {pr['same_source_commit']}; bench digests identical: "
+          f"{pr['bench_digests_identical']}); staircase testbench "
           f"sha256 `{str(pr['testbench_sha256'])[:16]}…` (same: {pr['same_testbench_sha256']}); production schematic "
           f"sha256 `{str(pr['dut_sch_sha256'])[:16]}…` (same: {pr['same_dut_schematic_sha256']}).",
           f"- Bench, load, disturbance, coarse grid and bisection tolerance {pr['bisection_tol_c']:g} °C identical "
@@ -840,14 +867,23 @@ def main() -> int:
     ap.add_argument("--supplementary", action="append", default=[],
                     help="variant whose newest record is a 15-corner run still in progress; reported from its point "
                          "records with the bench's planner, beside the finished comparison (repeatable)")
+    ap.add_argument("--allow-in-progress", action="store_true",
+                    help="let the control or the candidate be a run without result.json, read from its point records "
+                         "with the bench's planner; the record then says it is in progress and provisional")
     ap.add_argument("--limit", action="append", default=[], help="disclosed limit line (repeatable)")
     ap.add_argument("--dry-run", action="store_true", help="print to stdout, write nothing")
     args = ap.parse_args()
 
     control, cand = rec_dir(args.control), rec_dir(args.candidate)
-    if control is None or cand is None or load(control, True) is None or load(cand, True) is None:
-        raise SystemExit("control and candidate records must both exist with a complete result.json")
-    rc, rn = load(control, True), load(cand, True)
+
+    def read(rec: Path | None) -> dict | None:
+        if rec is None:
+            return None
+        return load(rec, True) or (points_view(rec) if args.allow_in_progress else None)
+    rc, rn = read(control), read(cand)
+    if rc is None or rn is None:
+        raise SystemExit("control and candidate records must both exist with a complete result.json "
+                         "(or pass --allow-in-progress to read an unfinished run from its points)")
     vc, vn = variant_view(control, rc), variant_view(cand, rn)
     variants = {}
     for v in sorted(set(args.ratio_screen.split(",")) | set(args.centering_screen.split(",")) | {args.control, args.candidate}):
