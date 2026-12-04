@@ -29,6 +29,7 @@ import argparse
 import datetime as dt
 import difflib
 import json
+import shlex
 import sys
 import tempfile
 from pathlib import Path
@@ -42,23 +43,61 @@ import _probe_common as pc  # noqa: E402
 import run_hysteresis as rh  # noqa: E402
 import sizing_variants as sv  # noqa: E402
 from _pdk_env import git_state, load_pin, resolve_pdk, tool_versions  # noqa: E402
+from _record_common import write_new_text  # noqa: E402
+from watch_worker_jobs import record_reports  # noqa: E402
+
+
+def measurement_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    ap.add_argument("--corners", help="comma list of <process>:<supply>; default all 15")
+    ap.add_argument("--tol", type=float, help="bisection bracket width (default 0.3125 C)")
+    ap.add_argument("--grid-top", help="per-process bisection upper bound, e.g. ff:185 (default ff:180)")
+    return ap
+
+
+def measurement_settings(args, original=None) -> dict:
+    settings = dict(original or {"corners": rh.parse_corners(""), "bisection_tol_c": 0.3125,
+                                 "grid_top_c": dict(rh.bts.GRID_TOP_C)})
+    if args.corners is not None:
+        settings["corners"] = rh.parse_corners(args.corners)
+    if args.tol is not None:
+        settings["bisection_tol_c"] = args.tol
+    if args.grid_top is not None:
+        settings["grid_top_c"] = {p: float(t) for p, t in (s.split(":") for s in args.grid_top.split(","))}
+    settings["corners"] = [list(pair) for pair in settings["corners"]]
+    return settings
+
+
+def recorded_settings(sizing: dict) -> dict:
+    if "measurement_settings" in sizing:
+        return sizing["measurement_settings"]
+    # Records made before settings were structured kept the initial command,
+    # sometimes followed by a semicolon and a later resume command.
+    command = sizing["command"].split("; ", 1)[0]
+    args, _ = measurement_parser().parse_known_args(shlex.split(command))
+    return measurement_settings(args)
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(parents=[measurement_parser()])
     ap.add_argument("--variant", required=True, choices=sorted(sv.VARIANTS))
-    ap.add_argument("--corners", default="", help="comma list of <process>:<supply>; default all 15")
     ap.add_argument("--resume", type=Path, default=None, help="existing record dir to continue")
-    ap.add_argument("--tol", type=float, default=0.3125, help="bisection bracket width (C)")
     ap.add_argument("--max-in-flight", type=int, default=12)
     ap.add_argument("--capacity-retries", type=int, default=2)
     ap.add_argument("--capacity-wait-s", type=int, default=600)
-    ap.add_argument("--grid-top", default="", help="per-process bisection upper bound, e.g. ff:180; "
-                    "default is the bench's ff:180 lowered bound of issue #231")
     args = ap.parse_args()
-    args.grid_top_c = (dict((a, float(b)) for a, b in (x.split(":") for x in args.grid_top.split(",")))
-                       if args.grid_top else dict(rh.bts.GRID_TOP_C))
-    corners = rh.parse_corners(args.corners)
+    original = None
+    if args.resume:
+        original = json.loads((args.resume / "sizing.json").read_text())
+        if original["variant"] != args.variant:
+            ap.error("variant differs from the original run")
+    saved = recorded_settings(original) if original else None
+    settings = measurement_settings(args, saved)
+    if saved and settings != saved:
+        ap.error("measurement settings differ from the original run; start a new record")
+    args.grid_top_c = settings["grid_top_c"]
+    args.tol = settings["bisection_tol_c"]
+    corners = settings["corners"]
 
     pin = load_pin()
     pdk = resolve_pdk(pin)
@@ -87,10 +126,7 @@ def main() -> int:
         (out / "netlist.diff").write_text("".join(difflib.unified_diff(
             raw.splitlines(True), edited.splitlines(True), "netlist.prod.spice", f"netlist.{args.variant}.spice")))
 
-    command = "python3 sim/thermal/run_sizing.py " + " ".join(sys.argv[1:])
-    if args.resume:  # sizing.json is rewritten below, so the original command is carried in the new one
-        prior = json.loads((out / "sizing.json").read_text()).get("command", "") if (out / "sizing.json").exists() else ""
-        command = (f"{prior}; " if prior else "") + f"python3 sim/thermal/run_sizing.py --resume {out}"
+    command = shlex.join(["python3", "sim/thermal/run_sizing.py", *sys.argv[1:]])
     provenance = {
         "issue": 907,
         "variant": args.variant,
@@ -115,10 +151,17 @@ def main() -> int:
             "variant_netlist_sha256": pc.sha(edited.encode()),
         },
         "tools": tool_versions(),
+        "measurement_settings": settings,
         "command": command,
     }
-    (out / "sizing.json").write_text(json.dumps({k: v for k, v in provenance.items() if k != "tools"}, indent=2) + "\n")
-    return rh.run_batch(args, pdk, pin, git, rec_id, out, body, corners, provenance=provenance)
+    if original:
+        invocation = f"resume-{dt.datetime.now(dt.timezone.utc):%Y%m%d-%H%M%S-%f}.json"
+        write_new_text(out / invocation, json.dumps(provenance, indent=2) + "\n")
+        provenance = {**original, "resume_invocation": invocation}
+    else:
+        write_new_text(out / "sizing.json", json.dumps(provenance, indent=2) + "\n")
+    return rh.run_batch(args, pdk, pin, git, rec_id, out, body, corners,
+                        provenance=provenance, record_reports=record_reports)
 
 
 if __name__ == "__main__":

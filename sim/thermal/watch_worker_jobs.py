@@ -8,8 +8,9 @@ and `run_batch` deletes klt's raw reports when the driver exits. This watcher
 reads each `report.json` klt wrote under the driver's work directory while the
 driver is still running and appends ONE line per job to the run's
 `worker-jobs.jsonl` (append-only like failures.jsonl; a job id is never written
-twice). The work directory is matched to its run by the DUT widths in the
-round-1 request netlist (M_RCC1 / M_TSPR), so no state is shared with the driver.
+twice). The batch driver links its private work directory to the specific run
+and collects reports after each round. This optional watcher can capture jobs
+earlier, while other jobs in the same round are still running.
 
 Usage:  python3 sim/thermal/watch_worker_jobs.py [--interval 5] [--once]
 Nothing here measures or grades; it copies what the worker reported.
@@ -17,31 +18,15 @@ Nothing here measures or grades; it copies what the worker reported.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
-import re
+import os
 import sys
 import tempfile
 import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-import sizing_variants as sv  # noqa: E402
-
-W_RE = {"XM_RCC1": re.compile(r"^XM_RCC1 .*? W=([\d.]+)", re.M), "XM_TSPR": re.compile(r"^XM_TSPR .*? W=([\d.]+)", re.M)}
-
-
-def variant_of(work: Path) -> str | None:
-    """The sizing variant a work directory belongs to, from its round-1 request netlist."""
-    nl = next(iter(sorted((work / "round01").glob("*.spice"))) if (work / "round01").is_dir() else [], None)
-    if nl is None:
-        return None
-    text = nl.read_text(errors="replace")
-    try:
-        got = {"rcc_w": float(W_RE["XM_RCC1"].search(text).group(1)), "tspr_w": float(W_RE["XM_TSPR"].search(text).group(1))}
-    except (AttributeError, ValueError):
-        return None
-    return next((name for name, sizing in sv.VARIANTS.items() if sv.sizing_of(name) == got), None)
 
 
 def job_line(report_path: Path, round_name: str) -> dict | None:
@@ -72,34 +57,41 @@ def job_line(report_path: Path, round_name: str) -> dict | None:
     }
 
 
-def known(rec: Path) -> set[str]:
-    f = rec / "worker-jobs.jsonl"
-    return {json.loads(ln)["job_id"] for ln in f.read_text().splitlines() if ln.strip()} if f.exists() else set()
+def record_reports(rec: Path, reports) -> int:
+    lines = []
+    for rp in reports:
+        try:
+            line = job_line(rp, rp.parents[2].name)
+        except (OSError, json.JSONDecodeError):
+            continue  # the watcher can see a report before the worker closes it
+        if line:
+            lines.append(line)
+    if not lines:
+        return 0
+    count = 0
+    with (rec / "worker-jobs.jsonl").open("a+") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        fh.seek(0)
+        seen = {json.loads(ln)["job_id"] for ln in fh if ln.strip()}
+        for line in lines:
+            if line["job_id"] not in seen:
+                fh.write(json.dumps(line, sort_keys=True) + "\n")
+                seen.add(line["job_id"])
+                count += 1
+    return count
 
 
 def scan() -> int:
     n = 0
-    for work in sorted(Path(tempfile.gettempdir()).glob("thermal-batch-*")):
-        v = variant_of(work)
-        recs = sorted((HERE / "hysteresis").glob(f"*-i907-{v}")) if v else []
-        rec = recs[-1] if recs else None  # the variant's latest record directory
-        if rec is None:
+    for marker in Path(tempfile.gettempdir()).glob("thermal-batch-*/sizing-record"):
+        try:
+            if marker.parent.lstat().st_uid != os.getuid():
+                continue
+            rec = marker.resolve(strict=True)
+        except FileNotFoundError:
             continue
-        seen = known(rec)
-        fresh = []
-        for rp in sorted(work.glob("round*/out/*/report.json")):
-            try:
-                line = job_line(rp, rp.parents[2].name)
-            except (OSError, json.JSONDecodeError):
-                continue  # still being written; seen on the next pass
-            if line and line["job_id"] not in seen:
-                seen.add(line["job_id"])
-                fresh.append(line)
-        if fresh:
-            with (rec / "worker-jobs.jsonl").open("a") as fh:
-                for line in fresh:
-                    fh.write(json.dumps(line, sort_keys=True) + "\n")
-            n += len(fresh)
+        if rec.parent == HERE / "hysteresis":
+            n += record_reports(rec, sorted(marker.parent.glob("round*/out/*/report.json")))
     return n
 
 

@@ -217,7 +217,8 @@ def worker_pdk_evidence(remote: dict) -> dict:
     }
 
 
-def ingest_report(out, report_dir: Path, report: dict, proc, vsup, scen, temps, pdk, pin, req_name):
+def ingest_report(out, report_dir: Path, report: dict, proc, vsup, scen, temps, pdk, pin, req_name,
+                  resume_invocation=None):
     """Record each successful point; return (n_recorded, [failure strings])."""
     problem = batch_dropout.remote_completion_problem(report)
     if problem:
@@ -263,6 +264,8 @@ def ingest_report(out, report_dir: Path, report: dict, proc, vsup, scen, temps, 
                 "worker_environment": worker_pdk_evidence(remote),
             },
         }
+        if resume_invocation:
+            rec["resume_invocation"] = resume_invocation
         if params["base"] in bts.SCENARIOS:  # staircase and amplitude points: the monotone hold predicate
             rec["held"] = bts.held(params["base"], vals[f"ts_cmp_{bts.T_FORCED}"], vals[f"ts_cmp_{bts.T_HOLD}"], vsup)
         if scen == "cold":
@@ -295,12 +298,14 @@ def corner_brackets(points: dict, proc: str, vsup: float, tol: float, grid_top_c
 
 
 def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corners,
-              provenance: dict | None = None) -> int:
+              provenance: dict | None = None, record_reports=None) -> int:
     """The batch staircase over `corners` for the DUT `body`.  `provenance` (a
     driver reusing this loop on a variant DUT, e.g. run_sizing.py) adds its own
     issue / command / pairing fields to result.json instead of this bench's."""
     (out / "points").mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="thermal-batch-"))
+    if record_reports:
+        (work / "sizing-record").symlink_to(out.resolve(), target_is_directory=True)
     model = {"pdk": pdk.variant, "lib": str(pdk.lib_file.relative_to(pdk.dir))}
     init = spiceinit_lines()
     klt = klt_binary("run batch PVT grids")
@@ -355,6 +360,8 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corn
                "--format", "json"]  # PDK via PDK_ROOT: --batch-set rejects --pdk-root
         env = dict(os.environ, PDK_ROOT=str(pdk.root))
         proc_ = subprocess.run(cmd, capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
+        if record_reports:
+            record_reports(out, sorted((rdir / "out").glob("*/report.json")))
         try:
             env_json = json.loads(proc_.stdout)
         except json.JSONDecodeError:
@@ -376,7 +383,7 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corn
                 continue
             rpt = Path(e["report"])
             n, fails = ingest_report(out, rpt.parent, json.loads(rpt.read_text()), proc, vsup, scen, temps,
-                                     pdk, pin, name)
+                                     pdk, pin, name, (provenance or {}).get("resume_invocation"))
             for T in temps:
                 if not point_path(out, proc, vsup, scen, T).exists():
                     failed_pts.add((proc, vsup, scen, T))

@@ -26,9 +26,11 @@ Numbers are read, never graded: no spec row, target or bound is applied here.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import datetime as dt
 import json
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -40,6 +42,8 @@ sys.path.insert(0, str(HERE))
 import _probe_common as pc  # noqa: E402
 import batch_thermal_staircase as bts  # noqa: E402
 import run_hysteresis as rh  # noqa: E402
+from run_sizing import recorded_settings  # noqa: E402
+from _record_common import reserve_record_id, write_new_text  # noqa: E402
 import sizing_variants as sv  # noqa: E402
 
 ISSUE = 907
@@ -49,11 +53,23 @@ NOMINAL = "tt_3.30V"
 CORNERS = [f"{p}_{v:.2f}V" for v in rh.SUPPLIES for p in rh.PROCESSES]
 
 
-def rec_dir(variant: str, latest: bool = False) -> Path | None:
-    """The variant's staircase record: a complete one if any, else the latest;
-    with `latest`, the newest record directory whatever its state (a 15-corner
-    run that has not finished beside a finished single-corner screen)."""
-    found = sorted((HERE / "hysteresis").glob(f"*-i907-{variant}"))
+def rec_dir(variant: str, latest: bool = False, pvt: bool = False) -> Path | None:
+    """Select within the requested measurement scope before considering completion."""
+    found = []
+    nominal_only = []
+    for rec in sorted((HERE / "hysteresis").glob(f"*-i907-{variant}")):
+        result = load(rec)
+        if result:
+            scope = set(result["corners"])
+        else:
+            settings = recorded_settings(json.loads((rec / "sizing.json").read_text()))
+            scope = {f"{p}_{v:.2f}V" for p, v in settings["corners"]}
+        if (pvt and scope == set(CORNERS)) or (not pvt and NOMINAL in scope):
+            found.append(rec)
+            if scope == {NOMINAL}:
+                nominal_only.append(rec)
+    if nominal_only:
+        found = nominal_only
     if not found:
         return None
     done = [d for d in found if (d / "result.json").exists()]
@@ -119,13 +135,11 @@ def points_view(rec: Path, now: dt.datetime | None = None) -> dict | None:
     if not pts:
         return None
     newest = newest_point(rec, now)
-    cmd = json.loads((rec / "sizing.json").read_text()).get("command", "")
-    m = re.search(r"--tol ([\d.]+)", cmd)
-    tol = float(m.group(1)) if m else 0.3125
-    m = re.search(r"--grid-top ([\w.,:]+)", cmd)
-    top = dict((a, float(b)) for a, b in (x.split(":") for x in m.group(1).split(","))) if m else dict(bts.GRID_TOP_C)
+    sizing = json.loads((rec / "sizing.json").read_text())
+    settings = recorded_settings(sizing)
+    tol, top = settings["bisection_tol_c"], settings["grid_top_c"]
     corners = {}
-    for proc, vsup in sorted({k[:2] for k in pts}):
+    for proc, vsup in settings["corners"]:
         c = {}
         for scen, key in (("hot", "t_reset_falling_c"), ("cold_exc", "t_trip_rising_c")):
             res = {k[3]: v["held"] for k, v in pts.items() if k[:3] == (proc, vsup, scen)}
@@ -144,7 +158,7 @@ def points_view(rec: Path, now: dt.datetime | None = None) -> dict | None:
     return {"record_id": rec.name, "corners": corners, "bisection_tol_c": tol, "grid_top_c": top, "n_points": len(pts),
             "complete": False, "unfinished": True, "newest_point_at": newest[0] if newest else None,
             "quiet_for_s": newest[1] if newest else None,
-            "pairing": json.loads((rec / "sizing.json").read_text()).get("pairing"),
+            "pairing": sizing.get("pairing"),
             "note": "run not finished (no result file): brackets rebuilt from the point records with the bench's "
                     "planner; `pending` crossings have no bracket yet"}
 
@@ -170,7 +184,7 @@ def quiet_for(seconds: int | None) -> str:
 def unfinished_note(sp: dict) -> str:
     """Why a run that wrote no result file is provisional: when its newest point was
     written and how long before the record was read."""
-    return (f"no result file: the run has not finished; its newest point was written {sp['newest_point_at']}, "
+    return (f"no result file: the run has not finished; latest local point-file modification {sp['newest_point_at']}, "
             f"{quiet_for(sp['quiet_for_s'])} before this record was read — still running or stopped, the directory "
             "alone cannot say")
 
@@ -314,18 +328,26 @@ def worker_pdk(rec: Path) -> dict:
 
 
 def worker_jobs(rec: Path) -> dict:
-    """The executed fleet environment over a run's batch jobs, from the
-    `worker-jobs.jsonl` sidecar watch_worker_jobs.py kept beside the points (one
-    line per finished, runner-matched job): runner and client klt versions, the
-    worker's simulator banner, image, instance types and the build/stamp comparisons.
-    An empty summary means the sidecar was not kept for that run."""
-    f = rec / "worker-jobs.jsonl"
-    rows = [json.loads(ln) for ln in f.read_text().splitlines() if ln.strip()] if f.exists() else []
+    """Join executed solver reports to recorded points using their fleet job IDs."""
+    counts = Counter((json.loads(f.read_text()).get("remote") or {}).get("job_id")
+                     for f in (rec / "points").glob("*.json"))
+    unidentified = counts.pop(None, 0)
+    by_id = {row["job_id"]: row for row in jsonl(rec, "worker-jobs.jsonl")
+             if row.get("state") == "done" and row.get("runner_compatibility") == "match"}
+    rows = [by_id[job] for job in counts if job in by_id]
+    missing = {job: counts[job] for job in sorted(counts.keys() - by_id.keys())}
+    total = unidentified + sum(counts.values())
+    coverage = {
+        "n_jobs": len(rows), "n_point_jobs": len(counts), "n_points": total,
+        "n_points_covered": sum(counts[row["job_id"]] for row in rows),
+        "uncovered_jobs": missing, "points_without_job_id": unidentified,
+        "coverage_complete": bool(total) and not (missing or unidentified),
+    }
     if not rows:
-        return {"n_jobs": 0, "note": "no worker-jobs.jsonl beside this record"}
+        return coverage
     uniq = lambda k: sorted({str(r.get(k)) for r in rows})  # noqa: E731
     return {
-        "n_jobs": len(rows), "n_points_covered": sum(int(r.get("n_corners") or 0) for r in rows),
+        **coverage,
         "rounds": uniq("round"), "runner_klt_version": uniq("runner_klt_version"), "client_klt_version": uniq("client_klt_version"),
         "runner_compatibility": uniq("runner_compatibility"), "worker_simulator": uniq("worker_simulator"),
         "engine_build_comparison": uniq("engine_build_comparison"), "pdk_stamp_comparison": uniq("pdk_stamp_comparison"),
@@ -342,10 +364,23 @@ def pairing(control: Path, cand: Path, a: dict, b: dict) -> dict:
     same = lambda k: pa.get(k) == pb.get(k) and pa.get(k) is not None  # noqa: E731
     bench = ("driver_sha256", "sizing_variants_py_sha256", "run_hysteresis_py_sha256", "batch_thermal_staircase_py_sha256",
              "testbench_sha256", "dut_sch_sha256")
+    jobs = {"control": worker_jobs(control), "candidate": worker_jobs(cand)}
+    agreement = None
+    if all(w["n_jobs"] for w in jobs.values()):
+        fields = ("worker_simulator", "runner_klt_version", "client_klt_version", "ami_id",
+                  "engine_build_comparison", "pdk_stamp_comparison", "worker_pdk_stamp")
+        values = [set(jobs["control"][k] + jobs["candidate"][k]) for k in fields]
+        if all(all(x and "None" not in x for x in group) for group in values):
+            agreement = all(len(group) == 1 for group in values)
+    complete = all(w["coverage_complete"] for w in jobs.values())
+    resumes = {name: [json.loads(f.read_text()) for f in sorted(rec.glob("resume-*.json"))]
+               for name, rec in (("control", control), ("candidate", cand))}
+    pairings = [pa, pb] + [entry["pairing"] for entries in resumes.values() for entry in entries]
     return {
-        "same_source_commit": same("source_commit"), "source_commit": pa.get("source_commit"),
+        "same_source_commit": same("source_commit") and all(p.get("source_commit") == pa["source_commit"] for p in pairings),
+        "source_commit": pa.get("source_commit"),
         "candidate_source_commit": pb.get("source_commit"),
-        "bench_digests_identical": all(same(k) for k in bench),
+        "bench_digests_identical": all(same(k) and all(p.get(k) == pa[k] for p in pairings) for k in bench),
         "bench_digests_compared": list(bench),
         "same_testbench_sha256": same("testbench_sha256"), "testbench_sha256": pa.get("testbench_sha256"),
         "same_dut_schematic_sha256": same("dut_sch_sha256"), "dut_sch_sha256": pa.get("dut_sch_sha256"),
@@ -357,7 +392,9 @@ def pairing(control: Path, cand: Path, a: dict, b: dict) -> dict:
         "same_tools": (a.get("tools") or {}).get("ngspice") == (b.get("tools") or {}).get("ngspice"),
         "solver": (a.get("tools") or {}).get("ngspice"), "netlister": (a.get("tools") or {}).get("xschem"),
         "worker_pdk": {"control": worker_pdk(control), "candidate": worker_pdk(cand)},
-        "worker_jobs": {"control": worker_jobs(control), "candidate": worker_jobs(cand)},
+        "worker_jobs": jobs, "resume_invocations": resumes,
+        "same_environment_for_covered_jobs": agreement,
+        "same_executed_environment": agreement if complete or agreement is False else None,
         "netlist_diffs": {"control": (control / "netlist.diff").exists(), "candidate": (cand / "netlist.diff").exists()},
     }
 
@@ -584,10 +621,9 @@ def derived_limits(pv: dict) -> list[str]:
             if "bracket" in tr and tr.get("status", "").startswith("resolved;"):
                 L.append(f"{tag} {k}: trip bracket {tr['bracket']} ends on the {top.get(k.split('_')[0]):g} C search "
                          f"ceiling; the predicate flipped AT the ceiling, so this crossing is bracketed below it.")
-    L.append("Model extrapolation: every crossing in this record lies above the 125 C top of DR-004's characterized "
-             "temperature axis (-40 / 27 / 125 C). The staircase brackets what the pinned open_pdks models say (executed "
-             "worker stamp above); no silicon or characterized-model evidence supports the absolute temperature scale "
-             "above 125 C, so every trip / reset figure here is a model extrapolation.")
+    L.append("Model extrapolation: resolved crossing brackets above DR-004's 125 °C characterized ceiling rely on "
+             "extrapolated models. A reset held at the 130 °C search floor has only an upper bound of 130 °C. "
+             "Its position relative to 125 °C is unknown.")
     return L
 
 
@@ -595,11 +631,17 @@ def _worker_jobs_md(wj: dict) -> list[str]:
     L = []
     for name, lab in (("control", "control"), ("candidate", "candidate")):
         w = wj.get(name) or {}
-        if not w.get("n_jobs"):
-            L.append(f"- Executed fleet environment ({lab}): {w.get('note', 'not kept')}.")
+        L.append(f"- Solver report coverage ({lab}), joined by job ID: {w['n_jobs']}/{w['n_point_jobs']} jobs and "
+                 f"{w['n_points_covered']}/{w['n_points']} recorded points.")
+        if w["uncovered_jobs"]:
+            L.append("  Missing solver reports: " + ", ".join(f"`{job}` ({n} points)"
+                                                              for job, n in w["uncovered_jobs"].items()) + ".")
+        if w["points_without_job_id"]:
+            L.append(f"  {w['points_without_job_id']} points lack a job ID.")
+        if not w["n_jobs"]:
             continue
         L.append(f"- Executed fleet environment ({lab}, from `worker-jobs.jsonl`, {w['n_jobs']} runner-matched jobs covering "
-                 f"{w['n_points_covered']} submitted points over {len(w['rounds'])} round(s)): worker simulator "
+                 f"{w['n_points_covered']} recorded points over {len(w['rounds'])} round(s)): worker simulator "
                  + "; ".join(f"`{x}`" for x in w["worker_simulator"]) + "; runner klt "
                  + "; ".join(f"`{x}`" for x in w["runner_klt_version"]) + " / client klt "
                  + "; ".join(f"`{x}`" for x in w["client_klt_version"]) + f" (compatibility {', '.join(w['runner_compatibility'])}); "
@@ -614,11 +656,11 @@ def supplementary(names: list[str], control: Path, rc: dict, vc: dict) -> dict:
     """Each named variant's newest record, finished or not, compared with the control."""
     out = {}
     for v in names:
-        rec = rec_dir(v, latest=True)
+        rec = rec_dir(v, latest=True, pvt=True)
         if rec is None:
             out[v] = {"status": "not run"}
             continue
-        res = load(rec, True) or points_view(rec)
+        res = load(rec) or points_view(rec)
         if res is None:
             out[v] = {"status": "no points", "record": rec.name}
             continue
@@ -701,7 +743,8 @@ def supplementary_md(doc: dict) -> list[str]:
               ("- Brackets below are rebuilt from the recorded points with the bench's own planner; `pending, now [lo, hi]` "
                "crossings have no bracket yet (tightest bracket the points imply today) and `UNRESOLVED` ones carry the "
                "planner's bound. The run is resumable and append-only: `" + how if sp.get("unfinished") else
-               "- Brackets below are the run's own result.json; `UNRESOLVED` ones carry the planner's bound."),
+               f"- Brackets below are from `{'result.json' if sp['complete'] else sp['incomplete_results'][-1]}`. "
+               "Unresolved crossings carry the planner's bound."),
               f"- Base revision `{pr['candidate_source_commit']}` against the control's `{pr['source_commit']}` (same: "
               f"{pr['same_source_commit']}); bench digests (driver, sizing variants, staircase, planner, testbench, "
               f"production schematic) identical: **{pr['bench_digests_identical']}**"
@@ -730,7 +773,7 @@ def supplementary_limits(supp: dict) -> list[str]:
                      f"pending at record time ({', '.join(ex['pending_corners'])}); those crossings carry no bracket yet.")
         if sp.get("unfinished"):
             L.append(f"supplementary `{v}` `{sp['record']}`: run NOT FINISHED at record time — no result file; "
-                     f"{sp['n_points']} points, the newest written {sp['newest_point_at']} "
+                     f"{sp['n_points']} points, latest local point-file modification {sp['newest_point_at']} "
                      f"({quiet_for(sp['quiet_for_s'])} before this record was read); {ex['n_corners_resolved']}/15 corners "
                      "with both crossings resolved. Every figure for it in this record is provisional; finish the run "
                      "(resume command above) before quoting an extremum from it.")
@@ -758,9 +801,8 @@ def conclusion_md(doc: dict) -> list[str]:
                  f"and reset falls {a['reset_c']['slope_per_unit_x']:+.2f} °C per unit about the production centre of "
                  f"{fmt(centre)} °C.")
         r15 = 1.7 + (t["interval_c"] - nom["hysteresis_c"]["midpoint"]) / a["interval_c"]["slope_per_unit_x"]
-        L.append(f"- The ratio that gives exactly the {t['interval_c']:g} °C nominal interval at tt/3.30 V interpolates "
-                 f"to **{r15:.2f}** (`M_RCC1/2` W ≈ {r15 * sv.RCD_W:.1f} µm); the candidate run (ratio "
-                 f"{cb['load_width_ratio']:.2f}) measures {fmt(cb['corners'].get(NOMINAL, {}).get('hysteresis_c', {}).get('midpoint'))} °C there.")
+        L.append(f"- At the production sense/reference bias, the ratio for the {t['interval_c']:g} °C nominal interval "
+                 f"at tt/3.30 V interpolates to **{r15:.2f}** (`M_RCC1/2` W ≈ {r15 * sv.RCD_W:.1f} µm).")
     if b.get("n_resolved", 0) >= 2:
         L.append(f"- **The `M_TSPR` sense/reference bias moves the window.** Widening it from {b['x_range'][0]:g} to "
                  f"{b['x_range'][1]:g} µm at the held ratio shifts the centre {b['centre_c']['slope_per_unit_x']:+.2f} °C "
@@ -780,16 +822,21 @@ def conclusion_md(doc: dict) -> list[str]:
                              for lab, k in (("trip", "t_trip_rising_c"), ("reset", "t_reset_falling_c"), ("interval", "hysteresis_c")))
                  + ".")
     ea, eb = pv["control_extrema"], pv["candidate_extrema"]
+    L.append(f"- The candidate uses a load ratio of {cb['load_width_ratio']:.2f} and an `M_TSPR` width of "
+             f"{cb['sizing']['tspr_w']:g} µm. Both crossings resolved at {eb['n_corners_resolved']} of "
+             f"{len(CORNERS)} requested corners for the candidate and {ea['n_corners_resolved']} for the control.")
     if ea.get("min_trip_margin_above_rated_c") and eb.get("min_trip_margin_above_rated_c") and "hysteresis_c" in nom:
         cn = cb["corners"].get(NOMINAL, {})
-        L.append(f"- **Over the 15 corners the ratio-only candidate keeps the placement problem.** Smallest conservative "
+        L.append(f"- Across each run's resolved corners, the candidate's smallest conservative "
                  f"cooling interval {fmt(eb['smallest_cooling_interval_c']['value'])} °C at "
                  f"{_at(eb['smallest_cooling_interval_c'])} (control {fmt(ea['smallest_cooling_interval_c']['value'])} °C "
                  f"at {_at(ea['smallest_cooling_interval_c'])}); smallest trip margin above the {t['rated_ceiling_c']:g} °C "
                  f"rated ceiling {fmt(eb['min_trip_margin_above_rated_c']['value'])} °C at "
                  f"{_at(eb['min_trip_margin_above_rated_c'])} (control {fmt(ea['min_trip_margin_above_rated_c']['value'])} °C "
-                 f"at {_at(ea['min_trip_margin_above_rated_c'])}); nominal trip {fmt(cn.get('t_trip_rising_c', {}).get('error_c'))} °C "
-                 f"above the {t['trip_c']:g} °C nominal (control {fmt(nom['t_trip_rising_c']['error_c'])}).")
+                 f"at {_at(ea['min_trip_margin_above_rated_c'])}).")
+        if "error_c" in cn.get("t_trip_rising_c", {}):
+            L.append(f"- At tt/3.30 V the trip error relative to {t['trip_c']:g} °C is "
+                     f"{cn['t_trip_rising_c']['error_c']:+.2f} °C (control {nom['t_trip_rising_c']['error_c']:+.2f} °C).")
     for v, sp in (doc.get("supplementary") or {}).items():
         if sp.get("status"):
             continue
@@ -799,37 +846,20 @@ def conclusion_md(doc: dict) -> list[str]:
         if now:
             low = min(now, key=lambda k: now[k][0])
             near = sorted(k for k, br in now.items() if br[1] - t["rated_ceiling_c"] <= 25.0)
-            L.append(f"- **Provisional, from the supplementary run's coarse grid (`{v}`, {len(now)} corners):** the lowest "
+            L.append(f"- From the supplementary {'unfinished ' if sp['unfinished'] else ''}run (`{v}`, {len(now)} corners), the lowest "
                      f"trip bracket is {fmt(now[low][0])}–{fmt(now[low][1])} °C at {low}, i.e. at most "
-                     f"{fmt(now[low][1] - t['rated_ceiling_c'])} °C above the {t['rated_ceiling_c']:g} °C rated ceiling (control: "
-                     f"≥ {fmt(ea['min_trip_margin_above_rated_c']['value'])} °C at every corner); the trip lies within the 25 °C "
+                     f"{fmt(now[low][1] - t['rated_ceiling_c'])} °C above the {t['rated_ceiling_c']:g} °C rated ceiling. The trip lies within the 25 °C "
                      f"guard band of the ceiling at {len(near)} corner(s){': ' + ', '.join(near) if near else ''}"
                      + (f"; the reset is held already at the {floor and '130'} C coldest grid point at {len(floor)} corner(s) "
                         f"({', '.join(sorted(floor))}), i.e. at or below the search floor." if floor else "."))
-    supp = [(v, sp) for v, sp in (doc.get("supplementary") or {}).items() if not sp.get("status")]
-    names = ", ".join(f"`{v}`" for v, _ in supp)
-    if any(sp.get("unfinished") for _, sp in supp):
-        over = f"; over PVT at the re-centred sizing it is measured only by the unfinished run {names} above, whose figures are provisional"
-    elif supp:
-        over = f"; over PVT at the re-centred sizing it is measured only by the finished run {names} above"
-    else:
-        over = "; its behaviour over PVT at the re-centred sizing is not measured by this record"
-    L += ["- **What is and is not closed.** The interval can be resized to the nominal with the load ratio alone; the "
-          "trip/reset placement cannot — it needs the sense/reference bias" + over + ". The reading of the 25 °C guard "
-          "band — a nominal figure or a worst-corner floor — is the operator's call (#301); this record reports both the "
-          "nominal and the smallest observed margins and changes no target.",
+    L += ["- The nominal screen identifies the load ratio as the interval adjustment and the sense/reference bias "
+          "as the placement adjustment. Issue #301 tracks the interpretation of the 25 °C guard band.",
           "- **Absolute temperatures above 125 °C** are model extrapolation (Disclosed limits); mismatch margin is "
           "unmeasured (deterministic corners only).", ""]
     return L
 
 
 def md(doc: dict) -> str:
-    wj = doc["pairing"]["worker_jobs"]
-    a, b = wj["control"], wj["candidate"]
-    same_exec = (a.get("n_jobs") and b.get("n_jobs") and all(
-        a.get(k) == b.get(k) for k in ("worker_simulator", "runner_klt_version", "client_klt_version", "ami_id",
-                                       "engine_build_comparison", "pdk_stamp_comparison", "worker_pdk_stamp")))
-    doc["pairing"]["same_executed_environment"] = bool(same_exec)
     t = doc["targets"]
     hr = doc["historical_reference"]
     sc = doc["nominal_screen"][NOMINAL]
@@ -837,6 +867,7 @@ def md(doc: dict) -> str:
     ca, cb = pv["control"], pv["candidate"]
     L = [f"# Comparator sizing record {doc['record_id']} (issue #907)", "",
          f"- **Record ID**: {doc['record_id']}",
+         *([f"- **Supersedes**: `{doc['supersedes']}`"] if doc.get("supersedes") else []),
          "- **Experiment**: `thermal` — comparator sizing study against the DR-005 trip / reset / interval "
          "nominals: cross-coupled/diode load width ratio (`M_RCC1/2` against `M_RCD1/2`, production 17/10 = 1.7) "
          "and `M_TSPR` sense/reference centreing (production 7 µm), measured with the bench's own DR-005 staircase "
@@ -912,13 +943,14 @@ def md(doc: dict) -> str:
           f"`{pr['netlister']}`; declared baseline {json.dumps(pr.get('declared'))}. The simulator that actually ran "
           "is the worker's, below.",
           *_worker_jobs_md(pr["worker_jobs"]),
-          f"- Same executed environment for control and candidate (simulator, runner, client, image, build and PDK "
-          f"stamp): **{pr['same_executed_environment']}**.",
+          f"- Executed environment agreement for jobs with solver reports: "
+          f"**{agreement_text(pr['same_environment_for_covered_jobs'])}**. Across all recorded points: "
+          f"**{agreement_text(pr['same_executed_environment'])}**.",
           f"- Geometry and netlist diffs: `netlist.diff` + `sizing.json` in each run directory "
           f"(control {pr['netlist_diffs']['control']}, candidate {pr['netlist_diffs']['candidate']}); every point "
           f"record under `<run>/points/`.", ""]
     L += ["### Disclosed limits", ""]
-    for line in derived_limits(pv) + supplementary_limits(doc.get("supplementary", {})) + list(doc["limits"]):
+    for line in doc["limits"]:
         L.append(f"- {line}")
     L.append(f"- Mismatch margin: {doc['mismatch_margin']}.")
     L += ["", "### Cross-links", "",
@@ -927,6 +959,10 @@ def md(doc: dict) -> str:
           "- Historical graded record: `sim/thermal/hysteresis/" + hr["record"] + "/`.",
           ""]
     return "\n".join(L)
+
+
+def agreement_text(value):
+    return {True: "match", False: "different", None: "unknown"}[value]
 
 
 def main() -> int:
@@ -944,10 +980,11 @@ def main() -> int:
                          "result-incomplete-*.json snapshot if it wrote one (finished, some point failed), else its "
                          "point records read with the bench's planner; the record says which")
     ap.add_argument("--limit", action="append", default=[], help="disclosed limit line (repeatable)")
+    ap.add_argument("--supersedes", help="previous comparison record corrected by this publication")
     ap.add_argument("--dry-run", action="store_true", help="print to stdout, write nothing")
     args = ap.parse_args()
 
-    control, cand = rec_dir(args.control), rec_dir(args.candidate)
+    control, cand = (rec_dir(v, latest=args.allow_in_progress, pvt=True) for v in (args.control, args.candidate))
 
     def read(rec: Path | None) -> dict | None:
         if rec is None:
@@ -957,7 +994,7 @@ def main() -> int:
         return load(rec, True) or load(rec) or points_view(rec)
     rc, rn = read(control), read(cand)
     if rc is None or rn is None:
-        raise SystemExit("control and candidate records must both exist with a complete result.json "
+        raise SystemExit("control and candidate must both have a 15-corner run with a complete result.json "
                          "(or pass --allow-in-progress to read an unfinished run from its points)")
     vc, vn = variant_view(control, rc), variant_view(cand, rn)
     variants = {}
@@ -973,7 +1010,8 @@ def main() -> int:
     doc = {
         "record_id": f"{stamp}-{pc.git_provenance(REPO)[:8]}-i907-sizing-compare",
         "issue": ISSUE, "evidence_kind": "sizing-comparison",
-        "generated_by": "python3 sim/thermal/compare_sizing.py " + " ".join(sys.argv[1:]),
+        "generated_by": shlex.join(["python3", "sim/thermal/compare_sizing.py", *sys.argv[1:]]),
+        "supersedes": args.supersedes,
         "driver_sha256": pc.sha(Path(__file__).read_bytes()),
         "targets": TARGETS,
         "historical_reference": historical_reference(),
@@ -996,14 +1034,18 @@ def main() -> int:
         "variants": variants,
         "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
     }
+    doc["limits"] = derived_limits(doc["pvt_comparison"]) + supplementary_limits(doc["supplementary"]) + doc["limits"]
     text_json = json.dumps(doc, indent=2) + "\n"
     text_md = md(doc)
     if args.dry_run:
         print(text_md)
         return 0
     out = HERE / "records" / doc["record_id"]
-    out.with_suffix(".json").write_text(text_json)
-    out.with_suffix(".md").write_text(text_md)
+    reserve_record_id(HERE.parent / "build", "thermal", doc["record_id"], SystemExit)
+    if any(out.with_suffix(suffix).exists() for suffix in (".json", ".md")):
+        raise SystemExit(f"comparison {out.name} already exists")
+    write_new_text(out.with_suffix(".json"), text_json)
+    write_new_text(out.with_suffix(".md"), text_md)
     print(out.with_suffix(".md"))
     return 0
 
