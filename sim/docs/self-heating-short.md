@@ -32,7 +32,7 @@ its seed in `seed_point`, and klt supplies the measured end voltages through
 
 | Segment | Stimulus (the bench's cards, rewritten per kind) | Seed | Read |
 |---|---|---|---|
-| `start` | as drawn: EN edge at 100 µs, VOUT at the 1.8 V forcing level, VFORCE 1.8 V → 0 at 1.0 ms (1 µs edge), `RFORCE` 1 mΩ | none (cold start at Ta) | pre-fault window 0.9–1.0 ms; settled clamp 1.2–1.3 ms |
+| `start` | EN edge at 100 µs, the LDO regulating the 36 Ω load with the fault switch open (1 TΩ); the switch closes at 1.0 ms (1 µs edge) behind `RFORCE` 1 mΩ (1 µΩ on) | none (cold start at Ta) | pre-fault window 0.9–1.0 ms; settled clamp 1.2–1.3 ms |
 | `hold` | EN flat high, VFORCE 0 V, `RFORCE` 1 mΩ (short held) | selected heating or cooling seed | settled window 200–300 µs of a 300 µs segment |
 | `release` | EN flat high, `RFORCE` 1e12 (fault removed at t = 0) | selected held-short state, or the tripped-release seed for the released cooling grid | VOUT throughout 0.5–1.0 ms, plus instants |
 
@@ -110,9 +110,9 @@ the sanctioned route is a throwaway pinned client, e.g.
   crossings and the clamp dissipation there are not confirmed against silicon.
 - Heat capacity and sensor coupling are assumptions (above). Whether the die
   trips at all depends only on θ_JA, Ta and the measured `P(T)`.
-- The pre-fault state is the bench's own: the forcing source holds VOUT at
-  1.8 V, so the LDO enters the fault delivering only its small share and the
-  die is at the ambient when the short lands.
+- The pre-fault state is the LDO regulating the 36 Ω load (about 50 mA through XM_PASS).
+  The thermal initial condition for the first-trip time is the ambient (85 °C), not a
+  load-heated die.
 - Device mismatch is not swept (five global corners); the clamp window remains
   "TBD over PVT" in the ratified Current-limit row, which this campaign does not
   grade.
