@@ -659,7 +659,7 @@ def supplementary_md(doc: dict) -> list[str]:
               f"{pr['same_source_commit']}); bench digests (driver, sizing variants, staircase, planner, testbench, "
               f"production schematic) identical: **{pr['bench_digests_identical']}**"
               + ("" if pr["bench_digests_identical"] else " — NOT a paired comparison") + "; bisection tolerance identical: "
-              f"{pr['same_bisection_tol_c']}; ff search ceiling {pr['grid_top_c']['candidate']} (same as control: "
+              f"{pr['same_bisection_tol_c']}; ff search ceiling {gt(pr['grid_top_c']['candidate'])} (same as control: "
               f"{pr['same_grid_top_c']}).",
               ""] + _corner_table(sp["per_corner"], ctrl, sp, "control", v)
         L += ["", f"### Extrema for `{v}` over the corners resolved so far (conservative bracket edges)", ""]
