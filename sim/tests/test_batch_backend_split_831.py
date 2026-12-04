@@ -9,6 +9,8 @@ canned responses.
 from __future__ import annotations
 
 import ast
+import dataclasses
+import json
 import shutil
 import sys
 import tempfile
@@ -416,6 +418,63 @@ class TestChainedAdapterConsolidation(unittest.TestCase):
             bcl.expect_deck_line([], 0, "`op`", bes.EnableShutdownTranslationError)
         with self.assertRaises(bpd.PsrrDcTranslationError):
             bcl.expect_deck_line(["op"], 0, "`alter`", bpd.PsrrDcTranslationError, bcl._ALTER_RE)
+
+    def test_chained_request_shape_translates_measurements_once(self):
+        for slug in ("current-limit", "enable-shutdown", "psrr-dc"):
+            with self.subTest(slug=slug):
+                exp = corner_run.load_experiment(SIM_DIR / slug)
+                mod = _batch_adapters.chained_module(exp)
+                calls = 0
+
+                def count_split(frame, event, arg):
+                    nonlocal calls
+                    if event == "call" and frame.f_code is mod.split_measurements.__code__:
+                        calls += 1
+
+                prev = sys.getprofile()
+                sys.setprofile(count_split)
+                try:
+                    shape = _batch_adapters.chained_request_shape(exp)
+                finally:
+                    sys.setprofile(prev)
+
+                self.assertEqual(calls, 1)
+
+                legs = _batch_adapters.chained_deck(exp)
+                meas = [(m.name, m.expr, m.unit) for m in exp.measurements]
+                expected = {
+                    "analysis_steps": mod.chained_steps(legs),
+                    "measurements": mod.request_measurements(legs, meas),
+                }
+                self.assertEqual(
+                    json.dumps(shape, sort_keys=False),
+                    json.dumps(expected, sort_keys=False),
+                )
+                step_exprs = [
+                    m for step in shape["analysis_steps"] for m in step["measurements"] if "expr" in m
+                ]
+                if slug == "current-limit":
+                    self.assertEqual(step_exprs, [])
+                else:
+                    self.assertTrue(step_exprs)
+
+    def test_chained_request_shape_raises_same_error_on_invalid_measurement(self):
+        for slug in ("current-limit", "enable-shutdown", "psrr-dc"):
+            with self.subTest(slug=slug):
+                exp = corner_run.load_experiment(SIM_DIR / slug)
+                bad_meas = [
+                    dataclasses.replace(exp.measurements[0], expr="nonexistent.nope"),
+                    *exp.measurements[1:],
+                ]
+                bad_exp = dataclasses.replace(exp, measurements=bad_meas)
+
+                with self.assertRaises(ValueError) as deck_ctx:
+                    _batch_adapters.chained_deck(bad_exp)
+                with self.assertRaises(ValueError) as shape_ctx:
+                    _batch_adapters.chained_request_shape(bad_exp)
+
+                self.assertIs(type(shape_ctx.exception), type(deck_ctx.exception))
+                self.assertEqual(str(shape_ctx.exception), str(deck_ctx.exception))
 
 
 if __name__ == "__main__":
