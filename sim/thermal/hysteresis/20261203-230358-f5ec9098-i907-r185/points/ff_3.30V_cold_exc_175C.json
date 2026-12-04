@@ -1,0 +1,33 @@
+{
+  "process": "ff",
+  "supply_v": 3.3,
+  "scenario": "cold_exc",
+  "temp_c": 175.0,
+  "ix_amp_a": -5e-07,
+  "en_dip": "vsup",
+  "ts_cmp_v": {
+    "ts_cmp_19": 1.11123,
+    "ts_cmp_39": 3.258418,
+    "ts_cmp_90": 3.215773
+  },
+  "forced_tripped": false,
+  "hold_tripped": false,
+  "solver_diagnostic": null,
+  "klt_request": "ff_3.30V_cold_exc",
+  "remote": {
+    "provider": "aws-batch-fleet",
+    "job_id": "klt-sim-8fda7bcaf969",
+    "state": "done",
+    "runner_compatibility": "match",
+    "worker_environment": {
+      "pdk": {
+        "stamp_scope": "executed",
+        "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      },
+      "pdk_stamp_comparison": {
+        "status": "match"
+      }
+    }
+  },
+  "held": true
+}
