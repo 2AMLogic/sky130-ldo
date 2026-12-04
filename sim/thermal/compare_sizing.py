@@ -135,7 +135,7 @@ def points_view(rec: Path, now: dt.datetime | None = None) -> dict | None:
     """A result.json-shaped view rebuilt from a record's point records with the
     bench's own planner (bts.plan, same tolerance and grid bounds as the run),
     for a run that has not finished: a crossing is its bracket when the planner
-    is done, else the planner's error, else `pending` (no bracket yet).  The run
+    is done, else the planner's error, else `pending` with any partial bracket. The run
     is reported as unfinished with the latest local point-file mtime: whether it is
     still running or was stopped is not something the directory can say."""
     pts = rh.load_points(rec)
@@ -154,7 +154,9 @@ def points_view(rec: Path, now: dt.datetime | None = None) -> dict | None:
             if p.get("done"):
                 c[key] = {"bracket": p["bracket"], "midpoint": sum(p["bracket"]) / 2}
             elif "pending" in p:
-                c[key] = {"error": "pending: no bracket yet", "status": "pending", "bracket_now": tightest_bracket(res, scen, tol, bts.grid_for(proc, top))}
+                bracket = tightest_bracket(res, scen, tol, bts.grid_for(proc, top))
+                c[key] = {"error": "pending: partial bisection" if bracket else "pending: no bracket yet",
+                          "status": "pending", "bracket_now": bracket}
             else:
                 c[key] = {"error": p["error"]}
         if "midpoint" in c["t_trip_rising_c"] and "midpoint" in c["t_reset_falling_c"]:
@@ -167,7 +169,7 @@ def points_view(rec: Path, now: dt.datetime | None = None) -> dict | None:
             "point_mtime_age_s": newest[1] if newest else None,
             "pairing": sizing.get("pairing"),
             "note": "run not finished (no result file): brackets rebuilt from the point records with the bench's "
-                    "planner; `pending` crossings have no bracket yet"}
+                    "planner; pending crossings have not reached the bisection tolerance"}
 
 
 def newest_point(rec: Path, now: dt.datetime | None = None) -> tuple[str, int] | None:
@@ -204,7 +206,7 @@ def recorded_bracket(crossing: dict) -> list | None:
     return crossing.get("bracket") or crossing.get("bracket_now")
 
 
-def corner_view(c: dict, proc: str, top: float | None, point_corner: dict | None = None) -> dict:
+def corner_view(c: dict, proc: str, top: float | None) -> dict:
     """One corner's two crossings, the interval from the midpoints, the conservative
     bracket bounds, the errors against the DR-005 nominals and its ceiling status."""
     out = {}
@@ -221,8 +223,7 @@ def corner_view(c: dict, proc: str, top: float | None, point_corner: dict | None
         else:
             out[key] = {"error": v.get("error", "missing"), "status": "pending" if str(v.get("error", "")).startswith("pending")
                         else "unresolved"}
-            bracket = v.get("bracket_now") or recorded_bracket((point_corner or {}).get(key, {}))
-            if bracket:
+            if bracket := v.get("bracket_now"):
                 out[key]["bracket_now"] = bracket
     trip, reset = out["t_trip_rising_c"], out["t_reset_falling_c"]
     floor = re.match(r"hot: held already at the coldest grid point ([\d.]+) C\b", reset.get("error", ""))
@@ -245,34 +246,39 @@ def corner_view(c: dict, proc: str, top: float | None, point_corner: dict | None
     return out
 
 
-def variant_view(rec: Path, res: dict) -> dict:
-    top_by_proc = {p: (res.get("grid_top_c") or bts.GRID_TOP_C).get(p) for p in rh.PROCESSES}
-    # A failed submission's snapshot records the error in place of the
-    # crossing. The preceding measurements still bound that crossing.
-    from_points = {}
+def crossing_measurements(rec: Path, res: dict) -> dict:
+    # An incomplete snapshot describes one attempt. A resume can add points
+    # before it writes another snapshot, so plan every crossing from those points.
     if res.get("complete") is False and not res.get("unfinished"):
-        from_points = (points_view(rec) or {}).get("corners", {})
+        return points_view(rec) or res
+    return res
+
+
+def variant_view(rec: Path, res: dict) -> dict:
+    measurements = crossing_measurements(rec, res)
+    top_by_proc = measurements.get("grid_top_c") or bts.GRID_TOP_C
     failures, refusals = jsonl(rec, "failures.jsonl"), jsonl(rec, "refusals.jsonl")
     refused_requests = {row.get("request") for row in refusals}
     corners = {}
-    for k, c in res.get("corners", {}).items():
+    for k, c in measurements.get("corners", {}).items():
         proc = k.split("_")[0]
-        corners[k] = corner_view(c, proc, top_by_proc[proc], from_points.get(k))
+        corners[k] = corner_view(c, proc, top_by_proc.get(proc))
         for key, scenario in (("t_trip_rising_c", "cold_exc"), ("t_reset_falling_c", "hot")):
             crossing = corners[k][key]
             if (crossing.get("error") == "a point failed (see failures.jsonl)" and not failures
                     and f"{k}_{scenario}" in refused_requests):
                 crossing["error"] = "batch submission failed (see refusals.jsonl)"
-        corners[k]["dependent_points"] = c.get("dependent_points")
-        corners[k]["en_reenable_by_temp"] = c.get("en_reenable_by_temp")
-        corners[k]["cold_start_by_temp"] = c.get("cold_start_by_temp")
+        snapshot_corner = res["corners"].get(k, {})
+        for field in ("dependent_points", "en_reenable_by_temp", "cold_start_by_temp"):
+            corners[k][field] = snapshot_corner.get(field)
     sizing = json.loads((rec / "sizing.json").read_text()) if (rec / "sizing.json").exists() else {}
     return {
         "record": rec.name, "path": str(rec.relative_to(REPO)) if rec.is_relative_to(REPO) else str(rec),
         "complete": res.get("complete"), "unfinished": bool(res.get("unfinished")),
         "latest_local_point_mtime": res.get("latest_local_point_mtime"), "point_mtime_age_s": res.get("point_mtime_age_s"),
-        "n_points": res.get("n_points"), "bisection_tol_c": res.get("bisection_tol_c"),
-        "grid_top_c": res.get("grid_top_c"), "sizing": sizing.get("sizing"),
+        "crossings_from_points": bool(measurements.get("unfinished")),
+        "n_points": measurements.get("n_points"), "bisection_tol_c": measurements.get("bisection_tol_c"),
+        "grid_top_c": measurements.get("grid_top_c"), "sizing": sizing.get("sizing"),
         "load_width_ratio": sizing.get("load_width_ratio"), "corners": corners,
         "failures": failures, "refusals": refusals,
         "incomplete_results": [p.name for p in incomplete_snapshots(rec)],
@@ -507,7 +513,8 @@ def screen_rows(names: list[str]) -> list[dict]:
                "load_width_ratio": sv.sizing_of(v)["rcc_w"] / sv.RCD_W,
                "complete": (res or {}).get("complete")}
         if res and NOMINAL in res.get("corners", {}):
-            row.update(corner_view(res["corners"][NOMINAL], "tt", (res.get("grid_top_c") or bts.GRID_TOP_C).get("tt")))
+            measurements = crossing_measurements(rec, res)
+            row.update(corner_view(measurements["corners"][NOMINAL], "tt", (measurements.get("grid_top_c") or bts.GRID_TOP_C).get("tt")))
             row["en_reenable_by_temp"] = res["corners"][NOMINAL].get("en_reenable_by_temp")
             row["cold_start_by_temp"] = res["corners"][NOMINAL].get("cold_start_by_temp")
             row["failures"] = jsonl(rec, "failures.jsonl")
@@ -763,11 +770,13 @@ def _at(e: dict) -> str:
 
 def _extrema_bullets(ex: dict, name: str, pv: dict, t: dict) -> list[str]:
     mm, ht, rr, sm = (ex["min_trip_margin_above_rated_c"], ex["highest_trip_c"], ex["reset_range_c"], ex["smallest_cooling_interval_c"])
+    # Earlier comparisons computed every extremum over the fully resolved corners.
+    resolved = ex["n_corners_resolved"]
     if ex["unresolved_corners"]:
         def bound_line(title, metric):
             if metric is None:
                 return f"- {title}: unresolved"
-            return (f"- {title} across {metric['n_corners']}/{len(pv['corners'])} corners with bounds "
+            return (f"- {title} across {metric.get('n_corners', resolved)}/{len(pv['corners'])} corners with bounds "
                     f"is ≥ **{fmt(metric['value'])} °C** (bound set at {_at(metric)}).")
         trip_line = bound_line(f"Smallest trip margin above {t['rated_ceiling_c']:g} °C", mm)
         interval_line = bound_line("Smallest cooling interval", sm)
@@ -778,7 +787,7 @@ def _extrema_bullets(ex: dict, name: str, pv: dict, t: dict) -> list[str]:
         interval_line = (f"- Smallest cooling interval (conservative lower bound): **{fmt(sm['value'])} °C** at {_at(sm)}"
                          if sm else "- Smallest interval: unresolved")
     L = [trip_line,
-         f"- Highest trip across {ht['n_corners']} bracketed corners is ≤ {fmt(ht['value'])} °C "
+         f"- Highest trip across {ht.get('n_corners', resolved)} bracketed corners is ≤ {fmt(ht['value'])} °C "
          f"(upper edge at {_at(ht)})." if ht else "- Highest trip: unresolved",
          f"- Reset range at corners with both crossings resolved: {fmt(rr['min']['value'])}–{fmt(rr['max']['value'])} °C "
          f"(lower edge at {_at(rr['min'])}, upper edge at {_at(rr['max'])})" if rr and rr["min"] and rr["max"] else "- Reset range: unresolved",
@@ -791,7 +800,7 @@ def _extrema_bullets(ex: dict, name: str, pv: dict, t: dict) -> list[str]:
         L.append(f"- Point records of the bracket edges behind these extrema ({len(ev)} files under `{pv['path']}/points/`): "
                  + ", ".join(f"`{Path(e).name}`" for e in ev))
     if ex.get("pending_corners"):
-        L.append(f"- Pending, no bracket yet: {', '.join(ex['pending_corners'])}.")
+        L.append(f"- Corners awaiting further measurements: {', '.join(ex['pending_corners'])}.")
     if ex.get("unresolved_corners"):
         L.append(f"- Corners without both crossings resolved: {', '.join(ex['unresolved_corners'])}; bounds under Disclosed limits.")
     return L
@@ -806,16 +815,22 @@ def supplementary_md(doc: dict) -> list[str]:
         ex, pr, ctrl = sp["extrema"], sp["pairing"], doc["pvt_comparison"]["control"]
         grid_top = ",".join(f"{k}:{v:g}" for k, v in sorted((sp.get("grid_top_c") or {}).items()))
         how = (f"python3 sim/thermal/run_sizing.py --variant {v}" + (f" --grid-top {grid_top}" if grid_top else "")
-               + f" --resume {sp['path']}`")
-        L += ["", f"## Supplementary candidate ({'unfinished run' if sp.get('unfinished') else 'finished run'}): `{v}`", "",
+               + f" --resume {sp['path']}")
+        if sp.get("unfinished") or sp.get("crossings_from_points"):
+            source = ("- The bench planner rebuilt the crossings from the recorded points. "
+                      f"`pending, now [lo, hi]` gives the current partial bracket. Resume with `{how}`.")
+            if sp["incomplete_results"]:
+                source += f" The last incomplete attempt is recorded in `{sp['incomplete_results'][-1]}`."
+        else:
+            source = f"- Brackets below are from `{'result.json' if sp['complete'] else sp['incomplete_results'][-1]}`."
+        state = "finished run" if sp["complete"] else "incomplete run"
+        if sp.get("unfinished"):
+            state = "unfinished run"
+        L += ["", f"## Supplementary candidate ({state}): `{v}`", "",
               f"- Record `{sp['record']}` (`{sp['path']}`): {sp['n_points']} points recorded, complete: {sp['complete']}"
               + (f" ({unfinished_note(sp)})" if sp.get("unfinished") else "") + f"; sizing `M_RCC1/2` W = "
               f"{sp['sizing']['rcc_w']:g} µm (ratio {sp['load_width_ratio']:.2f}), `M_TSPR` W = {sp['sizing']['tspr_w']:g} µm.",
-              ("- Brackets below are rebuilt from the recorded points with the bench's own planner; `pending, now [lo, hi]` "
-               "crossings have no bracket yet (tightest bracket the points imply today) and `UNRESOLVED` ones carry the "
-               "planner's bound. The run is resumable and append-only: `" + how if sp.get("unfinished") else
-               f"- Brackets below are from `{'result.json' if sp['complete'] else sp['incomplete_results'][-1]}`. "
-               "Unresolved crossings carry the planner's bound."),
+              source,
               f"- Base revision `{pr['candidate_source_commit']}` against the control's `{pr['source_commit']}` (same: "
               f"{pr['same_source_commit']}); bench digests (driver, sizing variants, staircase, planner, testbench, "
               f"production schematic) identical: **{pr['bench_digests_identical']}**"
@@ -840,7 +855,7 @@ def supplementary_limits(supp: dict) -> list[str]:
                 L.append(f"supplementary `{v}` `{sp['record']}` {k}: {key} unresolved — {err}" + (f" ⇒ {b}" if b else "") + ".")
         if ex.get("pending_corners"):
             L.append(f"supplementary `{v}` `{sp['record']}`: {len(ex['pending_corners'])} corner(s) with crossings "
-                     f"pending at record time ({', '.join(ex['pending_corners'])}); those crossings carry no bracket yet.")
+                     f"pending at record time ({', '.join(ex['pending_corners'])}).")
         if sp.get("unfinished"):
             L.append(f"supplementary `{v}` `{sp['record']}`: run NOT FINISHED at record time — no result file; "
                      f"{sp['n_points']} points, latest local point-file modification {sp['latest_local_point_mtime']} "
@@ -848,7 +863,8 @@ def supplementary_limits(supp: dict) -> list[str]:
                      "with both crossings resolved. Every figure for it in this record is provisional; finish the run "
                      "(resume command above) before quoting an extremum from it.")
         else:
-            L.append(f"supplementary `{v}` `{sp['record']}`: finished run ({sp['n_points']} points, complete: "
+            state = "finished run" if sp["complete"] else "incomplete run"
+            L.append(f"supplementary `{v}` `{sp['record']}`: {state} ({sp['n_points']} points, complete: "
                      f"{sp['complete']}); {ex['n_corners_resolved']}/15 corners with both crossings resolved.")
     return L
 
@@ -935,6 +951,18 @@ def md(doc: dict) -> str:
     sc = doc["nominal_screen"][NOMINAL]
     pv = doc["pvt_comparison"]
     ca, cb = pv["control"], pv["candidate"]
+
+    def run_summary(view: dict, resolved: int) -> str:
+        source = ""
+        if view.get("unfinished"):
+            source = ", UNFINISHED: no result file, read from its point records"
+        elif view.get("crossings_from_points"):
+            source = ", crossings rebuilt from recorded points (see incomplete attempts under Disclosed limits)"
+        elif not view["complete"]:
+            source = ", incomplete result snapshot (see Disclosed limits)"
+        return (f"`{view['record']}` ({view['n_points']} points, complete: {view['complete']}{source}; "
+                f"both crossings resolved to tolerance at {resolved}/{len(CORNERS)} corners)")
+
     L = [f"# Comparator sizing record {doc['record_id']} (issue #907)", "",
          f"- **Record ID**: {doc['record_id']}",
          *([f"- **Supersedes**: `{doc['supersedes']}`"] if doc.get("supersedes") else []),
@@ -969,14 +997,8 @@ def md(doc: dict) -> str:
           f"identical to `{rg['graded_record']}`"
           + (" (all identical)" if rg["all_identical"] else f"; differing: {rg['differing_corners']}, unbracketed: {rg['unbracketed_corners']}")
           + ".",
-          f"- **Control**: `{ca['record']}` ({ca['n_points']} points, complete: {ca['complete']}"
-          f"{', UNFINISHED: no result file, read from its point records' if ca.get('unfinished') else ''}"
-          f"{'' if ca.get('unfinished') or ca['complete'] else ', FINISHED INCOMPLETE: result-incomplete snapshot, see Disclosed limits'}; "
-          f"both crossings bracketed at {pv['control_bracketed_corners']}/15 corners); "
-          f"**Candidate**: `{cb['record']}` ({cb['n_points']} points, complete: {cb['complete']}"
-          f"{', UNFINISHED: no result file, read from its point records' if cb.get('unfinished') else ''}"
-          f"{'' if cb.get('unfinished') or cb['complete'] else ', FINISHED INCOMPLETE: result-incomplete snapshot, see Disclosed limits'}; "
-          f"both crossings bracketed at {pv['candidate_bracketed_corners']}/15 corners), "
+          f"- **Control**: {run_summary(ca, pv['control_bracketed_corners'])}; "
+          f"**Candidate**: {run_summary(cb, pv['candidate_bracketed_corners'])}, "
           f"`M_RCC1/2` W = {cb['sizing']['rcc_w']:g} µm (ratio {cb['load_width_ratio']:.2f}), `M_TSPR` W = {cb['sizing']['tspr_w']:g} µm.",
           ""] + _corner_table(pv["per_corner"], ca, cb, "control", "cand")
     L += ["", "Δinterval is on the conservative lower bound (lower trip bracket edge − upper reset bracket edge); "
@@ -1045,9 +1067,8 @@ def main() -> int:
                     help="include the variant's newest 15-corner run, reading its result, incomplete snapshot "
                          "or available points (repeatable)")
     ap.add_argument("--allow-in-progress", action="store_true",
-                    help="let the control or the candidate be a run without a complete result.json: its "
-                         "result-incomplete-*.json snapshot if it wrote one (finished, some point failed), else its "
-                         "point records read with the bench's planner; the record says which")
+                    help="allow a run without a complete result.json, using the bench planner on its saved points "
+                         "and retaining incomplete snapshots as run history")
     ap.add_argument("--limit", action="append", default=[], help="disclosed limit line (repeatable)")
     ap.add_argument("--supersedes", help="previous comparison record corrected by this publication")
     ap.add_argument("--dry-run", action="store_true", help="print to stdout, write nothing")

@@ -492,10 +492,10 @@ class TestUnfinishedRunWording(unittest.TestCase):
             self.assertIn("3 points recorded, complete: False (no result file: the run has not finished; latest local point-file "
                           "modification 2026-12-04T01:16:00+00:00, 3 h 5 min before this record was read — still running "
                           "or stopped, the directory alone cannot say)", md)
-            self.assertIn("`pending, now [lo, hi]` crossings have no bracket yet", md)
-            self.assertIn("The run is resumable and append-only: `python3 sim/thermal/run_sizing.py --variant r185_tspr11 "
+            self.assertIn("`pending, now [lo, hi]` gives the current partial bracket", md)
+            self.assertIn("Resume with `python3 sim/thermal/run_sizing.py --variant r185_tspr11 "
                           "--grid-top ff:185 --resume ", md)  # the run's own grid, not a constant
-            self.assertIn(", UNFINISHED: no result file, read from its point records; both crossings bracketed at 0/15 corners)", md)
+            self.assertIn(", UNFINISHED: no result file, read from its point records; both crossings resolved to tolerance at 0/15 corners)", md)
             self.assertIn("Both crossings resolved at 0 of 15 requested corners", md)
             self.assertIn("15 corner(s) with crossings still pending at record time", md)
             for phrase in ("IN PROGRESS", "Still bisecting", "still bisecting", "in progress", "bisecting"):
@@ -522,6 +522,66 @@ class TestUnfinishedRunWording(unittest.TestCase):
 class TestSizingRunProvenance(unittest.TestCase):
     screen_prefix = "20261203-230358-f5ec9098-i907-"
     unfinished = "20261203-235753-c9942adf-i907-r185_tspr11"
+
+    def test_comparison_after_refusal_uses_resumed_points_for_both_reports(self):
+        source = THERMAL_DIR / "hysteresis"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "thermal"
+            runs = root / "hysteresis"
+            rec = runs / self.unfinished
+            (rec / "points").mkdir(parents=True)
+            # Freeze the refused attempt even if a later resume finishes the real run.
+            original = source / self.unfinished
+            snapshot = "result-incomplete-055511.json"
+            for filename in ("sizing.json", snapshot):
+                shutil.copyfile(original / filename, rec / filename)
+            with (original / "refusals.jsonl").open() as refusals:
+                refusal = refusals.readline()
+            (rec / "refusals.jsonl").write_text(refusal)
+            jobs = set(cs.load(rec)["jobs"])
+            for point in (original / "points").glob("*.json"):
+                if json.loads(point.read_text())["remote"]["job_id"] in jobs:
+                    shutil.copyfile(point, rec / "points" / point.name)
+            for name in ("prod", "r185_tspr11"):
+                (runs / (self.screen_prefix + name)).symlink_to(source / (self.screen_prefix + name))
+            nominal_points = runs / (self.screen_prefix + "r185_tspr11") / "points"
+            for point in ("cold_exc_145.625", "cold_exc_145.938", "hot_131.562", "hot_131.875"):
+                shutil.copyfile(nominal_points / f"tt_3.30V_{point}C.json", rec / "points" / f"tt_3.30V_{point}C.json")
+            (root / "records").mkdir()
+            argv = ["compare_sizing.py", "--candidate", "r185_tspr11", "--allow-in-progress", "--supplementary", "r185_tspr11"]
+            with mock.patch.object(cs, "HERE", root), mock.patch.object(sys, "argv", argv):
+                self.assertEqual(cs.main(), 0)
+            doc = json.loads(next((root / "records").glob("*.json")).read_text())
+            pv = doc["pvt_comparison"]
+            supp = doc["supplementary"]["r185_tspr11"]
+            self.assertEqual(cs.load(rec)["n_points"], 285)
+            self.assertEqual(doc["pairing"]["worker_jobs"]["candidate"]["n_points"], 289)
+            for view, ex in ((pv["candidate"], pv["candidate_extrema"]), (supp, supp["extrema"])):
+                self.assertEqual(view["n_points"], 289)
+                self.assertFalse(view["complete"])
+                self.assertEqual(view["incomplete_results"], [snapshot])
+                self.assertEqual(view["refusals"], [json.loads(refusal)])
+                row = view["corners"][cs.NOMINAL]
+                for key, lo, hi in (("t_trip_rising_c", 145.9375, 146.25), ("t_reset_falling_c", 131.5625, 131.875)):
+                    crossing = row[key]
+                    self.assertEqual(crossing["status"], "resolved")
+                    self.assertEqual(crossing["bracket"], [lo, hi])
+                    self.assertEqual(crossing["midpoint"], (lo + hi) / 2)
+                self.assertEqual(row["hysteresis_c"]["midpoint"], 14.375)
+                self.assertEqual(ex["n_corners_resolved"], 1)
+                self.assertNotIn(cs.NOMINAL, ex["pending_corners"])
+                self.assertEqual(view["corners"]["ss_3.63V"]["t_reset_falling_c"]["upper_bound_c"], 130)
+            report = cs.md(doc)
+            self.assertIn("both crossings resolved to tolerance at 1/15 corners", report)
+            tt_rows = [line for line in report.splitlines() if line.startswith("| tt_3.30V |")]
+            self.assertEqual(len(tt_rows), 2)
+            for line in tt_rows:
+                self.assertIn("146.0938 [145.9375, 146.25] | 131.7188 [131.5625, 131.875]", line)
+
+    def test_render_comparison_before_extrema_tracked_eligible_corner_counts(self):
+        record = THERMAL_DIR / "records" / "20261204-040313-92d6fd22-i907-sizing-compare.json"
+        report = cs.md(json.loads(record.read_text()))
+        self.assertIn("Highest trip across 15 bracketed corners", report)
 
     def test_legacy_resume_preserves_inputs_and_links_each_invocation(self):
         source = THERMAL_DIR / "hysteresis" / self.unfinished
