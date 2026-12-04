@@ -25,6 +25,8 @@ reproduces the same next-round points.
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 from _thermal_staircase import cold_enable_temps, tripped  # stdlib-only sibling: this module stays PDK-free
 
 SCENARIOS = {  # name -> (disturbance amplitude A, want_lowest of the held predicate)
@@ -555,6 +557,16 @@ def plan_vout_branch(samples: dict[float, dict], scenario: str, tol: float, grid
         if point.get("held") is not state:
             return {"error": f"incomplete: {scenario} at {temp:g} C: held flag disagrees with measurements"}
         states[temp] = state
+    # Bisection assumes a single crossing. Check every measured temperature,
+    # including points outside the first coarse bracket and between its endpoints.
+    high_temp_held = SCENARIOS[scenario][1]
+    for (lo, lo_held), (hi, hi_held) in pairwise(sorted(states.items())):
+        if lo_held == high_temp_held and hi_held != high_temp_held:
+            return {
+                "error": (f"{scenario}: hold state reverses between {lo} C (held={lo_held}) "
+                          f"and {hi} C (held={hi_held})"),
+                "verdict": "FAIL",
+            }
     return plan(states, scenario, tol, grid)
 
 
@@ -603,7 +615,7 @@ def grade_corner_load(points: dict, proc: str, vsup: float, load_label: str, tol
         unresolved = "never flips" in err or "bracket start" in err
         c["turn_off"] = {
             "passed": False,
-            "verdict": "UNRESOLVED" if unresolved else "INCOMPLETE",
+            "verdict": p_cold.get("verdict", "UNRESOLVED" if unresolved else "INCOMPLETE"),
             "reasons": [err],
             "at_search_ceiling": ("never flips" in err),
         }
@@ -657,7 +669,7 @@ def grade_corner_load(points: dict, proc: str, vsup: float, load_label: str, tol
         unresolved = "never flips" in err or "bracket start" in err
         c["recovery"] = {
             "passed": False,
-            "verdict": "UNRESOLVED" if unresolved else "INCOMPLETE",
+            "verdict": p_hot.get("verdict", "UNRESOLVED" if unresolved else "INCOMPLETE"),
             "reasons": [err],
         }
     else:

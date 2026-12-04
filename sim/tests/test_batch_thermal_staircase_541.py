@@ -554,6 +554,8 @@ class TestVoutProvenance908(unittest.TestCase):
         cases = {"ff_2.97V_36": bts.grade_corner_load(pts, "ff", 2.97, "36", 10.0)}
         cl = rh.coverage_limits(cases, pts, {"ff": 180}, 125, "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7")
         self.assertEqual(cl["preparation_stimulus_limit"]["n_points"], 0)
+        self.assertEqual(cl["preparation_stimulus_limit"]["n_above_off_limit_at_pre"], 0)
+        self.assertIsNone(cl["preparation_stimulus_limit"]["max_vout_at_pre_v"])
         self.assertEqual(cl["preparation_stimulus_limit"]["cases"], [])
         self.assertEqual(cl["model_extrapolation"]["characterized_max_c"], 125)
         self.assertEqual(cl["model_extrapolation"]["n_points_total"], len(pts))
@@ -581,6 +583,8 @@ class TestVoutProvenance908(unittest.TestCase):
         lim = cl["preparation_stimulus_limit"]
         self.assertEqual(lim["cases"], ["tt_3.30V_1.8k"])
         self.assertEqual(lim["n_points"], 1)
+        self.assertEqual(lim["n_above_off_limit_at_pre"], 1)
+        self.assertEqual(lim["max_vout_at_pre_v"], 0.22)
         self.assertEqual(lim["ix_amp_a"], {"hot": 0.5e-6, "cold_exc": -0.5e-6})
         self.assertEqual(cl["unresolved_cases"], [])
         self.assertEqual(cl["failed_cases"], [])

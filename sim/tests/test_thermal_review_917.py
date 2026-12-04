@@ -53,6 +53,26 @@ class TestEndpointValidation(unittest.TestCase):
                 self.assertEqual(case[other]["verdict"], "PASS")
 
 
+class TestBranchReversals(unittest.TestCase):
+    def test_second_crossing_fails_only_the_affected_branch(self):
+        points = hyst.load_vout_points(PUBLISHED)
+        for scen, source_temp, branch, other, threshold in (
+            ("cold_exc", 170, "turn_off", "recovery", "t_trip_rising_c"),
+            ("hot", 150, "recovery", "turn_off", "t_reset_falling_c"),
+        ):
+            with self.subTest(scenario=scen):
+                key = ("tt", 3.3, "36", scen)
+                replay = dict(points[(*key, source_temp)], temp_c=190)
+                with patch.dict(points, {(*key, 190): replay}):
+                    case = bts.grade_corner_load(points, "tt", 3.3, "36", 0.3125)
+                self.assertEqual(case[branch]["verdict"], "FAIL")
+                self.assertFalse(case[branch]["passed"])
+                self.assertNotIn("bracket", case[threshold])
+                self.assertRegex(case[threshold]["error"], r"180(?:\.0)? C.*190(?:\.0)? C")
+                self.assertIn(case[threshold]["error"], case[branch]["reasons"])
+                self.assertEqual(case[other]["verdict"], "PASS")
+
+
 class TestOnsetOrder(unittest.TestCase):
     def test_both_moved_is_unresolved_and_predicates_are_precisely_named(self):
         # heating edge: comparator tripped and VOUT already left its regulation window at post

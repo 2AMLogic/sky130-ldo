@@ -322,6 +322,10 @@ def coverage_limits(cases: dict, points: dict, grid_top_c: dict[str, float], cha
     the graded cases and the raw points: model extrapolation above the characterized
     range, the per-process search ceiling, and worker PDK provenance."""
     above = sum(1 for k in points if k[4] > characterized_max_c)
+    held_pre_vout = [
+        points[c["process"], c["supply_v"], c["load_label"], "cold_exc", temp]["vout_v"]["pre"]
+        for c in cases.values() for temp in c["turn_off"].get("shutdown_from_power_up_temps_c", [])
+    ]
     return {
         "model_extrapolation": {
             "characterized_max_c": characterized_max_c,
@@ -344,8 +348,9 @@ def coverage_limits(cases: dict, points: dict, grid_top_c: dict[str, float], cha
         "preparation_stimulus_limit": {
             "ix_amp_a": {k: v[0] for k, v in bts.SCENARIOS.items()},
             "cases": sorted(k for k, c in cases.items() if c["turn_off"].get("shutdown_from_power_up_temps_c")),
-            "n_points": sum(len(c["turn_off"].get("shutdown_from_power_up_temps_c") or [])
-                            for c in cases.values()),
+            "n_points": len(held_pre_vout),
+            "n_above_off_limit_at_pre": sum(v > bts.VOUT_OFF_MAX_V for v in held_pre_vout),
+            "max_vout_at_pre_v": max(held_pre_vout, default=None),
             "note": ("the fixed preparation pulse is the comparator staircase's; far enough above T_trip "
                      "the comparator is already tripped at the pre-removal sample with EN asserted. "
                      "VOUT may still exceed the off limit there and meets it throughout the observation "
