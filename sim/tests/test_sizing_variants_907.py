@@ -273,6 +273,33 @@ class TestRecordHelpers(unittest.TestCase):
             self.assertEqual((none["reset_range_c"], none["n_corners_resolved"], none["nominal_guard_band_c"]),
                              ({"min": None, "max": None}, 0, {}))
 
+    def test_tightest_bracket_tracks_the_planner_at_every_step_of_a_search(self):
+        for scen, oracle in (("cold_exc", lambda T: T <= 182.3), ("hot", lambda T: T >= 157.8)):
+            for grid in (bts.GRID, bts.grid_for("ff", {"ff": 185})):
+                res = {}
+                for _ in range(60):
+                    br = cs.tightest_bracket(res, scen, 0.3125, grid)
+                    self.assertIsNone(br)                                   # coarse grid unfinished
+                    p = bts.plan(res, scen, 0.3125, grid)
+                    self.assertEqual(p.get("pending"), grid)                # planner agrees: every grid point missing
+                    for T in p["pending"]:
+                        res[T] = oracle(T)
+                    break
+                for _ in range(60):
+                    p = bts.plan(res, scen, 0.3125, grid)
+                    br = cs.tightest_bracket(res, scen, 0.3125, grid)
+                    if "pending" in p:
+                        self.assertGreater(br[1] - br[0], 0.3125)           # bisecting: bracket still wider than tol
+                        self.assertTrue(br[0] < p["pending"][0] < br[1])    # and the planner's next point lies inside it
+                        for T in p["pending"]:
+                            res[T] = oracle(T)
+                        continue
+                    self.assertTrue(p.get("done"))
+                    self.assertEqual(br, p["bracket"])                      # finished: identical bracket
+                    break
+        self.assertIsNone(cs.tightest_bracket({T: True for T in bts.GRID}, "hot", 0.3125, bts.GRID))  # planner error
+        self.assertEqual(cs.pending_corners({"a_1.00V": {"t_trip_rising_c": {"status": "pending"}}}), ["a_1.00V"])
+
     def test_worker_jobs_summary_comes_from_the_sidecar_and_is_empty_without_one(self):
         job = {"round": "round01", "request": "tt_3.30V_hot", "job_id": "klt-sim-1", "state": "done", "status": "pass",
                "runner_klt_version": "0.9.0", "client_klt_version": "0.9.0", "runner_compatibility": "match",
