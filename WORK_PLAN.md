@@ -3,12 +3,13 @@
 Current roadmap derived from GitHub lifecycle labels. Maintained by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-03T17:56:18Z (snapshot; compare against live labels)_
+_Generated: 2026-12-04T00:55:09Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#898**: chore(loom): resync installed Loom to v0.20.78 *(held: champion merge-risk hold)*
+- **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review *(held: champion ratification hold)*
+- **#916**: chore(loom): resync installed Loom to v0.20.84 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -28,7 +29,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#908**: Grade thermal shutdown and automatic VOUT recovery across 15 corners through rated load
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -36,28 +37,29 @@ Human-approved issues (`loom:issue`) ready for implementation — excluding held
 
 - **#629**: characterization.md Output row reads PASS on light-load-only evidence; record 20261115-133911-1caff9b9 is full-load evidence against that same window — open PR #633 (held)
 - **#639**: xschem pin migration: migrate sky130-ldo to the fleet 3.4.7 — open PR #641 (held)
-- **#805**: DR-008 ratification: reconcile the thermal-restart market escalation with integrated-comparator evidence — open PR #810 (in review)
+- **#805**: DR-008 ratification: reconcile the thermal-restart market escalation with integrated-comparator evidence — open PR #810 (held)
 
 ## In Progress
 
 Issues currently being built (`loom:building`).
 
-- **#906**: Share the evidence commit and Markdown write across the three simulation runners
 - **#907**: Evaluate comparator sizing against the DR-005 trip, reset and 15 °C interval targets
+- **#908**: Grade thermal shutdown and automatic VOUT recovery across 15 corners through rated load
 - **#909**: Qualify pass-current cycling during a self-heating short and VOUT recovery after release
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review
-- **#910**: refactor(sim): publish runner records through EvidenceRun
+- **#914**: feat(sim): couple the held short to a self-heating die and grade VOUT recovery
+- **#917**: feat(thermal): grade VOUT turn-off/recovery at two loads, 15 corners
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#898**: chore(loom): resync installed Loom to v0.20.78 *(held: champion merge-risk hold)*
+- **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review — closes #805 *(held: champion ratification hold)*
+- **#916**: chore(loom): resync installed Loom to v0.20.84 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -92,14 +94,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 2 |
 | Very important | 1 |
 | Important | 3 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 8 |
 | PRs awaiting review | 2 |
-| Approved PRs awaiting merge | 1 |
+| Approved PRs awaiting merge | 2 |
 | Curated | 16 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |

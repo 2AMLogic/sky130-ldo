@@ -405,11 +405,7 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corn
             c["hysteresis_c"] = {"midpoint": c["t_trip_rising_c"]["midpoint"] - c["t_reset_falling_c"]["midpoint"],
                                  "min": c["t_trip_rising_c"]["bracket"][0] - c["t_reset_falling_c"]["bracket"][1],
                                  "max": c["t_trip_rising_c"]["bracket"][1] - c["t_reset_falling_c"]["bracket"][0]}
-        br = corner_brackets(points, proc, vsup, args.tol, args.grid_top_c)
-        if br is None:
-            c["dependent_points"] = {"skipped": "bracket missing or errored; cold/en/amplitude points not planned"}
-        else:
-            want = bts.dependent_points(*br)
+            want = bts.dependent_points(c["t_reset_falling_c"]["bracket"], c["t_trip_rising_c"]["bracket"])
             mine = {(k[2], k[3]): v for k, v in points.items() if k[:2] == (proc, vsup)}
             missing = [f"{lab}@{T:g}C" for lab, T in want if (lab, T) not in mine and not above_bound(proc, T, args.grid_top_c)]
             beyond = [f"{lab}@{T:g}C" for lab, T in want if (lab, T) not in mine and above_bound(proc, T, args.grid_top_c)]
@@ -426,6 +422,8 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corn
             c["amplitude_robustness"] = {
                 f"{lab}@{T:g}C": mine[(lab, T)]["held"]
                 for lab, T in want if lab not in ("cold", "en") and (lab, T) in mine}
+        else:
+            c["dependent_points"] = {"skipped": "bracket missing or errored; cold/en/amplitude points not planned"}
         per_corner[f"{proc}_{vsup:.2f}V"] = c
     ok = all("error" not in v for c in per_corner.values() for v in (c["t_reset_falling_c"], c["t_trip_rising_c"])) and \
         all(not c["dependent_points"].get("skipped") and not c["dependent_points"]["missing"] for c in per_corner.values())
