@@ -92,9 +92,11 @@ the original corners and can establish the backend before any job succeeds.
 Before planning another batch round or publishing a result, the driver checks
 the archived SPICE deck and simulation request for each retained point against
 the current stimulus, analysis, measurement cards and seed. Batch response job
-IDs identify the executed round when request names repeat. A missing or
-incompatible request, or mixed or unknown execution provenance, requires a new
-campaign.
+IDs identify the executed round when request names repeat. Each batch point's
+executed worker stamp must identify the open_pdks commit pinned in
+`sim/pdk.json`. Start a new campaign if a request or stamp is missing or
+incompatible, if the worker reports a mismatch with the submitter, or if the
+record contains mixed or unknown backends.
 
 Incomplete attempts write their JSON, Markdown and CSVs under `incomplete/`.
 Completing a batch resume publishes the final artifacts in the record root,

@@ -194,6 +194,11 @@ class WorkerPdkStamp:
         revisions = re.findall(r"^open_pdks[ \t]+([0-9a-fA-F]{40})[ \t]*$", self.text, re.MULTILINE)
         self.commit = revisions[0].lower() if self.scope == "executed" and len(revisions) == 1 else None
 
+    def pin_problem(self, expected: str) -> str | None:
+        if self.commit == expected and self.comparison != "mismatch":
+            return None
+        return f"{self.describe()}. Expected sim/pdk.json's pinned open_pdks commit {expected}."
+
     def describe(self) -> str:
         # Keep a multi-line SOURCES stamp in one Markdown list item or table cell.
         stamp = " ".join(self.text.splitlines()).replace("|", r"\|")
@@ -237,12 +242,9 @@ def assert_klt_read_the_pinned_pdk(
     problems = []
     if env.get("engine_host") == "worker" or backend in ("batch", "remote"):
         remote = _as_dict(env.get("remote"))
-        worker = WorkerPdkStamp(remote)
-        if worker.commit != expected or worker.comparison == "mismatch":
-            problems.append(
-                f"klt job {remote.get('job_id') or '(no job id reported)'}: {worker.describe()}. "
-                f"Expected sim/pdk.json's pinned open_pdks commit {expected}."
-            )
+        problem = WorkerPdkStamp(remote).pin_problem(expected)
+        if problem:
+            problems.append(f"klt job {remote.get('job_id') or '(no job id reported)'}: {problem}")
     claimed = ((response.get("provenance") or {}).get("pdk") or {}).get("version") or ""
     if expected not in claimed:
         problems.append(

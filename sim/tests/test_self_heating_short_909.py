@@ -24,6 +24,12 @@ import _self_heating_short as shs  # noqa: E402
 from _sim_script_loader import load_script  # noqa: E402
 
 
+FIXTURE_PDK_COMMIT = "a" * 40
+FIXTURE_WORKER = {
+    "pdk": {"stamp_scope": "executed", "stamp_text": "open_pdks " + FIXTURE_PDK_COMMIT},
+    "pdk_stamp_comparison": {"status": "match"},
+}
+
 BODY = [
     "**.subckt tb_current_limit",
     "VVIN VIN 0 'vsup'",
@@ -539,14 +545,14 @@ class TestDriverPlanning(unittest.TestCase):
 
     def finish(self, out, procs, backend="batch", body=BODY):
         pdk = SimpleNamespace(variant="sky130A", dir=out, lib_file=out / "libs.tech/combined/sky130.lib.spice",
-                              installed_commit="abc")
+                              installed_commit=FIXTURE_PDK_COMMIT)
         with patch.object(self.drv, "tool_versions", return_value={}):
-            return self.drv.finish(SimpleNamespace(backend=backend), pdk, {"open_pdks_commit": "abc"},
+            return self.drv.finish(SimpleNamespace(backend=backend), pdk, {"open_pdks_commit": FIXTURE_PDK_COMMIT},
                                    {"sha": "abc", "branch": "b", "dirty": False}, "r", out, body, shs.seed_nodes(body), procs)
 
     def finish_synthetic(self, out, procs):
         # These planner and publication tests have synthetic points and no SPICE requests.
-        with patch.object(self.drv, "check_retained_requests"):
+        with patch.object(self.drv, "check_retained_points"):
             return self.finish(out, procs)
 
     def test_unbracketed_crossings_publish_reached_states_and_measured_recovery(self):
@@ -571,7 +577,8 @@ class TestDriverPlanning(unittest.TestCase):
                             else:
                                 off = False
                             pid = shs.point_id(kind, t, mode)
-                            point = {**synth_point(pid, off, t), "seed_point": seed, "remote": {"job_id": "batch-job"}}
+                            point = {**synth_point(pid, off, t), "seed_point": seed,
+                                     "remote": {"job_id": "batch-job", "worker_environment": FIXTURE_WORKER}}
                             points[("ss", pid)] = point
                             self.drv.point_path(out, "ss", pid).write_text(json.dumps(point))
                 else:
@@ -640,7 +647,8 @@ class TestDriverPlanning(unittest.TestCase):
                 points[("ss", pid)] = synth_point(pid, False, t)
             points[("tt", "start_85C")] = {**points[("ss", "start_85C")], "process": "tt"}
             for key, point in points.items():
-                self.drv.point_path(out, *key).write_text(json.dumps({**point, "remote": {"job_id": "batch-job"}}))
+                point["remote"] = {"job_id": "batch-job", "worker_environment": FIXTURE_WORKER}
+                self.drv.point_path(out, *key).write_text(json.dumps(point))
             self.assertEqual(self.finish_synthetic(out, ["ss", "tt"]), 1)
             for procs in (["ss"], []):
                 with self.assertRaises(ValueError):
@@ -725,15 +733,16 @@ class TestDriverPlanning(unittest.TestCase):
         for path in (source / "points").glob("*__start_*.json" if start_only else "*.json"):
             point = json.loads(path.read_text())
             point["remote"]["job_id"] = f"fixture-{point['klt_request']}"
+            point["remote"]["worker_environment"] = FIXTURE_WORKER
             (out / "points" / path.name).write_text(json.dumps(point))
 
     def resume_offline(self, out, submit=None):
         body = (out / "netlist.spice").read_text().splitlines()
         pdk = SimpleNamespace(variant="sky130A", dir=out, root=out, lib_file=out / "libs.tech/combined/sky130.lib.spice",
-                              installed_commit="abc")
+                              installed_commit=FIXTURE_PDK_COMMIT)
         with (patch.object(tempfile, "tempdir", str(out)),
               patch.object(sys, "argv", ["driver", "--resume", str(out), "--capacity-wait-s", "120"]),
-              patch.object(self.drv, "load_pin", return_value={"open_pdks_commit": "abc"}),
+              patch.object(self.drv, "load_pin", return_value={"open_pdks_commit": FIXTURE_PDK_COMMIT}),
               patch.object(self.drv, "resolve_pdk", return_value=pdk),
               patch.object(self.drv, "git_state", return_value={"sha": "abc", "branch": "b", "dirty": False}),
               patch.object(self.drv, "netlist_body_for_coupling", return_value=(body, 0)),
@@ -776,6 +785,40 @@ class TestDriverPlanning(unittest.TestCase):
             self.assertTrue((out / "requests/round02/ss_hold.json").exists())
             self.assertFalse((out / "result.json").exists())
 
+    def test_retry_rejects_incompatible_worker_stamps_before_planning_and_publication(self):
+        source = self.drv.DIAG_DIR / "20261204-053239-9f2d242f-self-heating-short-regulated-start"
+        other_commit = "b" * 40
+        for start_only in (True, False):
+            with tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp)
+                self.stage_batch_retry(source, out, start_only=start_only)
+                # A later point can contaminate an otherwise matching, fully measured run.
+                pid = "start_85C" if start_only else "hold_87C"
+                path = self.drv.point_path(out, "ss", pid)
+                point = json.loads(path.read_text())
+                body = (out / "netlist.spice").read_text().splitlines()
+                for worker, reason in (
+                    ({"pdk": {"stamp_scope": "executed", "stamp_text": "open_pdks " + other_commit}}, other_commit),
+                    ({}, "unavailable"),
+                    ({**FIXTURE_WORKER, "pdk_stamp_comparison": {"status": "mismatch"}}, "mismatch"),
+                ):
+                    with self.subTest(point=pid, reason=reason):
+                        point["remote"]["worker_environment"] = worker
+                        path.write_text(json.dumps(point))
+                        with (patch.object(self.drv, "plan_round", side_effect=AssertionError("used unverified point")),
+                              patch.object(sys, "stderr", new_callable=io.StringIO) as err,
+                              self.assertRaises(SystemExit)):
+                            self.resume_offline(out)
+                        with self.assertRaises(ValueError) as exc:
+                            self.finish(out, ["ss"], body=body)
+                        for message in (err.getvalue(), str(exc.exception)):
+                            self.assertIn(f"ss/{pid}", message)
+                            self.assertIn(reason, message)
+                            self.assertIn(FIXTURE_PDK_COMMIT, message)
+                            self.assertIn("start a new campaign", message)
+                        self.assertFalse((out / "result.json").exists())
+                        self.assertFalse((out / "record.md").exists())
+
     def test_compatible_retry_publishes_the_same_four_traces(self):
         source = self.drv.DIAG_DIR / "20261204-053239-9f2d242f-self-heating-short-regulated-start"
         with tempfile.TemporaryDirectory() as tmp:
@@ -785,6 +828,8 @@ class TestDriverPlanning(unittest.TestCase):
             result = json.loads((out / "result.json").read_text())
             self.assertTrue(result["complete"])
             self.assertEqual(result["n_points"], 99)
+            self.assertEqual(result["worker_pdk"], [json.dumps(FIXTURE_WORKER, sort_keys=True)])
+            self.assertIn("1 distinct stamp", (out / "record.md").read_text())
             self.assertEqual(result["corners"], json.loads((source / "result.json").read_text())["corners"])
             for trace in source.glob("trace_*.csv"):
                 self.assertEqual((out / trace.name).read_bytes(), trace.read_bytes())
@@ -841,26 +886,6 @@ class TestDriverPlanning(unittest.TestCase):
             del points[("ss", "hold_150C")]["remote"]["job_id"]
             with self.assertRaisesRegex(ValueError, "missing backend evidence for ss/hold_150C"):
                 self.drv.recorded_campaign(out, None, "batch", points)
-
-    def test_batch_stamp_count_uses_only_executed_worker_stamps(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp)
-            (out / "campaign.json").write_text('{"processes":["ss"]}')
-            (out / "points").mkdir()
-            stamp = {"pdk": {"stamp_scope": "executed", "stamp_text": "open_pdks " + "a" * 40}}
-            for temp, worker in [(85, stamp), (87, stamp), (89, self.drv.worker_pdk_evidence({}))]:
-                kind = "start" if temp == 85 else "hold"
-                pid = shs.point_id(kind, temp)
-                point = synth_point(pid, False, temp)
-                point["remote"] = {"job_id": f"job-{temp}", "worker_environment": worker}
-                self.drv.point_path(out, "ss", pid).write_text(json.dumps(point))
-            self.assertEqual(self.finish_synthetic(out, ["ss"]), 1)
-            partial, = (out / "incomplete").glob("*/result.json")
-            result = json.loads(partial.read_text())
-            self.assertEqual(result["backend"], "batch")
-            self.assertEqual(result["jobs"], ["job-85", "job-87", "job-89"])
-            self.assertEqual(result["worker_pdk"], [json.dumps(stamp, sort_keys=True)])
-            self.assertIn("1 distinct stamp", partial.with_name("record.md").read_text())
 
     def record(self, t_trip=162.3, t_reset=150.1):
         """A finished ss chain (the TestPlanning oracle) plus its release points."""
@@ -943,7 +968,7 @@ class TestDriverPlanning(unittest.TestCase):
             pid = shs.point_id(kind, temp, mode)
             points[("ss", pid)] = synth_point(pid, temp > 150.1, temp)
         for point in points.values():
-            point["remote"] = {"job_id": "batch-job"}
+            point["remote"] = {"job_id": "batch-job", "worker_environment": FIXTURE_WORKER}
         with tempfile.TemporaryDirectory() as d:
             out = Path(d)
             (out / "campaign.json").write_text(json.dumps({"processes": ["ss"]}))

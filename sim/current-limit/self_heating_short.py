@@ -221,8 +221,8 @@ def request_model(pdk) -> dict:
     return {"pdk": pdk.variant, "lib": str(pdk.lib_file.relative_to(pdk.dir))}
 
 
-def check_retained_requests(out: Path, points: dict, body: list[str], nodes: list[str], pdk, backend: str) -> None:
-    """Match each measured point to its archived request and regenerate its electrical inputs."""
+def check_retained_points(out: Path, points: dict, body: list[str], nodes: list[str], pdk, pin, backend: str) -> None:
+    """Verify each point's electrical inputs and the executed PDK for batch measurements."""
     if not points:
         return
     try:
@@ -231,7 +231,12 @@ def check_retained_requests(out: Path, points: dict, body: list[str], nodes: lis
         init = spiceinit_lines()
         by_request: dict[Path, list[dict]] = {}
         for (proc, pid), point in points.items():
-            matches = archives.get((point.get("klt_request"), point["remote"]["job_id"]), [])
+            remote = point["remote"]
+            if backend == "batch":
+                problem = WorkerPdkStamp(remote).pin_problem(pin["open_pdks_commit"])
+                if problem:
+                    raise ValueError(f"{proc}/{pid}: {problem}")
+            matches = archives.get((point.get("klt_request"), remote["job_id"]), [])
             if len(matches) != 1:
                 raise ValueError(f"{proc}/{pid} lacks an unambiguous saved request")
             by_request.setdefault(matches[0], []).append(point)
@@ -429,7 +434,7 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], node
     first_round = rnd + 1
     while True:
         points = load_points(out)
-        check_retained_requests(out, points, body, nodes, pdk, "batch")
+        check_retained_points(out, points, body, nodes, pdk, pin, "batch")
         jobs = [j for j in plan_round(points, procs, modes) if j["temps"]]
         for j in jobs:  # a point that failed this invocation is never retried in-process
             keep = [(t, s) for t, s in zip(j["temps"], j["seeds"])
@@ -586,7 +591,7 @@ def staircase_reference() -> dict:
 def finish(args, pdk, pin, git, rec_id, out, body, nodes, procs) -> int:
     points = load_points(out)
     procs, backend = recorded_campaign(out, procs, args.backend, points)
-    check_retained_requests(out, points, body, nodes, pdk, backend)
+    check_retained_points(out, points, body, nodes, pdk, pin, backend)
     per_corner = assemble(points, procs)
     modes = {c["mode"] for c in shs.CASES.values()}
     complete = not plan_round(points, procs, modes)
@@ -599,7 +604,7 @@ def finish(args, pdk, pin, git, rec_id, out, body, nodes, procs) -> int:
         "n_points": len(points),
         "jobs": sorted({p["remote"].get("job_id") for p in points.values() if p["remote"].get("job_id")}),
         "worker_pdk": sorted({json.dumps(p["remote"]["worker_environment"], sort_keys=True)
-                              for p in points.values() if backend == "batch" and WorkerPdkStamp(p["remote"]).commit}),
+                              for p in points.values() if backend == "batch"}),
         "complete": complete,
         "tools": tool_versions(),
         "pdk": {"variant": pdk.variant, "installed_commit": pdk.installed_commit,
