@@ -47,7 +47,9 @@ comes back once the fault is gone.
 `P_pass` the voltage drop VIN−VOUT times the drain current measured by a
 0 V source in series with XM_PASS. This model includes only pass-device heat.
 The driver averages the instantaneous product over each segment's settled
-window and interpolates power linearly between the sampled temperatures. The time axis
+window. It linearly interpolates power, current, comparator voltage and VOUT
+between measured temperatures on the active branch. The trip and reset events
+retain the voltages measured at their bracket endpoints. The time axis
 follows the measured `P(T)`; the die temperature is held within a segment
 (zero-order hold — the electrical state settles inside 300 µs, >100× faster
 than the shortest thermal time constant, 36 ms).
@@ -70,7 +72,10 @@ that independent reference. An unreachable thermal target ends the trajectory
 at its last reached state. VOUT after release must stay inside the ratified 1.764–1.836 V **throughout**
 0.5–1.0 ms at the 36 Ω load; a powered equilibrium is identified as the
 heat-balance point `P(T) = (T − Ta)/θ_JA` of the measured curve, settled to
-within 0.25 °C. A failed recovery is recorded as the measured result.
+within 0.25 °C. If a sweep ends without a crossing, the trace follows the
+measured branch to equilibrium or the last supported temperature. Recovery
+is measured by releasing from that state. Each case reports its cycling
+outcome and its release-window grade separately.
 
 ```bash
 python3 sim/current-limit/self_heating_short.py                      # all five corners, batch fleet
@@ -78,9 +83,17 @@ python3 sim/current-limit/self_heating_short.py --resume sim/current-limit/diagn
 python3 sim/current-limit/self_heating_short.py --backend local --processes ss   # ONE corner only
 ```
 
+New runs store the requested corners in `campaign.json` before the first
+simulation. Resume uses that selection. An explicit `--processes` on resume
+must contain the same corners. For older batch records the first batch
+response identifies the originally requested corners.
+
 Incomplete attempts write their JSON, Markdown and CSVs under `incomplete/`.
 Completing a batch resume publishes the final artifacts in the record root,
-with `result.json` marking completion. The append-only failure log retains
+with `result.json` marking completion once all planned measurements are
+present. A measured failure or an inconclusive crossing remains visible in a
+complete record. A missing solver point keeps the record open for retry.
+The append-only failure log retains
 earlier attempts. A local solver or measurement diagnostic stops the run.
 
 The fleet runner image and the host client can sit on different klt minors;

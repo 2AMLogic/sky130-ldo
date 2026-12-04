@@ -144,6 +144,36 @@ def chain_of(points: dict, proc: str) -> dict:
     return {pid: p for (pr, pid), p in points.items() if pr == proc}
 
 
+def validate_processes(procs: list[str]) -> list[str]:
+    if not procs:
+        raise ValueError("select at least one process corner")
+    unknown = sorted(set(procs) - set(PROCESSES))
+    if unknown:
+        raise ValueError(f"unknown process corner(s) {unknown}")
+    return list(dict.fromkeys(procs))
+
+
+def recorded_processes(out: Path, requested: list[str] | None) -> list[str]:
+    manifest = out / "campaign.json"
+    if manifest.is_file():
+        procs = json.loads(manifest.read_text())["processes"]
+    else:
+        # Older batch records predate campaign.json. Their first batch-set
+        # response lists every requested start, including refused jobs.
+        first = out / "responses" / "round01.json"
+        if not first.is_file():
+            raise ValueError("original process selection unavailable in this record; start a new campaign")
+        envelope = json.loads(first.read_text())
+        starts = [Path(r["request"]).stem for r in envelope["requests"]]
+        if len(starts) != envelope["request_count"] or any(not s.endswith("_start") for s in starts):
+            raise ValueError("first batch response does not identify the original process selection")
+        procs = [s.removesuffix("_start") for s in starts]
+    procs = validate_processes(procs)
+    if requested is not None and set(validate_processes(requested)) != set(procs):
+        raise ValueError(f"requested process corners differ from the recorded selection {procs}")
+    return procs
+
+
 def append_jsonl(path: Path, obj: dict) -> None:
     with path.open("a") as fh:  # append-only log: lines are never rewritten
         fh.write(json.dumps(obj, sort_keys=True) + "\n")
@@ -243,11 +273,9 @@ def plan_round(points: dict, procs: list[str], modes: set[str]) -> list[dict]:
         chain = chain_of(points, proc)
         p = shs.plan_chain(chain, shs.TA_C)
         pend = list(p["pending"])
-        if p["phase"] == "electrical_done":
+        if not pend:
             pend += shs.release_plan(p["summary"], chain, modes)
             pend += shs.released_cool_plan(chain, modes)
-        elif p["phase"] in ("no_trip", "no_reset"):
-            continue
         for kind, temp, mode, seed in pend:
             if (proc, shs.point_id(kind, temp, mode)) in points:
                 continue  # already recorded (a resumed run)
@@ -257,6 +285,11 @@ def plan_round(points: dict, procs: list[str], modes: set[str]) -> list[dict]:
                                         "temps": [], "seeds": []})
             job["temps"].append(temp)
             job["seeds"].append(seed)
+    # Two assemblies can release on the same branch from different seeds.
+    names = [job["name"] for job in jobs.values()]
+    for job in jobs.values():
+        if names.count(job["name"]) > 1:
+            job["name"] += f"_from_{job['seed']}"
     return [jobs[k] for k in sorted(jobs)]
 
 
@@ -416,21 +449,20 @@ def run_local(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], node
 
 def assemble(points: dict, procs: list[str]) -> dict:
     """Per corner: the electrical summary and, per case, the trace verdict."""
-    release_by = {(pr, p["mode"]): p for (pr, _), p in points.items() if p["kind"] == "release"}
     per_corner: dict = {}
     for proc in procs:
         chain = chain_of(points, proc)
         p = shs.plan_chain(chain, shs.TA_C)
         entry: dict = {"phase": p["phase"]}
-        if p["phase"] == "electrical_done":
+        if not p["pending"]:
             s = p["summary"]
-            entry["electrical"] = {k: v for k, v in s.items() if not k.endswith("_tripped")}
+            entry["electrical"] = {k: v for k, v in s.items() if k not in ("heat_grid_tripped", "cool_grid_tripped")}
             entry["heat_grid_tripped"] = s["heat_grid_tripped"]
-            entry["cool_grid_tripped"] = s["cool_grid_tripped"]
+            entry["cool_grid_tripped"] = s.get("cool_grid_tripped", {})
             start = chain[shs.point_id("start", shs.TA_C)]
             entry["cases"] = {}
             for case, c in shs.CASES.items():
-                tr = shs.build_trace(s, c, start, release_by.get((proc, c["mode"])))
+                tr = shs.build_trace(s, c, start, recorded_points=chain)
                 entry["cases"][case] = {"verdict": tr["verdict"], "events": tr["events"], "trace": tr["samples"]}
         else:
             entry["summary"] = p["summary"]
@@ -459,19 +491,18 @@ def staircase_reference() -> dict:
 
 
 def finish(args, pdk, pin, git, rec_id, out, body, nodes, procs) -> int:
+    procs = recorded_processes(out, procs)
     points = load_points(out)
+    if any(proc not in procs for proc, _ in points):
+        raise ValueError("record contains points outside its original process selection")
     per_corner = assemble(points, procs)
     modes = {c["mode"] for c in shs.CASES.values()}
-    complete = all(
-        c["phase"] == "electrical_done"
-        and modes <= {p["mode"] for (pr, _), p in points.items() if pr == proc and p["kind"] == "release"}
-        and not shs.released_cool_plan(chain_of(points, proc), modes)
-        for proc, c in per_corner.items())
+    complete = not plan_round(points, procs, modes)
     result = {
         "record_id": rec_id, "issue": 909, "backend": args.backend,
         "conditions": {k: getattr(shs, k) for k in CONDITION_KEYS},
         "cases": shs.CASES,
-        "corners": per_corner,
+        "processes": procs, "corners": per_corner,
         "light_load_staircase": staircase_reference(),
         "n_points": len(points),
         "jobs": sorted({p["remote"].get("job_id") for p in points.values() if p["remote"].get("job_id")}),
@@ -524,7 +555,7 @@ def trace_csv(rows: list[dict]) -> str:
     w.writerow(["t_s", "en_v", "t_pass_c", "t_sensor_c", "p_pass_w", "i_pass_a", "ts_cmp_v", "vout_v", "fault", "phase"])
     for r in rows:
         w.writerow([f"{r['t_s']:.6e}", f"{r['en_v']:.3f}", f"{r['t_c']:.4f}", f"{r['t_c']:.4f}", f"{r['p_w']:.6e}",
-                    f"{r['i_a']:.6e}", f"{r['ts_cmp_v']:.4f}", f"{r['vout_v']:.5f}", r["fault"], r["phase"]])
+                    f"{r['i_a']:.6e}", f"{r['ts_cmp_v']:.6e}", f"{r['vout_v']:.6e}", r["fault"], r["phase"]])
     return buf.getvalue()
 
 
@@ -602,7 +633,8 @@ def render_record(r: dict, points: dict) -> str:
         "heat enters this model. A 0 V source between the XM_PASS drain and VOUT measures the "
         "delivered current. Its product with VIN−VOUT is averaged over the settled window "
         "and the resulting power is interpolated between "
-        "sampled temperatures. The die temperature is held within a segment (zero-order hold); the "
+        "sampled temperatures. The held-short current, TS_CMP and VOUT follow the measured "
+        "values on the same branch. The die temperature is held within a segment (zero-order hold); the "
         "electrical state settles inside each 300 µs segment, more than 100× faster than the "
         "shortest thermal time constant (36 ms). After release the trace carries the release "
         "segment's window dissipation from the release instant (the recovery transient's own "
@@ -645,23 +677,34 @@ def render_results(r: dict, points: dict) -> list[str]:
             continue
         heat, cool = dict(e["heat_curve"]), dict(e["cool_curve"])
         heat_i = dict(e["heat_current_curve"])
-        t_at = next(iter(heat))
         s = ll.get(proc, {})
-        trip_i = heat_i[max(heat_i)]
+        start = points[(proc, shs.point_id("start", ta))]["derived"]
+        L.append(f"- Held-short pass current at {ta:g} °C: {1e3*start['i_delivered_a']:.1f} mA "
+                 f"({1e3*start['p_pass_w']:.1f} mW).")
+        if 125.0 in heat:
+            L.append(f"- Conducting branch at 125 °C: {1e3*heat_i[125.0]:.1f} mA ({1e3*heat[125.0]:.1f} mW).")
+        for crossing in ("trip", "reset"):
+            temp = e[f"t_{crossing}_c"]
+            if crossing == "reset" and e["t_trip_c"] is None:
+                L.append("- The reset sweep requires a measured trip edge.")
+            elif temp is None:
+                L.append(f"- Held-short {crossing} is inconclusive over the sampled grid.")
+            else:
+                L.append(f"- Held-short {crossing}: **{temp:.2f} °C** (bracket {e[f't_{crossing}_bracket_c']}).")
+        if e["t_reset_c"] is not None:
+            L.append(f"- Hysteresis: {e['t_trip_c']-e['t_reset_c']:.2f} °C.")
+        if e["t_trip_c"] is not None and heat_i:
+            L.append(f"- Clamp current at the last untripped heating sample was {1e3*heat_i[max(heat_i)]:.1f} mA.")
+        if cool:
+            L.append(f"- Tripped-state pass dissipation: {1e6*min(cool.values()):.3f}–{1e6*max(cool.values()):.3f} µW.")
+        recovered, held = c["released_cool_recovered_c"], c["released_cool_held_c"]
+        if recovered:
+            L.append(f"- Released cooling grid: VOUT recovered by {max(recovered):g} °C.")
+        if held:
+            L.append(f"- Released cooling grid: VOUT remained outside the window down to {min(held):g} °C.")
         L += [
-            f"- Held-short clamp at {ta:g} °C: I_pass = {1e3*heat_i[t_at]:.1f} mA, P_pass = {1e3*heat[t_at]:.1f} mW; "
-            f"at 125 °C: {1e3*heat_i[125.0]:.1f} mA ({1e3*heat[125.0]:.1f} mW) — both inside DR-004's characterized axis",
-            f"- **Fault-state trip** (rising, short held): **{e['t_trip_c']:.2f} °C** (bracket {e['t_trip_bracket_c']}); "
-            f"**reset** (falling, short held): **{e['t_reset_c']:.2f} °C** (bracket {e['t_reset_bracket_c']}); "
-            f"hysteresis {e['t_trip_c']-e['t_reset_c']:.2f} °C; clamp current at the last untripped sample "
-            f"{1e3*trip_i:.1f} mA",
             f"- Light-load staircase (≈1 mA, imposed temperature; record {s.get('record', '—')}) at this corner: "
             f"trip bracket {s.get('t_trip_bracket_c', '—')} °C, reset bracket {s.get('t_reset_bracket_c', '—')} °C",
-            f"- Tripped-state pass dissipation: {1e6*min(cool.values()):.3f}–{1e6*max(cool.values()):.3f} µW",
-            "- Released while still tripped: VOUT recovers by "
-            + (f"{max(c['released_cool_recovered_c']):g} °C and is still off at "
-               f"{min(c['released_cool_held_c']):g} °C" if c["released_cool_recovered_c"] and c["released_cool_held_c"]
-               else "no sampled temperature within the released cooling grid") + " (fault removed, 1 °C steps down)",
             "",
             "| Case | θ_JA (°C/W) | C_th | Outcome | Peak / valley (°C) | Period (s) | Release | VOUT after release |",
             "|---|---|---|---|---|---|---|---|",
@@ -722,7 +765,7 @@ def render_limits() -> list[str]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--backend", choices=("batch", "local"), default="batch")
-    ap.add_argument("--processes", default=",".join(PROCESSES), help="comma list; default all five")
+    ap.add_argument("--processes", help="comma list; defaults to the recorded corners on resume, all five for a new run")
     ap.add_argument("--resume", type=Path, default=None, help="existing record dir to continue (batch)")
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--tag", default="")
@@ -735,10 +778,18 @@ def main() -> int:
     args = ap.parse_args()
     global KLT_CMD
     KLT_CMD = shlex.split(args.klt) if args.klt else []
-    procs = [p for p in args.processes.split(",") if p]
-    unknown = sorted(set(procs) - set(PROCESSES))
-    if unknown:
-        raise SystemExit(f"unknown process corner(s) {unknown}")
+    requested = None
+    if args.processes is not None:
+        requested = [p.strip() for p in args.processes.split(",") if p.strip()]
+    try:
+        if args.resume:
+            if (args.resume / "result.json").exists():
+                ap.error(f"{args.resume} is already complete; evidence is append-only, start a new record")
+            procs = recorded_processes(args.resume, requested)
+        else:
+            procs = validate_processes(PROCESSES if requested is None else requested)
+    except ValueError as exc:
+        ap.error(str(exc))
     if args.backend == "local" and len(procs) != 1:
         raise SystemExit("--backend local is for exactly one corner (--processes ss); grids go to the batch fleet")
     if args.resume and args.backend != "batch":
@@ -752,11 +803,10 @@ def main() -> int:
     if args.resume:
         out = args.resume
         rec_id = out.name
-        if (out / "result.json").exists():
-            raise SystemExit(f"{out} is already complete; evidence is append-only, start a new record")
     else:
         out = args.out or (DIAG_DIR / rec_id)
         out.mkdir(parents=True, exist_ok=False)  # append-only: never reuse a record directory
+        write_new_text(out / "campaign.json", json.dumps({"processes": procs}, indent=2) + "\n")
 
     with tempfile.TemporaryDirectory(prefix="selfheat-nl-") as nl:
         body, _ = netlist_body_for_coupling(pdk, Path(nl))

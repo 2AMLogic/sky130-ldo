@@ -150,7 +150,7 @@ INTERRUPTION_FRACTION = 0.10
 REAPPLY_FRACTION = 0.90
 
 KINDS = ("start", "hold", "release")
-RELEASE_MODES = ("eq", "reset", "tripped", "cool")
+RELEASE_MODES = ("eq", "reset", "tripped", "cool", "conducting_limit", "tripped_limit")
 # The assemblies every corner is evaluated against. `trip85_200_c10` is the
 # heat-capacity sensitivity: the same electrical data, a 10x larger die.
 CASES = {
@@ -624,11 +624,13 @@ def plan_chain(rec: dict, ta: float, grid_top: float = GRID_TOP_C, tol: float = 
 
     heat = {t: rec[point_id("hold", t)]["derived"]["tripped"] for t in grid}
     summary: dict = {"heat_grid_tripped": heat}
-    tb = trip_bracket(heat)
+    tb = trip_bracket({ta: rec[start_id]["derived"]["tripped"], **heat})
     if tb is None:
-        return {"phase": "no_trip", "pending": [], "summary": {**summary, "t_trip_c": None}}
+        summary.update(curves(rec, ta), t_trip_c=None, t_reset_c=None)
+        return {"phase": "no_trip", "pending": [], "summary": summary}
     lo, hi = tb
-    lo_id, hi_id = point_id("hold", lo), point_id("hold", hi)
+    lo_id = start_id if lo == ta else point_id("hold", lo)
+    hi_id = point_id("hold", hi)
     # Rising crossing: each bisection point is seeded from the untripped state
     # at the highest known untripped temperature.
     while hi - lo > tol:
@@ -649,11 +651,14 @@ def plan_chain(rec: dict, ta: float, grid_top: float = GRID_TOP_C, tol: float = 
 
     cooling = {t: rec[point_id("hold", t, "cool")]["derived"]["tripped"] for t in cool}
     summary["cool_grid_tripped"] = cooling
-    rb = reset_bracket(cooling)
+    trip_hi, trip_hi_id = hi, hi_id
+    rb = reset_bracket({trip_hi: True, **cooling})
     if rb is None:
-        return {"phase": "no_reset", "pending": [], "summary": {**summary, "t_reset_c": None}}
+        summary.update(curves(rec, ta), t_reset_c=None)
+        return {"phase": "no_reset", "pending": [], "summary": summary}
     lo, hi = rb
-    lo_id, hi_id = point_id("hold", lo, "cool"), point_id("hold", hi, "cool")
+    lo_id = point_id("hold", lo, "cool")
+    hi_id = trip_hi_id if hi == trip_hi else point_id("hold", hi, "cool")
     # Falling crossing: each bisection point is seeded from the tripped state
     # at the lowest known tripped temperature.
     while hi - lo > tol:
@@ -678,25 +683,20 @@ def curves(rec: dict, ta: float) -> dict:
     the start point and every untripped heating-side hold point below the trip.
     cool: the tripped dissipation vs T, from every recorded tripped point.
     One point per temperature; the comparator's settled output on each branch."""
-    heat, cool, cmp_hi, cmp_lo = [], [], [], []
+    branches = {"heat": {}, "cool": {}}
     for pid, p in rec.items():
         if not pid.startswith(("start_", "hold_")):
             continue
         d = p["derived"]
-        row = (p["temp_c"], d["p_pass_w"], d["i_delivered_a"])
         if not d["tripped"] and p["mode"] in ("cool", "reset"):
             continue  # cooling-side measurements are graded against this independent clamp curve
-        (cool if d["tripped"] else heat).append(row)
-        (cmp_lo if d["tripped"] else cmp_hi).append(d["ts_cmp_avg_v"])
-    heat = sorted({row[0]: row for row in heat}.values())
-    cool = sorted({row[0]: row for row in cool}.values())
+        branch = branches["cool" if d["tripped"] else "heat"]
+        branch[p["temp_c"]] = d
+    fields = {"curve": "p_pass_w", "current_curve": "i_delivered_a",
+              "ts_cmp_curve": "ts_cmp_avg_v", "vout_curve": "vout_avg_v"}
     return {
-        "heat_curve": [(t, p) for t, p, _ in heat],
-        "cool_curve": [(t, p) for t, p, _ in cool],
-        "heat_current_curve": [(t, i) for t, _, i in heat],
-        "cool_current_curve": [(t, i) for t, _, i in cool],
-        "ts_cmp_untripped_v": sorted(cmp_hi)[len(cmp_hi) // 2] if cmp_hi else None,
-        "ts_cmp_tripped_v": sorted(cmp_lo)[len(cmp_lo) // 2] if cmp_lo else None,
+        f"{branch}_{name}": [(t, measurements[t][field]) for t in sorted(measurements)]
+        for branch, measurements in branches.items() for name, field in fields.items()
     }
 
 
@@ -704,23 +704,19 @@ def release_plan(summary: dict, rec: dict, modes: set[str]) -> list[tuple[str, f
     """The release points a corner needs once its electrical campaign is done:
     (kind, temp, mode, seed_point_id), each seeded from a recorded point on the
     branch the die is on when the fault is removed."""
-    out: list[tuple[str, float, str, str]] = []
-    t_trip, t_reset = summary["t_trip_c"], summary["t_reset_c"]
-    untripped = {p["temp_c"]: pid for pid, p in rec.items() if pid.startswith("hold_") and not p["derived"]["tripped"]}
-    tripped = {p["temp_c"]: pid for pid, p in rec.items() if pid.startswith("hold_") and p["derived"]["tripped"]}
-    if "eq" in modes:
-        for theta in sorted({c["theta_c_per_w"] for c in CASES.values() if c["mode"] == "eq"}):
-            t_eq = equilibrium_temp(summary["heat_curve"], TA_C, theta)
-            if t_eq is not None and t_eq < t_trip:
-                out.append(("release", round(t_eq, 2), "eq", untripped[nearest(list(untripped), t_eq)]))
-    if "reset" in modes:
-        below = [t for t in untripped if t <= t_reset + 1e-9]
-        if below:
-            out.append(("release", round(t_reset, 2), "reset", untripped[max(below)]))
-    if "tripped" in modes and tripped:
-        target = round(t_trip - RELEASE_TRIPPED_OFFSET_C, 2)
-        out.append(("release", target, "tripped", tripped[nearest(list(tripped), target)]))
-    return out
+    out = set()
+    for case in CASES.values():
+        if case["mode"] not in modes:
+            continue
+        start = rec[point_id("start", case["ta_c"])]
+        trace = build_trace(summary, case, start)
+        mode, temp = trace["release_target"]
+        off = mode in ("tripped", "tripped_limit")
+        seeds = {p["temp_c"]: pid for pid, p in rec.items()
+                 if p["kind"] in ("start", "hold") and p["derived"]["tripped"] == off}
+        seed = summary["reset_point"]["id"] if mode == "reset" else seeds[nearest(seeds, temp)]
+        out.add(("release", temp, mode, seed))
+    return sorted(out)
 
 
 def released_cool_plan(rec: dict, modes: set[str]) -> list[tuple[str, float, str, str]]:
@@ -751,11 +747,14 @@ def released_cool_plan(rec: dict, modes: set[str]) -> list[tuple[str, float, str
 # The thermal trajectory: the measured branches driven by the thermal RC
 # ---------------------------------------------------------------------------
 
-def build_trace(summary: dict, case: dict, start_point: dict, release_point: dict | None, *,
-                n_sub: int = 400) -> dict:
+def build_trace(summary: dict, case: dict, start_point: dict, release_point: dict | None = None, *,
+                n_sub: int = 400, recorded_points: dict | None = None) -> dict:
     """One case's aligned trajectory from a corner's measured branches.
 
-    Returns `{"samples", "events", "verdict"}`. Every sample carries the common
+    The release target (mode and temperature) follows the last reached state.
+    The planner uses it to request a point. Assembly looks it up in
+    `recorded_points` or uses a supplied matching `release_point`.
+    Every sample carries the common
     time axis and all recorded quantities: `t_s`, `t_c` (pass and sensor
     temperature: one node), `p_w`, `i_a`, `ts_cmp_v` (the branch's settled
     comparator output), `vout_v`, `fault` ("none"/"short"/"released") and
@@ -764,23 +763,29 @@ def build_trace(summary: dict, case: dict, start_point: dict, release_point: dic
     ta, theta, cth = case["ta_c"], case["theta_c_per_w"], case["cth_j_per_k"]
     heat_c, cool_c = summary["heat_curve"], summary["cool_curve"]
     heat_i, cool_i = summary["heat_current_curve"], summary["cool_current_curve"]
-    cmp_hi, cmp_lo = summary["ts_cmp_untripped_v"], summary["ts_cmp_tripped_v"]
     pre = start_point["derived"]
-    vout_short = start_point["derived"]["vout_avg_v"]
     samples: list[dict] = []
     events: list[dict] = []
 
-    en_v = start_point["derived"]["vin_v"]
+    en_v = pre["vin_v"]
 
     def push(t, T, P, I, cmp_v, vout, fault, phase, en=None):
         samples.append({"t_s": t, "t_c": T, "p_w": P, "i_a": I, "ts_cmp_v": cmp_v, "vout_v": vout,
                         "fault": fault, "phase": phase, "en_v": en_v if en is None else en})
 
-    def walk(t, t0, t1, curve, icurve, cmp_v, vout, fault, phase):
+    def push_held(t, T, branch, phase, measurement_c):
+        power, current, cmp_v, vout = (
+            dissipation_at(summary[f"{branch}_{field}"], measurement_c)
+            for field in ("curve", "current_curve", "ts_cmp_curve", "vout_curve")
+        )
+        push(t, T, power, current, cmp_v, vout, "short", phase)
+
+    def walk(t, t0, t1, branch, phase):
         """Advance from `t0` to `t1` along `curve` in `n_sub` substeps. Returns
         (time, reached?): the die stops at its balance point otherwise."""
+        curve = summary[f"{branch}_curve"]
         if abs(t1 - t0) < 1e-12:
-            push(t, t0, dissipation_at(curve, t0), dissipation_at(icurve, t0), cmp_v, vout, fault, phase)
+            push_held(t, t0, branch, phase, t0)
             return t, True
         h = (t1 - t0) / n_sub
         T = t0
@@ -796,7 +801,7 @@ def build_trace(summary: dict, case: dict, start_point: dict, release_point: dic
             rate = dTdt(mid, dissipation_at(curve, mid), cth, ta, theta)
             T = next_T
             t += abs(h / rate)
-            push(t, T, dissipation_at(curve, T), dissipation_at(icurve, T), cmp_v, vout, fault, phase)
+            push_held(t, T, branch, phase, T)
         return t, True
 
     t = 0.0
@@ -809,7 +814,7 @@ def build_trace(summary: dict, case: dict, start_point: dict, release_point: dic
     for t in (EN_EDGE_US * 1e-6, T_SHORT_US * 1e-6):
         push(t, ta, pre["p_pre_w"], pre["i_pre_a"], pre["ts_cmp_pre_v"], pre["vout_pre_v"], "none", "regulating")
     t = T_SHORT_US * 1e-6
-    push(t, ta, pre["p_pass_w"], pre["i_delivered_a"], pre["ts_cmp_avg_v"], vout_short, "short", "short_applied")
+    push(t, ta, pre["p_pass_w"], pre["i_delivered_a"], pre["ts_cmp_avg_v"], pre["vout_avg_v"], "short", "short_applied")
     events.append({"event": "short_applied", "t_s": t, "t_c": ta})
     T = ta
     t_trip, t_reset = summary.get("t_trip_c"), summary.get("t_reset_c")
@@ -817,7 +822,8 @@ def build_trace(summary: dict, case: dict, start_point: dict, release_point: dic
     verdict: dict = {"equilibrium_c": t_eq, "theta_c_per_w": theta, "cth_j_per_k": cth,
                      "tau_s": theta * cth}
     problems = []
-    release_mode = None
+    release_mode = "conducting_limit"
+    release_temp = None
 
     def record_problem(name):
         last = samples[-1]
@@ -826,11 +832,17 @@ def build_trace(summary: dict, case: dict, start_point: dict, release_point: dic
         problems.append(name)
 
     trips = 0
-    if t_trip is not None and (t_eq is None or t_eq > t_trip):
+    if pre["tripped"]:
+        # There is no conducting start state from which to integrate a rising edge.
+        record_problem("already_tripped_at_start")
+        release_mode = "tripped_limit"
+        outcome = "already_tripped_at_start"
+    elif t_trip is not None and (t_eq is None or t_eq > t_trip):
         first_heat_s = reheat_s = cool_s = period = valley = None
         for cyc in range(max(1, case["cycles"])):
             t0 = t
-            t, reached = walk(t, T, t_trip, heat_c, heat_i, cmp_hi, vout_short, "short", "heating")
+            release_mode = "conducting_limit"
+            t, reached = walk(t, T, t_trip, "heat", "heating")
             if not reached:
                 record_problem("trip_unreachable")
                 break
@@ -844,7 +856,8 @@ def build_trace(summary: dict, case: dict, start_point: dict, release_point: dic
             i_off = dissipation_at(cool_i, off_T)
             i_ref = dissipation_at(heat_i, off_T)
             grade = interruption({"i_delivered_a": i_off}, i_ref)
-            push(t, T, dissipation_at(cool_c, off_T), i_off, cmp_lo, 0.0, "short", "tripped")
+            release_mode = "tripped_limit"
+            push_held(t, T, "cool", "tripped", off_T)
             events.append({"event": "trip", "cycle": cyc, "t_s": t, "t_c": T})
             if grade == "interrupted":
                 event = "current_interrupted"
@@ -855,19 +868,27 @@ def build_trace(summary: dict, case: dict, start_point: dict, release_point: dic
             events.append({"event": event, "cycle": cyc, "t_s": t, "i_a": i_off, "reference_a": i_ref,
                            "measurement_c": off_T})
             trips += 1
-            mid_cooling = cyc == case["cycles"] - 1 and case["mode"] == "tripped"
+            mid_cooling = case["mode"] == "tripped" and (cyc == case["cycles"] - 1 or t_reset is None)
             target = round(T - RELEASE_TRIPPED_OFFSET_C, 4) if mid_cooling else t_reset
             if target is None:
-                record_problem("reset_unmeasured")
-                break
+                target = cool_c[0][0]  # the lowest measured tripped state
+            passed_reset = mid_cooling and t_reset is not None and target <= t_reset
+            if passed_reset:
+                target = min(T, summary["t_reset_bracket_c"][1])
             t0 = t
-            t, reached = walk(t, T, target, cool_c, cool_i, cmp_lo, 0.0, "short", "cooling")
+            t, reached = walk(t, T, target, "cool", "cooling")
             if not reached:
                 record_problem("tripped_release_unreachable" if mid_cooling else "reset_unreachable")
                 break
             T = target
             if mid_cooling:
                 release_mode = "tripped"
+                if passed_reset:
+                    record_problem("tripped_release_unreachable")
+                break
+            if t_reset is None:
+                valley = T
+                record_problem("reset_unbracketed")
                 break
             cool_s, valley = t - t0, T
             events.append({"event": "reset", "cycle": cyc, "t_s": t, "t_c": T})
@@ -881,31 +902,35 @@ def build_trace(summary: dict, case: dict, start_point: dict, release_point: dic
                 event = "reapplication_unknown" if grade == "unknown" else "reapplication_failed"
                 phase = event
                 problems.append(event)
-            push(t, T, reset["p_pass_w"], i_on, reset["ts_cmp_avg_v"], vout_short, "short", phase)
+            push(t, T, reset["p_pass_w"], i_on, reset["ts_cmp_avg_v"], reset["vout_avg_v"], "short", phase)
             events.append({"event": event, "cycle": cyc, "t_s": t, "i_a": i_on, "reference_a": i_ref,
                            "measurement_c": reset["temp_c"]})
+            release_mode = "reset"
             if grade != "reapplied":
                 break
-            if cyc == case["cycles"] - 1:
-                release_mode = "reset"
         verdict.update({"first_heat_time_s": first_heat_s, "cool_time_s": cool_s, "reheat_time_s": reheat_s,
                         "period_s": None if problems else period, "valley_t_c": valley})
         outcome = "trips, cycles" if period is not None else "trip reached"
     else:
         target = max(ta, t_eq - SETTLE_DK) if t_eq is not None else heat_c[-1][0]
-        t, reached = walk(t, T, target, heat_c, heat_i, cmp_hi, vout_short, "short", "heating")
+        t, reached = walk(t, T, target, "heat", "heating")
         settled = reached and t_eq is not None
         verdict["settled"] = settled
         if not settled:
-            record_problem("equilibrium_unresolved")
-        elif case["mode"] != "eq":
-            record_problem("trip_unreachable")
+            record_problem("trip_unbracketed" if t_trip is None else "equilibrium_unresolved")
         else:
             release_mode = "eq"
+            release_temp = t_eq
+            if case["mode"] != "eq":
+                record_problem("trip_unreachable")
         outcome = "powered equilibrium"
-    verdict.update({"n_trips": trips, "tripped": trips > 0, "peak_t_c": max(s["t_c"] for s in samples),
+    verdict.update({"n_trips": trips, "tripped": trips > 0 or pre["tripped"], "peak_t_c": max(s["t_c"] for s in samples),
                     "outcome": ", ".join(dict.fromkeys(problems)) if problems else outcome})
-    if release_point is not None and release_mode == case["mode"] == release_point["mode"]:
+    release_temp = round(samples[-1]["t_c"] if release_temp is None else release_temp, 2)
+    target_id = point_id("release", release_temp, release_mode)
+    if recorded_points is not None:
+        release_point = recorded_points.get(target_id)
+    if release_point is not None and point_id("release", release_point["temp_c"], release_point["mode"]) == target_id:
         verdict["release_t_c"] = samples[-1]["t_c"]
         verdict["release_t_s"] = t
         rel = release_point["derived"]["release"]
@@ -925,14 +950,14 @@ def build_trace(summary: dict, case: dict, start_point: dict, release_point: dic
              "released", final)
         events.append({"event": "released", "t_s": t_rel, "t_c": T_rel, "mode": release_point["mode"]})
         verdict["release"] = {"mode": release_point["mode"], "t_c": release_point["temp_c"], **rel}
-    return {"samples": samples, "events": events, "verdict": verdict}
+    return {"samples": samples, "events": events, "verdict": verdict, "release_target": (release_mode, release_temp)}
 
 
 def resample(samples: list[dict], n: int = 600) -> list[dict]:
     """Uniform-time resampling of a trajectory to about `n` rows, keeping the
     measured recovery samples and both sides of each state transition in order.
-    Between samples, interpolate `t_c`, `p_w` and `i_a` linearly and hold the
-    earlier state."""
+    Interpolate temperature, power, current and the held-short voltages
+    between samples. Hold the measured post-release voltage instants."""
     if len(samples) <= n:
         return samples
     t0, t1 = samples[0]["t_s"], samples[-1]["t_s"]
@@ -954,7 +979,10 @@ def resample(samples: list[dict], n: int = 600) -> list[dict]:
         a, b = samples[j - 1], samples[j]
         row = {**a, "t_s": t}
         f = (t - a["t_s"]) / (b["t_s"] - a["t_s"])
-        for k in ("t_c", "p_w", "i_a"):
+        quantities = ("t_c", "p_w", "i_a")
+        if a["fault"] == b["fault"] == "short":
+            quantities += ("ts_cmp_v", "vout_v")
+        for k in quantities:
             row[k] = a[k] + f * (b[k] - a[k])
         out.append(row)
     return out

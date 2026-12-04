@@ -4,6 +4,8 @@ assembly. Not evidence of remote execution."""
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import math
 import sys
@@ -262,6 +264,17 @@ class TestPlanning(unittest.TestCase):
         p = shs.plan_chain(rec, shs.TA_C)
         self.assertEqual((p["phase"], p["pending"], p["summary"]["t_trip_c"]), ("no_trip", [], None))
 
+    def test_brackets_include_the_seed_temperature_at_each_grid_edge(self):
+        self.T_TRIP, self.T_RESET = 86.8, 86.3
+        rec, p, _ = self.drive()
+        self.assertEqual(p["phase"], "electrical_done")
+        self.assertEqual(p["summary"]["t_trip_bracket_c"], [86.5, 87.0])
+        self.assertEqual(p["summary"]["t_reset_bracket_c"], [86.0, 86.5])
+        start = rec["start_85C"]
+        tr = shs.build_trace(p["summary"], shs.CASES["trip85_200_tripped"], start, None)
+        self.assertEqual(tr["events"][-1]["event"], "tripped_release_unreachable")
+        self.assertGreaterEqual(tr["release_target"][1], p["summary"]["t_reset_c"])
+
     def test_release_plan_modes(self):
         rec, p, _ = self.drive()
         modes = {c["mode"] for c in shs.CASES.values()}
@@ -360,7 +373,8 @@ class TestTrace(unittest.TestCase):
             rec[pid] = synth_point(pid, t > t_trip, t)
         s = shs.curves(rec, 85.0)
         s.update({"t_trip_c": t_trip, "t_reset_c": t_reset, "t_trip_bracket_c": [t_trip-0.25, t_trip+0.25],
-                  "reset_point": {"temp_c": t_reset-0.25, "p_pass_w": 0.7, "ts_cmp_avg_v": 3.6, "i_delivered_a": 0.19}})
+                  "reset_point": {"temp_c": t_reset-0.25, "p_pass_w": 0.7, "ts_cmp_avg_v": 3.6,
+                                  "i_delivered_a": 0.19, "vout_avg_v": 1.9e-4}})
         return s, rec["start_85C"]
 
     def test_reference_case_settles_below_the_trip(self):
@@ -446,14 +460,14 @@ class TestTrace(unittest.TestCase):
 
     def test_release_keeps_the_measured_recovery_instants(self):
         s, start = self.corner()
-        rel = synth_point("release_147.75C_eq", False, 147.75, p_on=0.092, i_on=0.05)
+        rel = synth_point("release_148C_eq", False, 148.0, p_on=0.092, i_on=0.05)
         rel["derived"]["release"]["vout_instants_v"] = {"50": 0.4, "100": 1.4, "200": 1.74, "300": 1.79, "400": 1.798, "500": 1.7982}
         tr = shs.build_trace(s, shs.CASES["ref85_90"], start, {**rel, "mode": "eq"})
         rows = shs.resample(tr["samples"], 100)
         self.assertEqual({r["p_w"] for r in rows if r["fault"] == "released"}, {0.092})
         vouts = [(round(r["t_s"] - tr["events"][-1]["t_s"], 7), r["vout_v"], r["phase"]) for r in rows
                  if r["fault"] == "released"]
-        self.assertEqual([v for _, v, _ in vouts][:6], [1.8, 0.4, 1.4, 1.74, 1.79, 1.798])   # release instant + 50..400 us
+        self.assertEqual([v for _, v, _ in vouts][:6], [0.0, 0.4, 1.4, 1.74, 1.79, 1.798])   # release instant + 50..400 us
         self.assertEqual([(v, phase) for t, v, phase in vouts if t == 0.0005],
                          [(1.7982, "recovering"), (1.79, "recovered")])
         self.assertEqual(vouts[-1][2], "recovered")                                            # the graded window closes the trace
@@ -505,6 +519,139 @@ class TestDriverPlanning(unittest.TestCase):
     def setUp(self):
         self.drv = load_script("self_heating_short_909", SIM_DIR / "current-limit" / "self_heating_short.py")
 
+    def finish(self, out, procs):
+        pdk = SimpleNamespace(variant="sky130A", lib_file="model", installed_commit="abc")
+        with patch.object(self.drv, "tool_versions", return_value={}):
+            return self.drv.finish(SimpleNamespace(backend="batch"), pdk, {"open_pdks_commit": "abc"},
+                                   {"sha": "abc", "branch": "b", "dirty": False}, "r", out, [], [], procs)
+
+    def test_unbracketed_crossings_publish_reached_states_and_measured_recovery(self):
+        modes = {case["mode"] for case in shs.CASES.values()}
+        for phase in ("no_trip", "no_reset"):
+            with self.subTest(phase=phase), tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp)
+                (out / "campaign.json").write_text('{"processes":["ss"]}')
+                (out / "points").mkdir()
+                points = {}
+                for _ in range(16):
+                    jobs = self.drv.plan_round(points, ["ss"], modes)
+                    if not jobs:
+                        break
+                    for job in jobs:
+                        kind, mode = job["kind"], job["mode"]
+                        for t, seed in zip(job["temps"], job["seeds"]):
+                            if kind == "hold":
+                                off = phase == "no_reset" and (mode == "cool" or t > 162.3)
+                            elif kind == "release":
+                                off = points[("ss", seed)]["derived"]["tripped"]
+                            else:
+                                off = False
+                            pid = shs.point_id(kind, t, mode)
+                            point = {**synth_point(pid, off, t), "seed_point": seed, "remote": {}}
+                            points[("ss", pid)] = point
+                            self.drv.point_path(out, "ss", pid).write_text(json.dumps(point))
+                else:
+                    self.fail("planner did not terminate")
+
+                missing = self.drv.point_path(out, "ss", "release_148C_eq")
+                saved = missing.read_bytes()
+                missing.unlink()
+                self.assertEqual(self.finish(out, ["ss"]), 1)
+                self.assertFalse((out / "result.json").exists())
+                missing.write_bytes(saved)
+                self.assertEqual(self.finish(out, ["ss"]), 0)
+                corner = json.loads((out / "result.json").read_text())["corners"]["ss"]
+                self.assertEqual(corner["phase"], phase)
+                self.assertEqual(set(corner["cases"]), set(shs.CASES))
+                ref = corner["cases"]["ref85_90"]["verdict"]
+                self.assertEqual(ref["equilibrium_c"], 148.0)
+                self.assertTrue(ref["release"]["inside_window"])
+                trip = corner["cases"]["trip85_200"]
+                events = [e["event"] for e in trip["events"]]
+                last = next(row for row in reversed(trip["trace"]) if row["fault"] == "short")
+                problem = "trip_unbracketed" if phase == "no_trip" else "reset_unbracketed"
+                self.assertEqual(events[-2:], [problem, "released"])
+                self.assertEqual(last["phase"], problem)
+                self.assertNotIn("current_reapplied", events)
+                self.assertEqual("current_interrupted" in events, phase == "no_reset")
+                e = corner["electrical"]
+                limit = e["heat_curve"][-1][0] if phase == "no_trip" else e["cool_curve"][0][0]
+                self.assertAlmostEqual(last["t_c"], limit)
+                rel = trip["verdict"]["release"]
+                self.assertEqual(rel["t_c"], limit)
+                self.assertEqual(rel["inside_window"], phase == "no_trip")
+                seed = points[("ss", shs.point_id("release", limit, rel["mode"]))]["seed_point"]
+                self.assertEqual(points[("ss", seed)]["derived"]["tripped"], phase == "no_reset")
+                early = corner["cases"]["trip85_200_tripped"]["verdict"]["release"]
+                if phase == "no_reset":
+                    self.assertEqual((early["mode"], early["t_c"]), ("tripped", e["t_trip_c"] - 5))
+                self.assertIn(problem, (out / "record.md").read_text())
+                self.assertIn(problem, (out / "trace_ss_trip85_200.csv").read_text())
+
+    def test_held_voltages_follow_the_measured_branch_in_json_and_csv(self):
+        points = self.record()
+        for point in points.values():
+            d, t = point["derived"], point["temp_c"]
+            cmp_base, out_base = (0.02, 1e-8) if d["tripped"] else (3.5, 2e-4)
+            d.update(ts_cmp_avg_v=cmp_base + t * 1e-4, vout_avg_v=out_base + t * 1e-8)
+        case = self.drv.assemble(points, ["ss"])["ss"]["cases"]["trip85_200"]
+        csv_rows = list(csv.DictReader(io.StringIO(self.drv.trace_csv(shs.resample(case["trace"])))))
+        for rows, t_key in ((case["trace"], "t_c"), (csv_rows, "t_pass_c")):
+            for phase, cmp_base, out_base in (("heating", 3.5, 2e-4), ("cooling", 0.02, 1e-8)):
+                interior = [r for r in rows if r["phase"] == phase and 152 < float(r[t_key]) < 158]
+                self.assertGreater(len(interior), 5)
+                for row in interior:
+                    t = float(row[t_key])
+                    self.assertAlmostEqual(float(row["ts_cmp_v"]), cmp_base + t * 1e-4, delta=6e-7)
+                    self.assertAlmostEqual(float(row["vout_v"]), out_base + t * 1e-8, delta=6e-11)
+
+    def test_narrowed_or_empty_selection_cannot_seal_a_partial_campaign(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "campaign.json").write_text('{"processes":["ss","tt"]}')
+            (out / "points").mkdir()
+            points = self.record()
+            for kind, t, mode, _ in shs.released_cool_plan(self.drv.chain_of(points, "ss"), {"tripped"}):
+                pid = shs.point_id(kind, t, mode)
+                points[("ss", pid)] = synth_point(pid, False, t)
+            points[("tt", "start_85C")] = {**points[("ss", "start_85C")], "process": "tt"}
+            for key, point in points.items():
+                self.drv.point_path(out, *key).write_text(json.dumps({**point, "remote": {}}))
+            self.assertEqual(self.finish(out, ["ss", "tt"]), 1)
+            for procs in (["ss"], []):
+                with self.assertRaises(ValueError):
+                    self.finish(out, procs)
+                self.assertFalse((out / "result.json").exists())
+            self.assertEqual(self.drv.recorded_processes(out, None), ["ss", "tt"])
+            self.assertEqual(self.drv.recorded_processes(out, ["tt", "ss"]), ["ss", "tt"])
+
+    def test_cli_persists_selection_before_simulation_and_reuses_it_on_resume(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "run"
+            with (patch.object(self.drv, "load_pin"), patch.object(self.drv, "resolve_pdk"),
+                  patch.object(self.drv, "git_state", return_value={"sha": "abc"}),
+                  patch.object(self.drv, "netlist_body_for_coupling", return_value=(BODY, 0)),
+                  patch.object(self.drv, "run_batch", return_value=1) as run):
+                for flags in (["--out", str(out), "--processes", "ss,tt"], ["--resume", str(out)]):
+                    with patch.object(sys, "argv", ["driver", *flags]):
+                        self.assertEqual(self.drv.main(), 1)
+                    self.assertEqual(run.call_args.args[-1], ["ss", "tt"])
+                    self.assertEqual(json.loads((out / "campaign.json").read_text())["processes"], ["ss", "tt"])
+                for flags in (["--resume", str(out), "--processes", "ss"], ["--processes", ""]):
+                    with patch.object(sys, "argv", ["driver", *flags]), patch.object(sys, "stderr", io.StringIO()):
+                        with self.assertRaises(SystemExit):
+                            self.drv.main()
+                self.assertEqual(run.call_count, 2)
+
+    def test_legacy_resume_recovers_corners_from_the_complete_start_batch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "responses").mkdir()
+            envelope = {"request_count": 2, "requests": [{"request": f"{c}_start.json"} for c in ("ss", "tt")]}
+            (out / "responses" / "round01.json").write_text(json.dumps(envelope))
+            self.assertEqual(self.drv.recorded_processes(out, None), ["ss", "tt"])
+            with self.assertRaisesRegex(ValueError, "recorded selection"):
+                self.drv.recorded_processes(out, ["ss"])
     def record(self, t_trip=162.3, t_reset=150.1):
         """A finished ss chain (the TestPlanning oracle) plus its release points."""
         rec = {("ss", shs.point_id("start", 85.0)): synth_point("start_85C", False, 85.0)}
@@ -570,8 +717,9 @@ class TestDriverPlanning(unittest.TestCase):
         corners = self.drv.assemble(points, ["ss"])
         r = {"corners": corners, "cases": shs.CASES, "conditions": {"TA_C": 85.0, "VSUP": 3.63}}
         case = corners["ss"]["cases"]["trip85_200"]
-        self.assertEqual(case["events"][-1]["event"], "reapplication_failed")
-        self.assertEqual(case["events"][-1]["reference_a"], 0.19)
+        self.assertEqual(case["events"][-2]["event"], "reapplication_failed")
+        self.assertEqual(case["events"][-2]["reference_a"], 0.19)
+        self.assertEqual(case["events"][-1]["event"], "released")
         self.assertIn("reapplication_failed", self.drv.trace_csv(shs.resample(case["trace"])))
         table = "\n".join(self.drv.render_results(r, points))
         self.assertIn("reapplication_failed", table)
@@ -588,6 +736,7 @@ class TestDriverPlanning(unittest.TestCase):
             point["remote"] = {}
         with tempfile.TemporaryDirectory() as d:
             out = Path(d)
+            (out / "campaign.json").write_text(json.dumps({"processes": ["ss"]}))
             (out / "points").mkdir()
             (out / "failures.jsonl").write_text('{"failure":"missing measurement"}\n')
             for key, point in points.items():
