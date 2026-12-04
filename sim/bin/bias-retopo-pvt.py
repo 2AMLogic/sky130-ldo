@@ -215,8 +215,10 @@ def render(args, patch, rows, errors, pts) -> str:
             f"- NOT ESTABLISHED: `{e['key']}` submit failed: {e['error'][:200]!r}"
         )
     if args.kind == "psrr":
+        limits = {name: lim for name, _, lim in PSRR_MEAS}
+        lim_1k, lim_100k = limits["p1k"], limits["p100k"]
         lines = [
-            "| load | VIN | process | T(C) | PSRR 1k (dB) | >50 | PSRR 100k (dB) | >20 |",
+            f"| load | VIN | process | T(C) | PSRR 1k (dB) | >{lim_1k:g} | PSRR 100k (dB) | >{lim_100k:g} |",
             "|---|---|---|---|---|---|---|---|",
         ]
         worst = {}
@@ -231,8 +233,8 @@ def render(args, patch, rows, errors, pts) -> str:
         ):
             a = None if r.get("p1k") is None else -r["p1k"]
             b = None if r.get("p100k") is None else -r["p100k"]
-            ga = "PASS" if a is not None and a > 50 else "FAIL"
-            gb = "PASS" if b is not None and b > 20 else "FAIL"
+            ga = "PASS" if a is not None and a > lim_1k else "FAIL"
+            gb = "PASS" if b is not None and b > lim_100k else "FAIL"
             lines.append(
                 f"| {r['load']} | {r['vsup']:.2f} | {r['process']} | {r['temp_c']:g} | {fnum(a)} | {ga} | {fnum(b)} | {gb} |"
             )

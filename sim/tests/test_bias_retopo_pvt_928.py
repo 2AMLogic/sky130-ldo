@@ -314,5 +314,89 @@ class ReplayAgainstTheCommittedRecords(unittest.TestCase):
                 )
 
 
+class PsrrGrading(unittest.TestCase):
+    """`render()` reads PSRR column headings and strict pass/fail bounds from
+    `PSRR_MEAS` (issue #937)."""
+
+    @staticmethod
+    def _psrr_table(row):
+        args = argparse.Namespace(kind="psrr", record_id="r", design="dr013")
+        text = pvt.render(args, REPO / DR013, [row], [], PTS)
+        lines = text.splitlines()
+        all_points = lines.index("## All points")
+        header = lines[all_points + 2]
+        data = lines[all_points + 4]
+        return header, [cell.strip() for cell in data.strip("|").split("|")]
+
+    def test_boundaries_and_missing_values_for_both_columns(self):
+        cases = [
+            # (p1k_raw, p100k_raw, expected_1k_text, grade_1k, expected_100k_text, grade_100k)
+            (-49.99, -25.0, "49.99", "FAIL", "25.00", "PASS"),
+            (-50.0, -25.0, "50.00", "FAIL", "25.00", "PASS"),
+            (-50.01, -25.0, "50.01", "PASS", "25.00", "PASS"),
+            (-60.0, -19.99, "60.00", "PASS", "19.99", "FAIL"),
+            (-60.0, -20.0, "60.00", "PASS", "20.00", "FAIL"),
+            (-60.0, -20.01, "60.00", "PASS", "20.01", "PASS"),
+            (None, -25.0, "n/a", "FAIL", "25.00", "PASS"),
+            (-60.0, None, "60.00", "PASS", "n/a", "FAIL"),
+            (None, None, "n/a", "FAIL", "n/a", "FAIL"),
+            (60.0, 25.0, "-60.00", "FAIL", "-25.00", "FAIL"),
+        ]
+        for p1k, p100k, t1k, g1k, t100k, g100k in cases:
+            with self.subTest(p1k=p1k, p100k=p100k):
+                row = {**PSRR_ROW, "p1k": p1k, "p100k": p100k}
+                header, cells = self._psrr_table(row)
+                self.assertEqual(
+                    header,
+                    "| load | VIN | process | T(C) | PSRR 1k (dB) | >50 | PSRR 100k (dB) | >20 |",
+                )
+                self.assertEqual(cells[4:], [t1k, g1k, t100k, g100k])
+
+        for missing_key in ("p1k", "p100k"):
+            with self.subTest(absent_key=missing_key):
+                row = {k: v for k, v in PSRR_ROW.items() if k != missing_key}
+                _, cells = self._psrr_table(row)
+                if missing_key == "p1k":
+                    self.assertEqual(cells[4:], ["n/a", "FAIL", "30.00", "PASS"])
+                else:
+                    self.assertEqual(cells[4:], ["60.00", "PASS", "n/a", "FAIL"])
+
+    def test_headings_and_grades_follow_overridden_psrr_minima(self):
+        row_60_25 = {**PSRR_ROW, "p1k": -60.0, "p100k": -25.0}
+        header, cells = self._psrr_table(row_60_25)
+        self.assertEqual(
+            header,
+            "| load | VIN | process | T(C) | PSRR 1k (dB) | >50 | PSRR 100k (dB) | >20 |",
+        )
+        self.assertEqual(cells[4:], ["60.00", "PASS", "25.00", "PASS"])
+
+        raised = [("p1k", 1e3, 70.0), ("p100k", 1e5, 30.0)]
+        with mock.patch.object(pvt, "PSRR_MEAS", raised):
+            header, cells = self._psrr_table(row_60_25)
+            self.assertEqual(
+                header,
+                "| load | VIN | process | T(C) | PSRR 1k (dB) | >70 | PSRR 100k (dB) | >30 |",
+            )
+            self.assertEqual(cells[4:], ["60.00", "FAIL", "25.00", "FAIL"])
+
+            _, eq_cells = self._psrr_table({**PSRR_ROW, "p1k": -70.0, "p100k": -30.0})
+            self.assertEqual(eq_cells[4:], ["70.00", "FAIL", "30.00", "FAIL"])
+
+            _, above_cells = self._psrr_table(
+                {**PSRR_ROW, "p1k": -70.01, "p100k": -30.01}
+            )
+            self.assertEqual(above_cells[4:], ["70.01", "PASS", "30.01", "PASS"])
+
+    def test_reordered_and_fractional_psrr_minima_preserve_frequency_order(self):
+        reordered = [("p100k", 1e5, 21.5), ("p1k", 1e3, 52.5)]
+        with mock.patch.object(pvt, "PSRR_MEAS", reordered):
+            header, cells = self._psrr_table({**PSRR_ROW, "p1k": -52.5, "p100k": -21.6})
+            self.assertEqual(
+                header,
+                "| load | VIN | process | T(C) | PSRR 1k (dB) | >52.5 | PSRR 100k (dB) | >21.5 |",
+            )
+            self.assertEqual(cells[4:], ["52.50", "FAIL", "21.60", "PASS"])
+
+
 if __name__ == "__main__":
     unittest.main()
