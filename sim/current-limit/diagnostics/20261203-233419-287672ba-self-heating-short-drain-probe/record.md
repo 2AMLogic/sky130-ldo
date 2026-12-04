@@ -30,7 +30,7 @@
 
 ## Method
 
-ngspice has no time-varying temperature, so the coupling is a staircase of independent `tran … uic` segments at fixed temperatures. Each coarse heating point uses the ambient start seed. Each coarse cooling point uses the same tripped-edge seed. The rising bisection uses the latest conducting endpoint and the falling bisection uses the latest tripped endpoint. klt applies the recorded end voltages through `options.nodeset`. After sampling, Python integrates C_th·dT/dt = P_pass(T) − (T−Ta)/θ. Only pass-device heat enters this model. A 0 V source between the XM_PASS drain and VOUT measures the delivered current. Its product with VIN−VOUT is averaged over the settled window and the resulting power is interpolated between sampled temperatures. The die temperature is held within a segment (zero-order hold); the electrical state settles inside each 300 µs segment, more than 100× faster than the shortest thermal time constant (36 ms). After release the trace carries the release segment's window dissipation from the release instant (the recovery transient's own current is not resolved) and the segment's measured VOUT instants. Every trace column shares the one time axis: EN (low at t = 0, the bench's 100 µs edge, then asserted throughout the fault and the release), pass and sensor temperature (one node), pass dissipation and current, the comparator output, VOUT and the fault state. Rows at the same timestamp show successive states in order, including clamp reapplication immediately before fault release.
+ngspice has no time-varying temperature, so the coupling is a staircase of independent `tran … uic` segments at fixed temperatures. Each coarse heating point uses the ambient start seed. Each coarse cooling point uses the same tripped-edge seed. The rising bisection uses the latest conducting endpoint and the falling bisection uses the latest tripped endpoint. klt applies the recorded end voltages through `options.nodeset`. After sampling, Python integrates C_th·dT/dt = P_pass(T) − (T−Ta)/θ. Only pass-device heat enters this model. A 0 V source between the XM_PASS drain and VOUT measures the delivered current. Its product with VIN−VOUT is averaged over the settled window and the resulting power is interpolated between sampled temperatures. The held-short current, TS_CMP and VOUT follow the measured values on the same branch. The die temperature is held within a segment (zero-order hold); the electrical state settles inside each 300 µs segment, more than 100× faster than the shortest thermal time constant (36 ms). After release the trace carries the release segment's window dissipation from the release instant (the recovery transient's own current is not resolved) and the segment's measured VOUT instants. Every trace column shares the one time axis: EN (low at t = 0, the bench's 100 µs edge, then asserted throughout the fault and the release), pass and sensor temperature (one node), pass dissipation and current, the comparator output, VOUT and the fault state. Rows at the same timestamp show successive states in order, including clamp reapplication immediately before fault release.
 
 Per corner: `start` (cold start at Ta, EN edge at 100 µs, VOUT at the 1.8 V forcing level, the short lands at 1.0 ms and is held), a heating grid under the held short seeded from that state, bisection of the rising trip, a cooling grid seeded from the tripped edge, bisection of the falling reset (the current reapplication), then `release` segments (forcing branch open at t = 0, EN high) at the temperatures the cases call for, plus a released cooling grid sharing the tripped-release seed, showing where the output comes back once the fault is gone.
 
@@ -38,11 +38,16 @@ Per corner: `start` (cold start at Ta, EN edge at 100 µs, VOUT at the 1.8 V for
 
 ### ss / 3.63 V
 
-- Held-short clamp at 85 °C: I_pass = 205.1 mA, P_pass = 744.3 mW; at 125 °C: 197.9 mA (718.2 mW) — both inside DR-004's characterized axis
-- **Fault-state trip** (rising, short held): **163.75 °C** (bracket [163.5, 164.0]); **reset** (falling, short held): **149.25 °C** (bracket [149.0, 149.5]); hysteresis 14.50 °C; clamp current at the last untripped sample 191.1 mA
+- Held-short pass current at 85 °C: 205.1 mA (744.3 mW).
+- Conducting branch at 125 °C: 197.9 mA (718.2 mW).
+- Held-short trip: **163.75 °C** (bracket [163.5, 164.0]).
+- Held-short reset: **149.25 °C** (bracket [149.0, 149.5]).
+- Hysteresis: 14.50 °C.
+- Clamp current at the last untripped heating sample was 191.1 mA.
+- Tripped-state pass dissipation: 0.165–0.760 µW.
+- Released cooling grid: VOUT recovered by 148.75 °C.
+- Released cooling grid: VOUT remained outside the window down to 149.75 °C.
 - Light-load staircase (≈1 mA, imposed temperature; record 20261105-202028-97cd9a9e-qual-15corner) at this corner: trip bracket [161.875, 162.1875] °C, reset bracket [149.0625, 149.375] °C
-- Tripped-state pass dissipation: 0.165–0.760 µW
-- Released while still tripped: VOUT recovers by 148.75 °C and is still off at 149.75 °C (fault removed, 1 °C steps down)
 
 | Case | θ_JA (°C/W) | C_th | Outcome | Peak / valley (°C) | Period (s) | Release | VOUT after release |
 |---|---|---|---|---|---|---|---|
@@ -66,6 +71,8 @@ Event sequence per case (common time axis; traces in `trace_<proc>_<case>.csv`):
 - **Zero-order hold.** The die temperature is constant within each segment; the electrical state is settled before it is read (span witnesses in every point record).
 - **Measured high-temperature device and assembly data still needed** to bound the fault temperature and the restart margin: (1) the pass-device current–temperature characteristic under the clamp from 125 °C to the trip region on real silicon — the DR-008(B) extrapolation and this campaign both extend the BSIM models there; (2) the thermal-shutdown trip and reset temperatures under current limiting, with local comparator offset samples (paired trip/reset differences); (3) the assembly's transient thermal impedance (θ_JA(t), the die/package time constant) and the pass-to-sensor thermal coupling of the real die; (4) the output recovery time after a thermal trip at the rated load over temperature.
 - **Links**: #805 and PR #810 (DR-008 sustained-short estimate: ≈148.24 °C predicted at 85 °C / 90 °C/W from the November ss/3.63 V short-current record), #908 (the imposed-temperature output-restart campaign), the light-load staircase record `sim/thermal/hysteresis/20261105-202028-97cd9a9e-qual-15corner` quoted above, and the 2 ms imposed-temperature short `sim/current-limit/records/20261122-220637-f1d875fa`.
+
+The traces were regenerated from the 99 recorded points with commit `04c6dcf7f4bd0402f04c435f5275c538c2bb8e1b`.
 
 - **Timestamp**: 2026-12-03T23:46:58+00:00
 - Written by `sim/current-limit/self_heating_short.py`. Append-only: never edit this file — a correction is a new record directory (see sim/README.md).
