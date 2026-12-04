@@ -200,6 +200,69 @@ def recorded_campaign(out: Path, requested: list[str] | None, backend: str, poin
     return procs, backends.pop()
 
 
+def request_archive(out: Path, backend: str) -> dict[tuple, list[Path]]:
+    # Batch request names repeat across bisections and retries. The job ID in
+    # the response identifies the actual round. Local requests name one point.
+    archives: dict[tuple, list[Path]] = {}
+    if backend == "batch":
+        for response in (out / "responses").glob("round*.json"):
+            for row in json.loads(response.read_text()).get("requests", []):
+                path = out / "requests" / response.stem / Path(row["request"]).name
+                job_ids = {row.get("job_id"), *(row.get("job_ids") or [])}
+                for job_id in job_ids - {None}:
+                    archives.setdefault((path.stem, job_id), []).append(path)
+    else:
+        for path in (out / "requests").glob("round*/*.json"):
+            archives.setdefault((path.stem, None), []).append(path)
+    return archives
+
+
+def request_model(pdk) -> dict:
+    return {"pdk": pdk.variant, "lib": str(pdk.lib_file.relative_to(pdk.dir))}
+
+
+def check_retained_requests(out: Path, points: dict, body: list[str], nodes: list[str], pdk, backend: str) -> None:
+    """Match each measured point to its archived request and regenerate its electrical inputs."""
+    if not points:
+        return
+    try:
+        archives = request_archive(out, backend)
+        model = request_model(pdk)
+        init = spiceinit_lines()
+        by_request: dict[Path, list[dict]] = {}
+        for (proc, pid), point in points.items():
+            matches = archives.get((point.get("klt_request"), point["remote"]["job_id"]), [])
+            if len(matches) != 1:
+                raise ValueError(f"{proc}/{pid} lacks an unambiguous saved request")
+            by_request.setdefault(matches[0], []).append(point)
+
+        for path, group in by_request.items():
+            request = json.loads(path.read_text())
+            deck = path.with_suffix(".spice")
+            kind = group[0]["kind"]
+            current_deck = "\n".join(shs.request_netlist(body, kind, shs.VSUP)) + "\n"
+            if Path(request["netlist"]).name != deck.name or deck.read_text() != current_deck:
+                raise ValueError(f"{deck.name} stimulus differs from the current {kind} deck")
+            temps = request["corners"]["temperature_c"]
+            for point in group:
+                proc = point["process"]
+                if point["kind"] != kind or point["temp_c"] not in temps:
+                    raise ValueError(f"{path.name} does not cover its retained point")
+                rules = None
+                if kind != "start":
+                    seed = points[proc, point["seed_point"]]["seed"]
+                    rules = [shs.nodeset_rule(proc, seed)]
+                # The original scratch path, other temperatures in the job and
+                # scheduling timeouts do not change this point's simulation.
+                expected = shs.build_request(request["netlist"], kind, shs.VSUP, [proc], temps, nodes,
+                                             model, init, request["batch"]["capacity_wait_s"], rules,
+                                             timeout_s=request["options"]["timeout_s"])
+                if request != expected:
+                    raise ValueError(f"{path.name} differs from the current {kind} simulation request")
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise ValueError(f"cannot verify retained measurement: {exc}; start a new campaign") from exc
+
+
 def append_jsonl(path: Path, obj: dict) -> None:
     with path.open("a") as fh:  # append-only log: lines are never rewritten
         fh.write(json.dumps(obj, sort_keys=True) + "\n")
@@ -351,8 +414,8 @@ def _portable(path: Path) -> str:
 
 def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], nodes: list[str], procs: list[str]) -> int:
     (out / "points").mkdir(exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="selfheat-batch-"))
-    model = {"pdk": pdk.variant, "lib": str(pdk.lib_file.relative_to(pdk.dir))}
+    work = None
+    model = request_model(pdk)
     init = spiceinit_lines()
     klt = klt_cmd("run batch PVT grids")
     modes = {c["mode"] for c in shs.CASES.values()}
@@ -366,6 +429,7 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], node
     first_round = rnd + 1
     while True:
         points = load_points(out)
+        check_retained_requests(out, points, body, nodes, pdk, "batch")
         jobs = [j for j in plan_round(points, procs, modes) if j["temps"]]
         for j in jobs:  # a point that failed this invocation is never retried in-process
             keep = [(t, s) for t, s in zip(j["temps"], j["seeds"])
@@ -378,6 +442,8 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], node
         if args.max_rounds and rnd - first_round >= args.max_rounds:
             print(f"stopping at --max-rounds {args.max_rounds}", file=sys.stderr)
             break
+        if work is None:
+            work = Path(tempfile.mkdtemp(prefix="selfheat-batch-"))
         rdir = work / f"round{rnd:02d}"
         rdir.mkdir()
         reqs = [(j["name"], write_request(rdir, out, rnd, j, body, nodes, points, model, init, args), j) for j in jobs]
@@ -421,7 +487,8 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], node
             print("capacity refusal(s) recorded in refusals.jsonl; stopping (no local fallback); "
                   f"re-run with --resume {out}", file=sys.stderr)
             return 3
-    shutil.rmtree(work, ignore_errors=True)
+    if work is not None:
+        shutil.rmtree(work, ignore_errors=True)
     return finish(args, pdk, pin, git, rec_id, out, body, nodes, procs)
 
 
@@ -429,7 +496,7 @@ def run_local(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], node
     """The same loop through local `klt sim`, for exactly one corner."""
     (out / "points").mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="selfheat-local-"))
-    model = {"pdk": pdk.variant, "lib": str(pdk.lib_file.relative_to(pdk.dir))}
+    model = request_model(pdk)
     init = spiceinit_lines()
     klt = klt_cmd("run one corner locally")
     modes = {c["mode"] for c in shs.CASES.values()}
@@ -519,6 +586,7 @@ def staircase_reference() -> dict:
 def finish(args, pdk, pin, git, rec_id, out, body, nodes, procs) -> int:
     points = load_points(out)
     procs, backend = recorded_campaign(out, procs, args.backend, points)
+    check_retained_requests(out, points, body, nodes, pdk, backend)
     per_corner = assemble(points, procs)
     modes = {c["mode"] for c in shs.CASES.values()}
     complete = not plan_round(points, procs, modes)
@@ -840,9 +908,12 @@ def main() -> int:
         else:
             (out / "netlist.spice").write_text("\n".join(body) + "\n")
     nodes = shs.seed_nodes(body)
-    if args.backend == "batch":
-        return run_batch(args, pdk, pin, git, rec_id, out, body, nodes, procs)
-    return run_local(args, pdk, pin, git, rec_id, out, body, nodes, procs[0])
+    try:
+        if args.backend == "batch":
+            return run_batch(args, pdk, pin, git, rec_id, out, body, nodes, procs)
+        return run_local(args, pdk, pin, git, rec_id, out, body, nodes, procs[0])
+    except ValueError as exc:
+        ap.error(str(exc))
 
 
 if __name__ == "__main__":

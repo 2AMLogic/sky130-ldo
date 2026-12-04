@@ -89,7 +89,12 @@ the first simulation. Only batch campaigns support resume. An explicit
 publication check every retained point's remote job ID against the campaign
 backend. For older records, a first-round batch response also identifies
 the original corners and can establish the backend before any job succeeds.
-A record with mixed or unknown execution provenance requires a new campaign.
+Before planning another batch round or publishing a result, the driver checks
+the archived SPICE deck and simulation request for each retained point against
+the current stimulus, analysis, measurement cards and seed. Batch response job
+IDs identify the executed round when request names repeat. A missing or
+incompatible request, or mixed or unknown execution provenance, requires a new
+campaign.
 
 Incomplete attempts write their JSON, Markdown and CSVs under `incomplete/`.
 Completing a batch resume publishes the final artifacts in the record root,

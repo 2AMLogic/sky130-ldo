@@ -537,11 +537,17 @@ class TestDriverPlanning(unittest.TestCase):
     def setUp(self):
         self.drv = load_script("self_heating_short_909", SIM_DIR / "current-limit" / "self_heating_short.py")
 
-    def finish(self, out, procs, backend="batch"):
-        pdk = SimpleNamespace(variant="sky130A", lib_file="model", installed_commit="abc")
+    def finish(self, out, procs, backend="batch", body=BODY):
+        pdk = SimpleNamespace(variant="sky130A", dir=out, lib_file=out / "libs.tech/combined/sky130.lib.spice",
+                              installed_commit="abc")
         with patch.object(self.drv, "tool_versions", return_value={}):
             return self.drv.finish(SimpleNamespace(backend=backend), pdk, {"open_pdks_commit": "abc"},
-                                   {"sha": "abc", "branch": "b", "dirty": False}, "r", out, [], [], procs)
+                                   {"sha": "abc", "branch": "b", "dirty": False}, "r", out, body, shs.seed_nodes(body), procs)
+
+    def finish_synthetic(self, out, procs):
+        # These planner and publication tests have synthetic points and no SPICE requests.
+        with patch.object(self.drv, "check_retained_requests"):
+            return self.finish(out, procs)
 
     def test_unbracketed_crossings_publish_reached_states_and_measured_recovery(self):
         modes = {case["mode"] for case in shs.CASES.values()}
@@ -574,10 +580,10 @@ class TestDriverPlanning(unittest.TestCase):
                 missing = self.drv.point_path(out, "ss", "release_148C_eq")
                 saved = missing.read_bytes()
                 missing.unlink()
-                self.assertEqual(self.finish(out, ["ss"]), 1)
+                self.assertEqual(self.finish_synthetic(out, ["ss"]), 1)
                 self.assertFalse((out / "result.json").exists())
                 missing.write_bytes(saved)
-                self.assertEqual(self.finish(out, ["ss"]), 0)
+                self.assertEqual(self.finish_synthetic(out, ["ss"]), 0)
                 corner = json.loads((out / "result.json").read_text())["corners"]["ss"]
                 self.assertEqual(corner["phase"], phase)
                 self.assertEqual(set(corner["cases"]), set(shs.CASES))
@@ -635,10 +641,10 @@ class TestDriverPlanning(unittest.TestCase):
             points[("tt", "start_85C")] = {**points[("ss", "start_85C")], "process": "tt"}
             for key, point in points.items():
                 self.drv.point_path(out, *key).write_text(json.dumps({**point, "remote": {"job_id": "batch-job"}}))
-            self.assertEqual(self.finish(out, ["ss", "tt"]), 1)
+            self.assertEqual(self.finish_synthetic(out, ["ss", "tt"]), 1)
             for procs in (["ss"], []):
                 with self.assertRaises(ValueError):
-                    self.finish(out, procs)
+                    self.finish_synthetic(out, procs)
                 self.assertFalse((out / "result.json").exists())
             saved_points = self.drv.load_points(out)
             for selection in (None, ["tt", "ss"]):
@@ -665,7 +671,7 @@ class TestDriverPlanning(unittest.TestCase):
                 self.assertEqual(run.call_count, 2)
 
     def test_batch_resume_refuses_all_99_local_points_before_publication(self):
-        source = SIM_DIR / "current-limit/diagnostics/20261203-233419-287672ba-self-heating-short-drain-probe"
+        source = SIM_DIR / "current-limit/diagnostics/20261204-053239-9f2d242f-self-heating-short-regulated-start"
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "run"
             body = (source / "netlist.spice").read_text().splitlines()
@@ -675,6 +681,7 @@ class TestDriverPlanning(unittest.TestCase):
                   patch.object(self.drv, "netlist_body_for_coupling", return_value=(body, 0)),
                   patch.object(self.drv, "run_local", return_value=1)):
                 self.assertEqual(self.drv.main(), 1)
+            shutil.copytree(source / "requests", out / "requests")
             shutil.copytree(source / "points", out / "points")
             self.assertEqual(len(self.drv.load_points(out)), 99)
             manifest = out / "campaign.json"
@@ -695,7 +702,7 @@ class TestDriverPlanning(unittest.TestCase):
                     self.assertFalse((out / "result.json").exists())
                     self.assertFalse((out / "record.md").exists())
             manifest.write_text(json.dumps(local))
-            self.assertEqual(self.finish(out, ["ss"], backend="local"), 0)
+            self.assertEqual(self.finish(out, ["ss"], backend="local", body=body), 0)
             result = json.loads((out / "result.json").read_text())
             self.assertEqual(result["backend"], "local")
             self.assertEqual(result["jobs"], [])
@@ -703,6 +710,108 @@ class TestDriverPlanning(unittest.TestCase):
             self.assertEqual(result["corners"], json.loads((source / "result.json").read_text())["corners"])
             for trace in source.glob("trace_*.csv"):
                 self.assertEqual(trace.read_bytes(), (out / trace.name).read_bytes())
+
+    def stage_batch_retry(self, source, out, *, start_only=False):
+        """Keep real electrical artifacts and supply offline batch receipts for those exact requests."""
+        shutil.copy(source / "netlist.spice", out)
+        (out / "campaign.json").write_text('{"processes":["ss"],"backend":"batch"}')
+        (out / "points").mkdir()
+        (out / "responses").mkdir()
+        for saved in (source / "requests").glob("round01" if start_only else "round*"):
+            folder = shutil.copytree(saved, out / "requests" / saved.name)
+            rows = [{"request": path.name, "job_id": f"fixture-{path.stem}"} for path in folder.glob("*.json")]
+            (out / "responses" / folder.with_suffix(".json").name).write_text(
+                json.dumps({"request_count": len(rows), "requests": rows}))
+        for path in (source / "points").glob("*__start_*.json" if start_only else "*.json"):
+            point = json.loads(path.read_text())
+            point["remote"]["job_id"] = f"fixture-{point['klt_request']}"
+            (out / "points" / path.name).write_text(json.dumps(point))
+
+    def resume_offline(self, out, submit=None):
+        body = (out / "netlist.spice").read_text().splitlines()
+        pdk = SimpleNamespace(variant="sky130A", dir=out, root=out, lib_file=out / "libs.tech/combined/sky130.lib.spice",
+                              installed_commit="abc")
+        with (patch.object(tempfile, "tempdir", str(out)),
+              patch.object(sys, "argv", ["driver", "--resume", str(out), "--capacity-wait-s", "120"]),
+              patch.object(self.drv, "load_pin", return_value={"open_pdks_commit": "abc"}),
+              patch.object(self.drv, "resolve_pdk", return_value=pdk),
+              patch.object(self.drv, "git_state", return_value={"sha": "abc", "branch": "b", "dirty": False}),
+              patch.object(self.drv, "netlist_body_for_coupling", return_value=(body, 0)),
+              patch.object(self.drv, "klt_cmd", return_value=["klt"]), patch.object(self.drv, "tool_versions", return_value={}),
+              patch.object(self.drv.subprocess, "run", side_effect=submit or AssertionError("unexpected fleet submission"))):
+            return self.drv.main()
+
+    def test_forced_start_retry_fails_before_planning_or_publication(self):
+        source = self.drv.DIAG_DIR / "20261203-233419-287672ba-self-heating-short-drain-probe"
+        for start_only in (True, False):
+            with self.subTest(start_only=start_only), tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp)
+                self.stage_batch_retry(source, out, start_only=start_only)
+                with (patch.object(self.drv, "plan_round", side_effect=AssertionError("planned from stale points")),
+                      patch.object(sys, "stderr", new_callable=io.StringIO) as err, self.assertRaises(SystemExit)):
+                    self.resume_offline(out)
+                self.assertIn("ss_start_85C.spice stimulus differs", err.getvalue())
+                self.assertIn("start a new campaign", err.getvalue())
+                self.assertFalse((out / "result.json").exists())
+                with self.assertRaisesRegex(ValueError, "ss_start_85C.spice stimulus differs"):
+                    self.finish(out, ["ss"], body=(out / "netlist.spice").read_text().splitlines())
+                self.assertFalse((out / "record.md").exists())
+
+    def test_compatible_start_seeds_the_next_batch_round(self):
+        source = self.drv.DIAG_DIR / "20261204-053239-9f2d242f-self-heating-short-regulated-start"
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            self.stage_batch_retry(source, out, start_only=True)
+            start = json.loads((out / "points/ss__start_85C.json").read_text())
+
+            def refuse_capacity(cmd, **kwargs):
+                path = Path(cmd[cmd.index("--batch-set") + 1])
+                req = json.loads(path.read_text())
+                self.assertEqual(req["corners"], {"process": ["ss"], "temperature_c": list(range(87, 180, 2))})
+                self.assertEqual(req["options"]["nodeset"], [shs.nodeset_rule("ss", start["seed"])])
+                row = {"request": str(path), "error": {"code": "batch_no_capacity"}}
+                return SimpleNamespace(stdout=json.dumps({"requests": [row]}), returncode=1)
+
+            self.assertEqual(self.resume_offline(out, refuse_capacity), 3)
+            self.assertTrue((out / "requests/round02/ss_hold.json").exists())
+            self.assertFalse((out / "result.json").exists())
+
+    def test_compatible_retry_publishes_the_same_four_traces(self):
+        source = self.drv.DIAG_DIR / "20261204-053239-9f2d242f-self-heating-short-regulated-start"
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            self.stage_batch_retry(source, out)
+            self.assertEqual(self.resume_offline(out), 0)
+            result = json.loads((out / "result.json").read_text())
+            self.assertTrue(result["complete"])
+            self.assertEqual(result["n_points"], 99)
+            self.assertEqual(result["corners"], json.loads((source / "result.json").read_text())["corners"])
+            for trace in source.glob("trace_*.csv"):
+                self.assertEqual((out / trace.name).read_bytes(), trace.read_bytes())
+
+    def test_retry_checks_measurements_in_the_round_that_produced_the_point(self):
+        source = self.drv.DIAG_DIR / "20261204-053239-9f2d242f-self-heating-short-regulated-start"
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            self.stage_batch_retry(source, out)
+            path = next((out / "requests").glob("round*/ss_release_eq_*.json"))
+            # A compatible request with the same name in another round
+            # cannot establish how this point was measured.
+            retry = out / "requests" / "round99"
+            retry.mkdir()
+            shutil.copy(path, retry)
+            shutil.copy(path.with_suffix(".spice"), retry)
+            (out / "responses/round99.json").write_text(json.dumps(
+                {"requests": [{"request": path.name, "job_id": "other-job"}]}))
+            req = json.loads(path.read_text())
+            req["measurements"][0]["spice"] += " from=1u"
+            path.write_text(json.dumps(req))
+            for problem in ("differs from the current release simulation request", "No such file"):
+                with (patch.object(sys, "stderr", new_callable=io.StringIO) as err, self.assertRaises(SystemExit)):
+                    self.resume_offline(out)
+                self.assertIn(problem, err.getvalue())
+                self.assertFalse((out / "result.json").exists())
+                path.unlink(missing_ok=True)
 
     def test_legacy_resume_recovers_corners_from_the_complete_start_batch(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -745,7 +854,7 @@ class TestDriverPlanning(unittest.TestCase):
                 point = synth_point(pid, False, temp)
                 point["remote"] = {"job_id": f"job-{temp}", "worker_environment": worker}
                 self.drv.point_path(out, "ss", pid).write_text(json.dumps(point))
-            self.assertEqual(self.finish(out, ["ss"]), 1)
+            self.assertEqual(self.finish_synthetic(out, ["ss"]), 1)
             partial, = (out / "incomplete").glob("*/result.json")
             result = json.loads(partial.read_text())
             self.assertEqual(result["backend"], "batch")
@@ -844,32 +953,26 @@ class TestDriverPlanning(unittest.TestCase):
                 if key != reset:
                     self.drv.point_path(out, *key).write_text(json.dumps(point))
 
-            def finish():
-                pdk = SimpleNamespace(variant="sky130A", lib_file="model", installed_commit="abc")
-                return self.drv.finish(SimpleNamespace(backend="batch"), pdk, {"open_pdks_commit": "abc"},
-                                       {"sha": "abc", "branch": "b", "dirty": False}, "r", out, [], [], ["ss"])
+            self.assertEqual(self.finish_synthetic(out, ["ss"]), 1)
+            self.assertFalse(list(out.glob("trace*.csv")))
+            self.assertFalse((out / "result.json").exists())
+            partial, = (out / "incomplete").glob("*/result.json")
+            self.assertFalse(json.loads(partial.read_text())["complete"])
+            self.drv.point_path(out, *reset).write_text(json.dumps(points[reset]))
 
-            with patch.object(self.drv, "tool_versions", return_value={}):
-                self.assertEqual(finish(), 1)
-                self.assertFalse(list(out.glob("trace*.csv")))
-                self.assertFalse((out / "result.json").exists())
-                partial, = (out / "incomplete").glob("*/result.json")
-                self.assertFalse(json.loads(partial.read_text())["complete"])
-                self.drv.point_path(out, *reset).write_text(json.dumps(points[reset]))
+            # A process death after publishing the record but before
+            # publishing result.json must still allow a complete retry.
+            replace = Path.replace
 
-                # A process death after publishing the record but before
-                # publishing result.json must still allow a complete retry.
-                replace = Path.replace
+            def interrupt_marker(path, dest):
+                if dest == out / "result.json":
+                    raise OSError("interrupted")
+                return replace(path, dest)
 
-                def interrupt_marker(path, dest):
-                    if dest == out / "result.json":
-                        raise OSError("interrupted")
-                    return replace(path, dest)
-
-                with patch.object(Path, "replace", interrupt_marker), self.assertRaisesRegex(OSError, "interrupted"):
-                    finish()
-                self.assertFalse((out / "result.json").exists())
-                self.assertEqual(finish(), 0)
+            with patch.object(Path, "replace", interrupt_marker), self.assertRaisesRegex(OSError, "interrupted"):
+                self.finish_synthetic(out, ["ss"])
+            self.assertFalse((out / "result.json").exists())
+            self.assertEqual(self.finish_synthetic(out, ["ss"]), 0)
             result = json.loads((out / "result.json").read_text())
             self.assertTrue(result["complete"])
             self.assertIn("## Results", (out / "record.md").read_text())
