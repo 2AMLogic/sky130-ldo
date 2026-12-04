@@ -11,6 +11,16 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-04
 
+- **PR #934**: refactor(sim): translate measurements once in chained_request_shape
+- **Issue #930** (closed): Translate measurements once per chained batch request
+- **PR #931**: fix(sim): name the bias PVT report circuit from the netlisted patch
+- **Issue #928** (closed): Derive the bias PVT report header from the patch used for netlisting
+- **PR #932**: chore(loom): resync installed Loom to v0.20.87
+- **PR #927**: chore(loom): resync installed Loom to v0.20.86
+- **PR #922**: test(sim): give the thermal batch tests ownership of their temp dirs
+- **Issue #920** (closed): Clean up the thermal batch tests’ temporary point records
+- **PR #914**: feat(sim): couple the held short to a self-heating die and grade VOUT recovery
+- **Issue #909** (closed): Qualify pass-current cycling during a self-heating short and VOUT recovery after release
 - **PR #924**: feat(sim): measure comparator sizing against the DR-005 targets
 - **Issue #907** (closed): Evaluate comparator sizing against the DR-005 trip, reset and 15 °C interval targets
 - **PR #917**: feat(thermal): grade VOUT turn-off/recovery at two loads, 15 corners
