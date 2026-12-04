@@ -18,6 +18,10 @@ Translation (every step is stated in the record it writes):
             are klt `transfer` metrics of v(fb)/v(lg_den). The VCVS draws no current.
   * The candidate is `sim/bias-retopo/20261029-fullloop-467/candidate-R_BIAS.patch`
     applied to the schematic for netlisting only (and reverted afterwards).
+  * The record's title and `Design:` line name the circuit from the patch the
+    netlister received -- no patch is the schematic of record, otherwise the
+    patch path (repository-relative when it lives in the repo) -- and attach
+    nothing else to it: `--patch` selects any candidate.
 
 Grading is local, from raw responses, against the unchanged spec bounds
 (PSRR > 50 dB @1 kHz, > 20 dB @100 kHz, strict; PM >= 45 deg, GM >= 10 dB).
@@ -30,6 +34,7 @@ grid, grading and record rendering are here.
 Usage:
     python3 sim/bin/bias-retopo-pvt.py psrr|loop [--record-id ID] [--design dr013|record]
                                        [--corners tt:27:3.30,...] [--workers 2]
+                                       [--patch PATCH]
 """
 
 from __future__ import annotations
@@ -93,11 +98,12 @@ def main() -> int:
     for p, t, v in pts:
         by_v.setdefault(v, []).append((p, t))
 
+    patch = PATCH if args.design == "dr013" else None
     body = fc.netlist(
         "tb_psrr_dc" if args.kind == "psrr" else "tb_loop_gain",
         out / "requests",
         pdk_root,
-        patch=PATCH if args.design == "dr013" else None,
+        patch=patch,
     )
     jobs = []  # (key, meta, request path)
     if args.kind == "psrr":
@@ -168,7 +174,7 @@ def main() -> int:
         json.dumps({"design": args.design, "rows": rows, "errors": errors}, indent=1)
         + "\n"
     )
-    (out / "record.md").write_text(render(args, rows, errors, pts))
+    (out / "record.md").write_text(render(args, patch, rows, errors, pts))
     print(f"record: {out}")
     return 1 if errors else 0
 
@@ -177,13 +183,31 @@ def fnum(x, f="{:.2f}"):
     return "n/a" if x is None else f.format(x)
 
 
-def render(args, rows, errors, pts) -> str:
+def design_name(patch: Path | None) -> str:
+    """Name the circuit the netlister built, for the record: no patch is the
+    schematic of record; a patch is its path, repository-relative when it lives
+    in the repo (where `git apply` runs it) and absolute otherwise."""
+    if patch is None:
+        return "schematic of record"
+    try:
+        return f"`{patch.relative_to(REPO)}`"
+    except ValueError:
+        return f"`{patch}`"
+
+
+def render(args, patch, rows, errors, pts) -> str:
+    design = design_name(patch)
+    applied = (
+        "no candidate patch applied for netlisting"
+        if patch is None
+        else "candidate patch applied to the schematic for netlisting only, then reverted"
+    )
     head = [
-        f"# {'PSRR' if args.kind == 'psrr' else 'Loop-gain stability'} PVT grid, {args.design}: {args.record_id}",
+        f"# {'PSRR' if args.kind == 'psrr' else 'Loop-gain stability'} PVT grid, {design}: {args.record_id}",
         "",
-        "Issue #467 / DR-013. Executed through `klt sim --backend batch` (no local fallback); translation per the "
+        "Executed through `klt sim --backend batch` (no local fallback); translation per the "
         "`sim/bin/bias-retopo-pvt.py` docstring. Bounds are the unchanged ratified spec rows. Graded locally from raw responses.",
-        f"Design: `{args.design}` (`dr013` = `R_BIAS` res_xhigh_po W=0.42 L=211; `record` = schematic of record).",
+        f"Design: {design} ({applied}).",
         f"Points requested: {len(pts)}; rows returned: {len(rows)}; failed submits: {len(errors)}.",
         "",
     ]
