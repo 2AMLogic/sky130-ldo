@@ -371,6 +371,52 @@ class TestVoutGrading908(unittest.TestCase):
                                held=False)
         self.assertFalse(bts.grade_recovery_point(diag_bad)["passed"])
 
+    def test_power_up_trip_above_edge_is_held_shutdown_not_a_turn_off_failure(self):
+        # Far above T_trip the fixed -0.5 uA preparation can no longer hold the DUT untripped:
+        # the comparator is already tripped at `pre` and VOUT is off across the observation
+        # window.  That is shutdown asserted from power-up (a HOLD), not a failed
+        # regulated-to-off transition; the transition is graded at the bracket edge.
+        pwr = _vout_point("tt", 3.3, "1.8k", "cold_exc", 190,
+                          ts_cmp_pre=0.004, vout_pre=0.22, ts_cmp_post=0.0037, vout_post=0.21,
+                          ts_cmp_obs_min=0.0036, ts_cmp_obs_max=0.0037,
+                          vout_obs_min=0.0012, vout_obs_max=0.002, vout_end=0.0012, ts_cmp_end=0.0037,
+                          held=False)
+        self.assertEqual(bts.grade_turn_off_point(pwr)["class"], "shutdown_from_power_up")
+        self.assertFalse(bts.grade_turn_off_point(pwr)["passed"])  # ...but it is not a transition either
+        pts = _complete_vout_corner("tt", 3.3, "1.8k", override_point={("tt", 3.3, "1.8k", "cold_exc", 190): pwr})
+        g = bts.grade_corner_load(pts, "tt", 3.3, "1.8k", 10.0)
+        self.assertEqual(g["turn_off"]["verdict"], "PASS")
+        self.assertEqual(g["turn_off"]["class"], "transition")
+        self.assertEqual(g["turn_off"]["shutdown_from_power_up_temps_c"], [190])
+        self.assertEqual(g["turn_off"]["transition_temps_c"], [180])
+
+    def test_tripped_comparator_with_output_back_in_regulation_fails_turn_off(self):
+        # Comparator tripped at pre, yet VOUT rises back toward regulation in the window:
+        # the output did not stay off -> FAIL even though the edge point passes
+        bad = _vout_point("tt", 3.3, "1.8k", "cold_exc", 190,
+                          ts_cmp_pre=0.004, vout_pre=0.22, ts_cmp_post=0.0037, vout_post=0.5,
+                          ts_cmp_obs_min=0.0036, ts_cmp_obs_max=0.0037,
+                          vout_obs_min=1.70, vout_obs_max=1.80, vout_end=1.80, ts_cmp_end=0.0037,
+                          held=False)
+        self.assertEqual(bts.grade_turn_off_point(bad)["class"], "invalid")
+        pts = _complete_vout_corner("tt", 3.3, "1.8k", override_point={("tt", 3.3, "1.8k", "cold_exc", 190): bad})
+        g = bts.grade_corner_load(pts, "tt", 3.3, "1.8k", 10.0)
+        self.assertEqual(g["turn_off"]["verdict"], "FAIL")
+        self.assertTrue(any(r.startswith("190C:") for r in g["turn_off"]["reasons"]))
+
+    def test_edge_point_power_up_trip_does_not_demonstrate_turn_off_transition(self):
+        # The bracket edge itself never regulated: no regulated-to-off transition is shown -> FAIL
+        pwr = _vout_point("tt", 3.3, "1.8k", "cold_exc", 180,
+                          ts_cmp_pre=0.004, vout_pre=0.0, ts_cmp_post=0.0037, vout_post=0.0,
+                          ts_cmp_obs_min=0.0036, ts_cmp_obs_max=0.0037,
+                          vout_obs_min=0.0, vout_obs_max=0.0, vout_end=0.0, ts_cmp_end=0.0037,
+                          held=False)
+        pts = _complete_vout_corner("tt", 3.3, "1.8k", override_point={("tt", 3.3, "1.8k", "cold_exc", 180): pwr})
+        g = bts.grade_corner_load(pts, "tt", 3.3, "1.8k", 10.0)
+        self.assertEqual(g["turn_off"]["verdict"], "FAIL")
+        self.assertEqual(g["turn_off"]["class"], "shutdown_from_power_up")
+        self.assertTrue(any("transition not demonstrated" in r for r in g["turn_off"]["reasons"]))
+
     def test_ff_unresolved_at_ceiling_separates_turn_off_from_recovery(self):
         # ff/2.97V at 36 ohm: cold_exc never flips by 180 C -> turn_off UNRESOLVED, recovery PASS
         pts = _complete_vout_corner("ff", 2.97, "36", reset_flip=166.7, trip_flip=185.0)
@@ -507,6 +553,8 @@ class TestVoutProvenance908(unittest.TestCase):
         pts = _complete_vout_corner("ff", 2.97, "36", reset_flip=166.7, trip_flip=185.0)
         cases = {"ff_2.97V_36": bts.grade_corner_load(pts, "ff", 2.97, "36", 10.0)}
         cl = rh.coverage_limits(cases, pts, {"ff": 180}, 125, "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7")
+        self.assertEqual(cl["preparation_stimulus_limit"]["n_points"], 0)
+        self.assertEqual(cl["preparation_stimulus_limit"]["cases"], [])
         self.assertEqual(cl["model_extrapolation"]["characterized_max_c"], 125)
         self.assertEqual(cl["model_extrapolation"]["n_points_total"], len(pts))
         self.assertEqual(cl["model_extrapolation"]["n_points_above_characterized_max"],
@@ -519,6 +567,35 @@ class TestVoutProvenance908(unittest.TestCase):
         # synthetic points carry no `remote` block: provenance is reported unavailable, never assumed
         self.assertEqual(cl["worker_provenance"]["n_unavailable"], len(pts))
         self.assertFalse(cl["worker_provenance"]["all_executed_and_matched_pin"])
+
+
+    def test_coverage_limits_report_power_up_shutdown_points(self):
+        pwr = _vout_point("tt", 3.3, "1.8k", "cold_exc", 190,
+                          ts_cmp_pre=0.004, vout_pre=0.22, ts_cmp_post=0.0037, vout_post=0.21,
+                          ts_cmp_obs_min=0.0036, ts_cmp_obs_max=0.0037,
+                          vout_obs_min=0.0012, vout_obs_max=0.002, vout_end=0.0012, ts_cmp_end=0.0037,
+                          held=False)
+        pts = _complete_vout_corner("tt", 3.3, "1.8k", override_point={("tt", 3.3, "1.8k", "cold_exc", 190): pwr})
+        cases = {"tt_3.30V_1.8k": bts.grade_corner_load(pts, "tt", 3.3, "1.8k", 10.0)}
+        cl = rh.coverage_limits(cases, pts, {}, 125, "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7")
+        lim = cl["preparation_stimulus_limit"]
+        self.assertEqual(lim["cases"], ["tt_3.30V_1.8k"])
+        self.assertEqual(lim["n_points"], 1)
+        self.assertEqual(lim["ix_amp_a"], {"hot": 0.5e-6, "cold_exc": -0.5e-6})
+        self.assertEqual(cl["unresolved_cases"], [])
+        self.assertEqual(cl["failed_cases"], [])
+
+
+    def test_result_doc_name_never_overwrites_an_existing_grade(self):
+        import datetime as dt
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            now = dt.datetime(2026, 12, 4, 0, 30, 0)
+            self.assertEqual(rh.result_doc_name(out, False, now), ("result-incomplete-003000.json", False))
+            self.assertEqual(rh.result_doc_name(out, True, now), ("result.json", False))
+            rh.write_new_text(out / "result.json", "{}\n")
+            # a re-grade of the same points is a new, superseding document; the first grade stays
+            self.assertEqual(rh.result_doc_name(out, True, now), ("result-regraded-003000.json", True))
 
 
 if __name__ == "__main__":

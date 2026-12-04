@@ -387,37 +387,56 @@ def _extract_vout_fields(point: dict | None) -> tuple[dict | None, list[str]]:
 def grade_turn_off_point(point: dict | None) -> dict:
     """Grade one heating-branch (`cold_exc`, above T_trip) point for VOUT turn-off.
 
-    Requires: EN held asserted throughout; initial state untripped AND VOUT
-    regulated inside [1.764, 1.836] V before preparation removal; after removal,
-    comparator trips and stays tripped over the observation window AND VOUT
-    discharges to <= VOUT_OFF_MAX_V (0.18 V) over the observation window.
+    A point PASSES (class `transition`) only when the trace shows the whole
+    regulated-to-off transition: EN held asserted throughout; initial state
+    untripped AND VOUT regulated inside [1.764, 1.836] V before preparation
+    removal; after removal, comparator trips and stays tripped over the
+    observation window AND VOUT discharges to <= VOUT_OFF_MAX_V (0.18 V) over
+    the observation window.
+
+    Class `shutdown_from_power_up`: the comparator is ALREADY tripped at `pre`
+    (the fixed preparation stimulus could not hold the DUT in regulation at this
+    temperature) while EN is held and both the tripped comparator and the off
+    output persist through the observation window.  Shutdown is asserted from
+    power-up -- a hold, reported per case -- but no transition is shown, so the
+    point does not pass on its own.  Any other outcome is class `invalid`.
     """
     f, errs = _extract_vout_fields(point)
     if f is None:
-        return {"passed": False, "verdict": "FAIL", "reasons": errs}
+        return {"passed": False, "verdict": "FAIL", "class": "invalid", "reasons": errs}
     vsup, rload = f["supply_v"], f["rload_ohm"]
     tc, vo = f["ts_cmp"], f["vout"]
-    reasons: list[str] = []
+    pre_tripped = tripped(tc["pre"], vsup)
+    after: list[str] = []  # what must hold once the preparation is removed, transition or not
     if not en_held(f["en_min_v"], vsup):
-        reasons.append(f"EN not held asserted (en_min={f['en_min_v']:.4f} V < {EN_MIN_FRAC * vsup:.4f} V)")
-    if tripped(tc["pre"], vsup):
+        after.append(f"EN not held asserted (en_min={f['en_min_v']:.4f} V < {EN_MIN_FRAC * vsup:.4f} V)")
+    if not tripped(tc["obs_max"], vsup):
+        after.append(f"comparator did not stay tripped in observation window (ts_cmp_obs_max={tc['obs_max']:.4f} V)")
+    if not vout_is_off(vo["obs_max"]):
+        after.append(
+            f"VOUT failed turn-off criterion in observation window "
+            f"(vout_obs_max={vo['obs_max']:.4f} V > {VOUT_OFF_MAX_V} V)"
+        )
+    reasons: list[str] = []
+    if pre_tripped:
         reasons.append(f"comparator already tripped before stimulus removal (ts_cmp_pre={tc['pre']:.4f} V)")
     if not vout_in_window(vo["pre"], vo["pre"]):
         reasons.append(
             f"VOUT not initially regulated before stimulus removal "
             f"(vout_pre={vo['pre']:.4f} V outside [{VOUT_REG_MIN_V}, {VOUT_REG_MAX_V}] V)"
         )
-    if not tripped(tc["obs_max"], vsup):
-        reasons.append(f"comparator did not stay tripped in observation window (ts_cmp_obs_max={tc['obs_max']:.4f} V)")
-    if not vout_is_off(vo["obs_max"]):
-        reasons.append(
-            f"VOUT failed turn-off criterion in observation window "
-            f"(vout_obs_max={vo['obs_max']:.4f} V > {VOUT_OFF_MAX_V} V)"
-        )
-    passed = not reasons
+    reasons += after
+    if not reasons:
+        cls = "transition"
+    elif pre_tripped and not after:
+        cls = "shutdown_from_power_up"
+    else:
+        cls = "invalid"
+    passed = cls == "transition"
     return {
         "passed": passed,
         "verdict": "PASS" if passed else "FAIL",
+        "class": cls,
         "reasons": reasons,
         "temp_c": f["temp_c"],
         "initial_vout_v": vo["pre"],
@@ -558,16 +577,28 @@ def grade_corner_load(points: dict, proc: str, vsup: float, load_label: str, tol
         lo, hi = p_cold["bracket"]
         edge_grade = grade_turn_off_point(by_scen["cold_exc"].get(hi))
         tripped_temps = sorted(T for T, pt in by_scen["cold_exc"].items() if T >= hi and pt.get("held") is False)
-        extra_fails = []
+        # The regulated-to-off transition is graded at the bracket edge.  Further above
+        # T_trip the fixed preparation pulse may no longer hold the DUT in regulation, so
+        # those points are classified: a held shutdown from power-up is reported (not a
+        # failed transition); anything else that is not a transition fails the case.
+        transitions, power_up, invalid = [], [], []
         for T in tripped_temps:
             g = grade_turn_off_point(by_scen["cold_exc"][T])
-            if not g["passed"]:
-                extra_fails.append(f"{T:g}C: " + "; ".join(g["reasons"]))
-        all_reasons = list(edge_grade["reasons"])
-        for ef in extra_fails:
-            if not ef.startswith(f"{hi:g}C:"):
-                all_reasons.append(ef)
-        passed = edge_grade["passed"] and not extra_fails
+            if g["passed"]:
+                transitions.append(T)
+            elif g["class"] == "shutdown_from_power_up":
+                power_up.append(T)
+            else:
+                invalid.append(f"{T:g}C: " + "; ".join(g["reasons"]))
+        all_reasons = [] if edge_grade["passed"] else list(edge_grade["reasons"])
+        if not edge_grade["passed"] and edge_grade["class"] == "shutdown_from_power_up":
+            all_reasons.append(
+                "turn-off transition not demonstrated at the bracket edge: the DUT is already in "
+                "shutdown before the preparation stimulus is removed, so no regulated-to-off "
+                "transition is shown at any tripped-side point"
+            )
+        all_reasons += [x for x in invalid if not x.startswith(f"{hi:g}C:")]  # the edge's own are already listed
+        passed = edge_grade["passed"] and not invalid
         untripped_pt = by_scen["cold_exc"].get(lo)
         reg_i_ma = None
         if isinstance(untripped_pt, dict) and isinstance(untripped_pt.get("i_load_ma"), dict):
@@ -576,8 +607,11 @@ def grade_corner_load(points: dict, proc: str, vsup: float, load_label: str, tol
             **edge_grade,
             "passed": passed,
             "verdict": "PASS" if passed else "FAIL",
+            "class": edge_grade["class"],
             "reasons": all_reasons,
             "tripped_points_checked": len(tripped_temps),
+            "transition_temps_c": transitions,
+            "shutdown_from_power_up_temps_c": power_up,
             "regulated_below_trip_temp_c": lo,
             "regulated_below_trip_i_load_ma": reg_i_ma,
             "touches_search_ceiling": (hi == top_c),

@@ -291,14 +291,29 @@ def klt_client_version(klt: str) -> str | None:
     return out.split()[-1] if out else None
 
 
-def append_invocation(out: Path, argv: list[str], git: dict, klt_ver: str | None, resume: bool) -> None:
+def append_invocation(out: Path, argv: list[str], git: dict, klt_ver: str | None, resume: bool,
+                      regrade: bool = False) -> None:
     """Append-only `invocations.jsonl`: every `run_hysteresis.py` invocation that
     touched a VOUT record, so a resumed multi-round run names each command, source
-    revision and client that produced its points (issue #908 AC 3)."""
+    revision and client that produced its points, and a re-grade of saved points is
+    told apart from a round-producing resume (issue #908 AC 3)."""
     append_jsonl(out / "invocations.jsonl", {
         "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "argv": list(argv), "repo": git, "klt_client_version": klt_ver, "resume": resume,
+        "regrade": regrade,
     })
+
+
+def result_doc_name(out: Path, complete: bool, now: dt.datetime) -> tuple[str, bool]:
+    """(file name, supersedes_existing) of a VOUT result document: `result.json` for the
+    record's first complete grade; a timestamped `result-regraded-*` when a complete grade
+    already exists (append-only -- an earlier grade is never overwritten, only superseded);
+    a timestamped `result-incomplete-*` otherwise."""
+    if not complete:
+        return f"result-incomplete-{now:%H%M%S}.json", False
+    if (out / "result.json").exists():
+        return f"result-regraded-{now:%H%M%S}.json", True
+    return "result.json", False
 
 
 def coverage_limits(cases: dict, points: dict, grid_top_c: dict[str, float], characterized_max_c: float,
@@ -325,6 +340,16 @@ def coverage_limits(cases: dict, points: dict, grid_top_c: dict[str, float], cha
             "note": ("a process with a lowered grid top is not simulated above it (PDK model "
                      "extrapolation limit, issue #231); an unresolved crossing there is reported, "
                      "never graded"),
+        },
+        "preparation_stimulus_limit": {
+            "ix_amp_a": {k: v[0] for k, v in bts.SCENARIOS.items()},
+            "cases": sorted(k for k, c in cases.items() if c["turn_off"].get("shutdown_from_power_up_temps_c")),
+            "n_points": sum(len(c["turn_off"].get("shutdown_from_power_up_temps_c") or [])
+                            for c in cases.values()),
+            "note": ("the fixed preparation pulse is the comparator staircase's; far enough above T_trip "
+                     "it can no longer hold the DUT in regulation, so that point is already in shutdown "
+                     "at power-up (comparator tripped, VOUT off, EN asserted). Those points are graded as a "
+                     "held shutdown and the regulated-to-off transition is graded at the bracket edge"),
         },
         "unresolved_cases": sorted(k for k, c in cases.items()
                                    if "UNRESOLVED" in (c["turn_off"]["verdict"], c["recovery"]["verdict"])),
@@ -708,7 +733,8 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
     init = spiceinit_lines()
     klt = klt_binary("run batch PVT grids")
     klt_ver = klt_client_version(klt)
-    append_invocation(out, sys.argv[1:], git, klt_ver, bool(args.resume))
+    append_invocation(out, sys.argv[1:], git, klt_ver, bool(args.resume),
+                      regrade=bool(args.resume) and (out / "result.json").exists())
     failed_pts: set = set()
     corner_err: dict[tuple, str] = {}
     refused = False
@@ -887,6 +913,10 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
                              if c["turn_off"]["verdict"] == "FAIL" or c["recovery"]["verdict"] == "FAIL"],
             "incomplete_cases": [k for k, c in cases.items()
                                  if c["turn_off"]["verdict"] == "INCOMPLETE" or c["recovery"]["verdict"] == "INCOMPLETE"],
+            "shutdown_from_power_up_points": sum(len(c["turn_off"].get("shutdown_from_power_up_temps_c") or [])
+                                                 for c in cases.values()),
+            "cases_with_shutdown_from_power_up": [k for k, c in cases.items()
+                                                  if c["turn_off"].get("shutdown_from_power_up_temps_c")],
             "all_turn_off_passed": n_turn_off_pass == len(cases),
             "all_recovery_passed": n_recovery_pass == len(cases),
             "all_passed": (n_turn_off_pass == len(cases) and n_recovery_pass == len(cases)),
@@ -914,7 +944,9 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
         "command": "python3 sim/thermal/run_hysteresis.py " + " ".join(sys.argv[1:]),
         "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
     }
-    fname = "result.json" if result["complete"] else f"result-incomplete-{dt.datetime.now(dt.timezone.utc):%H%M%S}.json"
+    fname, supersedes = result_doc_name(out, result["complete"], dt.datetime.now(dt.timezone.utc))
+    if supersedes:
+        result["supersedes"] = "result.json"  # same points, this document's grader; the earlier grade stays
     write_new_text(out / fname, json.dumps(result, indent=2) + "\n")
     for k, c in cases.items():
         print(f"{k:16s} turn_off={c['turn_off']['verdict']:10s} recovery={c['recovery']['verdict']:10s} "
@@ -969,7 +1001,7 @@ def main() -> int:
     if args.resume:
         out = args.resume
         rec_id = out.name
-        if (out / "result.json").exists():
+        if (out / "result.json").exists() and args.grading_mode != "vout":
             raise SystemExit(f"{out} is already complete; evidence is append-only, start a new record")
     else:
         out = args.out or (HERE / "hysteresis" / rec_id)
