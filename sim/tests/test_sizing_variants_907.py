@@ -273,6 +273,17 @@ class TestRecordHelpers(unittest.TestCase):
             self.assertEqual((none["reset_range_c"], none["n_corners_resolved"], none["nominal_guard_band_c"]),
                              ({"min": None, "max": None}, 0, {}))
 
+    def test_control_reproduction_is_checked_bracket_for_bracket(self):
+        graded = cs.variant_view_legacy(json.loads((cs.GRADED / "result.json").read_text()))
+        self.assertTrue(cs.reproduces_graded(graded)["all_identical"])
+        self.assertEqual(cs.reproduces_graded(graded)["n_corners_identical"], 15)
+        moved = {k: {**v} for k, v in graded.items()}
+        moved["fs_2.97V"] = {**moved["fs_2.97V"], "t_trip_rising_c": {**moved["fs_2.97V"]["t_trip_rising_c"], "bracket": [181.25, 182.0]}}
+        rg = cs.reproduces_graded(moved)
+        self.assertEqual((rg["all_identical"], rg["n_corners_identical"], rg["differing_corners"]), (False, 14, ["fs_2.97V"]))
+        rg = cs.reproduces_graded({k: v for k, v in graded.items() if k != "tt_3.30V"})
+        self.assertEqual((rg["all_identical"], rg["unbracketed_corners"]), (False, ["tt_3.30V"]))
+
     def test_tightest_bracket_tracks_the_planner_at_every_step_of_a_search(self):
         for scen, oracle in (("cold_exc", lambda T: T <= 182.3), ("hot", lambda T: T >= 157.8)):
             for grid in (bts.GRID, bts.grid_for("ff", {"ff": 185})):

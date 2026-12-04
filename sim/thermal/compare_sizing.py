@@ -356,6 +356,23 @@ def historical_reference() -> dict:
             "bisection_tol_c": res.get("bisection_tol_c"), "extrema": ex, "nominal": nom}
 
 
+def reproduces_graded(control_corners: dict) -> dict:
+    """Does the current-pin control bracket every crossing where the graded
+    2026-11-05 record did?  Corner-for-corner equality of the two brackets."""
+    graded = variant_view_legacy(json.loads((GRADED / "result.json").read_text()))
+    same, differ, missing = [], [], []
+    for k in CORNERS:
+        a, b = graded.get(k, {}), control_corners.get(k, {})
+        if not all("bracket" in c.get(key, {}) for c, key in ((a, "t_trip_rising_c"), (a, "t_reset_falling_c"),
+                                                             (b, "t_trip_rising_c"), (b, "t_reset_falling_c"))):
+            missing.append(k)
+            continue
+        (same if all(a[key]["bracket"] == b[key]["bracket"] for key in ("t_trip_rising_c", "t_reset_falling_c")) else differ).append(k)
+    return {"n_corners_identical": len(same), "differing_corners": differ, "unbracketed_corners": missing,
+            "all_identical": not differ and not missing and len(same) == len(CORNERS),
+            "graded_record": GRADED.name}
+
+
 def variant_view_legacy(res: dict) -> dict:
     top_by_proc = {p: (res.get("grid_top_c") or bts.GRID_TOP_C).get(p) for p in rh.PROCESSES}
     return {k: corner_view(c, k.split("_")[0], top_by_proc[k.split("_")[0]]) for k, c in res["corners"].items()}
@@ -755,7 +772,12 @@ def md(doc: dict) -> str:
     L += ["", "A crossing is `midpoint [bracket lo, bracket hi]`; the interval's conservative bound is the lower trip "
           "edge minus the upper reset edge. Δ columns are midpoint errors against the DR-005 nominals.", ""]
     L += trends_md(doc["trends"])
+    rg = doc["control_reproduces_graded"]
     L += ["", "## 15-corner comparison: production control vs candidate", "",
+          f"- **Control reproduces the graded record**: {rg['n_corners_identical']}/{len(CORNERS)} corners bracket-for-bracket "
+          f"identical to `{rg['graded_record']}`"
+          + (" (all identical)" if rg["all_identical"] else f"; differing: {rg['differing_corners']}, unbracketed: {rg['unbracketed_corners']}")
+          + " — the current-pin control is the same DUT on the same bench as the historical reference.",
           f"- **Control**: `{ca['record']}` ({ca['n_points']} points, complete: {ca['complete']}); "
           f"**Candidate**: `{cb['record']}` ({cb['n_points']} points, complete: {cb['complete']}), "
           f"`M_RCC1/2` W = {cb['sizing']['rcc_w']:g} µm (ratio {cb['load_width_ratio']:.2f}), `M_TSPR` W = {cb['sizing']['tspr_w']:g} µm.",
@@ -851,6 +873,7 @@ def main() -> int:
             "control_extrema": extrema(vc["corners"], control), "candidate_extrema": extrema(vn["corners"], cand),
         },
         "supplementary": supplementary(args.supplementary, control, rc, vc),
+        "control_reproduces_graded": reproduces_graded(vc["corners"]),
         "pairing": pairing(control, cand, rc, rn) | {
             "declared": (rn.get("tools") or {}).get("declared"),
             "on_declared_baseline": (rn.get("tools") or {}).get("on_baseline")},
