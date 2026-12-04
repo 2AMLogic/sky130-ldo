@@ -13,9 +13,10 @@ Three segment kinds, all on the current-limit bench's own fixture
 (`sim/current-limit/testbench/tb_current_limit.sch`: xldo, C_OUT 1 uF + 10 mOhm
 ESR, 36 Ohm rated load, the VFORCE/RFORCE switchable short):
 
-  start    cold start at the ambient: EN ramps at 100 us, VOUT settles at the
-           1.8 V forcing level, the short lands at 1.0 ms (1 us edge) and is
-           held; read the pre-fault window and the settled clamp state.
+  start    cold start at the ambient: EN ramps at 100 us and the LDO regulates
+           the 36 Ohm load itself (the fault branch is an open switch to
+           ground), the short lands at 1.0 ms (1 us edge) and is held; read
+           the pre-fault window and the settled clamp state.
   hold     the short held at one temperature, seeded from a branch end
            state; read the settled clamp (or tripped) state over its tail.
   release  the forcing branch opened at t = 0 (fault removed, EN high) at one
@@ -75,6 +76,7 @@ __all__ = [
     "curves",
     "dissipation_at",
     "dTdt",
+    "extra_lines",
     "equilibrium_temp",
     "extract_values",
     "grade_release",
@@ -199,8 +201,8 @@ def source_lines(kind: str) -> dict[str, str]:
     The DUT, C_OUT/ESR, the 36 Ohm load and the forcing branch are the bench's
     own, untouched. `hold` and `release` start with EN already high (a flat
     source: under `uic` the PWL's 0 V start would re-disable the block)."""
-    if kind == "start":   # the bench's leg 3 as drawn: EN edge, VFORCE 1.8 V -> 0 at 1.0 ms
-        return {"RFORCE": "RFORCE VOUT VF 1m m=1"}
+    if kind == "start":   # the LDO regulates the load; the fault is a switch to ground, open until 1.0 ms
+        return {"VFORCE": "SFORCE VF 0 FCTL 0 SWFAULT", "RFORCE": "RFORCE VOUT VF 1m m=1"}
     if kind == "hold":    # short still applied: forcing branch at 1 mOhm to 0 V
         return {
             "VEN": "VEN EN 0 dc 'vsup'",
@@ -214,6 +216,21 @@ def source_lines(kind: str) -> dict[str, str]:
             "RFORCE": "RFORCE VOUT VF 1e12 m=1",
         }
     raise ValueError(f"unknown segment kind {kind!r}")
+
+
+def extra_lines(kind: str) -> list[str]:
+    """Cards a segment kind adds to the bench body (no bench card to rewrite).
+
+    `start` adds the fault switch's control ramp and model: 1 TOhm open before
+    the 1.0 ms fault edge (no current from the fault branch while the LDO
+    settles), 1 uOhm closed behind the bench's 1 mOhm RFORCE after it."""
+    if kind == "start":
+        t = T_SHORT_US
+        return [
+            f"VFCTL FCTL 0 pwl(0 0 {t}u 0 {t + 1}u 1 10 1)",
+            ".model SWFAULT SW(vt=0.5 vh=0.1 ron=1u roff=1e12)",
+        ]
+    return []
 
 
 def request_netlist(body: list[str], kind: str, vsup: float) -> list[str]:
@@ -236,7 +253,7 @@ def request_netlist(body: list[str], kind: str, vsup: float) -> list[str]:
             out.append(ln)
     if set(want) - replaced:
         raise ValueError(f"bench body lacks card(s) {sorted(set(want) - replaced)} for kind {kind!r}")
-    return [f".param vsup={vsup}", ".option wnflag=1", ".save all", *out]
+    return [f".param vsup={vsup}", ".option wnflag=1", ".save all", *out, *extra_lines(kind)]
 
 
 def seed_nodes(body: list[str]) -> list[str]:

@@ -82,9 +82,26 @@ class TestNetlist(unittest.TestCase):
             self.assertFalse(any(ln.strip().lower() == ".end" for ln in net))
             self.assertEqual(net.count(".ends"), 1)              # the subckt end is not the deck end
             for prefix, card in shs.source_lines(kind).items():
-                self.assertEqual([ln for ln in net if ln.split(" ")[0] == prefix], [card])
+                self.assertEqual(net.count(card), 1)
+                self.assertEqual([ln for ln in net if ln.split(" ")[0] == prefix and ln != card
+                                  and not ln.startswith("+")], [])
+            for card in shs.extra_lines(kind):
+                self.assertEqual(net.count(card), 1)
         self.assertTrue(any(ln.startswith("VEN EN 0 dc 'vsup' pwl(") for ln in shs.request_netlist(BODY, "start", 3.63)))
-        self.assertIn("VFORCE VF 0 dc 1.8 pwl(0 1.8 1m 1.8 1.001m 0 10 0)", shs.request_netlist(BODY, "start", 3.63))
+
+    def test_start_regulates_the_load_with_the_fault_path_open(self):
+        net = shs.request_netlist(BODY, "start", 3.63)
+        # No source drives VOUT before the fault: the bench's 1.8 V forcing PWL is gone.
+        self.assertFalse(any(ln.startswith("VFORCE") for ln in net))
+        self.assertFalse(any("1.8 1m 1.8" in ln for ln in net))
+        # The fault is a switch to ground behind RFORCE, open (control 0) until the 1.0 ms edge.
+        self.assertIn("SFORCE VF 0 FCTL 0 SWFAULT", net)
+        self.assertIn("RFORCE VOUT VF 1m m=1", net)
+        self.assertIn("VFCTL FCTL 0 pwl(0 0 1000u 0 1001u 1 10 1)", net)
+        self.assertIn(".model SWFAULT SW(vt=0.5 vh=0.1 ron=1u roff=1e12)", net)
+        # hold and release keep their own forcing cards and add nothing.
+        for kind in ("hold", "release"):
+            self.assertEqual(shs.extra_lines(kind), [])
 
     def test_drain_probe_measures_only_xm_pass_in_all_segments(self):
         net = shs.instrument_pass_drain(BODY)

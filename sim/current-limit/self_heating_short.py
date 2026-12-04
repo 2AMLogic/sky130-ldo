@@ -668,8 +668,8 @@ def render_record(r: dict, points: dict) -> str:
         "same timestamp show successive states in order, including clamp reapplication immediately "
         "before fault release.",
         "",
-        "Per corner: `start` (cold start at Ta, EN edge at 100 µs, VOUT at the 1.8 V forcing level, "
-        "the short lands at 1.0 ms and is held), a heating grid under the held short seeded from "
+        "Per corner: `start` (cold start at Ta, EN edge at 100 µs, the LDO regulating the 36 Ω load with the "
+        "fault switch open, the short lands at 1.0 ms and is held), a heating grid under the held short seeded from "
         "that state, bisection of the rising trip, a cooling grid seeded from the tripped edge, "
         "bisection of the falling reset (the current reapplication), then `release` segments "
         "(forcing branch open at t = 0, EN high) at the temperatures the cases call for, plus a "
@@ -763,9 +763,10 @@ def render_limits() -> list[str]:
         "θ_JA, Ta and the measured P(T). The single-temperature model has the sensor track the pass "
         "device; a sensor that runs cooler than the pass device trips later, at a higher pass "
         "temperature, so each peak pass temperature here is a lower bound.",
-        "- **Pre-fault state.** The bench's forcing source holds VOUT at 1.8 V before the short, so "
-        "the LDO enters the fault delivering only its own small share and the die is at the ambient "
-        "when the short lands. A die pre-heated by the rated-load dissipation would start about 8 K "
+        "- **Pre-fault state.** The LDO regulates the 36 Ω load itself before the short (the fault "
+        "switch is open, 1 TΩ), so XM_PASS delivers the load current at the fault edge, and the "
+        "die is taken to be at the ambient when the short lands (first-trip times start from "
+        "Ta, not from a load-heated die). A die pre-heated by the rated-load dissipation would start about 8 K "
         "warmer at 90 °C/W.",
         "- **Zero-order hold.** The die temperature is constant within each segment; the electrical "
         "state is settled before it is read (span witnesses in every point record).",
