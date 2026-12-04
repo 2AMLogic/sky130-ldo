@@ -1,0 +1,365 @@
+{
+  "netlist": "/workspace/doctor-914-16484595/selfheat-local-pan0u7ud/ss_hold_157C.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/combined/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      "ss"
+    ],
+    "temperature_c": [
+      157.0
+    ]
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "500n 300u 0 500n uic"
+  },
+  "measurements": [
+    {
+      "name": "ts_cmp_10",
+      "unit": "V",
+      "spice": ".meas tran ts_cmp_10 find v(xldo.ts_cmp) at=10u"
+    },
+    {
+      "name": "ts_cmp_50",
+      "unit": "V",
+      "spice": ".meas tran ts_cmp_50 find v(xldo.ts_cmp) at=50u"
+    },
+    {
+      "name": "ts_cmp_100",
+      "unit": "V",
+      "spice": ".meas tran ts_cmp_100 find v(xldo.ts_cmp) at=100u"
+    },
+    {
+      "name": "ts_cmp_200",
+      "unit": "V",
+      "spice": ".meas tran ts_cmp_200 find v(xldo.ts_cmp) at=200u"
+    },
+    {
+      "name": "ts_cmp_300",
+      "unit": "V",
+      "spice": ".meas tran ts_cmp_300 find v(xldo.ts_cmp) at=300u"
+    },
+    {
+      "name": "ish_avg",
+      "unit": "A",
+      "spice": ".meas tran ish_avg avg i(v.xldo.vpass) from=200u to=300u"
+    },
+    {
+      "name": "ish_min",
+      "unit": "A",
+      "spice": ".meas tran ish_min min i(v.xldo.vpass) from=200u to=300u"
+    },
+    {
+      "name": "ish_max",
+      "unit": "A",
+      "spice": ".meas tran ish_max max i(v.xldo.vpass) from=200u to=300u"
+    },
+    {
+      "name": "vin_avg",
+      "unit": "V",
+      "spice": ".meas tran vin_avg avg v(vin) from=200u to=300u"
+    },
+    {
+      "name": "vout_avg",
+      "unit": "V",
+      "spice": ".meas tran vout_avg avg v(vout) from=200u to=300u"
+    },
+    {
+      "name": "vout_min",
+      "unit": "V",
+      "spice": ".meas tran vout_min min v(vout) from=200u to=300u"
+    },
+    {
+      "name": "vout_max",
+      "unit": "V",
+      "spice": ".meas tran vout_max max v(vout) from=50u to=300u"
+    },
+    {
+      "name": "p_avg",
+      "unit": "W",
+      "spice": ".meas tran p_avg avg par('-(v(vin)-v(vout))*i(v.xldo.vpass)') from=200u to=300u"
+    },
+    {
+      "name": "ts_sns_avg",
+      "unit": "V",
+      "spice": ".meas tran ts_sns_avg avg v(xldo.ts_sns) from=200u to=300u"
+    },
+    {
+      "name": "ts_ref_avg",
+      "unit": "V",
+      "spice": ".meas tran ts_ref_avg avg v(xldo.ts_ref) from=200u to=300u"
+    },
+    {
+      "name": "ea_out_avg",
+      "unit": "V",
+      "spice": ".meas tran ea_out_avg avg v(xldo.ea_out) from=200u to=300u"
+    },
+    {
+      "name": "cl_cmp_avg",
+      "unit": "V",
+      "spice": ".meas tran cl_cmp_avg avg v(xldo.cl_cmp) from=200u to=300u"
+    },
+    {
+      "name": "ts_cmp_avg",
+      "unit": "V",
+      "spice": ".meas tran ts_cmp_avg avg v(xldo.ts_cmp) from=200u to=300u"
+    },
+    {
+      "name": "ts_cmp_min",
+      "unit": "V",
+      "spice": ".meas tran ts_cmp_min min v(xldo.ts_cmp) from=200u to=300u"
+    },
+    {
+      "name": "ts_cmp_max",
+      "unit": "V",
+      "spice": ".meas tran ts_cmp_max max v(xldo.ts_cmp) from=200u to=300u"
+    },
+    {
+      "name": "n_0",
+      "unit": "V",
+      "spice": ".meas tran n_0 find v(vin) at=300u",
+      "node": "vin"
+    },
+    {
+      "name": "n_1",
+      "unit": "V",
+      "spice": ".meas tran n_1 find v(en) at=300u",
+      "node": "en"
+    },
+    {
+      "name": "n_2",
+      "unit": "V",
+      "spice": ".meas tran n_2 find v(vref) at=300u",
+      "node": "vref"
+    },
+    {
+      "name": "n_3",
+      "unit": "V",
+      "spice": ".meas tran n_3 find v(vout) at=300u",
+      "node": "vout"
+    },
+    {
+      "name": "n_4",
+      "unit": "V",
+      "spice": ".meas tran n_4 find v(vesr) at=300u",
+      "node": "vesr"
+    },
+    {
+      "name": "n_5",
+      "unit": "V",
+      "spice": ".meas tran n_5 find v(vf) at=300u",
+      "node": "vf"
+    },
+    {
+      "name": "n_6",
+      "unit": "V",
+      "spice": ".meas tran n_6 find v(xldo.nb) at=300u",
+      "node": "xldo.nb"
+    },
+    {
+      "name": "n_7",
+      "unit": "V",
+      "spice": ".meas tran n_7 find v(xldo.bias_enn) at=300u",
+      "node": "xldo.bias_enn"
+    },
+    {
+      "name": "n_8",
+      "unit": "V",
+      "spice": ".meas tran n_8 find v(xldo.biasp) at=300u",
+      "node": "xldo.biasp"
+    },
+    {
+      "name": "n_9",
+      "unit": "V",
+      "spice": ".meas tran n_9 find v(xldo.ea_tail) at=300u",
+      "node": "xldo.ea_tail"
+    },
+    {
+      "name": "n_10",
+      "unit": "V",
+      "spice": ".meas tran n_10 find v(xldo.ea_d1) at=300u",
+      "node": "xldo.ea_d1"
+    },
+    {
+      "name": "n_11",
+      "unit": "V",
+      "spice": ".meas tran n_11 find v(xldo.fb) at=300u",
+      "node": "xldo.fb"
+    },
+    {
+      "name": "n_12",
+      "unit": "V",
+      "spice": ".meas tran n_12 find v(xldo.ea_d2) at=300u",
+      "node": "xldo.ea_d2"
+    },
+    {
+      "name": "n_13",
+      "unit": "V",
+      "spice": ".meas tran n_13 find v(xldo.amp_enn) at=300u",
+      "node": "xldo.amp_enn"
+    },
+    {
+      "name": "n_14",
+      "unit": "V",
+      "spice": ".meas tran n_14 find v(xldo.ea_out) at=300u",
+      "node": "xldo.ea_out"
+    },
+    {
+      "name": "n_15",
+      "unit": "V",
+      "spice": ".meas tran n_15 find v(xldo.pb) at=300u",
+      "node": "xldo.pb"
+    },
+    {
+      "name": "n_16",
+      "unit": "V",
+      "spice": ".meas tran n_16 find v(xldo.pass_d) at=300u",
+      "node": "xldo.pass_d"
+    },
+    {
+      "name": "n_17",
+      "unit": "V",
+      "spice": ".meas tran n_17 find v(xldo.ea_cz) at=300u",
+      "node": "xldo.ea_cz"
+    },
+    {
+      "name": "n_18",
+      "unit": "V",
+      "spice": ".meas tran n_18 find v(xldo.n_fbb) at=300u",
+      "node": "xldo.n_fbb"
+    },
+    {
+      "name": "n_19",
+      "unit": "V",
+      "spice": ".meas tran n_19 find v(xldo.cl_sns) at=300u",
+      "node": "xldo.cl_sns"
+    },
+    {
+      "name": "n_20",
+      "unit": "V",
+      "spice": ".meas tran n_20 find v(xldo.cl_cmp) at=300u",
+      "node": "xldo.cl_cmp"
+    },
+    {
+      "name": "n_21",
+      "unit": "V",
+      "spice": ".meas tran n_21 find v(xldo.enb) at=300u",
+      "node": "xldo.enb"
+    },
+    {
+      "name": "n_22",
+      "unit": "V",
+      "spice": ".meas tran n_22 find v(xldo.ss) at=300u",
+      "node": "xldo.ss"
+    },
+    {
+      "name": "n_23",
+      "unit": "V",
+      "spice": ".meas tran n_23 find v(xldo.ts_sns) at=300u",
+      "node": "xldo.ts_sns"
+    },
+    {
+      "name": "n_24",
+      "unit": "V",
+      "spice": ".meas tran n_24 find v(xldo.ts_mid) at=300u",
+      "node": "xldo.ts_mid"
+    },
+    {
+      "name": "n_25",
+      "unit": "V",
+      "spice": ".meas tran n_25 find v(xldo.ts_ref) at=300u",
+      "node": "xldo.ts_ref"
+    },
+    {
+      "name": "n_26",
+      "unit": "V",
+      "spice": ".meas tran n_26 find v(xldo.ts_cmp) at=300u",
+      "node": "xldo.ts_cmp"
+    },
+    {
+      "name": "n_27",
+      "unit": "V",
+      "spice": ".meas tran n_27 find v(xldo.rc_tail) at=300u",
+      "node": "xldo.rc_tail"
+    },
+    {
+      "name": "n_28",
+      "unit": "V",
+      "spice": ".meas tran n_28 find v(xldo.rc_a) at=300u",
+      "node": "xldo.rc_a"
+    },
+    {
+      "name": "n_29",
+      "unit": "V",
+      "spice": ".meas tran n_29 find v(xldo.rc_b) at=300u",
+      "node": "xldo.rc_b"
+    }
+  ],
+  "options": {
+    "timeout_s": 900,
+    "keep_artifacts": true,
+    "ngspice_init": [
+      "* ngspice init settings for the sky130 PDK model libraries.",
+      "*",
+      "* The corner runner copies this file into its scratch run directory as",
+      "* `.spiceinit` before invoking ngspice, so runs do not depend on whatever",
+      "* happens to be in ~/.spiceinit. To drive ngspice by hand with the same",
+      "* settings, copy this file to `.spiceinit` in your working directory.",
+      "*",
+      "* Same settings as the sibling sky130-bandgap harness (same PDK, same pin):",
+      "* derived from the PDK's own libs.tech/ngspice/spinit, kept in-repo so the",
+      "* settings a record was produced under are versioned with the harness.",
+      "set ngbehavior=hsa     ; HSPICE-ish compatibility, required to read PDK libs",
+      "set skywaterpdk        ; skip some checks for faster lib loading",
+      "set ng_nomodcheck      ; do not check model parameters",
+      "option noinit          ; do not dump operating point data into the log",
+      "option klu             ; KLU direct linear solver"
+    ],
+    "nodeset": [
+      {
+        "match": {
+          "process": "ss"
+        },
+        "values": {
+          "vin": 3.63,
+          "en": 3.63,
+          "vref": 1.2,
+          "vout": 0.000205054,
+          "vesr": -8.24245e-12,
+          "vf": 0.0,
+          "xldo.nb": 0.845734,
+          "xldo.bias_enn": 0.00122326,
+          "xldo.biasp": 2.6089,
+          "xldo.ea_tail": 1.66272,
+          "xldo.ea_d1": 0.955546,
+          "xldo.fb": 0.000136699,
+          "xldo.ea_d2": 0.174002,
+          "xldo.amp_enn": 0.012093,
+          "xldo.ea_out": 1.70228,
+          "xldo.pb": 3.16911,
+          "xldo.pass_d": 0.000205054,
+          "xldo.ea_cz": 1.70194,
+          "xldo.n_fbb": 6.83519e-05,
+          "xldo.cl_sns": 0.949426,
+          "xldo.cl_cmp": 2.76671,
+          "xldo.enb": 1.14563e-08,
+          "xldo.ss": 3.62989,
+          "xldo.ts_sns": 1.52603,
+          "xldo.ts_mid": 0.645808,
+          "xldo.ts_ref": 1.24814,
+          "xldo.ts_cmp": 3.59351,
+          "xldo.rc_tail": 0.602414,
+          "xldo.rc_a": 2.67563,
+          "xldo.rc_b": 3.62962
+        }
+      }
+    ]
+  },
+  "batch": {
+    "capacity_wait_s": 600
+  }
+}
