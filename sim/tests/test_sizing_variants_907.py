@@ -4,7 +4,9 @@ Not evidence of any trip or reset temperature."""
 
 from __future__ import annotations
 
+import datetime as dt
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -273,6 +275,31 @@ class TestRecordHelpers(unittest.TestCase):
             self.assertEqual((none["reset_range_c"], none["n_corners_resolved"], none["nominal_guard_band_c"]),
                              ({"min": None, "max": None}, 0, {}))
 
+    def test_extrema_name_every_corner_tied_at_the_extremum(self):
+        g = lambda T: format(T, "g")  # noqa: E731  the bench names a point file with its temperature at %g precision
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            # sf_3.63V and ss_3.63V share the lowest trip edge and the lowest reset edge; fs_2.97V is alone at the top
+            corners = {"sf_3.63V": corner(163.75, 148.125), "ss_3.63V": corner(163.75, 148.125),
+                       "fs_2.97V": corner(183.125, 168.125)}
+            ex = cs.extrema(corners, d)
+            mm, rr, ht, sm = (ex["min_trip_margin_above_rated_c"], ex["reset_range_c"], ex["highest_trip_c"],
+                              ex["smallest_cooling_interval_c"])
+            rel = lambda e: [str(Path(x).relative_to(d)) for x in e]  # noqa: E731  (a record outside the repo yields absolute paths)
+            tie = ["sf_3.63V", "ss_3.63V"]
+            self.assertEqual((mm["corner"], mm["corners"]), ("sf_3.63V", tie))
+            self.assertEqual(rel(mm["evidence"]), [f"points/{c}_cold_exc_{t}C.json" for c in tie for t in (g(163.4375), "163.75")])
+            self.assertEqual(rel(rr["min"]["evidence"]), [f"points/{c}_hot_{t}C.json" for c in tie for t in ("148.125", g(148.4375))])
+            self.assertEqual(rel(rr["max"]["evidence"]), ["points/fs_2.97V_hot_168.125C.json", f"points/fs_2.97V_hot_{g(168.4375)}C.json"])
+            self.assertEqual((ht["corners"], sm["corners"]), (["fs_2.97V"], ["fs_2.97V"]))
+            text = "\n".join(cs._extrema_bullets(ex, "cand", {"path": "rec", "corners": corners}, cs.TARGETS))
+            self.assertIn("**38.4375 °C** at sf_3.63V and ss_3.63V (tied) (lower trip bracket edge) — the observed guard band.", text)
+            self.assertIn("(lower edge at sf_3.63V and ss_3.63V (tied), upper edge at fs_2.97V)", text)
+            self.assertIn("(12 files under `rec/points/`)", text)  # both tied corners' edges, each file once
+            self.assertIn("at fs_2.97V", text)
+            self.assertNotIn("fs_2.97V (tied)", text)
+            self.assertEqual(cs._at({"corner": "fs_2.97V", "corners": ["fs_2.97V"]}), "fs_2.97V")
+
     def test_control_reproduction_is_checked_bracket_for_bracket(self):
         graded = cs.variant_view_legacy(json.loads((cs.GRADED / "result.json").read_text()))
         self.assertTrue(cs.reproduces_graded(graded)["all_identical"])
@@ -356,6 +383,106 @@ class TestRecordHelpers(unittest.TestCase):
         self.assertTrue(any("finished incomplete; `['result-incomplete-1.json']` is its final snapshot" in ln for ln in fin))
         self.assertEqual(cs.corner_view({"t_reset_falling_c": {}, "t_trip_rising_c": {}}, "tt", None)["t_trip_rising_c"],
                          {"error": "missing", "status": "unresolved"})
+
+
+class TestUnfinishedRunWording(unittest.TestCase):
+    """A run that has no result file is reported as not finished, with the time of its
+    newest point: whether it is still running or was stopped is not in the directory."""
+
+    NEWEST = dt.datetime(2026, 12, 4, 1, 16, tzinfo=dt.timezone.utc)
+    NOW = dt.datetime(2026, 12, 4, 4, 21, tzinfo=dt.timezone.utc)  # 3 h 5 min after NEWEST
+    FINISHED = {"complete": True, "corners": {}, "n_points": 688, "bisection_tol_c": 0.3125, "grid_top_c": {"ff": 185.0}}
+
+    def record(self, d: Path, mtimes=()) -> None:
+        """A record directory: its sizing.json always, and `tt_3.30V` hot points at 130 / 140 / 150 C
+        (a coarse grid that started and did not finish) with the given mtimes."""
+        (d / "sizing.json").write_text(json.dumps({"sizing": {"rcc_w": 18.5, "tspr_w": 11.0}, "load_width_ratio": 1.85,
+                                                   "command": "python3 sim/thermal/run_sizing.py --variant r185_tspr11 --grid-top ff:185",
+                                                   "pairing": {"source_commit": "c9942adf"}}))
+        if not mtimes:
+            return
+        (d / "points").mkdir()
+        for T, m in zip((130, 140, 150), mtimes):
+            f = d / "points" / f"tt_3.30V_hot_{T}C.json"
+            f.write_text(json.dumps({"process": "tt", "supply_v": 3.3, "scenario": "hot", "temp_c": T, "held": True}))
+            os.utime(f, (m, m))
+
+    def mtimes(self):
+        return [self.NEWEST.timestamp() - 7200, self.NEWEST.timestamp() - 3600, self.NEWEST.timestamp()]
+
+    def supplementary(self, d: Path, res: dict) -> dict:
+        sp = cs.variant_view(d, res)
+        return sp | {"per_corner": [], "extrema": cs.extrema(sp["corners"], d), "pairing": cs.pairing(d, d, self.FINISHED, res)}
+
+    def full_md(self, d: Path, sp: dict, cand_res: dict) -> str:
+        """The whole record with the same run as the candidate and as the supplementary."""
+        cand = cs.variant_view(d, cand_res)
+        ctrl = cs.variant_view(d, self.FINISHED)
+        screen = {"ratio": [screen_row("prod", 17, 7, 172.3, 159.2)], "centering": [screen_row("r185", 18.5, 7, 173.9, 157.6)]}
+        doc = {"record_id": "rec", "targets": cs.TARGETS, "historical_reference": cs.historical_reference(),
+               "nominal_screen": {cs.NOMINAL: screen}, "trends": cs.trends(screen),
+               "pvt_comparison": {"control": ctrl, "candidate": cand, "per_corner": [],
+                                  "control_extrema": cs.extrema({}, d), "candidate_extrema": cs.extrema(cand["corners"], d),
+                                  "control_bracketed_corners": 0, "candidate_bracketed_corners": 0},
+               "supplementary": {"r185_tspr11": sp}, "control_reproduces_graded": cs.reproduces_graded({}),
+               "pairing": sp["pairing"] | {"declared": None, "on_declared_baseline": None},
+               "mismatch_margin": "unmeasured", "limits": [], "variants": {}}
+        return cs.md(doc)
+
+    def test_points_view_reports_an_unfinished_run_with_its_newest_point_time(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self.record(d, self.mtimes())
+            view = cs.points_view(d, now=self.NOW)
+            self.assertEqual((view["complete"], view["unfinished"], view["n_points"]), (False, True, 3))
+            self.assertNotIn("in_progress", view)
+            self.assertEqual((view["newest_point_at"], view["quiet_for_s"]), ("2026-12-04T01:16:00+00:00", 3 * 3600 + 5 * 60))
+            reset = view["corners"]["tt_3.30V"]["t_reset_falling_c"]
+            self.assertEqual((reset["status"], reset["error"]), ("pending", "pending: no bracket yet"))
+            self.assertEqual([cs.quiet_for(s) for s in (0, 59, 60, 305 * 60, 3 * 3600)], ["0 min", "0 min", "1 min", "5 h 5 min", "3 h 0 min"])
+
+    def test_the_record_says_not_finished_and_when_the_run_went_quiet(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self.record(d, self.mtimes())
+            view = cs.points_view(d, now=self.NOW)
+            sp = self.supplementary(d, view)
+            limits = "\n".join(cs.supplementary_limits({"r185_tspr11": sp}))
+            self.assertIn(": run NOT FINISHED at record time — no result file; 3 points, the newest written "
+                          "2026-12-04T01:16:00+00:00 (3 h 5 min before this record was read); 0/15 corners with both "
+                          "crossings resolved.", limits)
+            self.assertIn("1 corner(s) with crossings pending at record time (tt_3.30V); those crossings carry no bracket yet.", limits)
+            md = self.full_md(d, sp, view)
+            self.assertIn("## Supplementary candidate (unfinished run): `r185_tspr11`", md)
+            self.assertIn("3 points recorded, complete: False (no result file: the run has not finished; its newest point "
+                          "was written 2026-12-04T01:16:00+00:00, 3 h 5 min before this record was read — still running "
+                          "or stopped, the directory alone cannot say)", md)
+            self.assertIn("`pending, now [lo, hi]` crossings have no bracket yet", md)
+            self.assertIn("The run is resumable and append-only: `python3 sim/thermal/run_sizing.py --variant r185_tspr11 "
+                          "--grid-top ff:185 --resume ", md)  # the run's own grid, not a constant
+            self.assertIn(", UNFINISHED: no result file, read from its point records; both crossings bracketed at 0/15 corners)", md)
+            self.assertIn("over PVT at the re-centred sizing it is measured only by the unfinished run `r185_tspr11` above, "
+                          "whose figures are provisional", md)
+            self.assertIn("1 corner(s) with crossings still pending at record time (tt_3.30V)", md)
+            for phrase in ("IN PROGRESS", "Still bisecting", "still bisecting", "in progress", "bisecting"):
+                self.assertNotIn(phrase, md)
+                self.assertNotIn(phrase, limits)
+
+    def test_a_finished_run_is_not_called_unfinished(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self.record(d)
+            sp = self.supplementary(d, self.FINISHED)
+            self.assertEqual((sp["complete"], sp["unfinished"], sp["newest_point_at"]), (True, False, None))
+            limits = "\n".join(cs.supplementary_limits({"r185_tspr11": sp}))
+            self.assertIn(": finished run (688 points, complete: True); 0/15 corners with both crossings resolved.", limits)
+            self.assertNotIn("NOT FINISHED", limits)
+            md = self.full_md(d, sp, self.FINISHED)
+            for phrase in ("UNFINISHED", "unfinished", "NOT FINISHED", "resumable", "rebuilt from the recorded points"):
+                self.assertNotIn(phrase, md)
+            self.assertIn("## Supplementary candidate (finished run): `r185_tspr11`", md)
+            self.assertIn("- Brackets below are the run's own result.json; `UNRESOLVED` ones carry the planner's bound.", md)
+            self.assertIn("over PVT at the re-centred sizing it is measured only by the finished run `r185_tspr11` above", md)
 
 
 if __name__ == "__main__":

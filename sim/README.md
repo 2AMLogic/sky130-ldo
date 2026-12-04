@@ -1702,7 +1702,10 @@ PVT qualification: 5 process x 3 supply corners, `hot` (T_reset) and `cold_exc`
   `sizing-comparison`, so it is never selected as a campaign record); it reads a
   screen variant's `result-incomplete-*.json` when a crossing cannot be bracketed
   (e.g. a reset below the 130 C grid floor) and reports the resolved crossing next
-  to the bound on the other. Measurement only; no threshold is applied.
+  to the bound on the other. A 15-corner run that has not finished (no
+  `result.json`) is reported as not finished with the time of its newest point —
+  never as "in progress", which the directory alone cannot know — and an extremum
+  names every corner tied at its value. Measurement only; no threshold is applied.
   **Submitter client:** the harness refuses a report whose runner ran a different
   `klt` than the submitting client (`runner_compatibility: mismatch`). The fleet
   runner image was klt 0.9.0 when these records were taken while the host client
