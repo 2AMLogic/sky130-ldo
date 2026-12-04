@@ -589,6 +589,11 @@ def supplementary(names: list[str], control: Path, rc: dict, vc: dict) -> dict:
     return out
 
 
+def gt(top: dict | None) -> str:
+    """A grid_top_c mapping as `ff: 185`."""
+    return ", ".join(f"{k}: {v:g}" for k, v in sorted((top or {}).items())) or "bench default"
+
+
 def _corner_table(per_corner: list[dict], ca: dict, cb: dict, ca_label: str, cb_label: str) -> list[str]:
     def cell(c, key):
         v = c.get(key, {})
@@ -829,8 +834,9 @@ def md(doc: dict) -> str:
           f"sha256 `{str(pr['testbench_sha256'])[:16]}…` (same: {pr['same_testbench_sha256']}); production schematic "
           f"sha256 `{str(pr['dut_sch_sha256'])[:16]}…` (same: {pr['same_dut_schematic_sha256']}).",
           f"- Bench, load, disturbance, coarse grid and bisection tolerance {pr['bisection_tol_c']:g} °C identical "
-          f"(tolerance same: {pr['same_bisection_tol_c']}); ff search ceiling: control {pr['grid_top_c']['control']}, "
-          f"candidate {pr['grid_top_c']['candidate']} (same: {pr['same_grid_top_c']}).",
+          f"(tolerance same: {pr['same_bisection_tol_c']}); ff search ceiling: control {gt(pr['grid_top_c']['control'])}, "
+          f"candidate {gt(pr['grid_top_c']['candidate'])} (same: {pr['same_grid_top_c']}; the bench's default is "
+          f"{gt(bts.GRID_TOP_C)}, issue #231).",
           f"- Submitter pin: sky130A @ open_pdks `{str((pr.get('pdk') or {}).get('pinned_commit'))[:12]}…` (same for both: "
           f"{pr['same_submitter_pdk']}). Executed worker PDK — control: "
           + "; ".join(f"{s['stamp_scope']} `{s['stamp_text']}` on {s['n_points']} points" for s in pr['worker_pdk']['control']['stamps'])
