@@ -531,7 +531,7 @@ def derived_limits(pv: dict) -> list[str]:
             L.append(f"{tag}: {len(v['refusals'])} capacity refusal(s) (refusals.jsonl).")
         if v["incomplete_results"]:
             L.append(f"{tag}: incomplete result snapshots {v['incomplete_results']} precede the complete result.json."
-                     if v["complete"] else f"{tag}: finished incomplete; `{v['incomplete_results']}` is its final snapshot "
+                     if v.get("complete") else f"{tag}: finished incomplete; `{v['incomplete_results']}` is its final snapshot "
                      "(the trip/reset brackets do not depend on the failed dependent points).")
         beyond = sorted(f"{k} {x}" for k, c in v["corners"].items()
                         for x in ((c.get("dependent_points") or {}).get("beyond_grid_top_not_run") or []))

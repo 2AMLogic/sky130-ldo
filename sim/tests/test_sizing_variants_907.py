@@ -337,8 +337,8 @@ class TestRecordHelpers(unittest.TestCase):
         ff["t_trip_rising_c"]["bracket"] = [184.6875, 185]
         cv = cs.corner_view({"t_reset_falling_c": {"bracket": [159, 159.3125], "midpoint": 159.15625},
                              "t_trip_rising_c": {"bracket": [172, 172.3125], "midpoint": 172.15625}}, "tt", None)
-        view = lambda corners, **kw: {"record": "rec", "failures": [], "refusals": [], "incomplete_results": [],  # noqa: E731
-                                      "grid_top_c": {"ff": 185}, "corners": corners, **kw}
+        view = lambda corners, **kw: {"record": "rec", "complete": True, "failures": [], "refusals": [],  # noqa: E731
+                                      "incomplete_results": [], "grid_top_c": {"ff": 185}, "corners": corners, **kw}
         pv = {"control": view({"tt_3.30V": cv, "ff_2.97V": ff, "ss_3.63V": corner(None, 150.0)}),
               "candidate": view({"tt_3.30V": cv}, failures=[{"failure": "tt_3.30V_hot: solver diagnostic: timestep_too_small"}],
                                 refusals=[{"code": "batch_no_capacity"}], incomplete_results=["result-incomplete-1.json"])}
@@ -352,6 +352,8 @@ class TestRecordHelpers(unittest.TestCase):
         self.assertTrue(any("1 capacity refusal(s)" in ln for ln in lines))
         self.assertTrue(any("result-incomplete-1.json'] precede the complete result.json" in ln for ln in lines))
         self.assertTrue(lines[-1].startswith("Model extrapolation: every crossing in this record lies above the 125 C"))
+        fin = cs.derived_limits({"control": view({}), "candidate": view({}, complete=False, incomplete_results=["result-incomplete-1.json"])})
+        self.assertTrue(any("finished incomplete; `['result-incomplete-1.json']` is its final snapshot" in ln for ln in fin))
         self.assertEqual(cs.corner_view({"t_reset_falling_c": {}, "t_trip_rising_c": {}}, "tt", None)["t_trip_rising_c"],
                          {"error": "missing", "status": "unresolved"})
 
