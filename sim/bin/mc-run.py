@@ -55,7 +55,6 @@ from _record_common import (
     build_input_fingerprint,
     mc_input_sections,
     reserve_record_id,
-    write_new_text,
 )
 from _mc_report import (  # noqa: F401  (re-exported: mc_run.<name> is a public surface)
     fmt_or_na,
@@ -523,13 +522,7 @@ def main(argv: list[str]) -> int:
     }
 
     store.stage_text(f"records/{record_id}.json", json.dumps(record, indent=2, sort_keys=True) + "\n")
-    try:
-        entries = store.commit()
-    except _evidence_store.EvidenceStoreError as err:
-        raise HarnessError(f"evidence not stored, nothing committed: {err}") from err
-    records_dir.mkdir(parents=True, exist_ok=True)
-    summary = _evidence_store.render_summary(entries, store.manifest_rel())
-    write_new_text(record_md, render_record(record) + "\n\n" + "\n".join(summary) + "\n")
+    store.publish_record(record_md, record, render_record)
 
     print()
     print(f"record   : {record_md.relative_to(REPO_ROOT)}")
