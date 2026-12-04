@@ -13,9 +13,9 @@ traces `trace_<process>_<case>.csv` (one time axis for EN, pass and sensor
 temperature, pass dissipation and current, `TS_CMP`, VOUT and the fault state)
 and the human-readable `record.md`.
 
-The corrected drain-probe campaign covers `ss` at 3.63 V. The earlier
+The current campaign covers `ss` at 3.63 V, started with the LDO regulating the 36 Ω load and the fault switch open until 1.0 ms (the preceding drain-probe record started from a 1.8 V forcing source that supplied the load, so it is superseded for the pre-fault state). The earlier
 five-corner campaign measured total input current and its claims about
-pass-device interruption and cycling are withdrawn. [Corrected record](../current-limit/diagnostics/20261203-233419-287672ba-self-heating-short-drain-probe/record.md) · [Correction to the earlier record](../current-limit/diagnostics/20261203-201654-36a632c4-self-heating-short/README.md)
+pass-device interruption and cycling are withdrawn. [Record](../current-limit/diagnostics/20261204-053239-9f2d242f-self-heating-short-regulated-start/record.md) · [Superseded drain-probe record](../current-limit/diagnostics/20261203-233419-287672ba-self-heating-short-drain-probe/record.md) · [Correction to the earlier record](../current-limit/diagnostics/20261203-201654-36a632c4-self-heating-short/README.md)
 
 **Why a seeded staircase and not one transient.** ngspice has no time-varying
 `TEMP` (`alter dtemp` and `set temp` do not reach a running transient — measured
