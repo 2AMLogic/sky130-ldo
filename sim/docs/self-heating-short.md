@@ -83,10 +83,13 @@ python3 sim/current-limit/self_heating_short.py --resume sim/current-limit/diagn
 python3 sim/current-limit/self_heating_short.py --backend local --processes ss   # ONE corner only
 ```
 
-New runs store the requested corners in `campaign.json` before the first
-simulation. Resume uses that selection. An explicit `--processes` on resume
-must contain the same corners. For older batch records the first batch
-response identifies the originally requested corners.
+New runs store the backend and requested corners in `campaign.json` before
+the first simulation. Only batch campaigns support resume. An explicit
+`--processes` on resume must contain the original corners. Resume and
+publication check every retained point's remote job ID against the campaign
+backend. For older records, a first-round batch response also identifies
+the original corners and can establish the backend before any job succeeds.
+A record with mixed or unknown execution provenance requires a new campaign.
 
 Incomplete attempts write their JSON, Markdown and CSVs under `incomplete/`.
 Completing a batch resume publishes the final artifacts in the record root,

@@ -8,6 +8,7 @@ import csv
 import io
 import json
 import math
+import shutil
 import sys
 import tempfile
 import unittest
@@ -519,10 +520,10 @@ class TestDriverPlanning(unittest.TestCase):
     def setUp(self):
         self.drv = load_script("self_heating_short_909", SIM_DIR / "current-limit" / "self_heating_short.py")
 
-    def finish(self, out, procs):
+    def finish(self, out, procs, backend="batch"):
         pdk = SimpleNamespace(variant="sky130A", lib_file="model", installed_commit="abc")
         with patch.object(self.drv, "tool_versions", return_value={}):
-            return self.drv.finish(SimpleNamespace(backend="batch"), pdk, {"open_pdks_commit": "abc"},
+            return self.drv.finish(SimpleNamespace(backend=backend), pdk, {"open_pdks_commit": "abc"},
                                    {"sha": "abc", "branch": "b", "dirty": False}, "r", out, [], [], procs)
 
     def test_unbracketed_crossings_publish_reached_states_and_measured_recovery(self):
@@ -547,7 +548,7 @@ class TestDriverPlanning(unittest.TestCase):
                             else:
                                 off = False
                             pid = shs.point_id(kind, t, mode)
-                            point = {**synth_point(pid, off, t), "seed_point": seed, "remote": {}}
+                            point = {**synth_point(pid, off, t), "seed_point": seed, "remote": {"job_id": "batch-job"}}
                             points[("ss", pid)] = point
                             self.drv.point_path(out, "ss", pid).write_text(json.dumps(point))
                 else:
@@ -616,14 +617,16 @@ class TestDriverPlanning(unittest.TestCase):
                 points[("ss", pid)] = synth_point(pid, False, t)
             points[("tt", "start_85C")] = {**points[("ss", "start_85C")], "process": "tt"}
             for key, point in points.items():
-                self.drv.point_path(out, *key).write_text(json.dumps({**point, "remote": {}}))
+                self.drv.point_path(out, *key).write_text(json.dumps({**point, "remote": {"job_id": "batch-job"}}))
             self.assertEqual(self.finish(out, ["ss", "tt"]), 1)
             for procs in (["ss"], []):
                 with self.assertRaises(ValueError):
                     self.finish(out, procs)
                 self.assertFalse((out / "result.json").exists())
-            self.assertEqual(self.drv.recorded_processes(out, None), ["ss", "tt"])
-            self.assertEqual(self.drv.recorded_processes(out, ["tt", "ss"]), ["ss", "tt"])
+            saved_points = self.drv.load_points(out)
+            for selection in (None, ["tt", "ss"]):
+                self.assertEqual(self.drv.recorded_campaign(out, selection, "batch", saved_points),
+                                 (["ss", "tt"], "batch"))
 
     def test_cli_persists_selection_before_simulation_and_reuses_it_on_resume(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -636,12 +639,53 @@ class TestDriverPlanning(unittest.TestCase):
                     with patch.object(sys, "argv", ["driver", *flags]):
                         self.assertEqual(self.drv.main(), 1)
                     self.assertEqual(run.call_args.args[-1], ["ss", "tt"])
-                    self.assertEqual(json.loads((out / "campaign.json").read_text())["processes"], ["ss", "tt"])
+                    self.assertEqual(json.loads((out / "campaign.json").read_text()),
+                                     {"processes": ["ss", "tt"], "backend": "batch"})
                 for flags in (["--resume", str(out), "--processes", "ss"], ["--processes", ""]):
                     with patch.object(sys, "argv", ["driver", *flags]), patch.object(sys, "stderr", io.StringIO()):
                         with self.assertRaises(SystemExit):
                             self.drv.main()
                 self.assertEqual(run.call_count, 2)
+
+    def test_batch_resume_refuses_all_99_local_points_before_publication(self):
+        source = SIM_DIR / "current-limit/diagnostics/20261203-233419-287672ba-self-heating-short-drain-probe"
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "run"
+            body = (source / "netlist.spice").read_text().splitlines()
+            with (patch.object(sys, "argv", ["driver", "--backend", "local", "--processes", "ss", "--out", str(out)]),
+                  patch.object(self.drv, "load_pin"), patch.object(self.drv, "resolve_pdk"),
+                  patch.object(self.drv, "git_state", return_value={"sha": "abc"}),
+                  patch.object(self.drv, "netlist_body_for_coupling", return_value=(body, 0)),
+                  patch.object(self.drv, "run_local", return_value=1)):
+                self.assertEqual(self.drv.main(), 1)
+            shutil.copytree(source / "points", out / "points")
+            self.assertEqual(len(self.drv.load_points(out)), 99)
+            manifest = out / "campaign.json"
+            local = json.loads(manifest.read_text())
+            self.assertEqual(local, {"processes": ["ss"], "backend": "local"})
+            for campaign in (local, {"processes": ["ss"]},
+                             {"processes": ["ss"], "backend": "batch"}):
+                with self.subTest(campaign=campaign):
+                    manifest.write_text(json.dumps(campaign))
+                    with (patch.object(sys, "argv", ["driver", "--resume", str(out)]),
+                          patch.object(sys, "stderr", new_callable=io.StringIO) as err,
+                          patch.object(self.drv, "load_pin", side_effect=AssertionError("started simulator setup")),
+                          self.assertRaises(SystemExit)):
+                        self.drv.main()
+                    self.assertIn("backend", err.getvalue())
+                    with self.assertRaisesRegex(ValueError, "backend"):
+                        self.finish(out, ["ss"])
+                    self.assertFalse((out / "result.json").exists())
+                    self.assertFalse((out / "record.md").exists())
+            manifest.write_text(json.dumps(local))
+            self.assertEqual(self.finish(out, ["ss"], backend="local"), 0)
+            result = json.loads((out / "result.json").read_text())
+            self.assertEqual(result["backend"], "local")
+            self.assertEqual(result["jobs"], [])
+            self.assertEqual(result["worker_pdk"], [])
+            self.assertEqual(result["corners"], json.loads((source / "result.json").read_text())["corners"])
+            for trace in source.glob("trace_*.csv"):
+                self.assertEqual(trace.read_bytes(), (out / trace.name).read_bytes())
 
     def test_legacy_resume_recovers_corners_from_the_complete_start_batch(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -649,9 +693,49 @@ class TestDriverPlanning(unittest.TestCase):
             (out / "responses").mkdir()
             envelope = {"request_count": 2, "requests": [{"request": f"{c}_start.json"} for c in ("ss", "tt")]}
             (out / "responses" / "round01.json").write_text(json.dumps(envelope))
-            self.assertEqual(self.drv.recorded_processes(out, None), ["ss", "tt"])
+            self.assertEqual(self.drv.recorded_campaign(out, None, "batch", {}), (["ss", "tt"], "batch"))
             with self.assertRaisesRegex(ValueError, "recorded selection"):
-                self.drv.recorded_processes(out, ["ss"])
+                self.drv.recorded_campaign(out, ["ss"], "batch", {})
+
+    def test_empty_and_mixed_campaigns_need_unambiguous_backend_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            manifest = out / "campaign.json"
+            manifest.write_text('{"processes":["ss"],"backend":"local"}')
+            with self.assertRaisesRegex(ValueError, "local"):
+                self.drv.recorded_campaign(out, None, "batch", {})
+            manifest.write_text('{"processes":["ss"]}')
+            with self.assertRaisesRegex(ValueError, "unknown"):
+                self.drv.recorded_campaign(out, None, "batch", {})
+            points = {("ss", "start_85C"): {"remote": {"job_id": "batch-job"}},
+                      ("ss", "hold_150C"): {"remote": {"job_id": None}}}
+            for backend in ("local", "batch"):
+                with self.assertRaisesRegex(ValueError, "batch, local"):
+                    self.drv.recorded_campaign(out, None, backend, points)
+            del points[("ss", "hold_150C")]["remote"]["job_id"]
+            with self.assertRaisesRegex(ValueError, "missing backend evidence for ss/hold_150C"):
+                self.drv.recorded_campaign(out, None, "batch", points)
+
+    def test_batch_stamp_count_uses_only_executed_worker_stamps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "campaign.json").write_text('{"processes":["ss"]}')
+            (out / "points").mkdir()
+            stamp = {"pdk": {"stamp_scope": "executed", "stamp_text": "open_pdks " + "a" * 40}}
+            for temp, worker in [(85, stamp), (87, stamp), (89, self.drv.worker_pdk_evidence({}))]:
+                kind = "start" if temp == 85 else "hold"
+                pid = shs.point_id(kind, temp)
+                point = synth_point(pid, False, temp)
+                point["remote"] = {"job_id": f"job-{temp}", "worker_environment": worker}
+                self.drv.point_path(out, "ss", pid).write_text(json.dumps(point))
+            self.assertEqual(self.finish(out, ["ss"]), 1)
+            partial, = (out / "incomplete").glob("*/result.json")
+            result = json.loads(partial.read_text())
+            self.assertEqual(result["backend"], "batch")
+            self.assertEqual(result["jobs"], ["job-85", "job-87", "job-89"])
+            self.assertEqual(result["worker_pdk"], [json.dumps(stamp, sort_keys=True)])
+            self.assertIn("1 distinct stamp", partial.with_name("record.md").read_text())
+
     def record(self, t_trip=162.3, t_reset=150.1):
         """A finished ss chain (the TestPlanning oracle) plus its release points."""
         rec = {("ss", shs.point_id("start", 85.0)): synth_point("start_85C", False, 85.0)}
@@ -733,7 +817,7 @@ class TestDriverPlanning(unittest.TestCase):
             pid = shs.point_id(kind, temp, mode)
             points[("ss", pid)] = synth_point(pid, temp > 150.1, temp)
         for point in points.values():
-            point["remote"] = {}
+            point["remote"] = {"job_id": "batch-job"}
         with tempfile.TemporaryDirectory() as d:
             out = Path(d)
             (out / "campaign.json").write_text(json.dumps({"processes": ["ss"]}))

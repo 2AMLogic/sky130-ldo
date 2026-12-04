@@ -65,7 +65,7 @@ import _self_heating_short as shs  # noqa: E402
 import batch_dropout  # noqa: E402
 from _batch_backend import spiceinit_lines  # noqa: E402
 from _corner_model import XSCHEMRC_FILE, detect_solver_diagnostic  # noqa: E402
-from _klt_sim import assert_klt_read_the_pinned_pdk, klt_binary  # noqa: E402
+from _klt_sim import WorkerPdkStamp, assert_klt_read_the_pinned_pdk, klt_binary  # noqa: E402
 from _pdk_env import git_state, load_pin, netlist_body, resolve_pdk, tool_versions  # noqa: E402
 from _record_common import write_new_text  # noqa: E402
 from _thermal_staircase import THERMAL_EXTRA_MARKERS, THERMAL_PROGRESS_RE  # noqa: E402
@@ -153,25 +153,51 @@ def validate_processes(procs: list[str]) -> list[str]:
     return list(dict.fromkeys(procs))
 
 
-def recorded_processes(out: Path, requested: list[str] | None) -> list[str]:
+def recorded_campaign(out: Path, requested: list[str] | None, backend: str, points: dict) -> tuple[list[str], str]:
+    """Recover the campaign scope and check each retained point before resume or publication."""
     manifest = out / "campaign.json"
-    if manifest.is_file():
-        procs = json.loads(manifest.read_text())["processes"]
-    else:
-        # Older batch records predate campaign.json. Their first batch-set
-        # response lists every requested start, including refused jobs.
-        first = out / "responses" / "round01.json"
-        if not first.is_file():
-            raise ValueError("original process selection unavailable in this record; start a new campaign")
+    campaign = json.loads(manifest.read_text()) if manifest.is_file() else {}
+    procs = campaign.get("processes")
+    backends = set()
+    if "backend" in campaign:
+        if campaign["backend"] not in ("batch", "local"):
+            raise ValueError("invalid backend in campaign.json")
+        backends.add(campaign["backend"])
+
+    # Only the batch route writes response envelopes. Its first round also
+    # preserves every requested start, even when capacity was refused.
+    first = out / "responses" / "round01.json"
+    if first.is_file():
         envelope = json.loads(first.read_text())
-        starts = [Path(r["request"]).stem for r in envelope["requests"]]
-        if len(starts) != envelope["request_count"] or any(not s.endswith("_start") for s in starts):
-            raise ValueError("first batch response does not identify the original process selection")
-        procs = [s.removesuffix("_start") for s in starts]
+        starts = [Path(r["request"]).stem for r in envelope.get("requests", [])]
+        if starts and len(starts) == envelope.get("request_count") and all(s.endswith("_start") for s in starts):
+            backends.add("batch")
+            if procs is None:
+                procs = [s.removesuffix("_start") for s in starts]
+    if procs is None:
+        raise ValueError("original process selection unavailable in this record; start a new campaign")
     procs = validate_processes(procs)
     if requested is not None and set(validate_processes(requested)) != set(procs):
         raise ValueError(f"requested process corners differ from the recorded selection {procs}")
-    return procs
+
+    for (proc, pid), point in points.items():
+        if proc not in procs:
+            raise ValueError("record contains points outside its original process selection")
+        remote = point.get("remote")
+        if not isinstance(remote, dict) or "job_id" not in remote:
+            raise ValueError(f"missing backend evidence for {proc}/{pid}")
+        job = remote["job_id"]
+        if job is None:
+            backends.add("local")
+        elif isinstance(job, str) and job.strip():
+            backends.add("batch")
+        else:
+            raise ValueError(f"invalid remote job ID for {proc}/{pid}")
+    if backends != {backend}:
+        observed = ", ".join(sorted(backends)) or "unknown"
+        raise ValueError(f"requested backend {backend!r} conflicts with recorded backend evidence ({observed}); "
+                         "start a new campaign")
+    return procs, backends.pop()
 
 
 def append_jsonl(path: Path, obj: dict) -> None:
@@ -491,23 +517,21 @@ def staircase_reference() -> dict:
 
 
 def finish(args, pdk, pin, git, rec_id, out, body, nodes, procs) -> int:
-    procs = recorded_processes(out, procs)
     points = load_points(out)
-    if any(proc not in procs for proc, _ in points):
-        raise ValueError("record contains points outside its original process selection")
+    procs, backend = recorded_campaign(out, procs, args.backend, points)
     per_corner = assemble(points, procs)
     modes = {c["mode"] for c in shs.CASES.values()}
     complete = not plan_round(points, procs, modes)
     result = {
-        "record_id": rec_id, "issue": 909, "backend": args.backend,
+        "record_id": rec_id, "issue": 909, "backend": backend,
         "conditions": {k: getattr(shs, k) for k in CONDITION_KEYS},
         "cases": shs.CASES,
         "processes": procs, "corners": per_corner,
         "light_load_staircase": staircase_reference(),
         "n_points": len(points),
         "jobs": sorted({p["remote"].get("job_id") for p in points.values() if p["remote"].get("job_id")}),
-        "worker_pdk": {json.dumps(p["remote"].get("worker_environment"), sort_keys=True)
-                       for p in points.values()},
+        "worker_pdk": sorted({json.dumps(p["remote"]["worker_environment"], sort_keys=True)
+                              for p in points.values() if backend == "batch" and WorkerPdkStamp(p["remote"]).commit}),
         "complete": complete,
         "tools": tool_versions(),
         "pdk": {"variant": pdk.variant, "installed_commit": pdk.installed_commit,
@@ -518,7 +542,6 @@ def finish(args, pdk, pin, git, rec_id, out, body, nodes, procs) -> int:
         "seed_nodes": nodes,
         "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
     }
-    result["worker_pdk"] = sorted(result["worker_pdk"])
     # Publish the completion marker last. Stage on the same filesystem so a
     # crash leaves either a whole file or a retryable, unmarked directory.
     if complete:
@@ -785,7 +808,7 @@ def main() -> int:
         if args.resume:
             if (args.resume / "result.json").exists():
                 ap.error(f"{args.resume} is already complete; evidence is append-only, start a new record")
-            procs = recorded_processes(args.resume, requested)
+            procs, _ = recorded_campaign(args.resume, requested, args.backend, load_points(args.resume))
         else:
             procs = validate_processes(PROCESSES if requested is None else requested)
     except ValueError as exc:
@@ -806,7 +829,7 @@ def main() -> int:
     else:
         out = args.out or (DIAG_DIR / rec_id)
         out.mkdir(parents=True, exist_ok=False)  # append-only: never reuse a record directory
-        write_new_text(out / "campaign.json", json.dumps({"processes": procs}, indent=2) + "\n")
+        write_new_text(out / "campaign.json", json.dumps({"processes": procs, "backend": args.backend}, indent=2) + "\n")
 
     with tempfile.TemporaryDirectory(prefix="selfheat-nl-") as nl:
         body, _ = netlist_body_for_coupling(pdk, Path(nl))
