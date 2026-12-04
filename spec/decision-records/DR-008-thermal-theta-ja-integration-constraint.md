@@ -453,11 +453,32 @@ keys need:
   `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (ciel) following
   [DR-015 / #767](DR-015-pdk-pin-migration.md). DR-015 compared FET
   model content and loop-gain results across builds. The cited thermal
-  records do not establish trip or reset on the new pin. Qualification on
-  that pin requires a graded rerun recording the DUT, input fingerprint
-  and executed worker PDK revision. In #706 the
+  records do not establish trip or reset on the new pin. In #706 the
   submitter resolved the volare build. Only sibling jobs reported the
   ciel worker stamp, leaving the thermal workers' revision unverified.
+  Issue #908 (PR #917) later reran the committed bench on `f6eeac7d`:
+  its [record](../../sim/thermal/records/20261203-230838-a15b6033-vout-30case.md)
+  stamps the executed worker PDK revision on all 703 points and lists the
+  DUT, deck and grading-input hashes. It re-brackets the comparator at both
+  loads (identical to the November record at 14 of 15 corners at light
+  load; fs/2.97 V reset is one 0.3125 °C bisection step higher). The
+  November records above remain the cited comparator grading and are not
+  overwritten; trip/reset on the current pin is now recorded, and still
+  lies in model extrapolation above 125 °C.
+- **Output turn-off and restart (#908).** The
+  [VOUT record](../../sim/thermal/records/20261203-230838-a15b6033-vout-30case.md)
+  grades the output at the 1.8 kΩ light load and a 36 Ω (~50 mA) rated
+  load over the 15 corners (30 cases), EN held: turn-off on heating 29/30
+  PASS, 1 UNRESOLVED, 0 FAIL; automatic recovery to 1.764–1.836 V on
+  cooling 30/30 PASS. The unresolved case is ff/2.97 V at 36 Ω, which does
+  not trip up to the 180 °C ceiling. Which of comparator and VOUT began
+  moving first is unresolved at 56 of 59 graded edges (coarser than the
+  sampling interval). All points lie above 125 °C in model extrapolation,
+  nothing is verified against silicon, and the fixed ±0.5 µA preparation
+  pulse holds regulation only to about 17 °C above trip. This answers the
+  light-load and rated-load output evidence requested in the F3 and F4
+  findings; it does not change DR-005's targets or this record's decisions.
+  Recovery after a held short remains with #909.
 - **ff search ceiling.** The ff bisection upper bound is 180 °C (190 °C
   aborts with `timestep_too_small`); the `ff/2.97V` trip bracket
   [179.6875, 180] touches that cap — trip found, no margin above it.
@@ -588,9 +609,24 @@ for diverging from gf180-ldo's short-power specification.
 [EE sizing and short-power findings](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7386986559) ·
 [Market escalation](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7386987544).
 
-For ratification, #907 tracks the nominal misses and threshold margins,
-#908 tracks graded output recovery on the current PDK with fingerprinted
-inputs and a recorded worker revision, and #909 tracks current cycling
-under a held short and VOUT after release. Each finding needs evidence or
-an explicit operator disposition of the specific gap under #301. A revised
-head requires fresh EE, market and Judge reviews before operator release.
+On `094e51f6`, EE requested changes (F1–F5) and market escalated output
+restart. [EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7387931872).
+
+Disposition of those findings at this revision:
+
+- **F3 (auto-restart) and F4 (evidence freshness):** answered by the #908
+  record on `f6eeac7d` — see "Output turn-off and restart (#908)" and
+  "PDK revision" above. One case (ff/2.97 V at 36 Ω) is unresolved and
+  onset order is unresolved; both are stated, not graded as pass.
+- **F1 (nominal trip/reset miss and 13.125 °C interval), F2 (threshold
+  margin, high-temperature model, per-mismatch-sample crossings):** still
+  open, tracked by #907. This revision adds no new evidence for them.
+- **F5 (held short):** still open, tracked by #909.
+
+For ratification, #907 tracks the nominal misses and threshold margins and
+#909 tracks current cycling under a held short and VOUT after release.
+(#908, output recovery on the current PDK with fingerprinted inputs and a
+recorded worker revision, now has its record.) Each open finding needs
+evidence or an explicit operator disposition of the specific gap under
+#301. A revised head requires fresh EE, market and Judge reviews before
+operator release.
