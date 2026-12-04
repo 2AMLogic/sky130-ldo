@@ -530,7 +530,14 @@ def derived_limits(pv: dict) -> list[str]:
         if v["refusals"]:
             L.append(f"{tag}: {len(v['refusals'])} capacity refusal(s) (refusals.jsonl).")
         if v["incomplete_results"]:
-            L.append(f"{tag}: incomplete result snapshots {v['incomplete_results']} precede the complete result.json.")
+            L.append(f"{tag}: incomplete result snapshots {v['incomplete_results']} precede the complete result.json."
+                     if v["complete"] else f"{tag}: finished incomplete; `{v['incomplete_results']}` is its final snapshot "
+                     "(the trip/reset brackets do not depend on the failed dependent points).")
+        beyond = sorted(f"{k} {x}" for k, c in v["corners"].items()
+                        for x in ((c.get("dependent_points") or {}).get("beyond_grid_top_not_run") or []))
+        if beyond:
+            L.append(f"{tag}: dependent-round points not submitted because they lie above the process's search ceiling "
+                     f"(issue #231 rule): {', '.join(beyond)}.")
         for k, e in sorted(unresolved_bounds(v["corners"]).items()):
             for key, err in e.items():
                 b = bound_of(key, err)
@@ -808,9 +815,13 @@ def md(doc: dict) -> str:
           + (" (all identical)" if rg["all_identical"] else f"; differing: {rg['differing_corners']}, unbracketed: {rg['unbracketed_corners']}")
           + " — the current-pin control is the same DUT on the same bench as the historical reference.",
           f"- **Control**: `{ca['record']}` ({ca['n_points']} points, complete: {ca['complete']}"
-          f"{', IN PROGRESS: read from its point records' if ca.get('in_progress') else ''}); "
+          f"{', IN PROGRESS: read from its point records' if ca.get('in_progress') else ''}"
+          f"{'' if ca.get('in_progress') or ca['complete'] else ', FINISHED INCOMPLETE: result-incomplete snapshot, see Disclosed limits'}; "
+          f"both crossings bracketed at {pv['control_bracketed_corners']}/15 corners); "
           f"**Candidate**: `{cb['record']}` ({cb['n_points']} points, complete: {cb['complete']}"
-          f"{', IN PROGRESS: read from its point records' if cb.get('in_progress') else ''}), "
+          f"{', IN PROGRESS: read from its point records' if cb.get('in_progress') else ''}"
+          f"{'' if cb.get('in_progress') or cb['complete'] else ', FINISHED INCOMPLETE: result-incomplete snapshot, see Disclosed limits'}; "
+          f"both crossings bracketed at {pv['candidate_bracketed_corners']}/15 corners), "
           f"`M_RCC1/2` W = {cb['sizing']['rcc_w']:g} µm (ratio {cb['load_width_ratio']:.2f}), `M_TSPR` W = {cb['sizing']['tspr_w']:g} µm.",
           ""] + _corner_table(pv["per_corner"], ca, cb, "control", "cand")
     L += ["", "Δinterval is on the conservative lower bound (lower trip bracket edge − upper reset bracket edge); "
@@ -874,8 +885,9 @@ def main() -> int:
                     help="variant whose newest record is a 15-corner run still in progress; reported from its point "
                          "records with the bench's planner, beside the finished comparison (repeatable)")
     ap.add_argument("--allow-in-progress", action="store_true",
-                    help="let the control or the candidate be a run without result.json, read from its point records "
-                         "with the bench's planner; the record then says it is in progress and provisional")
+                    help="let the control or the candidate be a run without a complete result.json: its "
+                         "result-incomplete-*.json snapshot if it wrote one (finished, some point failed), else its "
+                         "point records read with the bench's planner; the record says which")
     ap.add_argument("--limit", action="append", default=[], help="disclosed limit line (repeatable)")
     ap.add_argument("--dry-run", action="store_true", help="print to stdout, write nothing")
     args = ap.parse_args()
@@ -885,7 +897,9 @@ def main() -> int:
     def read(rec: Path | None) -> dict | None:
         if rec is None:
             return None
-        return load(rec, True) or (points_view(rec) if args.allow_in_progress else None)
+        if not args.allow_in_progress:
+            return load(rec, True)
+        return load(rec, True) or load(rec) or points_view(rec)
     rc, rn = read(control), read(cand)
     if rc is None or rn is None:
         raise SystemExit("control and candidate records must both exist with a complete result.json "
@@ -913,6 +927,8 @@ def main() -> int:
         "pvt_comparison": {
             "control": vc, "candidate": vn, "per_corner": deltas(vc["corners"], vn["corners"]),
             "control_extrema": extrema(vc["corners"], control), "candidate_extrema": extrema(vn["corners"], cand),
+            "control_bracketed_corners": sum(1 for c in vc["corners"].values() if "hysteresis_c" in c),
+            "candidate_bracketed_corners": sum(1 for c in vn["corners"].values() if "hysteresis_c" in c),
         },
         "supplementary": supplementary(args.supplementary, control, rc, vc),
         "control_reproduces_graded": reproduces_graded(vc["corners"]),
