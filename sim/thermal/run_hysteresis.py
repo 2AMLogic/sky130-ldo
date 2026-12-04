@@ -359,6 +359,15 @@ def coverage_limits(cases: dict, points: dict, grid_top_c: dict[str, float], cha
     }
 
 
+def _rendered_measurement_cards(grading_mode: str, loads: list[str]):
+    """The analysis and measurement instructions the simulator will actually run (rendered
+    text, not just card names), per selected load and scenario."""
+    if grading_mode == "vout":
+        return {ld: {scen: bts.vout_step(bts.vout_timing(ld, scen)) for scen in sorted(bts.SCENARIOS)}
+                for ld in loads}
+    return {"probe": bts.PROBE, "cards": {k: bts.CARDS[k] for k in sorted(bts.CARDS)}}
+
+
 def compute_fingerprints(out: Path, *, grading_mode: str, loads: list[str], tol: float,
                          grid_top_c: dict[str, float], pin: dict) -> dict:
     """Record DUT, testbench, netlist, spiceinit and effective-input SHA-256 fingerprints."""
@@ -389,7 +398,7 @@ def compute_fingerprints(out: Path, *, grading_mode: str, loads: list[str], tol:
             "grid_top_c": grid_top_c,
             "bisection_tol_c": tol,
             "criteria": criteria,
-            "cards": list(bts.VOUT_CARD_NAMES) if grading_mode == "vout" else sorted(bts.CARDS),
+            "measurement_cards": _rendered_measurement_cards(grading_mode, loads),
         }),
     }
     return {
@@ -706,6 +715,55 @@ def parse_loads(text: str, grading_mode: str) -> list[str]:
     return out
 
 
+def proc_cap(proc: str, grid_top_c: dict[str, float]):
+    """None for a process with no lowered ceiling; else its ceiling.  Requests are packed per
+    ceiling so a request never carries a process/temperature pair above that process's top."""
+    top = bts.grid_for(proc, grid_top_c)[-1]
+    return None if top == bts.GRID[-1] else top
+
+
+def corners_key(corners) -> list[list]:
+    return sorted([p, float(v)] for p, v in corners)
+
+
+def resolve_campaign(record: Path | None, mode: str | None, loads_text: str, corners_text: str):
+    """Return (grading_mode, loads, corners) for this invocation.
+
+    A new record uses the requested values (defaults: cmp, default loads/corners).  Resuming
+    reads the original mode, loads and corner matrix from the record and restores them;
+    an explicitly requested value that differs is rejected before any work is dispatched.
+    """
+    if record is None:
+        gm = mode or "cmp"
+        return gm, parse_loads(loads_text, gm), parse_corners(corners_text)
+    cfg_path = record / "run_config.json"
+    cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else None
+    saved_mode = (cfg or {}).get("grading_mode")
+    if saved_mode is None:
+        saved_mode = "vout" if load_vout_points(record) else "cmp"
+    if mode and mode != saved_mode:
+        raise SystemExit(f"--grading-mode {mode} differs from the record being resumed ({saved_mode}); start a new record")
+    if saved_mode != "vout":
+        return saved_mode, parse_loads(loads_text, saved_mode), parse_corners(corners_text)
+    saved_loads = (cfg or {}).get("loads")
+    if saved_loads is None:
+        saved_loads = sorted({k[2] for k in load_vout_points(record)})
+    loads = parse_loads(loads_text, "vout") if loads_text else list(saved_loads)
+    if loads != list(saved_loads):
+        raise SystemExit(f"--loads {loads} differ from the record being resumed ({list(saved_loads)}); start a new record")
+    saved_corners = (cfg or {}).get("corners")
+    if saved_corners is None:  # records written before corners were saved: the corners already holding points
+        saved_corners = sorted({(k[0], float(k[1])) for k in load_vout_points(record)})
+    saved_corners = [(p, float(v)) for p, v in saved_corners]
+    if corners_text:
+        corners = parse_corners(corners_text)
+        if corners_key(corners) != corners_key(saved_corners):
+            raise SystemExit(f"--corners differ from the record being resumed ({sorted(saved_corners)}); start a new record")
+    else:
+        corners = saved_corners or parse_corners("")
+    return saved_mode, loads, corners
+
+
 def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
                    corners: list[tuple[str, float]], loads: list[str]) -> int:
     """Issue #908: load-aware VOUT turn-off and recovery batch staircase."""
@@ -718,6 +776,7 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
         "loads": loads,
         "bisection_tol_c": args.tol,
         "grid_top_c": args.grid_top_c,
+        "corners": corners_key(corners),
         "effective_input_sha256": fps["effective_input_sha256"],
     }
     if args.resume:
@@ -741,10 +800,9 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
     rnd = 0
     while True:
         points = load_vout_points(out)
-        # Pack pending points by (vsup, load_label, scen, above_ff_cap) so all
-        # processes sharing the same netlist run in one multi-corner batch job
-        # (keeping ff strictly <= its lowered grid top of 180 C).
-        ff_top = args.grid_top_c.get("ff", 180.0)
+        # Pack pending points by (vsup, load_label, scen, per-process ceiling) so processes
+        # sharing a netlist and the same ceiling run in one multi-corner batch job, and no
+        # process is ever requested above its own configured maximum.
         grouped: dict[tuple, list[tuple[str, list[float]]]] = {}
         for load_label in loads:
             for proc, vsup in corners:
@@ -759,8 +817,7 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
                         if any((proc, vsup, load_label, scen, T) in failed_pts for T in p["pending"]):
                             corner_err[(proc, vsup, load_label, scen)] = "a point failed (see failures.jsonl)"
                         else:
-                            above_ff = any(T > ff_top for T in p["pending"])
-                            gkey = (vsup, load_label, scen, above_ff)
+                            gkey = (vsup, load_label, scen, proc_cap(proc, args.grid_top_c))
                             grouped.setdefault(gkey, []).append((proc, list(p["pending"])))
         if not grouped:
             break
@@ -772,7 +829,7 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
         rdir = work / f"round{rnd:02d}"
         rdir.mkdir()
         reqs = []
-        for idx, ((vsup, load_label, scen, above_ff), items) in enumerate(grouped.items()):
+        for idx, ((vsup, load_label, scen, _cap), items) in enumerate(grouped.items()):
             procs = list(dict.fromkeys(p for p, _ in items))
             temps = sorted({T for _, Ts in items for T in Ts})
             wanted = {(p, float(T)) for p, Ts in items for T in Ts}
@@ -963,7 +1020,7 @@ def main() -> int:
     ap.add_argument("--tag", default="")
     ap.add_argument("--tol", type=float, default=0.3125, help="bisection bracket width (C)")
     ap.add_argument("--backend", choices=("batch", "local"), default="batch")
-    ap.add_argument("--grading-mode", choices=("cmp", "vout"), default="cmp",
+    ap.add_argument("--grading-mode", choices=("cmp", "vout"), default=None,
                     help="cmp = legacy comparator-only 1.8k staircase; vout = issue #908 load-aware VOUT turn-off/recovery grading")
     ap.add_argument("--loads", default="",
                     help="comma list of load labels (1.8k,36); default '1.8k,36' in vout mode, '1.8k' in cmp mode")
@@ -979,8 +1036,7 @@ def main() -> int:
     ap.add_argument("--grid-top", default="", help="per-process bisection upper bound, e.g. ff:180; "
                     "default is the ff:180 lowered bound of issue #231 (ff does not converge at 190 C)")
     args = ap.parse_args()
-    corners = parse_corners(args.corners)
-    loads = parse_loads(args.loads, args.grading_mode)
+    args.grading_mode, loads, corners = resolve_campaign(args.resume, args.grading_mode, args.loads, args.corners)
     args.grid_top_c = (dict((a, float(b)) for a, b in (x.split(":") for x in args.grid_top.split(",")))
                        if args.grid_top else dict(bts.GRID_TOP_C))
     if args.backend == "local" and len(corners) != 1:

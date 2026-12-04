@@ -384,6 +384,18 @@ def _extract_vout_fields(point: dict | None) -> tuple[dict | None, list[str]]:
     }, []
 
 
+def _onset_order(cmp_final: bool, vout_left_initial: bool) -> str:
+    """Onset order from ONE sample (`post`).  With both signals already away from their
+    initial states the order between samples is unresolved (no crossing time measured)."""
+    if cmp_final and vout_left_initial:
+        return "unresolved_both_moved_before_post"
+    if cmp_final:
+        return "comparator_moved_vout_not_at_post"
+    if vout_left_initial:
+        return "vout_moved_comparator_not_final_at_post"
+    return "neither_moved_at_post"
+
+
 def grade_turn_off_point(point: dict | None) -> dict:
     """Grade one heating-branch (`cold_exc`, above T_trip) point for VOUT turn-off.
 
@@ -396,7 +408,8 @@ def grade_turn_off_point(point: dict | None) -> dict:
 
     Class `shutdown_from_power_up`: the comparator is ALREADY tripped at `pre`
     (the fixed preparation stimulus could not hold the DUT in regulation at this
-    temperature) while EN is held and both the tripped comparator and the off
+    temperature; VOUT at `pre` is reported in `vout_pre_off_before_removal` -- it
+    may still be above the off limit, and only the observation window is required off) while EN is held and both the tripped comparator and the off
     output persist through the observation window.  Shutdown is asserted from
     power-up -- a hold, reported per case -- but no transition is shown, so the
     point does not pass on its own.  Any other outcome is class `invalid`.
@@ -448,7 +461,13 @@ def grade_turn_off_point(point: dict | None) -> dict:
         "vout_post_v": vo["post"],
         "ts_cmp_end_v": tc["end"],
         "en_min_v": f["en_min_v"],
-        "cmp_before_vout_order": tripped(tc["post"], vsup) and (vo["post"] > VOUT_OFF_MAX_V),
+        # Measured predicates at the single `post` sample (NOT an onset-order measurement):
+        "cmp_tripped_at_post": tripped(tc["post"], vsup),
+        "vout_above_off_limit_at_post": vo["post"] > VOUT_OFF_MAX_V,  # VOUT has not reached its FINAL (off) threshold
+        "vout_left_regulation_window_at_post": not vout_in_window(vo["post"], vo["post"]),
+        "vout_pre_off_before_removal": vout_is_off(vo["pre"]),
+        "onset_order_at_post": _onset_order(tripped(tc["post"], vsup),
+                                            not vout_in_window(vo["post"], vo["post"])),
     }
 
 
@@ -499,7 +518,11 @@ def grade_recovery_point(point: dict | None) -> dict:
         "vout_post_v": vo["post"],
         "ts_cmp_end_v": tc["end"],
         "en_min_v": f["en_min_v"],
-        "cmp_before_vout_order": (not tripped(tc["post"], vsup)) and (vo["post"] < VOUT_REG_MIN_V),
+        "cmp_released_at_post": not tripped(tc["post"], vsup),
+        "vout_below_regulation_at_post": vo["post"] < VOUT_REG_MIN_V,  # VOUT has not reached its FINAL (regulated) threshold
+        "vout_left_off_range_at_post": not vout_is_off(vo["post"]),
+        "onset_order_at_post": _onset_order(not tripped(tc["post"], vsup),
+                                            not vout_is_off(vo["post"])),
     }
 
 
@@ -546,6 +569,17 @@ def grade_corner_load(points: dict, proc: str, vsup: float, load_label: str, tol
         res = {T: p["held"] for T, p in by_scen[scen].items()
                if isinstance(p.get("held"), bool) and p.get("solver_diagnostic") is None}
         p = plan(res, scen, tol, grid)
+        if p.get("done"):
+            # Every point that establishes the bracket (held side and flipped side) must carry
+            # the required finite measurements; a cached `held` flag alone is not enough.
+            bad = []
+            for T in p["bracket"]:
+                _f, ferrs = _extract_vout_fields(by_scen[scen].get(T))
+                if _f is None:
+                    bad.append(f"{T:g}C: " + "; ".join(ferrs))
+            if bad:
+                p = {"error": "incomplete: required measurement missing at bracket endpoint ("
+                              + " | ".join(bad) + ")", "bracket_invalid": True}
         plans[scen] = p
         if p.get("done"):
             lo, hi = p["bracket"]
