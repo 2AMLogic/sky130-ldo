@@ -7,17 +7,21 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 THERMAL_DIR = Path(__file__).resolve().parent.parent / "thermal"
 sys.path.insert(0, str(THERMAL_DIR.parent / "bin"))
 sys.path.insert(0, str(THERMAL_DIR))
 import batch_thermal_staircase as bts  # noqa: E402
 import compare_sizing as cs  # noqa: E402
+import run_sizing as rs  # noqa: E402
 import sizing_variants as sv  # noqa: E402
+import watch_worker_jobs as watcher  # noqa: E402
 
 # The bench's committed staircase netlist (graded 2026-11-05 record): the real LDO
 # testbench around the production DUT subcircuit.
@@ -259,7 +263,7 @@ class TestRecordHelpers(unittest.TestCase):
             ex = cs.extrema(corners, Path(d))
             mm, ht, rr, sm = (ex["min_trip_margin_above_rated_c"], ex["highest_trip_c"], ex["reset_range_c"],
                               ex["smallest_cooling_interval_c"])
-            rel = lambda x: [str(Path(e).relative_to(Path(d))) for e in x]  # noqa: E731  (a record outside the repo yields absolute paths)
+            rel = lambda x: [str((cs.REPO / e).relative_to(d)) for e in x]  # noqa: E731
             self.assertEqual((mm["corner"], mm["value"]), ("ss_3.63V", 160.6875 - 125.0))
             self.assertEqual(rel(mm["evidence"]), [f"points/ss_3.63V_cold_exc_{g(160.6875)}C.json", "points/ss_3.63V_cold_exc_161C.json"])
             self.assertEqual(rel(ht["evidence"]), [f"points/fs_2.97V_cold_exc_{g(180.6875)}C.json", "points/fs_2.97V_cold_exc_181C.json"])
@@ -285,7 +289,7 @@ class TestRecordHelpers(unittest.TestCase):
             ex = cs.extrema(corners, d)
             mm, rr, ht, sm = (ex["min_trip_margin_above_rated_c"], ex["reset_range_c"], ex["highest_trip_c"],
                               ex["smallest_cooling_interval_c"])
-            rel = lambda e: [str(Path(x).relative_to(d)) for x in e]  # noqa: E731  (a record outside the repo yields absolute paths)
+            rel = lambda e: [str((cs.REPO / x).relative_to(d)) for x in e]  # noqa: E731
             tie = ["sf_3.63V", "ss_3.63V"]
             self.assertEqual((mm["corner"], mm["corners"]), ("sf_3.63V", tie))
             self.assertEqual(rel(mm["evidence"]), [f"points/{c}_cold_exc_{t}C.json" for c in tie for t in (g(163.4375), "163.75")])
@@ -347,17 +351,26 @@ class TestRecordHelpers(unittest.TestCase):
                "elapsed_seconds": 17, "n_corners": 7}
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
-            self.assertEqual(cs.worker_jobs(d), {"n_jobs": 0, "note": "no worker-jobs.jsonl beside this record"})
-            (d / "worker-jobs.jsonl").write_text(json.dumps(job) + "\n" + json.dumps({**job, "job_id": "klt-sim-2", "round": "round02", "n_corners": 1}) + "\n")
+            (d / "points").mkdir()
+            for i, job_id in enumerate(["klt-sim-1"] * 5 + ["klt-sim-2", "missing", None]):
+                (d / "points" / f"{i}.json").write_text(json.dumps({"remote": {"job_id": job_id}}))
+            absent = cs.worker_jobs(d)
+            self.assertEqual((absent["n_jobs"], absent["n_points_covered"]), (0, 0))
+            rows = [job, job, {**job, "job_id": "klt-sim-2", "round": "round02", "n_corners": 1},
+                    {**job, "job_id": "unrelated", "worker_simulator": "other solver"}]
+            (d / "worker-jobs.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
             w = cs.worker_jobs(d)
-            self.assertEqual((w["n_jobs"], w["n_points_covered"], w["rounds"]), (2, 8, ["round01", "round02"]))
+            self.assertEqual((w["n_jobs"], w["n_points_covered"], w["rounds"]), (2, 6, ["round01", "round02"]))
             self.assertEqual(w["worker_simulator"], ["ngspice-47 : Circuit level simulation program"])
             self.assertEqual(w["worker_pdk_stamp"], ["sources-sha256:4ca1"])
             self.assertEqual(w["max_job_elapsed_seconds"], 17)
-            md = "\n".join(cs._worker_jobs_md({"control": w, "candidate": {"n_jobs": 0, "note": "no worker-jobs.jsonl beside this record"}}))
-            self.assertIn("2 runner-matched jobs covering 8 submitted points over 2 round(s)", md)
+            md = "\n".join(cs._worker_jobs_md({"control": w, "candidate": absent}))
+            self.assertIn("2 runner-matched jobs covering 6 recorded points over 2 round(s)", md)
             self.assertIn("`ngspice-47 : Circuit level simulation program`", md)
-            self.assertIn("Executed fleet environment (candidate): no worker-jobs.jsonl beside this record.", md)
+            self.assertIn("0/3 jobs and 0/8 recorded points", md)
+            self.assertEqual(w["uncovered_jobs"], {"missing": 1})
+            self.assertEqual(w["points_without_job_id"], 1)
+            self.assertFalse(w["coverage_complete"])
 
     def test_derived_limits_name_failures_unresolved_bounds_and_ceiling_brackets(self):
         ff = corner(184.9, 160.0, "resolved; upper bracket edge is the search ceiling (the predicate flipped AT the ceiling)")
@@ -378,7 +391,7 @@ class TestRecordHelpers(unittest.TestCase):
         self.assertTrue(any("1 point failure(s)" in ln and "timestep_too_small" in ln for ln in lines))
         self.assertTrue(any("1 capacity refusal(s)" in ln for ln in lines))
         self.assertTrue(any("result-incomplete-1.json'] precede the complete result.json" in ln for ln in lines))
-        self.assertTrue(lines[-1].startswith("Model extrapolation: every crossing in this record lies above the 125 C"))
+        self.assertIn("Its position relative to 125 °C is unknown", lines[-1])
         fin = cs.derived_limits({"control": view({}), "candidate": view({}, complete=False, incomplete_results=["result-incomplete-1.json"])})
         self.assertTrue(any("finished incomplete; `['result-incomplete-1.json']` is its final snapshot" in ln for ln in fin))
         self.assertEqual(cs.corner_view({"t_reset_falling_c": {}, "t_trip_rising_c": {}}, "tt", None)["t_trip_rising_c"],
@@ -427,6 +440,7 @@ class TestUnfinishedRunWording(unittest.TestCase):
                "supplementary": {"r185_tspr11": sp}, "control_reproduces_graded": cs.reproduces_graded({}),
                "pairing": sp["pairing"] | {"declared": None, "on_declared_baseline": None},
                "mismatch_margin": "unmeasured", "limits": [], "variants": {}}
+        doc["limits"] = cs.derived_limits(doc["pvt_comparison"]) + cs.supplementary_limits(doc["supplementary"])
         return cs.md(doc)
 
     def test_points_view_reports_an_unfinished_run_with_its_newest_point_time(self):
@@ -436,7 +450,7 @@ class TestUnfinishedRunWording(unittest.TestCase):
             view = cs.points_view(d, now=self.NOW)
             self.assertEqual((view["complete"], view["unfinished"], view["n_points"]), (False, True, 3))
             self.assertNotIn("in_progress", view)
-            self.assertEqual((view["newest_point_at"], view["quiet_for_s"]), ("2026-12-04T01:16:00+00:00", 3 * 3600 + 5 * 60))
+            self.assertEqual((view["latest_local_point_mtime"], view["point_mtime_age_s"]), ("2026-12-04T01:16:00+00:00", 3 * 3600 + 5 * 60))
             reset = view["corners"]["tt_3.30V"]["t_reset_falling_c"]
             self.assertEqual((reset["status"], reset["error"]), ("pending", "pending: no bracket yet"))
             self.assertEqual([cs.quiet_for(s) for s in (0, 59, 60, 305 * 60, 3 * 3600)], ["0 min", "0 min", "1 min", "5 h 5 min", "3 h 0 min"])
@@ -448,22 +462,21 @@ class TestUnfinishedRunWording(unittest.TestCase):
             view = cs.points_view(d, now=self.NOW)
             sp = self.supplementary(d, view)
             limits = "\n".join(cs.supplementary_limits({"r185_tspr11": sp}))
-            self.assertIn(": run NOT FINISHED at record time — no result file; 3 points, the newest written "
+            self.assertIn(": run NOT FINISHED at record time — no result file; 3 points, latest local point-file modification "
                           "2026-12-04T01:16:00+00:00 (3 h 5 min before this record was read); 0/15 corners with both "
                           "crossings resolved.", limits)
-            self.assertIn("1 corner(s) with crossings pending at record time (tt_3.30V); those crossings carry no bracket yet.", limits)
+            self.assertIn("15 corner(s) with crossings pending at record time", limits)
             md = self.full_md(d, sp, view)
             self.assertIn("## Supplementary candidate (unfinished run): `r185_tspr11`", md)
-            self.assertIn("3 points recorded, complete: False (no result file: the run has not finished; its newest point "
-                          "was written 2026-12-04T01:16:00+00:00, 3 h 5 min before this record was read — still running "
+            self.assertIn("3 points recorded, complete: False (no result file: the run has not finished; latest local point-file "
+                          "modification 2026-12-04T01:16:00+00:00, 3 h 5 min before this record was read — still running "
                           "or stopped, the directory alone cannot say)", md)
             self.assertIn("`pending, now [lo, hi]` crossings have no bracket yet", md)
             self.assertIn("The run is resumable and append-only: `python3 sim/thermal/run_sizing.py --variant r185_tspr11 "
                           "--grid-top ff:185 --resume ", md)  # the run's own grid, not a constant
             self.assertIn(", UNFINISHED: no result file, read from its point records; both crossings bracketed at 0/15 corners)", md)
-            self.assertIn("over PVT at the re-centred sizing it is measured only by the unfinished run `r185_tspr11` above, "
-                          "whose figures are provisional", md)
-            self.assertIn("1 corner(s) with crossings still pending at record time (tt_3.30V)", md)
+            self.assertIn("Both crossings resolved at 0 of 15 requested corners", md)
+            self.assertIn("15 corner(s) with crossings still pending at record time", md)
             for phrase in ("IN PROGRESS", "Still bisecting", "still bisecting", "in progress", "bisecting"):
                 self.assertNotIn(phrase, md)
                 self.assertNotIn(phrase, limits)
@@ -473,7 +486,7 @@ class TestUnfinishedRunWording(unittest.TestCase):
             d = Path(d)
             self.record(d)
             sp = self.supplementary(d, self.FINISHED)
-            self.assertEqual((sp["complete"], sp["unfinished"], sp["newest_point_at"]), (True, False, None))
+            self.assertEqual((sp["complete"], sp["unfinished"], sp["latest_local_point_mtime"]), (True, False, None))
             limits = "\n".join(cs.supplementary_limits({"r185_tspr11": sp}))
             self.assertIn(": finished run (688 points, complete: True); 0/15 corners with both crossings resolved.", limits)
             self.assertNotIn("NOT FINISHED", limits)
@@ -481,8 +494,111 @@ class TestUnfinishedRunWording(unittest.TestCase):
             for phrase in ("UNFINISHED", "unfinished", "NOT FINISHED", "resumable", "rebuilt from the recorded points"):
                 self.assertNotIn(phrase, md)
             self.assertIn("## Supplementary candidate (finished run): `r185_tspr11`", md)
-            self.assertIn("- Brackets below are the run's own result.json; `UNRESOLVED` ones carry the planner's bound.", md)
-            self.assertIn("over PVT at the re-centred sizing it is measured only by the finished run `r185_tspr11` above", md)
+            self.assertIn("Brackets below are from `result.json`", md)
+            self.assertIn("an `M_TSPR` width of 11 µm", md)
+
+
+class TestSizingRunProvenance(unittest.TestCase):
+    screen_prefix = "20261203-230358-f5ec9098-i907-"
+    unfinished = "20261203-235753-c9942adf-i907-r185_tspr11"
+
+    def test_legacy_resume_preserves_inputs_and_links_each_invocation(self):
+        source = THERMAL_DIR / "hysteresis" / self.unfinished
+        with tempfile.TemporaryDirectory() as directory:
+            rec = Path(directory) / source.name
+            rec.mkdir()
+            for filename in ("sizing.json", "netlist.spice"):
+                shutil.copyfile(source / filename, rec / filename)
+            initial = (rec / "sizing.json").read_bytes()
+            argv = ["run_sizing.py", "--variant", "r185_tspr11", "--resume", str(rec)]
+            with (mock.patch.object(rs, "load_pin", return_value={"open_pdks_commit": "test-pin"}),
+                  mock.patch.object(rs, "resolve_pdk"), mock.patch.object(rs, "git_state"),
+                  mock.patch.object(rs, "tool_versions", return_value={}),
+                  mock.patch.object(rs.pc, "git_provenance", return_value="new-sha"),
+                  mock.patch.object(rs.rh, "run_batch", return_value=0) as dispatch):
+                # Incompatible settings must be rejected before dispatch or any evidence write.
+                for flags in (["--grid-top", "ff:180"], ["--corners", "tt:3.30"], ["--tol", "1"]):
+                    with self.subTest(flags=flags), mock.patch.object(sys, "argv", argv + flags), self.assertRaises(SystemExit):
+                        rs.main()
+                dispatch.assert_not_called()
+                self.assertEqual(list(rec.glob("resume-*.json")), [])
+                for capacity in ("2", "3"):
+                    with mock.patch.object(sys, "argv", argv + ["--max-in-flight", capacity]):
+                        self.assertEqual(rs.main(), 0)
+                    args, _, _, _, _, _, body, corners = dispatch.call_args.args
+                    self.assertEqual(args.grid_top_c, {"ff": 185})
+                    self.assertEqual(args.tol, 0.3125)
+                    self.assertEqual(len(corners), 15)
+                    self.assertEqual(body, (rec / "netlist.spice").read_text().splitlines())
+                    data = dispatch.call_args.kwargs["provenance"]
+                    self.assertEqual(data["pairing"], json.loads(initial)["pairing"])
+                    invocation = json.loads((rec / data["resume_invocation"]).read_text())
+                    self.assertEqual(invocation["pairing"]["source_commit"], "new-sha")
+                    self.assertIn(f"--max-in-flight {capacity}", invocation["command"])
+                self.assertEqual(len(list(rec.glob("resume-*.json"))), 2)
+                self.assertEqual((rec / "sizing.json").read_bytes(), initial)
+                (rec / "netlist.spice").write_text("wrong netlist")
+                with mock.patch.object(sys, "argv", argv), self.assertRaises(SystemExit):
+                    rs.main()
+                self.assertEqual(dispatch.call_count, 2)
+
+    def test_watcher_uses_run_binding_with_two_same_sizing_runs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            older = root / "hysteresis" / "older-i907-r185"
+            newer = older.with_name("newer-i907-r185")
+            older.mkdir(parents=True)
+            newer.mkdir()
+            work = root / "thermal-batch-123"
+            report = work / "round01/out/tt_3.30V_hot/report.json"
+            report.parent.mkdir(parents=True)
+            report.write_text(json.dumps({"environment": {"remote": {
+                "job_id": "finished-job", "state": "done", "runner_compatibility": "match"}}}))
+            with mock.patch.object(watcher, "HERE", root), mock.patch.object(watcher.tempfile, "gettempdir", return_value=directory):
+                self.assertEqual(watcher.scan(), 0)
+                (work / "sizing-record").symlink_to(older)
+                self.assertEqual(watcher.scan(), 1)
+                self.assertEqual(watcher.record_reports(older, [report]), 0)
+            self.assertEqual(json.loads((older / "worker-jobs.jsonl").read_text())["job_id"], "finished-job")
+            self.assertFalse((newer / "worker-jobs.jsonl").exists())
+
+    def test_pvt_selection_and_snapshot_are_independent_of_nominal_screen(self):
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(cs, "HERE", Path(directory)):
+            runs = cs.HERE / "hysteresis"
+            runs.mkdir()
+            for name in [self.unfinished] + [self.screen_prefix + v for v in ("prod", "r185", "r185_tspr11")]:
+                (runs / name).symlink_to(THERMAL_DIR / "hysteresis" / name)
+            nominal = cs.rec_dir("r185_tspr11")
+            pvt = cs.rec_dir("r185_tspr11", latest=True, pvt=True)
+            self.assertNotEqual(pvt, nominal)
+            self.assertEqual(set(cs.load(nominal)["corners"]), {cs.NOMINAL})
+            self.assertEqual(cs.points_view(pvt)["n_points"], 285)
+            ctrl = cs.rec_dir("prod", pvt=True)
+            result = cs.load(ctrl)
+            sp = cs.supplementary(["r185"], ctrl, result, cs.variant_view(ctrl, result))["r185"]
+        self.assertFalse(sp["unfinished"])
+        self.assertFalse(sp["complete"])
+        self.assertEqual(sp["n_points"], 683)
+        self.assertIsNone(sp["pairing"]["same_executed_environment"])
+        self.assertIs(sp["pairing"]["same_environment_for_covered_jobs"], True)
+
+    def test_fixed_clock_publication_refuses_to_replace_either_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "thermal"
+            records = root / "records"
+            records.mkdir(parents=True)
+            (root / "hysteresis").symlink_to(THERMAL_DIR / "hysteresis")
+            fixed = dt.datetime(2026, 12, 4, tzinfo=dt.timezone.utc)
+            argv = ["compare_sizing.py", "--allow-in-progress", "--candidate"]
+            with mock.patch.object(cs, "HERE", root), mock.patch.object(cs.dt, "datetime", wraps=dt.datetime) as clock:
+                clock.now.return_value = fixed
+                with mock.patch.object(sys, "argv", argv + ["r185"]):
+                    self.assertEqual(cs.main(), 0)
+                first = {f: f.read_bytes() for f in records.iterdir()}
+                self.assertEqual({f.suffix for f in first}, {".json", ".md"})
+                with mock.patch.object(sys, "argv", argv + ["r185_tspr11"]), self.assertRaises(SystemExit):
+                    cs.main()
+                self.assertEqual(first, {f: f.read_bytes() for f in records.iterdir()})
 
 
 if __name__ == "__main__":

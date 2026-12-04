@@ -129,7 +129,7 @@ def points_view(rec: Path, now: dt.datetime | None = None) -> dict | None:
     bench's own planner (bts.plan, same tolerance and grid bounds as the run),
     for a run that has not finished: a crossing is its bracket when the planner
     is done, else the planner's error, else `pending` (no bracket yet).  The run
-    is reported as unfinished with the time of its newest point: whether it is
+    is reported as unfinished with the latest local point-file mtime: whether it is
     still running or was stopped is not something the directory can say."""
     pts = rh.load_points(rec)
     if not pts:
@@ -156,17 +156,15 @@ def points_view(rec: Path, now: dt.datetime | None = None) -> dict | None:
                                  "max": t["bracket"][1] - r["bracket"][0]}
         corners[f"{proc}_{vsup:.2f}V"] = c
     return {"record_id": rec.name, "corners": corners, "bisection_tol_c": tol, "grid_top_c": top, "n_points": len(pts),
-            "complete": False, "unfinished": True, "newest_point_at": newest[0] if newest else None,
-            "quiet_for_s": newest[1] if newest else None,
+            "complete": False, "unfinished": True, "latest_local_point_mtime": newest[0] if newest else None,
+            "point_mtime_age_s": newest[1] if newest else None,
             "pairing": sizing.get("pairing"),
             "note": "run not finished (no result file): brackets rebuilt from the point records with the bench's "
                     "planner; `pending` crossings have no bracket yet"}
 
 
 def newest_point(rec: Path, now: dt.datetime | None = None) -> tuple[str, int] | None:
-    """(ISO-8601 UTC mtime, seconds before `now`) of the most recently written point
-    record under `rec`, or None without points: how long a run that wrote no result
-    file has been quiet."""
+    """Latest local point-file mtime and its age. Checkout can change both."""
     files = list((rec / "points").glob("*.json"))
     if not files:
         return None
@@ -182,10 +180,9 @@ def quiet_for(seconds: int | None) -> str:
 
 
 def unfinished_note(sp: dict) -> str:
-    """Why a run that wrote no result file is provisional: when its newest point was
-    written and how long before the record was read."""
-    return (f"no result file: the run has not finished; latest local point-file modification {sp['newest_point_at']}, "
-            f"{quiet_for(sp['quiet_for_s'])} before this record was read — still running or stopped, the directory "
+    """Describe the local files available for an unfinished run."""
+    return (f"no result file: the run has not finished; latest local point-file modification {sp['latest_local_point_mtime']}, "
+            f"{quiet_for(sp['point_mtime_age_s'])} before this record was read — still running or stopped, the directory "
             "alone cannot say")
 
 
@@ -241,7 +238,7 @@ def variant_view(rec: Path, res: dict) -> dict:
     return {
         "record": rec.name, "path": str(rec.relative_to(REPO)) if rec.is_relative_to(REPO) else str(rec),
         "complete": res.get("complete"), "unfinished": bool(res.get("unfinished")),
-        "newest_point_at": res.get("newest_point_at"), "quiet_for_s": res.get("quiet_for_s"),
+        "latest_local_point_mtime": res.get("latest_local_point_mtime"), "point_mtime_age_s": res.get("point_mtime_age_s"),
         "n_points": res.get("n_points"), "bisection_tol_c": res.get("bisection_tol_c"),
         "grid_top_c": res.get("grid_top_c"), "sizing": sizing.get("sizing"),
         "load_width_ratio": sizing.get("load_width_ratio"), "corners": corners,
@@ -331,7 +328,7 @@ def worker_jobs(rec: Path) -> dict:
     """Join executed solver reports to recorded points using their fleet job IDs."""
     counts = Counter((json.loads(f.read_text()).get("remote") or {}).get("job_id")
                      for f in (rec / "points").glob("*.json"))
-    unidentified = counts.pop(None, 0)
+    unidentified = counts.pop(None, 0) + counts.pop("", 0)
     by_id = {row["job_id"]: row for row in jsonl(rec, "worker-jobs.jsonl")
              if row.get("state") == "done" and row.get("runner_compatibility") == "match"}
     rows = [by_id[job] for job in counts if job in by_id]
@@ -345,13 +342,15 @@ def worker_jobs(rec: Path) -> dict:
     }
     if not rows:
         return coverage
-    uniq = lambda k: sorted({str(r.get(k)) for r in rows})  # noqa: E731
+    uniq = lambda k: sorted({str(r.get(k) or "unknown") for r in rows})  # noqa: E731
     return {
         **coverage,
         "rounds": uniq("round"), "runner_klt_version": uniq("runner_klt_version"), "client_klt_version": uniq("client_klt_version"),
         "runner_compatibility": uniq("runner_compatibility"), "worker_simulator": uniq("worker_simulator"),
         "engine_build_comparison": uniq("engine_build_comparison"), "pdk_stamp_comparison": uniq("pdk_stamp_comparison"),
-        "worker_pdk_stamp": sorted({f"{(r.get('worker_pdk') or {}).get('stamp_scheme')}:{(r.get('worker_pdk') or {}).get('stamp_sha256')}" for r in rows}),
+        "worker_pdk_stamp": sorted({f"{s['stamp_scheme']}:{s['stamp_sha256']}"
+                                    if s.get("stamp_scheme") and s.get("stamp_sha256") else "unknown"
+                                    for s in (r.get("worker_pdk") or {} for r in rows)}),
         "ami_id": uniq("ami_id"), "instance_types": uniq("instance_type"), "lifecycle": uniq("lifecycle"), "region": uniq("region"),
         "job_states": uniq("state"), "report_status": uniq("status"),
         "max_job_elapsed_seconds": max(int(r.get("elapsed_seconds") or 0) for r in rows),
@@ -360,8 +359,7 @@ def worker_jobs(rec: Path) -> dict:
 
 def pairing(control: Path, cand: Path, a: dict, b: dict) -> dict:
     """What must be identical for both DUTs, checked rather than asserted."""
-    pa, pb = a.get("pairing", {}), b.get("pairing", {})
-    same = lambda k: pa.get(k) == pb.get(k) and pa.get(k) is not None  # noqa: E731
+    pa, pb = a.get("pairing") or {}, b.get("pairing") or {}
     bench = ("driver_sha256", "sizing_variants_py_sha256", "run_hysteresis_py_sha256", "batch_thermal_staircase_py_sha256",
              "testbench_sha256", "dut_sch_sha256")
     jobs = {"control": worker_jobs(control), "candidate": worker_jobs(cand)}
@@ -370,17 +368,22 @@ def pairing(control: Path, cand: Path, a: dict, b: dict) -> dict:
         fields = ("worker_simulator", "runner_klt_version", "client_klt_version", "ami_id",
                   "engine_build_comparison", "pdk_stamp_comparison", "worker_pdk_stamp")
         values = [set(jobs["control"][k] + jobs["candidate"][k]) for k in fields]
-        if all(all(x and "None" not in x for x in group) for group in values):
-            agreement = all(len(group) == 1 for group in values)
+        if any(len(group - {"unknown"}) > 1 for group in values):
+            agreement = False
+        elif all("unknown" not in group for group in values):
+            agreement = True
     complete = all(w["coverage_complete"] for w in jobs.values())
     resumes = {name: [json.loads(f.read_text()) for f in sorted(rec.glob("resume-*.json"))]
                for name, rec in (("control", control), ("candidate", cand))}
     pairings = [pa, pb] + [entry["pairing"] for entries in resumes.values() for entry in entries]
+    def same(key):
+        return pa.get(key) is not None and all(p.get(key) == pa[key] for p in pairings)
+
     return {
-        "same_source_commit": same("source_commit") and all(p.get("source_commit") == pa["source_commit"] for p in pairings),
+        "same_source_commit": same("source_commit"),
         "source_commit": pa.get("source_commit"),
         "candidate_source_commit": pb.get("source_commit"),
-        "bench_digests_identical": all(same(k) and all(p.get(k) == pa[k] for p in pairings) for k in bench),
+        "bench_digests_identical": all(same(k) for k in bench),
         "bench_digests_compared": list(bench),
         "same_testbench_sha256": same("testbench_sha256"), "testbench_sha256": pa.get("testbench_sha256"),
         "same_dut_schematic_sha256": same("dut_sch_sha256"), "dut_sch_sha256": pa.get("dut_sch_sha256"),
@@ -773,8 +776,8 @@ def supplementary_limits(supp: dict) -> list[str]:
                      f"pending at record time ({', '.join(ex['pending_corners'])}); those crossings carry no bracket yet.")
         if sp.get("unfinished"):
             L.append(f"supplementary `{v}` `{sp['record']}`: run NOT FINISHED at record time — no result file; "
-                     f"{sp['n_points']} points, latest local point-file modification {sp['newest_point_at']} "
-                     f"({quiet_for(sp['quiet_for_s'])} before this record was read); {ex['n_corners_resolved']}/15 corners "
+                     f"{sp['n_points']} points, latest local point-file modification {sp['latest_local_point_mtime']} "
+                     f"({quiet_for(sp['point_mtime_age_s'])} before this record was read); {ex['n_corners_resolved']}/15 corners "
                      "with both crossings resolved. Every figure for it in this record is provisional; finish the run "
                      "(resume command above) before quoting an extremum from it.")
         else:
@@ -898,7 +901,7 @@ def md(doc: dict) -> str:
           f"- **Control reproduces the graded record**: {rg['n_corners_identical']}/{len(CORNERS)} corners bracket-for-bracket "
           f"identical to `{rg['graded_record']}`"
           + (" (all identical)" if rg["all_identical"] else f"; differing: {rg['differing_corners']}, unbracketed: {rg['unbracketed_corners']}")
-          + " — the current-pin control is the same DUT on the same bench as the historical reference.",
+          + ".",
           f"- **Control**: `{ca['record']}` ({ca['n_points']} points, complete: {ca['complete']}"
           f"{', UNFINISHED: no result file, read from its point records' if ca.get('unfinished') else ''}"
           f"{'' if ca.get('unfinished') or ca['complete'] else ', FINISHED INCOMPLETE: result-incomplete snapshot, see Disclosed limits'}; "
@@ -929,8 +932,8 @@ def md(doc: dict) -> str:
           f"{pr['bench_digests_identical']}); staircase testbench "
           f"sha256 `{str(pr['testbench_sha256'])[:16]}…` (same: {pr['same_testbench_sha256']}); production schematic "
           f"sha256 `{str(pr['dut_sch_sha256'])[:16]}…` (same: {pr['same_dut_schematic_sha256']}).",
-          f"- Bench, load, disturbance, coarse grid and bisection tolerance {pr['bisection_tol_c']:g} °C identical "
-          f"(tolerance same: {pr['same_bisection_tol_c']}); ff search ceiling: control {gt(pr['grid_top_c']['control'])}, "
+          f"- Control bisection tolerance {pr['bisection_tol_c']:g} °C (same for candidate: "
+          f"{pr['same_bisection_tol_c']}); search ceiling: control {gt(pr['grid_top_c']['control'])}, "
           f"candidate {gt(pr['grid_top_c']['candidate'])} (same: {pr['same_grid_top_c']}; the bench's default is "
           f"{gt(bts.GRID_TOP_C)}, issue #231).",
           f"- Submitter pin: sky130A @ open_pdks `{str((pr.get('pdk') or {}).get('pinned_commit'))[:12]}…` (same for both: "
@@ -972,9 +975,8 @@ def main() -> int:
     ap.add_argument("--ratio-screen", default="prod,r15,r185,r20,r235")
     ap.add_argument("--centering-screen", default="r185,r185_tspr9,r185_tspr11,r185_tspr13")
     ap.add_argument("--supplementary", action="append", default=[],
-                    help="variant whose newest record is a 15-corner run that has not finished (no result.json); "
-                         "reported from its point records with the bench's planner, beside the finished comparison "
-                         "(repeatable)")
+                    help="include the variant's newest 15-corner run, reading its result, incomplete snapshot "
+                         "or available points (repeatable)")
     ap.add_argument("--allow-in-progress", action="store_true",
                     help="let the control or the candidate be a run without a complete result.json: its "
                          "result-incomplete-*.json snapshot if it wrote one (finished, some point failed), else its "

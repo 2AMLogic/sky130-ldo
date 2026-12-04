@@ -102,6 +102,38 @@ def main() -> int:
     pin = load_pin()
     pdk = resolve_pdk(pin)
     git = git_state()
+    invocation = {
+        "command": shlex.join(["python3", "sim/thermal/run_sizing.py", *sys.argv[1:]]),
+        "tools": tool_versions(),
+        "measurement_settings": settings,
+        "pdk_pin": pin["open_pdks_commit"],
+    }
+    driver = {
+        "source_commit": pc.git_provenance(REPO),
+        "driver_sha256": pc.sha(Path(__file__).read_bytes()),
+        "sizing_variants_py_sha256": pc.sha((HERE / "sizing_variants.py").read_bytes()),
+        "run_hysteresis_py_sha256": pc.sha((HERE / "run_hysteresis.py").read_bytes()),
+        "batch_thermal_staircase_py_sha256": pc.sha((REPO / "sim" / "bin" / "batch_thermal_staircase.py").read_bytes()),
+    }
+    if original:
+        out = args.resume
+        if (out / "result.json").exists():
+            ap.error(f"{out} is already complete; start a new record")
+        netlist = (out / "netlist.spice").read_bytes()
+        if pc.sha(netlist) != original["pairing"]["variant_netlist_sha256"]:
+            ap.error("saved netlist differs from its original sizing digest")
+        if original["sizing"] != sv.sizing_of(args.variant):
+            ap.error("variant geometry differs from its original sizing")
+        stamps = rh.summarize_worker_pdk(rh.load_points(out).values(), pin["open_pdks_commit"])
+        if (original.get("pdk_pin", pin["open_pdks_commit"]) != pin["open_pdks_commit"]
+                or any(s["open_pdks_commit"] and not s["matches_pin"] for s in stamps["distinct_stamps"])):
+            ap.error("PDK pin differs from the original measurement")
+        name = f"resume-{dt.datetime.now(dt.timezone.utc):%Y%m%d-%H%M%S-%f}.json"
+        invocation["pairing"] = {**original["pairing"], **driver}
+        write_new_text(out / name, json.dumps(invocation, indent=2) + "\n")
+        return rh.run_batch(args, pdk, pin, git, out.name, out, netlist.decode().splitlines(), corners,
+                            provenance={**original, "resume_invocation": name}, record_reports=record_reports)
+
     with tempfile.TemporaryDirectory(prefix="i907-th-nl-") as nl:
         body, n_expr = rh.netlist_body_for_staircase(pdk, Path(nl))
     raw = "\n".join(body) + "\n"
@@ -113,21 +145,14 @@ def main() -> int:
 
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
     rec_id = f"{stamp}-{git['sha'][:8]}-i907-{args.variant}"
-    out = args.resume or (HERE / "hysteresis" / rec_id)
-    if args.resume:
-        rec_id = out.name
-        if (out / "result.json").exists():
-            raise SystemExit(f"{out} is already complete; evidence is append-only, start a new record")
-        if (out / "netlist.spice").read_text() != edited:
-            raise SystemExit("netlist differs from the record being resumed; start a new record")
-    else:
-        out.mkdir(parents=True, exist_ok=False)  # append-only: never reuse a record directory
-        (out / "netlist.spice").write_text(edited)
-        (out / "netlist.diff").write_text("".join(difflib.unified_diff(
-            raw.splitlines(True), edited.splitlines(True), "netlist.prod.spice", f"netlist.{args.variant}.spice")))
+    out = HERE / "hysteresis" / rec_id
+    out.mkdir(parents=True, exist_ok=False)  # append-only: never reuse a record directory
+    (out / "netlist.spice").write_text(edited)
+    (out / "netlist.diff").write_text("".join(difflib.unified_diff(
+        raw.splitlines(True), edited.splitlines(True), "netlist.prod.spice", f"netlist.{args.variant}.spice")))
 
-    command = shlex.join(["python3", "sim/thermal/run_sizing.py", *sys.argv[1:]])
     provenance = {
+        **invocation,
         "issue": 907,
         "variant": args.variant,
         "sizing": sv.sizing_of(args.variant),
@@ -140,26 +165,14 @@ def main() -> int:
                 "the DUT sizing differs (variant, sizing above; netlist.diff in this directory). "
                 "Measurement only: states are recorded, no spec row, target or bound is applied or relaxed.",
         "pairing": {
-            "source_commit": pc.git_provenance(REPO),
-            "driver_sha256": pc.sha(Path(__file__).read_bytes()),
-            "sizing_variants_py_sha256": pc.sha((HERE / "sizing_variants.py").read_bytes()),
-            "run_hysteresis_py_sha256": pc.sha((HERE / "run_hysteresis.py").read_bytes()),
-            "batch_thermal_staircase_py_sha256": pc.sha((REPO / "sim" / "bin" / "batch_thermal_staircase.py").read_bytes()),
+            **driver,
             "testbench_sha256": pc.sha((HERE / "testbench" / "tb_thermal_trip.sch").read_bytes()),
             "dut_sch_sha256": pc.sha((REPO / "design" / "ldo_3v3in_1v8out.sch").read_bytes()),
             "prod_netlist_sha256": pc.sha(raw.encode()),
             "variant_netlist_sha256": pc.sha(edited.encode()),
         },
-        "tools": tool_versions(),
-        "measurement_settings": settings,
-        "command": command,
     }
-    if original:
-        invocation = f"resume-{dt.datetime.now(dt.timezone.utc):%Y%m%d-%H%M%S-%f}.json"
-        write_new_text(out / invocation, json.dumps(provenance, indent=2) + "\n")
-        provenance = {**original, "resume_invocation": invocation}
-    else:
-        write_new_text(out / "sizing.json", json.dumps(provenance, indent=2) + "\n")
+    write_new_text(out / "sizing.json", json.dumps(provenance, indent=2) + "\n")
     return rh.run_batch(args, pdk, pin, git, rec_id, out, body, corners,
                         provenance=provenance, record_reports=record_reports)
 
