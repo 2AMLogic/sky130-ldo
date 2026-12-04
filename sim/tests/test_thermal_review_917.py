@@ -1,5 +1,6 @@
 """PDK-free regression tests for the PR #917 review findings (issue #908)."""
 
+import io
 import json
 import sys
 import tempfile
@@ -113,7 +114,8 @@ class TestFingerprint(unittest.TestCase):
             record = Path(tmp)
             (record / "netlist.spice").write_text("* test deck\n")
             config = dict(grading_mode="vout", loads=["36"], tol=0.3125,
-                          grid_top_c={}, pin=hyst.load_pin())
+                          grid_top_c={}, pin=hyst.load_pin(),
+                          model={"pdk": "sky130A", "lib": hyst.load_pin()["ngspice_lib"]})
             before = hyst.compute_fingerprints(record, **config)
             with patch.object(bts, "PROBE", "v(vout)"):
                 after = hyst.compute_fingerprints(record, **config)
@@ -156,7 +158,10 @@ class TestBatchResumeInputs(unittest.TestCase):
         before = log.read_bytes()
         for changed in (fake_pdk(self.root, variant="sky130B"),
                         fake_pdk(self.root, lib="libs.tech/ngspice/sky130.lib.spice")):
-            with self.subTest(model=changed.lib_file), patch.object(hyst.subprocess, "run", side_effect=AssertionError("unexpected submission")) as submit:
+            with (
+                self.subTest(model=changed.lib_file),
+                patch.object(hyst.subprocess, "run", side_effect=AssertionError("unexpected submission")) as submit,
+            ):
                 with self.assertRaisesRegex(SystemExit, "differ"):
                     self.run_campaign(changed)
                 submit.assert_not_called()
@@ -187,12 +192,18 @@ class TestComparatorCLI(unittest.TestCase):
         for backend in ("local", "batch"):
             for option in (["--loads", "36"], ["--max-rounds", "1"]):
                 argv = ["run_hysteresis", "--backend", backend, "--corners", "tt:3.30", *option]
-                with self.subTest(argv=argv), patch.object(sys, "argv", argv), \
-                        patch.object(hyst, "resolve_pdk", side_effect=AssertionError("unexpected PDK access")) as resolve, \
-                        patch.object(hyst, "netlist_body_for_staircase") as netlist, \
-                        patch.object(hyst.subprocess, "run", side_effect=AssertionError("unexpected submission")) as submit:
-                    with self.assertRaisesRegex(SystemExit, option[0]):
+                with (
+                    self.subTest(argv=argv),
+                    patch.object(sys, "argv", argv),
+                    patch.object(sys, "stderr", new_callable=io.StringIO) as stderr,
+                    patch.object(hyst, "resolve_pdk", side_effect=AssertionError("unexpected PDK access")) as resolve,
+                    patch.object(hyst, "netlist_body_for_staircase") as netlist,
+                    patch.object(hyst.subprocess, "run", side_effect=AssertionError("unexpected submission")) as submit,
+                ):
+                    with self.assertRaises(SystemExit) as err:
                         hyst.main()
+                    self.assertEqual(err.exception.code, 2)
+                    self.assertIn(option[0], stderr.getvalue())
                     resolve.assert_not_called()
                     netlist.assert_not_called()
                     submit.assert_not_called()
@@ -213,12 +224,15 @@ class TestComparatorCLI(unittest.TestCase):
             root = Path(tmp)
             body = (PUBLISHED / "netlist.spice").read_text().splitlines()
             argv = ["run_hysteresis", "--loads", "1.8k", "--corners", "tt:3.30", "--out", str(root / "out")]
-            with patch.object(sys, "argv", argv), patch.object(tempfile, "tempdir", tmp), \
-                    patch.object(hyst, "resolve_pdk", return_value=fake_pdk(root)), \
-                    patch.object(hyst, "git_state", return_value={"sha": "test"}), \
-                    patch.object(hyst, "netlist_body_for_staircase", return_value=(body, 0)), \
-                    patch.object(hyst, "klt_binary", return_value="klt"), \
-                    patch.object(hyst.subprocess, "run", side_effect=capture_batch) as submit:
+            with (
+                patch.object(sys, "argv", argv),
+                patch.object(tempfile, "tempdir", tmp),
+                patch.object(hyst, "resolve_pdk", return_value=fake_pdk(root)),
+                patch.object(hyst, "git_state", return_value={"sha": "test"}),
+                patch.object(hyst, "netlist_body_for_staircase", return_value=(body, 0)),
+                patch.object(hyst, "klt_binary", return_value="klt"),
+                patch.object(hyst.subprocess, "run", side_effect=capture_batch) as submit,
+            ):
                 self.assertEqual(hyst.main(), 3)
                 submit.assert_called_once()
         self.assertEqual(len(decks), 2)  # heating and cooling in the same submission
@@ -272,7 +286,7 @@ class TestResume(unittest.TestCase):
             args = SimpleNamespace(resume=record, tol=0.3125, grid_top_c={})
             with patch.object(hyst, "compute_fingerprints", return_value={"effective_input_sha256": "same"}):
                 with self.assertRaisesRegex(SystemExit, "corners"):
-                    hyst.run_batch_vout(args, None, {}, {}, "rec", record, [], [("tt", 3.3)], ["36"])
+                    hyst.run_batch_vout(args, fake_pdk(Path(tmp)), {}, {}, "rec", record, [], [("tt", 3.3)], ["36"])
             self.assertFalse((record / "invocations.jsonl").exists())
             self.assertFalse(list(record.glob("result*.json")))
 

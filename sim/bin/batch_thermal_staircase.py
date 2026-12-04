@@ -543,6 +543,21 @@ def _select_vout_points(points: dict, proc: str, vsup: float, load_label: str, s
     return out
 
 
+def plan_vout_branch(samples: dict[float, dict], scenario: str, tol: float, grid: list[float]) -> dict:
+    """Plan from measured comparator states. An invalid saved point cannot be overwritten on resume."""
+    states = {}
+    for temp, point in samples.items():
+        fields, errors = _extract_vout_fields(point)
+        if fields is None:
+            return {"error": f"incomplete: {scenario} at {temp:g} C: " + "; ".join(errors)}
+        cmp_v = fields["ts_cmp"]
+        state = held(scenario, cmp_v["pre"], cmp_v["end"], fields["supply_v"])
+        if point.get("held") is not state:
+            return {"error": f"incomplete: {scenario} at {temp:g} C: held flag disagrees with measurements"}
+        states[temp] = state
+    return plan(states, scenario, tol, grid)
+
+
 def grade_corner_load(points: dict, proc: str, vsup: float, load_label: str, tol: float,
                       grid_top_c: dict[str, float] | None = None,
                       corner_err: dict | None = None) -> dict:
@@ -564,20 +579,7 @@ def grade_corner_load(points: dict, proc: str, vsup: float, load_label: str, tol
     }
     plans = {}
     for scen, key in (("hot", "t_reset_falling_c"), ("cold_exc", "t_trip_rising_c")):
-        res = {T: p["held"] for T, p in by_scen[scen].items()
-               if isinstance(p.get("held"), bool) and p.get("solver_diagnostic") is None}
-        p = plan(res, scen, tol, grid)
-        if p.get("done"):
-            # Every point that establishes the bracket (held side and flipped side) must carry
-            # the required finite measurements; a cached `held` flag alone is not enough.
-            bad = []
-            for T in p["bracket"]:
-                _f, ferrs = _extract_vout_fields(by_scen[scen].get(T))
-                if _f is None:
-                    bad.append(f"{T:g}C: " + "; ".join(ferrs))
-            if bad:
-                p = {"error": "incomplete: required measurement missing at bracket endpoint ("
-                              + " | ".join(bad) + ")", "bracket_invalid": True}
+        p = plan_vout_branch(by_scen[scen], scen, tol, grid)
         plans[scen] = p
         if p.get("done"):
             lo, hi = p["bracket"]

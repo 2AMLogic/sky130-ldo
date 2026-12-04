@@ -369,7 +369,7 @@ def _rendered_measurement_cards(grading_mode: str, loads: list[str]):
 
 
 def compute_fingerprints(out: Path, *, grading_mode: str, loads: list[str], tol: float,
-                         grid_top_c: dict[str, float], pin: dict) -> dict:
+                         grid_top_c: dict[str, float], pin: dict, model: dict) -> dict:
     """Record DUT, testbench, netlist, spiceinit and effective-input SHA-256 fingerprints."""
     netlist_sha = _sha256_file(out / "netlist.spice")
     dut_sha = _sha256_file(DUT_SCHEMATIC)
@@ -386,7 +386,7 @@ def compute_fingerprints(out: Path, *, grading_mode: str, loads: list[str], tol:
         "netlist_and_solver": canonical_digest({
             "netlist_sha256": netlist_sha,
             "spiceinit_sha256": si["spiceinit_sha256"],
-            "pdk_variant": pin["variant"],
+            "requested_model": model,
             "pdk_pinned_commit": pin["open_pdks_commit"],
         }),
         "stimulus_and_grading": canonical_digest({
@@ -781,8 +781,9 @@ def resolve_campaign(record: Path | None, mode: str | None, loads_text: str, cor
 def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
                    corners: list[tuple[str, float]], loads: list[str]) -> int:
     """Issue #908: load-aware VOUT turn-off and recovery batch staircase."""
+    model = {"pdk": pdk.variant, "lib": str(pdk.lib_file.relative_to(pdk.dir))}
     fps = compute_fingerprints(out, grading_mode="vout", loads=loads, tol=args.tol,
-                               grid_top_c=args.grid_top_c, pin=pin)
+                               grid_top_c=args.grid_top_c, pin=pin, model=model)
     cfg_path = out / "run_config.json"
     cfg_doc = {
         "grading_mode": "vout",
@@ -799,13 +800,13 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
         if cfg_doc["corners"] != corners_key(saved_vout_corners(out, prev)):
             raise SystemExit("corners differ from the record being resumed; start a new record")
         if any(prev.get(key) != cfg_doc[key] for key in ("grading_mode", "loads", "effective_input_sha256")):
-            raise SystemExit("grading/load configuration differs from the record being resumed; start a new record")
+            raise SystemExit("grading configuration or effective inputs (including the requested PDK model) "
+                             "differ from the record being resumed; start a new record")
     else:
         write_new_text(cfg_path, json.dumps(cfg_doc, indent=2) + "\n")
 
     (out / "points").mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="thermal-vout-batch-"))
-    model = {"pdk": pdk.variant, "lib": str(pdk.lib_file.relative_to(pdk.dir))}
     init = spiceinit_lines()
     klt = klt_binary("run batch PVT grids")
     klt_ver = klt_client_version(klt)
@@ -826,8 +827,8 @@ def run_batch_vout(args, pdk, pin, git, rec_id: str, out: Path, body: list[str],
                 for scen in bts.SCENARIOS:
                     if (proc, vsup, load_label, scen) in corner_err:
                         continue
-                    res = {k[4]: v["held"] for k, v in points.items() if k[:4] == (proc, vsup, load_label, scen)}
-                    p = bts.plan(res, scen, args.tol, bts.grid_for(proc, args.grid_top_c))
+                    samples = {k[4]: pt for k, pt in points.items() if k[:4] == (proc, vsup, load_label, scen)}
+                    p = bts.plan_vout_branch(samples, scen, args.tol, bts.grid_for(proc, args.grid_top_c))
                     if "error" in p:
                         corner_err[(proc, vsup, load_label, scen)] = p["error"]
                     elif "pending" in p:
@@ -1040,20 +1041,26 @@ def main() -> int:
     ap.add_argument("--grading-mode", choices=("cmp", "vout"), default=None,
                     help="cmp = legacy comparator-only 1.8k staircase; vout = issue #908 load-aware VOUT turn-off/recovery grading")
     ap.add_argument("--loads", default="",
-                    help="comma list of load labels (1.8k,36); default '1.8k,36' in vout mode, '1.8k' in cmp mode")
+                    help="VOUT load labels (default: 1.8k,36); comparator mode supports only 1.8k")
     ap.add_argument("--compare-historical", type=Path, default=None,
                     help="path to historical light-load result.json for like-for-like comparator comparison")
     ap.add_argument("--corners", default="", help="comma list of <process>:<supply>; default all 15")
     ap.add_argument("--resume", type=Path, default=None, help="existing record dir to continue (batch)")
     ap.add_argument("--max-in-flight", type=int, default=4)
     ap.add_argument("--max-rounds", type=int, default=0,
-                    help="stop cleanly after N batch rounds (0 = run to completion; use --resume to continue)")
+                    help="stop after N VOUT batch rounds (0 = run to completion; use --resume to continue)")
     ap.add_argument("--capacity-retries", type=int, default=2)
     ap.add_argument("--capacity-wait-s", type=int, default=1800)
     ap.add_argument("--grid-top", default="", help="per-process bisection upper bound, e.g. ff:180; "
                     "default is the ff:180 lowered bound of issue #231 (ff does not converge at 190 C)")
     args = ap.parse_args()
     args.grading_mode, loads, corners = resolve_campaign(args.resume, args.grading_mode, args.loads, args.corners)
+    if args.grading_mode == "cmp" and loads != [bts.DEFAULT_LIGHT_LOAD]:
+        ap.error(f"comparator mode supports only --loads {bts.DEFAULT_LIGHT_LOAD}. Use --grading-mode vout for other loads")
+    if args.max_rounds < 0:
+        ap.error("--max-rounds must be nonnegative")
+    if args.max_rounds and args.grading_mode != "vout":
+        ap.error("a nonzero --max-rounds requires --grading-mode vout")
     args.grid_top_c = (dict((a, float(b)) for a, b in (x.split(":") for x in args.grid_top.split(",")))
                        if args.grid_top else dict(bts.GRID_TOP_C))
     if args.backend == "local" and len(corners) != 1:
