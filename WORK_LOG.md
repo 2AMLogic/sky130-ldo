@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-04
 
+- **Issue #933** (closed): Keep the bias PVT candidate patch local to each run
+- **PR #936**: fix(sim): keep bias PVT patch selection local to each run
 - **PR #934**: refactor(sim): translate measurements once in chained_request_shape
 - **Issue #930** (closed): Translate measurements once per chained batch request
 - **PR #931**: fix(sim): name the bias PVT report circuit from the netlisted patch
