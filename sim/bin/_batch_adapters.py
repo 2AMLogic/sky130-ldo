@@ -171,11 +171,12 @@ def chained_request_shape(exp: Experiment) -> dict:
     """The `analysis_steps[]` + derived-`measurements[]` shape of a chained
     request: the manifest's graded rows travel as `meas_<name>` results."""
     mod = chained_module(exp)
-    legs = chained_deck(exp)
+    legs = mod.parse_deck((exp.raw.get("deck") or {}).get("analyses") or [])
     meas = [(m.name, m.expr, m.unit) for m in exp.measurements]
+    measurements = mod.request_measurements(legs, meas)
     return {
         "analysis_steps": mod.chained_steps(legs),
-        "measurements": mod.request_measurements(legs, meas),
+        "measurements": measurements,
     }
 
 
