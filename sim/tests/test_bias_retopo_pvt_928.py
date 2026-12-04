@@ -258,6 +258,17 @@ class ReplayAgainstTheCommittedRecords(unittest.TestCase):
                 for stale in DR013_STUDY + DR013_RESISTOR + ("dr013",):
                     self.assertNotIn(stale, "\n".join(g))
 
+    def test_patch_override_does_not_carry_over_to_the_next_replay(self):
+        patch, repo, _, _ = self.replay(
+            "20261104-psrr-ratio-a-492", "psrr", "--patch", RATIO_A
+        )
+        self.assertEqual(patch, repo / RATIO_A)
+        self.doCleanups()
+        self.assertFalse(repo.exists())
+
+        patch, _, _, _ = self.replay("20261101-psrr-pvt-467", "psrr")
+        self.assertEqual(patch, REPO / DR013)
+
     def test_the_default_candidate_is_named_by_its_patch(self):
         for rid, kind in self.DR013_RUNS.items():
             with self.subTest(record=rid):

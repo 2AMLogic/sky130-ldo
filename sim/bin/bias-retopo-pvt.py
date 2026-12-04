@@ -80,9 +80,6 @@ def main() -> int:
         help="candidate patch to apply for netlisting (default: DR-013 R_BIAS patch)",
     )
     args = ap.parse_args()
-    if args.patch:
-        global PATCH
-        PATCH = Path(args.patch).resolve()
     out = REPO / "sim" / "bias-retopo" / args.record_id
     pdk, pdk_root, env = fc.preamble(args.workers, out)
     (out / "requests").mkdir(parents=True)
@@ -98,7 +95,9 @@ def main() -> int:
     for p, t, v in pts:
         by_v.setdefault(v, []).append((p, t))
 
-    patch = PATCH if args.design == "dr013" else None
+    patch = None
+    if args.design == "dr013":
+        patch = Path(args.patch).resolve() if args.patch else PATCH
     body = fc.netlist(
         "tb_psrr_dc" if args.kind == "psrr" else "tb_loop_gain",
         out / "requests",
