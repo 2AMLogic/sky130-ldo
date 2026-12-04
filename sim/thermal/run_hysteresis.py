@@ -420,7 +420,7 @@ def compute_fingerprints(out: Path, *, grading_mode: str, loads: list[str], tol:
 
 
 def ingest_report(out, report_dir: Path, report: dict, proc, vsup, scen, temps, pdk, pin, req_name,
-                  *, load_label: str | None = None, grading_mode: str = "cmp",
+                  *, resume_invocation: str | None = None, load_label: str | None = None, grading_mode: str = "cmp",
                   wanted_pairs: set[tuple[str, float]] | None = None):
     """Record each successful point; return (n_recorded, [failure strings])."""
     problem = batch_dropout.remote_completion_problem(report)
@@ -533,6 +533,8 @@ def ingest_report(out, report_dir: Path, report: dict, proc, vsup, scen, temps, 
                     rec["after_en_reenable_tripped"] = bts.tripped(vals[f"ts_cmp_{bts.T_REEN}"], vsup)
                 dest = point_path(out, p_name, vsup, scen, T)
             (out / "points").mkdir(exist_ok=True)
+            if resume_invocation:
+                rec["resume_invocation"] = resume_invocation
             write_new_text(dest, json.dumps(rec, indent=2) + "\n")
             n += 1
     return n, fails
@@ -556,9 +558,15 @@ def corner_brackets(points: dict, proc: str, vsup: float, tol: float, grid_top_c
     return out
 
 
-def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corners) -> int:
+def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corners,
+              provenance: dict | None = None, record_reports=None) -> int:
+    """The batch staircase over `corners` for the DUT `body`.  `provenance` (a
+    driver reusing this loop on a variant DUT, e.g. run_sizing.py) adds its own
+    issue / command / pairing fields to result.json instead of this bench's."""
     (out / "points").mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="thermal-batch-"))
+    if record_reports:
+        (work / "sizing-record").symlink_to(out.resolve(), target_is_directory=True)
     model = {"pdk": pdk.variant, "lib": str(pdk.lib_file.relative_to(pdk.dir))}
     init = spiceinit_lines()
     klt = klt_binary("run batch PVT grids")
@@ -613,6 +621,8 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corn
                "--format", "json"]  # PDK via PDK_ROOT: --batch-set rejects --pdk-root
         env = dict(os.environ, PDK_ROOT=str(pdk.root))
         proc_ = subprocess.run(cmd, capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
+        if record_reports:
+            record_reports(out, sorted((rdir / "out").glob("*/report.json")))
         try:
             env_json = json.loads(proc_.stdout)
         except json.JSONDecodeError:
@@ -634,7 +644,7 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corn
                 continue
             rpt = Path(e["report"])
             n, fails = ingest_report(out, rpt.parent, json.loads(rpt.read_text()), proc, vsup, scen, temps,
-                                     pdk, pin, name)
+                                     pdk, pin, name, resume_invocation=(provenance or {}).get("resume_invocation"))
             for T in temps:
                 if not point_path(out, proc, vsup, scen, T).exists():
                     failed_pts.add((proc, vsup, scen, T))
@@ -698,6 +708,8 @@ def run_batch(args, pdk, pin, git, rec_id: str, out: Path, body: list[str], corn
         "repo": git, "command": "python3 sim/thermal/run_hysteresis.py " + " ".join(sys.argv[1:]),
         "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
     }
+    if provenance:
+        result.update(provenance)
     write_new_text(out / ("result.json" if ok else f"result-incomplete-{dt.datetime.now(dt.timezone.utc):%H%M%S}.json"),
                    json.dumps(result, indent=2) + "\n")
     for k, c in per_corner.items():
