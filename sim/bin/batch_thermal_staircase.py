@@ -158,9 +158,14 @@ def vout_step(timing: dict) -> dict:
 
 
 def grid_for(proc: str, top_c: dict[str, float] | None = None) -> list[float]:
-    """Coarse grid for `proc`, truncated at its lowered upper bound if any."""
+    """Coarse grid for `proc`, truncated at its lowered upper bound if any.  A bound
+    that is not itself a grid point (`--grid-top ff:185`) is appended as the top
+    point, so a crossing above the historical ceiling can still be bracketed."""
     top = (GRID_TOP_C if top_c is None else top_c).get(proc)
-    return [T for T in GRID if top is None or T <= top]
+    if top is None:
+        return list(GRID)
+    grid = [T for T in GRID if T <= top]
+    return grid if top in grid else grid + [top]
 
 
 def request_netlist(body: list[str], supply_v: float, ix_amp: float, en_dip: str = "vsup",

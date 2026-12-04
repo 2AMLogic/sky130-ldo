@@ -1,0 +1,162 @@
+{
+  "record_id": "20261203-230358-f5ec9098-i907-r20",
+  "issue": 907,
+  "backend": "batch",
+  "corners": {
+    "tt_3.30V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          156.25,
+          156.5625
+        ],
+        "midpoint": 156.40625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          175.0,
+          175.3125
+        ],
+        "midpoint": 175.15625
+      },
+      "hysteresis_c": {
+        "midpoint": 18.75,
+        "min": 18.4375,
+        "max": 19.0625
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": []
+      },
+      "cold_start_by_temp": {
+        "148": false,
+        "155": false,
+        "158": true,
+        "166": true,
+        "173": true,
+        "176": true,
+        "183": true
+      },
+      "en_reenable_by_temp": {
+        "148": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.299983,
+          "tripped_after_reenable": false
+        },
+        "155": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.299973,
+          "tripped_after_reenable": false
+        },
+        "158": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299967,
+          "tripped_after_reenable": true
+        },
+        "166": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299941,
+          "tripped_after_reenable": true
+        },
+        "173": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299912,
+          "tripped_after_reenable": true
+        },
+        "176": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299895,
+          "tripped_after_reenable": true
+        },
+        "183": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299839,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@156.562C": true,
+        "hot_ix+0.25uA@156.25C": false,
+        "hot_ix+1uA@156.562C": true,
+        "hot_ix+1uA@156.25C": false,
+        "cold_exc_ix-0.25uA@175C": false,
+        "cold_exc_ix-0.25uA@175.312C": false,
+        "cold_exc_ix-1uA@175C": true,
+        "cold_exc_ix-1uA@175.312C": false
+      }
+    }
+  },
+  "bisection_tol_c": 0.3125,
+  "grid_top_c": {
+    "ff": 180
+  },
+  "n_points": 46,
+  "jobs": [
+    "klt-sim-02e7cf2b180f",
+    "klt-sim-0c15db314461",
+    "klt-sim-0f1673d83e8d",
+    "klt-sim-14ca2b9f05c1",
+    "klt-sim-37fdf680ce9f",
+    "klt-sim-5368a2de56a8",
+    "klt-sim-59e33b62777b",
+    "klt-sim-5b79dd8b074e",
+    "klt-sim-87ee0f89fbba",
+    "klt-sim-8fc8ef046578",
+    "klt-sim-99003b1a2791",
+    "klt-sim-ac51ccdbe30b",
+    "klt-sim-b8a4f2e4e8a2",
+    "klt-sim-c5535a6aa645",
+    "klt-sim-d2597c81705a",
+    "klt-sim-dd60618973a1",
+    "klt-sim-eb844ce36bf8",
+    "klt-sim-ece646e9dac5"
+  ],
+  "complete": true,
+  "note": "issue #907 comparator sizing study on the bench's own DR-005 procedure (run_hysteresis.py / batch_thermal_staircase.py, issues #511/#541), reused as is; only the DUT sizing differs (variant, sizing above; netlist.diff in this directory). Measurement only: states are recorded, no spec row, target or bound is applied or relaxed.",
+  "tools": {
+    "ngspice": "ngspice-47 : Circuit level simulation program",
+    "xschem": "XSCHEM V3.4.7",
+    "platform": "Linux 7.0.0-1018-aws x86_64",
+    "python": "3.14.10",
+    "declared": {
+      "ngspice": "42",
+      "xschem": "3.4.4"
+    },
+    "on_baseline": false
+  },
+  "pdk": {
+    "variant": "sky130A",
+    "installed_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "pinned_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "lib": "/home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice"
+  },
+  "repo": {
+    "sha": "f5ec9098",
+    "branch": "feature/issue-907",
+    "dirty": true
+  },
+  "command": "python3 sim/thermal/run_sizing.py --variant r20 --corners tt:3.30 --max-in-flight 2",
+  "timestamp": "2026-12-03T23:37:43+00:00",
+  "variant": "r20",
+  "sizing": {
+    "rcc_w": 20.0,
+    "tspr_w": 7.0
+  },
+  "load_width_ratio": 2.0,
+  "edit_notes": [
+    "resized XM_RCC1: W=17 -> 20 um (ad/as/pd/ps/nrd/nrs regenerated), L=2 nf=2 and connections unchanged",
+    "resized XM_RCC2: W=17 -> 20 um (ad/as/pd/ps/nrd/nrs regenerated), L=2 nf=2 and connections unchanged"
+  ],
+  "variant_invariant_problems": [],
+  "xschem_expr_substitutions": 0,
+  "pairing": {
+    "source_commit": "f5ec90983e4f764169bc6ceb2ff38541a2d584d8",
+    "driver_sha256": "cf78f95f344f159013fa6506af1cfd6d46e07a6682d2d9817b705655f67ab7e5",
+    "sizing_variants_py_sha256": "76fe1d7bb1461210509b730d94c7032b306eadca15b16ded2560dd462aa79f83",
+    "run_hysteresis_py_sha256": "8c808a0c59566648ea434b333b3d60adcfce5e796f8169636f9fe9e7cbc6966a",
+    "batch_thermal_staircase_py_sha256": "b5cd7eb12ba29ffbd0ca2a3ffd76ada13f65b63faf592d5eac871e29393bcdf2",
+    "testbench_sha256": "138f832a42b41064db6c75816ad5a6db7904e162ea793e5588be4503b4143ea1",
+    "dut_sch_sha256": "1378c2d440e6ffc2224091972a162357c2634600e6e56cb51e4d6f96159fd2e3",
+    "prod_netlist_sha256": "df78e054e429b23e609de809883d636d273b7060c9ba37ce2f019f3d6cdfd768",
+    "variant_netlist_sha256": "e2d62d1e8b2fc13814c21cf7c7ed527822c0b8dd0c13b7b469658cd1937e2bbe"
+  }
+}
