@@ -9,6 +9,16 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-12-04
+
+- **PR #924**: feat(sim): measure comparator sizing against the DR-005 targets
+- **Issue #907** (closed): Evaluate comparator sizing against the DR-005 trip, reset and 15 °C interval targets
+- **PR #917**: feat(thermal): grade VOUT turn-off/recovery at two loads, 15 corners
+- **Issue #908** (closed): Grade thermal shutdown and automatic VOUT recovery across 15 corners through rated load
+- **PR #923**: refactor(sim): reuse recorded brackets in the thermal batch summary
+- **Issue #921** (closed): Reuse the recorded trip and reset brackets in the thermal batch summary
+- **PR #916**: chore(loom): resync installed Loom to v0.20.84
+
 ### 2026-12-03
 
 - **PR #910**: refactor(sim): publish runner records through EvidenceRun

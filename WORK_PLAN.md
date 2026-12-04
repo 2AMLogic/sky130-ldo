@@ -3,13 +3,12 @@
 Current roadmap derived from GitHub lifecycle labels. Maintained by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-03T23:09:35Z (snapshot; compare against live labels)_
+_Generated: 2026-12-04T03:54:29Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review *(held: champion ratification hold)*
-- **#912**: chore(loom): resync installed Loom to v0.20.82 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -23,7 +22,6 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 - **#301**: spec: decide whether DR-008 through DR-012 ratified on merge *(held)*
 - **#786**: Verify the graded PSRR batch adapter and publish its 45-corner fleet record *(held)*
-- **#908**: Grade thermal shutdown and automatic VOUT recovery across 15 corners through rated load
 
 ## Ready
 
@@ -44,8 +42,8 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#907**: Evaluate comparator sizing against the DR-005 trip, reset and 15 °C interval targets
-- **#908**: Grade thermal shutdown and automatic VOUT recovery across 15 corners through rated load
 - **#909**: Qualify pass-current cycling during a self-heating short and VOUT recovery after release
+- **#920**: Clean up the thermal batch tests’ temporary point records
 
 ## PRs Awaiting Review
 
@@ -58,7 +56,7 @@ _None._
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review — closes #805 *(held: champion ratification hold)*
-- **#912**: chore(loom): resync installed Loom to v0.20.82 *(held: champion merge-risk hold)*
+- **#922**: test(sim): give the thermal batch tests ownership of their temp dirs — closes #920
 
 ## Proposed
 
@@ -78,7 +76,6 @@ Issues carrying `loom:curated`.
 - **#786**: Verify the graded PSRR batch adapter and publish its 45-corner fleet record *(curated)* *(held)*
 - **#805**: DR-008 ratification: reconcile the thermal-restart market escalation with integrated-comparator evidence *(curated)*
 - **#907**: Evaluate comparator sizing against the DR-005 trip, reset and 15 °C interval targets *(curated)*
-- **#908**: Grade thermal shutdown and automatic VOUT recovery across 15 corners through rated load *(curated)*
 - **#909**: Qualify pass-current cycling during a self-heating short and VOUT recovery after release *(curated)*
 
 ## Proposed (Architect / Hermit)
@@ -93,15 +90,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 2 |
+| Operator merge-risk holds | 1 |
 | Very important | 1 |
-| Important | 3 |
+| Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 3 |
-| Held, no other bucket | 8 |
+| Held, no other bucket | 9 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 2 |
-| Curated | 16 |
+| Curated | 15 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

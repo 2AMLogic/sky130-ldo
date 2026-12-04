@@ -1,0 +1,86 @@
+{
+  "record_id": "20261203-230358-f5ec9098-i907-r185_tspr13",
+  "issue": 907,
+  "backend": "batch",
+  "corners": {
+    "tt_3.30V": {
+      "t_reset_falling_c": {
+        "error": "hot: held already at the coldest grid point 130 C (bracket start)"
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          134.6875,
+          135.0
+        ],
+        "midpoint": 134.84375
+      },
+      "dependent_points": {
+        "skipped": "bracket missing or errored; cold/en/amplitude points not planned"
+      }
+    }
+  },
+  "bisection_tol_c": 0.3125,
+  "grid_top_c": {
+    "ff": 180
+  },
+  "n_points": 19,
+  "jobs": [
+    "klt-sim-062c14bb2eea",
+    "klt-sim-1dd04c9e64c3",
+    "klt-sim-84d9ef19dbc3",
+    "klt-sim-cb445a9c838b",
+    "klt-sim-d008e00c829a",
+    "klt-sim-d485403c992f",
+    "klt-sim-d8769de567cf"
+  ],
+  "complete": false,
+  "note": "issue #907 comparator sizing study on the bench's own DR-005 procedure (run_hysteresis.py / batch_thermal_staircase.py, issues #511/#541), reused as is; only the DUT sizing differs (variant, sizing above; netlist.diff in this directory). Measurement only: states are recorded, no spec row, target or bound is applied or relaxed.",
+  "tools": {
+    "ngspice": "ngspice-47 : Circuit level simulation program",
+    "xschem": "XSCHEM V3.4.7",
+    "platform": "Linux 7.0.0-1018-aws x86_64",
+    "python": "3.14.10",
+    "declared": {
+      "ngspice": "42",
+      "xschem": "3.4.4"
+    },
+    "on_baseline": false
+  },
+  "pdk": {
+    "variant": "sky130A",
+    "installed_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "pinned_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "lib": "/home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice"
+  },
+  "repo": {
+    "sha": "f5ec9098",
+    "branch": "feature/issue-907",
+    "dirty": true
+  },
+  "command": "python3 sim/thermal/run_sizing.py --variant r185_tspr13 --corners tt:3.30 --max-in-flight 2",
+  "timestamp": "2026-12-03T23:40:25+00:00",
+  "variant": "r185_tspr13",
+  "sizing": {
+    "rcc_w": 18.5,
+    "tspr_w": 13.0
+  },
+  "load_width_ratio": 1.85,
+  "edit_notes": [
+    "resized XM_RCC1: W=17 -> 18.5 um (ad/as/pd/ps/nrd/nrs regenerated), L=2 nf=2 and connections unchanged",
+    "resized XM_RCC2: W=17 -> 18.5 um (ad/as/pd/ps/nrd/nrs regenerated), L=2 nf=2 and connections unchanged",
+    "resized XM_TSPR: W=7 -> 13 um (ad/as/pd/ps/nrd/nrs regenerated), L=1 nf=1 and connections unchanged"
+  ],
+  "variant_invariant_problems": [],
+  "xschem_expr_substitutions": 0,
+  "pairing": {
+    "source_commit": "f5ec90983e4f764169bc6ceb2ff38541a2d584d8",
+    "driver_sha256": "cf78f95f344f159013fa6506af1cfd6d46e07a6682d2d9817b705655f67ab7e5",
+    "sizing_variants_py_sha256": "76fe1d7bb1461210509b730d94c7032b306eadca15b16ded2560dd462aa79f83",
+    "run_hysteresis_py_sha256": "8c808a0c59566648ea434b333b3d60adcfce5e796f8169636f9fe9e7cbc6966a",
+    "batch_thermal_staircase_py_sha256": "b5cd7eb12ba29ffbd0ca2a3ffd76ada13f65b63faf592d5eac871e29393bcdf2",
+    "testbench_sha256": "138f832a42b41064db6c75816ad5a6db7904e162ea793e5588be4503b4143ea1",
+    "dut_sch_sha256": "1378c2d440e6ffc2224091972a162357c2634600e6e56cb51e4d6f96159fd2e3",
+    "prod_netlist_sha256": "df78e054e429b23e609de809883d636d273b7060c9ba37ce2f019f3d6cdfd768",
+    "variant_netlist_sha256": "36d240cf0d03df8501ae6075896e759074330a9d384360b9e0813f9e8efcaefd"
+  }
+}
