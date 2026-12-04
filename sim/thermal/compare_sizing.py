@@ -720,8 +720,9 @@ def _extrema_bullets(ex: dict, name: str, pv: dict, t: dict) -> list[str]:
          f"- Nominal (tt/3.30 V) trip margin above {t['rated_ceiling_c']:g} °C: "
          f"{fmt(pv['corners'].get(NOMINAL, {}).get('hysteresis_c', {}).get('margin_above_rated_c', {}).get('midpoint'))} °C (midpoint)"]
     ev = sorted({e for x in (mm, ht, sm, rr["min"], rr["max"]) if x for e in x.get("evidence", [])})
-    L.append(f"- Point records of the bracket edges behind these extrema ({len(ev)} files under `{pv['path']}/points/`): "
-             + ", ".join(f"`{Path(e).name}`" for e in ev))
+    if ev:
+        L.append(f"- Point records of the bracket edges behind these extrema ({len(ev)} files under `{pv['path']}/points/`): "
+                 + ", ".join(f"`{Path(e).name}`" for e in ev))
     if ex.get("pending_corners"):
         L.append(f"- Pending, no bracket yet: {', '.join(ex['pending_corners'])}.")
     if ex.get("unresolved_corners"):
