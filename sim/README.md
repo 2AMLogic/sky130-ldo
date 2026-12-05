@@ -178,6 +178,7 @@ per-topic sections below were moved verbatim to `sim/docs/`:
 - [`check:ci` vs. netlisting the LDO core (issue #38)](docs/check-ci-vs-netlisting.md)
 - [Standalone regenerative thermal comparator (#229)](docs/thermal-regen-comparator.md)
 - [Integrated regenerative comparator (#230)](docs/integrated-regen-comparator.md)
+- [Self-heating held short: pass-current cycling and VOUT recovery (#909)](docs/self-heating-short.md)
 - [Experiment and solver freshness (#237)](docs/freshness.md)
 
 ## Quick start (cold machine)

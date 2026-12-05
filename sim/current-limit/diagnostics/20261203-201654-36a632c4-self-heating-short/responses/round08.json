@@ -1,0 +1,106 @@
+{
+ "schema_version": 1,
+ "status": "pass",
+ "request_count": 5,
+ "max_in_flight": 4,
+ "submitted": 5,
+ "refused": 0,
+ "refused_codes": [],
+ "requests": [
+  {
+   "index": 0,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round08/ff_release_cool.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-b0b2c57b5a8a",
+   "job_ids": [
+    "klt-sim-b0b2c57b5a8a"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round08/out/ff_release_cool/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-b0b2c57b5a8a",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round08/fs_release_cool.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-8a6f6c9c338d",
+   "job_ids": [
+    "klt-sim-8a6f6c9c338d"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round08/out/fs_release_cool/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-8a6f6c9c338d",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round08/sf_release_cool.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-c899f4770698",
+   "job_ids": [
+    "klt-sim-c899f4770698"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round08/out/sf_release_cool/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-c899f4770698",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round08/ss_release_cool.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-dd4555c2480f",
+   "job_ids": [
+    "klt-sim-dd4555c2480f"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round08/out/ss_release_cool/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-dd4555c2480f",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round08/tt_release_cool.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-b7515427db01",
+   "job_ids": [
+    "klt-sim-b7515427db01"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round08/out/tt_release_cool/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-b7515427db01",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  }
+ ]
+}
