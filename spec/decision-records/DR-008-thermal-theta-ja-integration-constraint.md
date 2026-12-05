@@ -181,6 +181,11 @@ no ambient spec, and choosing one is the integrator's decision.
 | 25 °C | 1071 °C/W | 135 °C/W |
 | 85 °C | 428 °C/W | 54 °C/W |
 
+Those (B) figures rest on the August DUT. On the resized DUT (the
+November current-limit curve in the December 3 reconciliation below),
+`P_sc(125 °C)` is 718 mW, giving θJA ≤ 139 °C/W at 25 °C and 56 °C/W at
+85 °C; those are the lower endpoints of the reconciled table below.
+
 If a package exceeds (B) but meets (A), the block is within its row: a
 sustained short then drives Tj past 125 °C until the DR-005 backstop trips
 (≥ 138.8 °C measured, model extrapolation beyond DR-004's axis) and
@@ -488,9 +493,14 @@ keys need:
   [VOUT record](../../sim/thermal/records/20261203-230838-a15b6033-vout-30case.md)
   grades the output at the 1.8 kΩ light load and a 36 Ω (~50 mA) rated
   load over the 15 corners (30 cases), EN held: turn-off on heating 29/30
-  PASS, 1 UNRESOLVED, 0 FAIL; automatic recovery to 1.764–1.836 V on
-  cooling 30/30 PASS. The unresolved case is ff/2.97 V at 36 Ω, which does
-  not trip up to the 180 °C ceiling. Onset order is unresolved on all
+  PASS, 1 UNRESOLVED, 0 FAIL; automatic recovery to the ratified
+  1.764–1.836 V Output window on cooling 30/30 PASS (the measured
+  recovered VOUT spans 1.797421–1.801435 V). Those 30 recoveries are 29
+  after a thermally reached shutdown plus 1 prepared-only: the unresolved
+  case is ff/2.97 V at 36 Ω, which does not trip up to the 180 °C ceiling
+  (`t_trip_rising_c` errors), so its 166.72 °C reset is released from the
+  +0.5 µA-prepared state alone and is not evidence of restart after a
+  thermally reached shutdown. Onset order is unresolved on all
   59 graded edges. The final regrade reports that both signals had moved
   before the post-removal sample on 40 edges and that the samples could
   not establish order on the other 19. At 49 µs after stimulus removal,
@@ -651,7 +661,16 @@ a PR description tied to the two-load evidence. [EE review](https://github.com/2
 [Judge review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7401154472) ·
 [Dispositions on #805](https://github.com/2AMLogic/sky130-ldo/issues/805#issuecomment-7401168667).
 
-Three qualification gaps remain for ratification under #301.
+Four qualification gaps remain for ratification under #301.
+
+- **Characterization-report evidence tier.** The generated
+  `measurements/characterization.md` still grades the Thermal row PASS on
+  the November record `20261105-202028-97cd9a9e-qual-15corner`, which ran
+  the 1.8 kΩ load only on the earlier PDK build and does not establish
+  trip or reset on the current pin. The row must be re-pointed at the
+  current-pin two-load record (#908) by regenerating the report with the
+  generator changed to cite it, or carry an explicit operator
+  disposition; this record does not edit the generated file.
 
 - **Rated-load turn-off.** #917 closed #908 with 15/15 light-load and
   14/15 rated-load turn-offs, and recovery from a prepared shutdown at
@@ -666,6 +685,16 @@ Three qualification gaps remain for ratification under #301.
   The separate #914 study reports an ss/3.63 V case under review.
   The safe assembly envelope and protection across corners still need
   qualification or explicit operator disposition. [Held-short study](https://github.com/2AMLogic/sky130-ldo/pull/914).
+
+At `0ae62226` EE requested the three corrections above (characterization
+evidence tier, 29 + 1 recovery qualification, Decision (B)'s November
+figures) and market escalated held-short protection, the rated-load trip,
+the cooling-interval claim grade, the trip window above the 150 °C
+absolute-maximum Tj of the compared parts, and a short-circuit power
+ceiling. The three EE items are addressed by this revision; the market
+items remain open for operator disposition under #301 and are not
+resolved here. [EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7401657165) ·
+[Market review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7401761902).
 
 DR-008 requires fresh EE, market and Judge reviews of the revised head
 and operator release under #301.
