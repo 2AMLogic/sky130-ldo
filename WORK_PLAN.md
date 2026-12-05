@@ -3,7 +3,7 @@
 Current roadmap derived from GitHub lifecycle labels. Maintained by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-04T12:14:08Z (snapshot; compare against live labels)_
+_Generated: 2026-12-05T22:14:57Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -41,8 +41,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#919**: Finish the 15-corner staircase of the re-centred thermal comparator (ratio 1.85, M_TSPR 11 um)
-- **#937**: Use the declared PSRR limits to grade and label the bias PVT report
+_None._
 
 ## PRs Awaiting Review
 
@@ -55,8 +54,6 @@ _None._
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review — closes #805 *(held: champion ratification hold)*
-- **#929**: fix(sim): report thermal interval bounds for floor-limited resets
-- **#938**: fix(sim): drive bias PVT PSRR headings and grading from PSRR_MEAS — closes #937
 
 ## Proposed
 
@@ -75,7 +72,7 @@ Issues carrying `loom:curated`.
 - **#691**: Stability: screen a compensation candidate that closes the 10-300 uA band at both C_out endpoints and the 0.33 uF / 50 mA shortfall (follow-on to #370) *(curated)* *(held)*
 - **#786**: Verify the graded PSRR batch adapter and publish its 45-corner fleet record *(curated)* *(held)*
 - **#805**: DR-008 ratification: reconcile the thermal-restart market escalation with integrated-comparator evidence *(curated)*
-- **#919**: Finish the 15-corner staircase of the re-centred thermal comparator (ratio 1.85, M_TSPR 11 um) *(curated)*
+- **#919**: Finish the 15-corner staircase of the re-centred thermal comparator (ratio 1.85, M_TSPR 11 um) *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -93,10 +90,10 @@ _None._
 | Very important | 1 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 8 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 3 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 14 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
