@@ -181,11 +181,6 @@ no ambient spec, and choosing one is the integrator's decision.
 | 25 °C | 1071 °C/W | 135 °C/W |
 | 85 °C | 428 °C/W | 54 °C/W |
 
-Those (B) figures rest on the August DUT. On the resized DUT (the
-November current-limit curve in the December 3 reconciliation below),
-`P_sc(125 °C)` is 718 mW, giving θJA ≤ 139 °C/W at 25 °C and 56 °C/W at
-85 °C; those are the lower endpoints of the reconciled table below.
-
 If a package exceeds (B) but meets (A), the block is within its row: a
 sustained short then drives Tj past 125 °C until the DR-005 backstop trips
 (≥ 138.8 °C measured, model extrapolation beyond DR-004's axis) and
@@ -495,12 +490,13 @@ keys need:
   load over the 15 corners (30 cases), EN held: turn-off on heating 29/30
   PASS, 1 UNRESOLVED, 0 FAIL; automatic recovery to the ratified
   1.764–1.836 V Output window on cooling 30/30 PASS (the measured
-  recovered VOUT spans 1.797421–1.801435 V). Those 30 recoveries are 29
-  after a thermally reached shutdown plus 1 prepared-only: the unresolved
-  case is ff/2.97 V at 36 Ω, which does not trip up to the 180 °C ceiling
-  (`t_trip_rising_c` errors), so its 166.72 °C reset is released from the
-  +0.5 µA-prepared state alone and is not evidence of restart after a
-  thermally reached shutdown. Onset order is unresolved on all
+  recovered VOUT spans 1.797421–1.801435 V). All 30 recoveries release
+  the +0.5 µA-prepared trip, at reset temperatures 12.2–14.1 °C below
+  their own trip bracket, where the comparator cannot trip thermally; none
+  is evidence of restart after a thermally reached shutdown. The one
+  unresolved turn-off case, ff/2.97 V at 36 Ω, differs only in having no
+  thermal trip up to the 180 °C ceiling (`t_trip_rising_c` errors); its
+  166.72 °C reset is released from the prepared state like the rest. Onset order is unresolved on all
   59 graded edges. The final regrade reports that both signals had moved
   before the post-removal sample on 40 edges and that the samples could
   not establish order on the other 19. At 49 µs after stimulus removal,
@@ -575,6 +571,11 @@ It measured 204.137 mA at `ss/3.63V` and 125 °C (741 mW). On the resized
 DUT, the [November current-limit record](../../sim/current-limit/records/20261122-220637-f1d875fa.md)
 passed all 45 corners. At the same process and supply, sustained short
 current fell from 216.257 mA at 27 °C to 197.912 mA at 125 °C (718 mW).
+The historical Decision (B) figures above (≤ 135 °C/W at 25 °C and
+≤ 54 °C/W at 85 °C) rest on the August DUT. On the resized DUT they
+become θJA ≤ 139 °C/W at 25 °C and ≤ 56 °C/W at 85 °C (100/0.718 and
+40/0.718, rounded), the lower endpoints of the table below. The historical
+text is not edited; this sentence supersedes those two figures.
 Extending the November slope (−0.18719 mA/°C) gives the thermal
 resistance for a powered equilibrium at temperature T as
 `θJA = (T − Ta) / (3.63 V × I_short(T))`, with current in amperes.
@@ -618,7 +619,12 @@ over PVT. In the 45-corner November record the largest observed sustained
 short current is 231.725 mA at `ss/−40 °C/3.63 V`, about 841 mW of
 dissipation at this imposed temperature (3.63 V × 231.725 mA). That
 observed maximum cannot set an assembly power ceiling while the SKY130
-clamp has no specified maximum and the safe fault envelope is open. DR-005
+clamp has no specified maximum and the safe fault envelope is open. The
+gf180-ldo ceiling was set by its own decision record, DR-0005 (current-limit
+window), which amended the clamp window and derived the ≤ 346 mW ceiling
+from the measured worst case. That path does not port yet: it needs a
+SKY130 clamp window first, which is TBD, so the equivalent record is owed
+here and belongs to the operator under #301. DR-005
 calls for a thermal backstop because the current clamp alone can allow
 heating above 125 °C. The resulting fault temperature depends on the
 assembly, and protection through a held short still needs a measurement
