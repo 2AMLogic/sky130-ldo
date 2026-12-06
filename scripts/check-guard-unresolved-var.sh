@@ -58,6 +58,14 @@
 
 set -euo pipefail
 
+# During setup, any unhandled failure means the check could not run.
+trap 'exit 2' ERR
+
+# A caller running from a Git hook may export its own index, object store or
+# worktree. Let Git discover each checkout from -C, including the revision read.
+for git_var in "${!GIT_@}"; do
+  unset "$git_var"
+done
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 SELF="${BASH_SOURCE[0]##*/}"
@@ -106,7 +114,7 @@ for tool in git jq; do
   command -v "$tool" >/dev/null 2>&1 || { echo "$SELF: $tool is required" >&2; exit 2; }
 done
 [[ -r "$DISPATCHER" ]] || { echo "$SELF: $DISPATCHER is not installed" >&2; exit 2; }
-REVISION="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null)" \
+REVISION="$(git -C "$REPO_ROOT" rev-parse HEAD)" \
   || { echo "$SELF: $REPO_ROOT is not a git checkout" >&2; exit 2; }
 
 sha256() {
@@ -159,6 +167,7 @@ for f in "${NAMES[@]}"; do DERIVED+=("${f%.spice}_variant.spice"); done
 
 WT_PHYS="$(cd -P "$WT" && pwd -P)"
 MAIN_PHYS="$(cd -P "$MAIN" && pwd -P)"
+trap - ERR
 rel_up=""
 rest="${WT#"$MAIN"/}"
 while true; do
@@ -327,7 +336,7 @@ for id in "${SELECTED[@]}"; do
 done
 
 DIRTY=''
-if [[ -n "$(git -C "$REPO_ROOT" status --porcelain -- "$DISPATCHER" "$GUARD")" ]]; then
+if [[ -n "$(git --no-optional-locks -C "$REPO_ROOT" status --porcelain -- "$DISPATCHER" "$GUARD")" ]]; then
   DIRTY=' (guard files modified in this working tree)'
 fi
 PROBE_PHYS="$(phys "$PROBE")"
