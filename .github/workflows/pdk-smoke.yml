@@ -105,4 +105,7 @@ jobs:
         # A failure here is real news in one of two flavours, and the diff it
         # prints says which: a Freshness-only diff means the committed rollup's
         # freshness verdicts have gone stale (regenerate it on a PDK machine);
-        # any other diff would already have failed the headless `checks` job.
+        # any other diff (a drifted verdict or a superseded record, #945) is
+        # news ONLY this job reports -- the headless `checks` job runs the
+        # offline citation check (`check:characterization` in package.json),
+        # which never compares report content (#948).

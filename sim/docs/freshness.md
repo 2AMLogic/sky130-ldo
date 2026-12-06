@@ -48,9 +48,11 @@ bumping `INPUT_FINGERPRINT_VERSION`; a record of another version is reported
 current `experiment.json` and `sim/spiceinit`: `fresh` (all match), `STALE`
 (names the changed dimensions) or `unverified` (names the dimensions the record
 carries no provenance for). It runs under `--no-netlist-freshness` and
-`--ignore-sim-freshness` too (the Inputs column is *not* normalized), so CI
-detects manifest/solver drift without a PDK; only the xschem re-netlist is
-skipped there.
+`--ignore-sim-freshness` too (the Inputs column is *not* normalized), so a
+headless `--check --ignore-sim-freshness` run detects manifest/solver drift
+without a PDK; only the xschem re-netlist is skipped there. Headless CI does
+not run that comparison: its `check:characterization` script (package.json)
+is the offline citation check, which never regenerates the report (#948).
 
 **Legacy records are never edited.** Every record minted before #237 reports
 `unverified: analyses, measurements, matrix[, solver] -- no input fingerprint in
