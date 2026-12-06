@@ -7,8 +7,14 @@ from __future__ import annotations
 
 import sys
 import unittest
+from pathlib import Path
 
-from test_corner_run import SIM_DIR
+from _paired_compare_contract import (
+    CliContractMixin,
+    EndpointRemoteEngineContractMixin,
+    write_endpoint_responses,
+)
+SIM_DIR = Path(__file__).resolve().parent.parent
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import compare_load_regulation_paired as cmp
@@ -80,6 +86,31 @@ class CompareTests(unittest.TestCase):
             v = cmp.load_local(Path(t))
         self.assertEqual(v["vout_0ma"], 1.802385)
         self.assertEqual(v["vout_50ma"], 1.798832)
+
+
+class RemoteEngineTests(EndpointRemoteEngineContractMixin, unittest.TestCase):
+    """Issue #768: the fleet version is the one both responses agree on."""
+
+    CMP = cmp
+
+
+class CliTests(CliContractMixin, unittest.TestCase):
+    """Both legs start with matching endpoints and FAIL grades."""
+
+    CMP = cmp
+    EXTRA_ARGS = ("--local-pass", "FAIL")
+    UNEXPECTED_NAME = "tran1.extra"
+    WRONG_STEP_NAME = "tran2.vout_0ma"
+
+    def write_fixture(self, d, environment, change=None):
+        v = values()
+        write_endpoint_responses(
+            d, cmp.ENDPOINT_CARDS, [environment] * len(cmp.ENDPOINT_CARDS), v, change
+        )
+        (d / "local").mkdir()
+        (d / "local" / "ngspice.log").write_text(
+            "".join(f"{k} = {x!r}\n" for k, x in v.items())
+        )
 
 
 if __name__ == "__main__":

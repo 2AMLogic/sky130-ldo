@@ -2,7 +2,7 @@
 batch backend.
 
 PDK-free and headless: klt, xschem, git and the PDK are mocked by
-test_corner_run.BatchHarness, so nothing is submitted and no ngspice runs.
+_batch_test_harness.BatchHarness, so nothing is submitted and no ngspice runs.
 These tests are OFFLINE translation/grading checks. They are not evidence of
 remote (fleet) execution or of local/fleet numerical equivalence; that is the
 separate paired-validation stage described in sim/README.md.
@@ -10,15 +10,14 @@ separate paired-validation stage described in sim/README.md.
 
 from __future__ import annotations
 
-import json
 import math
 import sys
 import unittest
 from pathlib import Path
 
-from _endpoint_adapter_contract import (BackendContract, EndpointShapeGate, RecordProvenance,
-                                        SiblingBenchGate, baseline_netlist, manifest)
-from test_corner_run import QUICK, SIM_DIR, BatchHarness, FakeSingleStepKlt, HarnessErr, corner_run
+from _endpoint_adapter_contract import (BackendContract, EndpointShapeGate, NetlistGate,
+                                         RecordProvenance, SiblingBenchGate, baseline_netlist)
+from _batch_test_harness import SIM_DIR, BatchHarness, FakeSingleStepKlt, corner_run
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_line_regulation as blr  # noqa: E402
@@ -57,16 +56,6 @@ class LineRegHarness(BatchHarness):
 
     def make_fake(self, **kw):
         return FakeLineRegKlt(self, self.pin, **kw)
-
-    def requests(self):
-        return [json.loads(Path(c[0][2]).read_text()) for c in self.klt_calls()]
-
-    def write_manifest(self, raw):
-        (self.exp_dir / "experiment.json").write_text(json.dumps(raw))
-
-    def quick(self, **fake_kw):
-        self.fake = FakeLineRegKlt(self, self.pin, **fake_kw)
-        return self.run_main("--backend", "batch", *QUICK, "--no-write")
 
 
 class TestEndpointTranslation(LineRegHarness):
@@ -281,13 +270,8 @@ class TestEndpointShapeGate(EndpointShapeGate, SiblingBenchGate, LineRegHarness)
             self.assertIn("re-validate", self.refused(edit), name)
 
 
-class TestEndpointNetlistGate(LineRegHarness):
-    def refused_netlist(self, netlist):
-        self.NETLIST = netlist
-        err, _, _ = self.run_main("--backend", "batch", *QUICK, expect_exit=HarnessErr)
-        self.assertIn("netlist is not the validated line-regulation endpoint baseline", str(err))
-        self.assertEqual(self.fake.calls, [])
-        return str(err)
+class TestEndpointNetlistGate(NetlistGate, LineRegHarness):
+    NETLIST_REFUSAL_TEXT = "netlist is not the validated line-regulation endpoint baseline"
 
     def test_changed_baseline_stimulus_is_refused_before_submission(self):
         self.refused_netlist(LR_NETLIST.replace("VVIN VIN 0 3.3", "VVIN VIN 0 3.0"))
@@ -296,18 +280,10 @@ class TestEndpointNetlistGate(LineRegHarness):
         self.refused_netlist(LR_NETLIST.replace(STIMULUS[2], STIMULUS[2] + "\nILOAD VOUT 0 10m"))
         self.refused_netlist(LR_NETLIST.replace(STIMULUS[2], "ILOAD VOUT 0 50m"))
 
-    def test_initial_condition_and_control_cards_are_refused(self):
-        for card in (".ic v(vout)=1.8", ".nodeset v(vout)=1.8", ".control", ".tran 1u 1m",
-                     ".meas tran x avg v(vout)", ".temp 50"):
-            msg = self.refused_netlist(LR_NETLIST.replace(".end\n", card + "\n.end\n"))
-            self.assertIn(card.split()[0], msg)
-
 
 class TestEndpointRecord(RecordProvenance, LineRegHarness):
     def test_record_keeps_provenance_fingerprint_subset_and_adapter(self):
         rec_path, rec = self.run_and_load_record()
-        self.assertEqual(rec["input_fingerprint"]["sections"]["analyses"],
-                         corner_run.BATCH_ALLOWLIST[SLUG]["manifest_sections"]["analyses"])
         ad = rec["execution"]["adapter"]
         self.assertEqual((ad["name"], ad["issue"]), ("line-regulation-endpoints", 379))
         self.assertEqual([(e["step"], e["vin"], e["iload"]) for e in ad["endpoints"]], ENDPOINTS)
@@ -316,7 +292,6 @@ class TestEndpointRecord(RecordProvenance, LineRegHarness):
         self.assertEqual({r["endpoint"] for r in rec["execution"]["requests"]}, {e[0] for e in ENDPOINTS})
         c0 = rec["corners"][0]
         self.assertEqual(len(c0["klt_request"]), 4)
-        self.assertEqual(len(c0["measurements"]), len(manifest(SLUG)["measurements"]))
         log = (self.exp_dir / "corners" / rec["record_id"]).iterdir()
         text = next(iter(log)).read_text()
         self.assertEqual(text.count("line-regulation endpoint tran"), 4)

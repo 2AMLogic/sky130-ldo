@@ -1,5 +1,8 @@
 """PDK-free tests for the shared thermal trip-search helpers (issue #297)."""
 
+import contextlib
+import io
+import json
 import sys
 import tempfile
 import unittest
@@ -7,7 +10,7 @@ from pathlib import Path
 
 SIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM / "bin"))
-import _record_common as rc  # noqa: E402
+import _thermal_staircase as thermal  # noqa: E402
 import batch_thermal_staircase as bts  # noqa: E402
 from _sim_script_loader import load_script  # noqa: E402
 
@@ -18,6 +21,8 @@ def load(name, path):
 
 class FakePdk:
     lib_file = "/fake/sky130.lib.spice"
+    variant, installed_commit = "sky130A", "c0ffee"
+    pin = {"open_pdks_commit": "c0ffee"}
 
 
 BODY = ["R1 a b 1k", "C1 b 0 1p"]
@@ -46,58 +51,113 @@ class TestAt(unittest.TestCase):
     Y = [10, 11, 12, 14]
 
     def test_exact(self):
-        self.assertEqual(rc.at(self.T, self.Y, 2), 12)
+        self.assertEqual(thermal.at(self.T, self.Y, 2), 12)
 
     def test_nearest_both_sides_no_interpolation(self):
-        self.assertEqual(rc.at(self.T, self.Y, 1.2), 11)
-        self.assertEqual(rc.at(self.T, self.Y, 1.8), 12)
+        self.assertEqual(thermal.at(self.T, self.Y, 1.2), 11)
+        self.assertEqual(thermal.at(self.T, self.Y, 1.8), 12)
 
     def test_tie_first_index(self):
-        self.assertEqual(rc.at([0.0, 2e-6, 4e-6], [7, 8, 9], 1), 7)
-        self.assertEqual(rc.at([0.0, 2e-6], [1, 2], 1), 1)
+        self.assertEqual(thermal.at([0.0, 2e-6, 4e-6], [7, 8, 9], 1), 7)
+        self.assertEqual(thermal.at([0.0, 2e-6], [1, 2], 1), 1)
 
     def test_out_of_range_endpoints(self):
-        self.assertEqual(rc.at(self.T, self.Y, -5), 10)
-        self.assertEqual(rc.at(self.T, self.Y, 99), 14)
+        self.assertEqual(thermal.at(self.T, self.Y, -5), 10)
+        self.assertEqual(thermal.at(self.T, self.Y, 99), 14)
 
 
 class TestTripped(unittest.TestCase):
     def test_threshold(self):
         for sup in (3.3, 1.8):
-            self.assertTrue(rc.tripped(sup / 2 - 0.01, sup))
-            self.assertFalse(rc.tripped(sup / 2, sup))
-            self.assertFalse(rc.tripped(sup / 2 + 0.01, sup))
+            self.assertTrue(thermal.tripped(sup / 2 - 0.01, sup))
+            self.assertFalse(thermal.tripped(sup / 2, sup))
+            self.assertFalse(thermal.tripped(sup / 2 + 0.01, sup))
 
 
 class TestBisect(unittest.TestCase):
     def test_want_lowest(self):
-        lo, hi = rc.bisect(lambda x: x >= 37.0, 0.0, 100.0, 0.5, True)
+        lo, hi = thermal.bisect(lambda x: x >= 37.0, 0.0, 100.0, 0.5, True)
         self.assertLessEqual(hi - lo, 0.5)
         self.assertLess(lo, 37.0)
         self.assertGreaterEqual(hi, 37.0)
 
     def test_want_highest(self):
-        lo, hi = rc.bisect(lambda x: x <= 37.0, 0.0, 100.0, 0.5, False)
+        lo, hi = thermal.bisect(lambda x: x <= 37.0, 0.0, 100.0, 0.5, False)
         self.assertLessEqual(hi - lo, 0.5)
         self.assertLessEqual(lo, 37.0)
         self.assertGreater(hi, 37.0)
 
     def test_exact_bracket_sequence(self):
-        self.assertEqual(rc.bisect(lambda x: x >= 40, 0.0, 100.0, 25.0, True), (25.0, 50.0))
-        self.assertEqual(rc.bisect(lambda x: x <= 40, 0.0, 100.0, 25.0, False), (25.0, 50.0))
+        self.assertEqual(thermal.bisect(lambda x: x >= 40, 0.0, 100.0, 25.0, True), (25.0, 50.0))
+        self.assertEqual(thermal.bisect(lambda x: x <= 40, 0.0, 100.0, 25.0, False), (25.0, 50.0))
 
     def test_no_evaluation_when_within_tol(self):
-        self.assertEqual(rc.bisect(lambda x: x >= 5, 0.0, 10.0, 10.0, True), (0.0, 10.0))
+        self.assertEqual(thermal.bisect(lambda x: x >= 5, 0.0, 10.0, 10.0, True), (0.0, 10.0))
 
     def test_invalid_brackets(self):
         with self.assertRaises(AssertionError):  # hi fails
-            rc.bisect(lambda x: x >= 200, 0.0, 100.0, 1.0, True)
+            thermal.bisect(lambda x: x >= 200, 0.0, 100.0, 1.0, True)
         with self.assertRaises(AssertionError):  # lo already satisfies
-            rc.bisect(lambda x: x >= -1, 0.0, 100.0, 1.0, True)
+            thermal.bisect(lambda x: x >= -1, 0.0, 100.0, 1.0, True)
         with self.assertRaises(AssertionError):  # lo fails
-            rc.bisect(lambda x: x <= -1, 0.0, 100.0, 1.0, False)
+            thermal.bisect(lambda x: x <= -1, 0.0, 100.0, 1.0, False)
         with self.assertRaises(AssertionError):  # hi already satisfies
-            rc.bisect(lambda x: x <= 200, 0.0, 100.0, 1.0, False)
+            thermal.bisect(lambda x: x <= 200, 0.0, 100.0, 1.0, False)
+
+
+class TestColdEnableTemps(unittest.TestCase):
+    """The shared cold-start / EN re-enable schedule (issue #715)."""
+
+    def test_literal_schedule_from_the_541_fixture_brackets(self):
+        # midpoints of the RESET/TRIP fixture in test_batch_thermal_staircase_541.py
+        self.assertEqual(thermal.cold_enable_temps(159.15625, 172.15625),
+                         [151, 158, 161, 166, 170, 173, 180])
+
+    def test_narrow_window_two_offsets_round_together(self):
+        # reset 160.0 / trip 163.4: `reset_mid + 2` (162.0) and the window
+        # middle (161.7) both round to 162 C, so the schedule drops to six points.
+        self.assertEqual(thermal.cold_enable_temps(160.0, 163.4), [152, 159, 161, 162, 164, 171])
+
+    def test_recorded_temps_replay_from_committed_brackets(self):
+        """Every committed cold/en temperature set reproduces from its own
+        record's brackets through the shared schedule (append-only evidence:
+        this can only cover more pairs as records accrue)."""
+        n = 0
+        paths = sorted((SIM / "thermal" / "hysteresis").glob("*/result*.json"))
+        paths += sorted((SIM / "thermal-regen-cmp" / "records").glob("*/result*.json"))
+        for path in paths:
+            d = json.loads(path.read_text())
+            cases = d["corners"].items() if "corners" in d else [("tt", d)]  # flat local records
+            for name, c in cases:
+                r, t = c.get("t_reset_falling_c", {}), c.get("t_trip_rising_c", {})
+                cold = c.get("cold_start_by_temp", {})
+                en = c.get("en_reenable_by_temp", c.get("en_reenable_from_tripped_by_temp", {}))
+                # eligible = brackets plus a (non-skipped) dependent-point plan or a measurement
+                # field (even an empty one): bracket-only records predate the dependent points
+                # and are skipped, but an emptied map must still be accounted for.
+                planned = "dependent_points" in c and "skipped" not in c["dependent_points"]
+                has_dep = (planned or "cold_start_by_temp" in c or "en_reenable_by_temp" in c
+                           or "en_reenable_from_tripped_by_temp" in c)
+                if "bracket" not in r or "bracket" not in t or not has_dep:
+                    continue
+                n += 1
+                want = set(thermal.cold_enable_temps(sum(r["bracket"]) / 2, sum(t["bracket"]) / 2))
+                dp = c.get("dependent_points", {})
+                # temperatures this record itself says were not measured, per label
+                not_run = {"cold": set(), "en": set()}
+                for entry in list(dp.get("missing", [])) + list(dp.get("beyond_grid_top_not_run", [])):
+                    lab, _, temp = entry.partition("@")
+                    if lab in not_run:
+                        not_run[lab].add(float(temp.rstrip("C")))
+                # cold-start and EN are checked separately, empty maps included: one
+                # measurement must not hide a gap in the other. Points above a ceiling that did run are kept (got
+                # is only required to be a subset of the schedule, e.g. ff at 185 C).
+                for lab, rec in (("cold", cold), ("en", en)):
+                    got = {float(k) for k in rec}
+                    where = f"{path.name} {name} {lab}"
+                    self.assertLessEqual(got, want, where)
+                    self.assertEqual(want - got, not_run[lab], where)
+        self.assertGreaterEqual(n, 34)  # 34 verified pairs at issue #715 filing
 
 
 class TestReadDat(unittest.TestCase):
@@ -105,7 +165,7 @@ class TestReadDat(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "x.dat"
             p.write_text(rows)
-            return rc.read_dat(p, names)
+            return thermal.read_dat(p, names)
 
     def test_eight_names(self):
         names = ["ts_cmp", "rc_a", "rc_b", "ea_out", "vout", "en", "ts_sns", "ts_ref"]
@@ -132,11 +192,24 @@ class TestRunnerWiring(unittest.TestCase):
 
     def test_no_local_copies(self):
         for m in (self.hyst, self.demo):
-            for fn in ("read_dat", "at", "tripped", "bisect"):
-                self.assertIs(getattr(m, fn), getattr(rc, fn))
+            for fn in ("read_dat", "at", "tripped", "bisect", "cold_enable_temps"):
+                # a driver either does not name the helper at all or binds the shared one; never a local copy
+                self.assertTrue(not hasattr(m, fn) or getattr(m, fn) is getattr(thermal, fn), f"{m.__name__}.{fn}")
             # issue #597: the Runner shell is shared too, and no local PROGRESS_RE
-            self.assertTrue(issubclass(m.Runner, rc.ThermalRunner))
+            self.assertTrue(issubclass(m.Runner, thermal.ThermalRunner))
             self.assertFalse(hasattr(m, "PROGRESS_RE"))
+        # issue #715: the batch planner shares the schedule too
+        self.assertIs(bts.cold_enable_temps, thermal.cold_enable_temps)
+
+    def test_single_corner_campaign_shared(self):
+        """Issue #869: both local routes run the one shared campaign, and the integrated bench's
+        robustness amplitudes are the batch planner's, not a second literal."""
+        for m in (self.hyst, self.demo):
+            self.assertIs(m.single_corner_campaign, thermal.single_corner_campaign)
+        self.assertIs(self.hyst.Runner.AMPS_HOT, bts.AMPS_HOT)
+        self.assertIs(self.hyst.Runner.AMPS_COLD, bts.AMPS_COLD)
+        self.assertEqual(self.demo.Runner.AMPS_HOT, (-0.15, -0.40))
+        self.assertEqual(self.demo.Runner.AMPS_COLD, (+0.15, +0.40))
 
     def test_hysteresis_instants_single_source(self):
         names = ("T_COLD", "T_FORCED", "T_HOLD", "T_EN_LOW", "T_REEN")
@@ -154,6 +227,137 @@ class TestRunnerWiring(unittest.TestCase):
     def test_deck_text_golden(self):
         self.assertEqual(self.hyst.deck_text(BODY, FakePdk(), 27.5, 0.5e-6, "0", "/tmp/x.dat"), GOLDEN_HYST)
         self.assertEqual(self.demo.deck_text(BODY, FakePdk(), 27.5, -0.25, "0", "/tmp/x.dat"), GOLDEN_DEMO)
+
+
+# The committed local single-corner records, one per bench shape (issue #869).  Driven with a
+# stubbed run() whose thermal model -- tripped state held at/above t_reset, untripped state held
+# below t_trip, independent of the disturbance amplitude, as both records show -- the shared
+# campaign must replay each one run for run.
+LOCAL_RECORDS = {
+    "demo": {
+        "record": SIM / "thermal-regen-cmp" / "records" / "20261008-130329-19114c8-dev1" / "result.json",
+        "t_reset": 158.9, "t_trip": 172.0, "en_while_low": False, "extra": {},
+    },
+    "hysteresis": {
+        "record": SIM / "thermal" / "hysteresis" / "20261008-190150-0275a8b-dev1" / "result.json",
+        "t_reset": 159.2, "t_trip": 172.3, "en_while_low": True,
+        "extra": {"xschem_expr_substitutions": 288, "nodeset_card_dropped_for_tran_uic": True},
+    },
+}
+
+
+class TestSingleCornerCampaign(unittest.TestCase):
+    """The shared four-stage local campaign (issue #869), PDK- and ngspice-free."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.modules = {"demo": load("run_demo", SIM / "thermal-regen-cmp" / "run_demo.py"),
+                       "hysteresis": load("run_hysteresis", SIM / "thermal" / "run_hysteresis.py")}
+
+    def _campaign(self, bench, **overrides):
+        """Run the campaign on `bench`'s Runner with a stubbed run(); return (result, calls, stdout lines)."""
+        spec = LOCAL_RECORDS[bench]
+        committed = json.loads(spec["record"].read_text())
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            r = self.modules[bench].Runner(Path(d), FakePdk(), BODY)
+
+            def run(scenario, temp_c, amp=0.0, en_dip="vsup"):
+                r.n += 1
+                calls.append((scenario, temp_c, amp, en_dip))
+                # hot / en and a cold start latch above T_reset; cold_exc unlatches above T_trip
+                latched = temp_c >= (spec["t_trip"] if scenario == "cold_exc" else spec["t_reset"])
+                rec = {
+                    "id": f"{r.n:03d}", "scenario": scenario, "temp_c": temp_c, r.AMP_KEY: amp, "en_dip": en_dip,
+                    "solver_diagnostic": "timestep too small" if (scenario, temp_c) == ("hot", 190) else None,
+                    "cold_start_tripped": temp_c >= spec["t_reset"],
+                    "forced_tripped": scenario in ("hot", "en"), "hold_tripped": latched,
+                    "sns_minus_ref_mv_at_hold": round(spec["t_reset"] - temp_c, 2),
+                    "ts_cmp_while_en_low_v": 3.2999 if latched else 3.3,
+                    "after_en_reenable_tripped": latched,
+                }
+                if spec["en_while_low"]:  # only the integrated bench's measure() observes EN itself
+                    rec["en_while_low_v"] = 0.0
+                r.runs.append(rec)
+                return rec
+
+            r.run = run
+            kwargs = {"rec_id": "rec", "issue": committed["issue"], "process": "tt", "command": "python3 x",
+                      "tools": {"ngspice": "fake"}, "git": {"sha": "fake"}, "extra": spec["extra"], **overrides}
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                result = thermal.single_corner_campaign(r, 0.3125, **kwargs)
+            self.assertEqual(json.loads((Path(d) / "result.json").read_text()), result)
+            self.assertFalse(r.work.exists(), "the runner's workdir must be removed")
+        return result, calls, out.getvalue().splitlines()
+
+    def test_replays_each_bench_s_committed_local_record(self):
+        for bench, mod in self.modules.items():
+            with self.subTest(bench=bench):
+                committed = json.loads(LOCAL_RECORDS[bench]["record"].read_text())
+                result, calls, _ = self._campaign(bench)
+                # every run exactly as recorded: [1] grid, [2] both bisections, [3] amplitude points, [4] cold / en
+                amp_key = mod.Runner.AMP_KEY
+                self.assertEqual(calls, [(x["scenario"], x["temp_c"], x[amp_key], x["en_dip"]) for x in committed["runs"]])
+                for key in ("t_reset_falling_c", "t_trip_rising_c", "hysteresis_c", "amplitude_robustness", "n_runs"):
+                    self.assertEqual(result[key], committed[key], key)
+                self.assertEqual(result["runs_with_solver_diagnostic"], ["007"])  # the stub's one diagnostic run
+                self.assertEqual(list(result), list(committed))  # the committed key set, in the committed order
+                self.assertEqual(len(result["runs"]), committed["n_runs"])
+                # [4]: the committed temperatures and states; the raw voltages are the run records', carried through
+                by_run = {(x["scenario"], x["temp_c"]): x for x in result["runs"]}
+                cold, en = result["cold_start_by_temp"], result["en_reenable_from_tripped_by_temp"]
+                self.assertEqual({T: v["tripped"] for T, v in cold.items()},
+                                 {T: v["tripped"] for T, v in committed["cold_start_by_temp"].items()})
+                for T, v in cold.items():
+                    self.assertEqual(v, {"tripped": by_run[("cold", int(T))]["cold_start_tripped"],
+                                         "sns_minus_ref_mv": by_run[("cold", int(T))]["sns_minus_ref_mv_at_hold"]}, T)
+                en_c = committed["en_reenable_from_tripped_by_temp"]
+                self.assertEqual([list(v) for v in en.values()], [list(v) for v in en_c.values()])  # the bench's shape, key order too
+                self.assertEqual([(v["tripped_before_dip"], v["tripped_after_reenable"]) for v in en.values()],
+                                 [(v["tripped_before_dip"], v["tripped_after_reenable"]) for v in en_c.values()])
+                for T, v in en.items():
+                    x = by_run[("en", int(T))]
+                    self.assertEqual(v["ts_cmp_while_en_low_v"], x["ts_cmp_while_en_low_v"], T)
+                    if "en_while_low_v" in v:
+                        self.assertEqual(v["en_while_low_v"], x["en_while_low_v"], T)
+
+    def test_provenance_and_stdout_follow_the_arguments(self):
+        """The banner names the corner passed in (the integrated bench used to print a hardcoded
+        `tt` whatever --corners said), the stage lines and bracket summary are the shared ones."""
+        mod = self.modules["hysteresis"]
+        mod.VSUP = 3.63  # what main() binds from --corners before constructing the Runner
+        result, _, lines = self._campaign(
+            "hysteresis", rec_id="rec-1", process="ss", command="python3 sim/thermal/run_hysteresis.py --backend local",
+            banner_suffix=", expr() substitutions 288")
+        self.assertEqual(lines[0], "record rec-1: ss / 3.63 V, bisection tol 0.3125 C, expr() substitutions 288")
+        self.assertEqual(lines[1:], [
+            "[1] coarse bracket (10 C grid)",
+            "[2] bisect T_reset (falling) and T_trip (rising)",
+            "[3] amplitude robustness at the flip points",
+            "[4] cold start and EN disable/re-enable inside and outside the window",
+            "T_reset(falling) = 159.219 C [159.062,159.375]",
+            "T_trip(rising)   = 172.344 C [172.188,172.5]",
+            "hysteresis = 13.125 C (min 12.812, max 13.438); solver-diagnostic runs: ['007']",
+        ])
+        self.assertEqual(result["record_id"], "rec-1")
+        self.assertEqual(result["issue"], 230)
+        self.assertEqual(result["corner"], {"process": "ss", "supply_v": 3.63, "note": "single corner; NOT PVT qualification"})
+        self.assertEqual(result["command"], "python3 sim/thermal/run_hysteresis.py --backend local")
+        self.assertEqual(result["tools"], {"ngspice": "fake"})
+        self.assertEqual(result["repo"], {"sha": "fake"})
+        self.assertEqual(result["pdk"], {"variant": "sky130A", "installed_commit": "c0ffee",
+                                         "pinned_commit": "c0ffee", "lib": "/fake/sky130.lib.spice"})
+        # the bench's extra keys sit between runs_with_solver_diagnostic and runs, as in the committed record
+        keys = list(result)
+        self.assertEqual(keys[keys.index("runs_with_solver_diagnostic") + 1: keys.index("runs")],
+                         ["xschem_expr_substitutions", "nodeset_card_dropped_for_tran_uic"])
+
+    def test_coarse_bracket(self):
+        self.assertEqual(thermal.coarse_bracket({130: False, 140: False, 150: True, 160: True}, False), (140, 150))
+        self.assertEqual(thermal.coarse_bracket({130: True, 140: True, 150: False, 160: False}, True), (140, 150))
+        with self.assertRaises(ValueError):  # held already at the coldest grid point: no bracket
+            thermal.coarse_bracket({130: True, 140: True}, False)
 
 
 if __name__ == "__main__":

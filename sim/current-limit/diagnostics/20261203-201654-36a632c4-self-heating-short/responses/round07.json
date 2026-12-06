@@ -1,0 +1,296 @@
+{
+ "schema_version": 1,
+ "status": "pass",
+ "request_count": 15,
+ "max_in_flight": 4,
+ "submitted": 15,
+ "refused": 0,
+ "refused_codes": [],
+ "requests": [
+  {
+   "index": 0,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/ff_release_eq.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-1140c991b5d0",
+   "job_ids": [
+    "klt-sim-1140c991b5d0"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/out/ff_release_eq/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-1140c991b5d0",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/ff_release_reset.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-7fe47000112a",
+   "job_ids": [
+    "klt-sim-7fe47000112a"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/out/ff_release_reset/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-7fe47000112a",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/ff_release_tripped.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-8222175da9b4",
+   "job_ids": [
+    "klt-sim-8222175da9b4"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/out/ff_release_tripped/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-8222175da9b4",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/fs_release_eq.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-73bacc6bee71",
+   "job_ids": [
+    "klt-sim-73bacc6bee71"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/out/fs_release_eq/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-73bacc6bee71",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/fs_release_reset.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-93cfb18e3ba2",
+   "job_ids": [
+    "klt-sim-93cfb18e3ba2"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/out/fs_release_reset/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-93cfb18e3ba2",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 5,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/fs_release_tripped.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-1634e679fc20",
+   "job_ids": [
+    "klt-sim-1634e679fc20"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/out/fs_release_tripped/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-1634e679fc20",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 6,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/sf_release_eq.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-bc69b39f2f88",
+   "job_ids": [
+    "klt-sim-bc69b39f2f88"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/out/sf_release_eq/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-bc69b39f2f88",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 7,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/sf_release_reset.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-71a2a991955c",
+   "job_ids": [
+    "klt-sim-71a2a991955c"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/out/sf_release_reset/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-71a2a991955c",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 8,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/sf_release_tripped.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-d3f0937f7cb3",
+   "job_ids": [
+    "klt-sim-d3f0937f7cb3"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/out/sf_release_tripped/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-d3f0937f7cb3",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 9,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/ss_release_eq.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-47f554593f5f",
+   "job_ids": [
+    "klt-sim-47f554593f5f"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/out/ss_release_eq/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-47f554593f5f",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 10,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/ss_release_reset.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-8ddab8db75cf",
+   "job_ids": [
+    "klt-sim-8ddab8db75cf"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/out/ss_release_reset/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-8ddab8db75cf",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 11,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/ss_release_tripped.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-1cacc50d52a1",
+   "job_ids": [
+    "klt-sim-1cacc50d52a1"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/out/ss_release_tripped/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-1cacc50d52a1",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 12,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/tt_release_eq.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-8e84694d51c1",
+   "job_ids": [
+    "klt-sim-8e84694d51c1"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/out/tt_release_eq/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-8e84694d51c1",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 13,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/tt_release_reset.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-c9a98633122d",
+   "job_ids": [
+    "klt-sim-c9a98633122d"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/out/tt_release_reset/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-c9a98633122d",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  },
+  {
+   "index": 14,
+   "request": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/tt_release_tripped.json",
+   "status": "pass",
+   "exit_code": 0,
+   "job_id": "klt-sim-442925101570",
+   "job_ids": [
+    "klt-sim-442925101570"
+   ],
+   "report": "/tmp/loom-nt/8cb64549a62b41d2/selfheat-batch-xwme518h/round07/out/tt_release_tripped/report.json",
+   "error": null,
+   "shards": [
+    {
+     "job_id": "klt-sim-442925101570",
+     "last_state": "done",
+     "interrupted_observations": 0
+    }
+   ]
+  }
+ ]
+}

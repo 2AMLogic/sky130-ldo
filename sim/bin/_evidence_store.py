@@ -24,7 +24,11 @@ import shutil
 import subprocess
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
+
+from _corner_model import HarnessError
+from _record_common import write_new_text
 
 BROKER_ENV = "KLT_ARTIFACT_BROKER"
 STAGE_REL = Path("sim") / ".work" / ".stage"
@@ -130,6 +134,23 @@ class EvidenceRun:
         entries = json.loads(tmp_manifest.read_text())["entries"]
         self.manifest_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(tmp_manifest, self.manifest_path)
+        return entries
+
+    def publish_record(
+        self, record_md: Path, record: dict, render_record: Callable[[dict], str]
+    ) -> list[dict]:
+        """Commit the staged evidence, then create its Markdown record exclusively."""
+        try:
+            entries = self.commit()
+        except EvidenceStoreError as err:
+            raise HarnessError(
+                f"evidence not stored, nothing committed: {err}"
+            ) from err
+        record_md.parent.mkdir(parents=True, exist_ok=True)
+        summary = render_summary(entries, self.manifest_rel())
+        write_new_text(
+            record_md, render_record(record) + "\n\n" + "\n".join(summary) + "\n"
+        )
         return entries
 
     def manifest_rel(self) -> str:

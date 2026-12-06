@@ -44,7 +44,7 @@ BIN_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(BIN_DIR))
 import _gds_area as ga  # noqa: E402
 from _official_drc import official_result  # noqa: E402
-from _record_common import git as _repo_git  # noqa: E402
+from _layout_record_common import git as _repo_git  # noqa: E402
 
 REPO_ROOT = BIN_DIR.parent.parent
 REPORTS = REPO_ROOT / "layout" / "ldo-core" / "reports"

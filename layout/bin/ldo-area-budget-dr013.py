@@ -45,28 +45,19 @@ def build() -> dict:
     strip_h = n4["height_um"]
     if seg_w > rect_w:
         raise SystemExit("candidate R_BIAS body wider than the core rectangle")
-    strip_um2 = (strip_h + b4.CORE_GAP_UM) * rect_w
-    rect_um2 = rect_w * H + strip_um2
-    keepout = base["capacitors"]["met3_rail_keepout_um2"]
-    usable = rect_um2 - keepout
-    scen = {}
-    for name, s in base["scenarios"].items():
-        block = s["cap_block_um2"]
-        fits = block <= usable
-        total = rect_um2 if fits else rect_um2 + (block - usable)
-        scen[name] = {"description": s["description"], "cap_block_um2": block, "overlay_usable_um2": round(usable, 1),
-                      "fits_overlay": fits, "overlay_fill_fraction": block / usable, "total_um2": round(total, 1),
-                      "total_mm2": round(total / 1e6, 5), "below_limit": total < b4.LIMIT_UM2,
-                      "margin_fraction": (b4.LIMIT_UM2 - total) / b4.LIMIT_UM2}
+    # Reuse the #459 results so scenario fractions retain the baseline precision.
+    strip_um2 = n4["added_area_um2"]
+    rect_um2 = base["rectangle"]["with_rbias_n4_strip_um2"]
+    scen = base["scenarios"]
     return {
         "schema_version": 1, "issue": 467, "decision_record": "DR-013",
         "limit_um2": b4.LIMIT_UM2, "limit_comparison": "area < limit (strict); target unchanged, read only",
         "candidate": {"r_bias": "res_xhigh_po W=0.42 L=%g (single straight body, no fold)" % CAND_L_UM,
                       "body_width_um": seg_w, "strip_height_um": strip_h, "gap_um": b4.CORE_GAP_UM,
-                      "strip_charged_um2": round(strip_um2, 1),
+                      "strip_charged_um2": strip_um2,
                       "strip_model": "upper bound: full-width strip at the #459 N=4 strip height",
                       "fold_gates": "N/A: one segment, nothing to fold; #263 M1/M2/joint criteria compare folded vs unsplit"},
-        "rectangle": {"width_um": rect_w, "height_um": H, "area_um2": round(rect_um2, 1), "area_mm2": round(rect_um2 / 1e6, 5)},
+        "rectangle": {"width_um": rect_w, "height_um": H, "area_um2": rect_um2, "area_mm2": base["rectangle"]["with_rbias_n4_strip_mm2"]},
         "scenarios": scen,
         "baseline_459": {"record": "layout/area-study/20261028-study-459", "r_bias_straight_floor_mm2": base["resistors"]["r_bias_straight"]["area_at_current_height_mm2"],
                          "stacked_total_mm2": base["scenarios"]["caps_overlay_stacked_4fF_drawn"]["total_mm2"]},

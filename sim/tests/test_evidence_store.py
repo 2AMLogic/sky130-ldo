@@ -16,6 +16,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
 import _evidence_store as ev  # noqa: E402
+from _corner_model import HarnessError  # noqa: E402
 
 STUB = """#!/usr/bin/env python3
 import hashlib, json, os, sys
@@ -129,6 +130,52 @@ class EvidenceStoreTest(unittest.TestCase):
         run.manifest_path.write_text("{}")
         with self.assertRaisesRegex(ev.EvidenceStoreError, "append-only"):
             run.commit()
+
+
+class RecordPublicationTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.store = ev.EvidenceRun(root, "bench", "rid", "unused")
+        self.path = root / "sim/bench/records/rid.md"
+
+    def test_publishes_exact_markdown_and_returns_committed_entries(self):
+        entries = [{"name": "trace", "size": 5, "sha256": "abc"}]
+        with mock.patch.object(self.store, "commit", return_value=entries):
+            result = self.store.publish_record(
+                self.path, {"title": "# Run\n"}, lambda r: r["title"]
+            )
+        self.assertEqual(result, entries)
+        expected = (
+            b"# Run\n\n\n## Stored evidence (artifact store)\n\n"
+            b"Bytes are not committed; manifest: `manifests/artifacts/bench-rid.manifest.json` "
+            b"(verify with `klt artifact verify`).\n\n"
+            b"| name | size (bytes) | sha256 |\n|---|---|---|\n| `trace` | 5 | `abc` |\n\n"
+        )
+        self.assertEqual(self.path.read_bytes(), expected)
+
+    def test_commit_failure_skips_rendering_and_publication(self):
+        error = ev.EvidenceStoreError("upload failed")
+        renderer = mock.Mock()
+        with mock.patch.object(self.store, "commit", side_effect=error):
+            with self.assertRaises(HarnessError) as raised:
+                self.store.publish_record(self.path, {}, renderer)
+        self.assertEqual(
+            str(raised.exception),
+            "evidence not stored, nothing committed: upload failed",
+        )
+        self.assertIs(raised.exception.__cause__, error)
+        renderer.assert_not_called()
+        self.assertFalse(self.path.parent.exists())
+
+    def test_existing_markdown_survives_publication(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_bytes(b"original\n")
+        with mock.patch.object(self.store, "commit", return_value=[]):
+            with self.assertRaises(FileExistsError):
+                self.store.publish_record(self.path, {}, str)
+        self.assertEqual(self.path.read_bytes(), b"original\n")
 
 
 if __name__ == "__main__":

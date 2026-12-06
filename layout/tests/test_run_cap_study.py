@@ -235,8 +235,9 @@ class ReadCvTests(unittest.TestCase):
 class RequestTests(unittest.TestCase):
     def setUp(self):
         self.pdk = SimpleNamespace(variant="sky130A", dir=Path("/p"), lib_file=Path("/p/libs.tech/s.lib"))
-        patcher = mock.patch.object(rcs, "corner_run",
-                                    return_value=SimpleNamespace(spiceinit_lines=lambda: ["set x"]))
+        # the request builders read `spiceinit_lines` off the script module, so
+        # a plain attribute patch stands in for the real .spiceinit reader
+        patcher = mock.patch.object(rcs, "spiceinit_lines", lambda: ["set x"])
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -329,6 +330,21 @@ class EvidenceGapsTests(unittest.TestCase):
         self.assertIn("why", gaps[0])
 
 
+class DrawnEvidenceTests(unittest.TestCase):
+    def test_missing_or_nonnumeric_measurement_names_its_source(self):
+        for summary in ({}, {"totals": ["malformed"]}, {"totals": {}},
+                        {"totals": {"cap_block_um2": True}}, {"totals": {"cap_block_um2": False}},
+                        {"totals": {"cap_block_um2": "12.5"}}):
+            with self.subTest(summary=summary):
+                evidence = rcs.cs_drawn_evidence(summary, "test")
+                self.assertEqual(evidence["cap_blocks_um2"], cs.unmeasured(
+                    "key not found in summary.json (looked for totals.cap_block_um2)"))
+
+    def test_zero_is_measured(self):
+        evidence = rcs.cs_drawn_evidence({"totals": {"cap_block_um2": 0}}, "test")
+        self.assertEqual(evidence["cap_blocks_um2"], 0)
+
+
 class MosOptionTests(unittest.TestCase):
     SOA = {"lvt": {"vgs_min_v": -2.3, "vgs_max_v": 2.3}, "hvt": {"vgs_min_v": -2.3, "vgs_max_v": 2.3}}
 
@@ -360,7 +376,7 @@ class BuildMatrixTests(unittest.TestCase):
         # that is fixture-able; an empty record must fail loudly, not produce
         # a matrix.
         with tempfile.TemporaryDirectory() as td:
-            with mock.patch.object(rcs, "pdk_ctx", return_value=(None, {"process_corners": ["tt"]}, None)):
+            with mock.patch.object(rcs, "pdk_ctx", return_value=({"process_corners": ["tt"]}, None)):
                 with self.assertRaises(FileNotFoundError):
                     rcs.build_matrix(Path(td))
 

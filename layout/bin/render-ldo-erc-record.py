@@ -28,7 +28,7 @@ import json
 import sys
 from pathlib import Path
 
-from _record_common import _load, provenance
+from _layout_record_common import _load, provenance
 
 #: The four falsification controls run-ldo-erc-flow.sh mutates out of the
 #: committed spec, and the rule each one MUST report for the corresponding
@@ -367,8 +367,7 @@ def main() -> int:
     a(
         f"- `klt` version: `{prov.klt_version}`, reported by the run itself as "
         f"`{(erc.get('provenance') or {}).get('klt_version')}` (pinned commit, "
-        "see `layout/erc-requirements.txt` -- a SECOND pin, distinct from "
-        "`layout/requirements.txt`'s DRC/LVS pin; that file explains why)"
+        "see `layout/requirements.txt`, the one pin shared by every layout flow)"
     )
     a(
         "- KLayout engine version: "

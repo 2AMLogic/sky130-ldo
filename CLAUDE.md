@@ -32,7 +32,8 @@ of verified open-PDK analog blocks.
   agents do not relax a spec line to make a result pass. A row that proves
   unmeetable is superseded by a new decision record, never silently loosened.
   The table in `spec/target-spec.md` is RATIFIED (issue #1 / DR-006; the Iq row
-  is set by `DR-009`, which is `proposed` and ratifies on its own PR merge).
+  is set by `DR-009`, which is `proposed` — fresh ratification pending under
+  #301; DR-009 does not ratify itself).
   Treat its values as settled targets and change them only through a new
   decision record — and where a ratified row deliberately carries no number
   (e.g. a window still marked TBD over PVT), leave it open rather than inventing
@@ -54,7 +55,7 @@ of verified open-PDK analog blocks.
 This repository uses [Loom](https://github.com/rjwalters/loom) for AI-powered development orchestration — see the Loom repository for the full guide (roles, labels, worktrees, configuration). When installed, Loom also writes a locally-substituted copy of that guide to `.loom/CLAUDE.md`.
 <!-- END LOOM ORCHESTRATION -->
 <!-- BEGIN REPO-SKILLS -->
-This repository has [Repo Skills](https://github.com/rjwalters/repo) v0.26.1 installed —
+This repository has [Repo Skills](https://github.com/2AMLogic/repo) v0.27.3 installed —
 general repository hygiene and environment commands invoked as `/repo:<command>`. Run
 `/repo:help` for the command list, or see `.claude/skills/repo/SKILL.md` for the full
 guide. Hygiene commands apply safe, reversible fixes by default and report each

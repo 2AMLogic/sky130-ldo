@@ -4,7 +4,7 @@ PDK-free by design (no ngspice/xschem/volare required) so this runs on every
 `npm run check:ci` invocation, including in CI where the sky130 PDK is not
 installed -- same convention as `sim/tests/test_corner_run.py`.
 
-Three things are covered here:
+Four things are covered here:
 
 1. the pure parsing/extraction/freshness helpers (the parts that decide what
    verdict text ends up in the report), exercised against fixture strings
@@ -14,26 +14,37 @@ Three things are covered here:
    generated report must not embed the identity of the commit that generates
    it, because a commit cannot contain its own resulting sha -- a report that
    did would make `--check` fail by construction on the very commit that
-   ships it; and
+   ships it;
 3. the **PDK-free structural check** `--check --ignore-sim-freshness` (#220),
    which is what gates the committed rollup on every push/PR. The risk there
    is not that it fails -- it is that it normalises too much and passes
-   vacuously, so most of that coverage asserts what it must still *catch*.
+   vacuously, so most of that coverage asserts what it must still *catch*;
+4. the **module split** (#885): the layout (DRC/LVS/Area/PEX) evidence helpers
+   live in `measurements/_layout_evidence.py` (their own tests in
+   `test_layout_evidence.py`) and are re-exported here, and the netlist
+   freshness check reaches the PDK through `sim/bin/_pdk_env.py` rather than
+   by executing the whole corner runner.
 """
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import importlib.util
 import io
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
+from types import SimpleNamespace
 
 MEASUREMENTS_DIR = Path(__file__).resolve().parent.parent
+if str(MEASUREMENTS_DIR) not in sys.path:
+    sys.path.insert(0, str(MEASUREMENTS_DIR))
 _spec = importlib.util.spec_from_file_location(
     "build_characterization_report",
     MEASUREMENTS_DIR / "build_characterization_report.py",
@@ -41,6 +52,7 @@ _spec = importlib.util.spec_from_file_location(
 bcr = importlib.util.module_from_spec(_spec)
 sys.modules["build_characterization_report"] = bcr
 _spec.loader.exec_module(bcr)
+import _layout_evidence as le  # noqa: E402
 
 
 SPEC_FIXTURE = """# Target spec (DRAFT)
@@ -238,6 +250,104 @@ class TestCheckNetlistFreshnessTolerance(unittest.TestCase):
         self.assertIn("some-slug", out)
 
 
+class TestNetlistFreshnessSource(unittest.TestCase):
+    """Issue #885: the live re-netlist path. At run time `check_netlist_freshness`
+    is handed `sim/bin/_pdk_env.py` itself, so the corner runner and the batch
+    backend are no longer executed for a PDK lookup; here the netlister is a
+    stand-in, so the tail-match rule (and the PVT runner's trailing `.end`) is
+    exercised without xschem."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        root = Path(self._tmp.name)
+        self.addCleanup(setattr, bcr, "REPO_ROOT", bcr.REPO_ROOT)
+        self.addCleanup(setattr, bcr, "BUILD_DIR", bcr.BUILD_DIR)
+        bcr.REPO_ROOT, bcr.BUILD_DIR = root, root / "build"
+        (root / "tb.sch").write_text("schematic")
+        (root / "snap").mkdir()
+        self.snapshot = root / "snap" / "tb.spice"
+        self.record = {
+            "record_id": "rec",
+            "experiment": {"provenance_source": "tb.sch"},
+            "links": {"netlist_snapshot": "snap/tb.spice"},
+        }
+
+    def _netlister(self, body, error=None):
+        netlister = SimpleNamespace(HarnessError=bcr._pdk_env.HarnessError)
+        self.netlisted = None
+
+        def netlist_with_xschem(schematic, out_dir, pdk):
+            out_dir.mkdir(parents=True, exist_ok=True)
+            self.netlisted = (schematic, out_dir, pdk)
+            return out_dir / "tb.spice"
+
+        def netlist_body(_path):
+            if error is not None:
+                raise error
+            return list(body)
+
+        netlister.netlist_with_xschem = netlist_with_xschem
+        netlister.netlist_body = netlist_body
+        return netlister
+
+    def test_verbatim_tail_match_is_fresh_and_netlists_under_build_dir(self):
+        self.snapshot.write_text("* header\nM1 a b c d\n.ends\n.end\n")
+        pdk = object()
+        with unittest.mock.patch.object(bcr.shutil, "which", return_value="/fake/xschem"):
+            out = bcr.check_netlist_freshness(
+                self._netlister(["M1 a b c d", ".ends"]), pdk, "slug", self.record
+            )
+        self.assertTrue(out.startswith("fresh"), out)
+        schematic, out_dir, seen_pdk = self.netlisted
+        self.assertEqual(schematic, bcr.REPO_ROOT / "tb.sch")
+        self.assertEqual(out_dir, bcr.BUILD_DIR / "characterization-report" / "slug")
+        self.assertIs(seen_pdk, pdk)
+
+    def test_changed_netlist_is_stale(self):
+        self.snapshot.write_text("* header\nM1 a b c d\n.ends\n.end\n")
+        with unittest.mock.patch.object(bcr.shutil, "which", return_value="/fake/xschem"):
+            out = bcr.check_netlist_freshness(
+                self._netlister(["M1 a b c e", ".ends"]), object(), "slug", self.record
+            )
+        self.assertTrue(out.startswith("STALE"), out)
+
+    def test_netlisting_failure_is_unverified_not_a_crash(self):
+        self.snapshot.write_text("x\n")
+        netlister = self._netlister([], error=bcr._pdk_env.HarnessError("xschem failed"))
+        with unittest.mock.patch.object(bcr.shutil, "which", return_value="/fake/xschem"):
+            out = bcr.check_netlist_freshness(netlister, object(), "slug", self.record)
+        self.assertEqual(out, "unverified: xschem failed")
+
+    def test_spec_row_table_resolves_the_pdk_through_pdk_env(self):
+        """With netlist freshness on, the PDK is resolved through
+        `_pdk_env.load_pin` / `_pdk_env.resolve_pdk`; a resolution failure
+        degrades the `sim/` rows to a diagnosed `unverified`, never a crash."""
+        _stub_store_fetch(self)
+        calls: list[dict] = []
+
+        def resolve_pdk(pin):
+            calls.append(pin)
+            raise bcr._pdk_env.HarnessError("no PDK at /nope/sky130A")
+
+        with (
+            unittest.mock.patch.object(bcr._pdk_env, "load_pin", return_value={"variant": "x"}),
+            unittest.mock.patch.object(bcr._pdk_env, "resolve_pdk", side_effect=resolve_pdk),
+        ):
+            table, detail = bcr.build_spec_row_table(
+                bcr.parse_spec_rows(bcr.SPEC_FILE.read_text()), False
+            )
+        self.assertEqual(calls, [{"variant": "x"}])
+        self.assertTrue(table)
+        self.assertTrue(
+            any(
+                "Freshness: unverified: PDK/toolchain unavailable (no PDK at /nope/sky130A)" in d
+                for d in detail
+            ),
+            detail,
+        )
+
+
 class TestSimTallies(unittest.TestCase):
     def test_corner_tally(self):
         rec = {"corners": [{"pass": True}, {"pass": False}, {"pass": True}]}
@@ -325,232 +435,6 @@ class TestSubsetReason(unittest.TestCase):
         self.assertEqual(bcr.sim_subset_reason(rec), "(the record states no reason)")
 
 
-class TestVerdictExtraction(unittest.TestCase):
-    def test_overall_verdict_md(self):
-        text = "# record\n\nprose\n\n## Overall verdict: PASS (0 violations)\n\nmore\n"
-        self.assertEqual(bcr.extract_overall_verdict_md(text), "PASS (0 violations)")
-
-    def test_overall_verdict_md_missing(self):
-        self.assertIsNone(bcr.extract_overall_verdict_md("no verdict line here"))
-
-    def test_pex_results_are_grouped_by_heading(self):
-        text = (
-            "## Schematic-side\n"
-            "- Result: PASS\n"
-            "\n"
-            "## Extracted-side\n"
-            "- Result: BLOCKED (upstream gap)\n"
-        )
-        self.assertEqual(
-            bcr.extract_pex_results(text),
-            [("Schematic-side", "PASS"), ("Extracted-side", "BLOCKED (upstream gap)")],
-        )
-
-    def test_pex_result_before_any_heading_is_ignored(self):
-        self.assertEqual(bcr.extract_pex_results("- Result: PASS\n"), [])
-
-
-class TestSchematicFreshness(unittest.TestCase):
-    def setUp(self):
-        self._orig = bcr.current_schematic_sha
-
-    def tearDown(self):
-        bcr.current_schematic_sha = self._orig
-
-    def test_fresh_when_record_cites_current_commit(self):
-        bcr.current_schematic_sha = lambda: "d0b244d"
-        out = bcr.check_schematic_freshness_from_record(
-            "Schematic freshness: netlisted from commit `d0b244d`\n"
-        )
-        self.assertTrue(out.startswith("fresh"), out)
-
-    def test_stale_when_schematic_has_moved(self):
-        bcr.current_schematic_sha = lambda: "81dc232"
-        out = bcr.check_schematic_freshness_from_record(
-            "Schematic freshness: netlisted from commit `d0b244d`\n"
-        )
-        self.assertTrue(out.startswith("STALE"), out)
-        self.assertIn("81dc232", out)
-
-    def test_differing_abbreviation_lengths_still_match(self):
-        bcr.current_schematic_sha = lambda: "d0b244d"
-        out = bcr.check_schematic_freshness_from_record(
-            "Schematic freshness: netlisted from commit `d0b244dab12`\n"
-        )
-        self.assertTrue(out.startswith("fresh"), out)
-
-    def test_unverified_when_record_has_no_freshness_line(self):
-        bcr.current_schematic_sha = lambda: "d0b244d"
-        self.assertTrue(
-            bcr.check_schematic_freshness_from_record("no such line").startswith("unverified")
-        )
-
-    def test_unverified_when_git_unavailable(self):
-        bcr.current_schematic_sha = lambda: ""
-        out = bcr.check_schematic_freshness_from_record(
-            "Schematic freshness: netlisted from commit `d0b244d`\n"
-        )
-        self.assertTrue(out.startswith("unverified"), out)
-
-
-class TestPexLayoutFreshness(unittest.TestCase):
-    CITE = "**Layout record**: `layout/ldo-core/reports/20260101-000000-lvs`\n"
-    LVS = "Schematic freshness: netlisted from commit `aaa1111`\n"
-
-    def setUp(self):
-        self._orig = (bcr.read_pointer, bcr.read_layout_record_text, bcr.current_schematic_sha)
-        self._geo = bcr.check_lvs_geometry_freshness
-        self.addCleanup(lambda: setattr(bcr, "check_lvs_geometry_freshness", self._geo))
-        bcr.check_lvs_geometry_freshness = lambda _d: "fresh (stub)"
-        bcr.read_pointer = lambda _p: "20260101-000000-lvs"
-        bcr.read_layout_record_text = lambda _i: self.LVS
-        bcr.current_schematic_sha = lambda: "aaa1111"
-
-    def tearDown(self):
-        (bcr.read_pointer, bcr.read_layout_record_text, bcr.current_schematic_sha) = self._orig
-
-    def test_fresh_when_pointer_matches_and_schematic_current(self):
-        out = bcr.check_pex_layout_freshness(self.CITE)
-        self.assertTrue(out.startswith("fresh"), out)
-
-    def test_stale_when_pointer_matches_but_schematic_changed(self):
-        bcr.current_schematic_sha = lambda: "bbb2222"
-        out = bcr.check_pex_layout_freshness(self.CITE)
-        self.assertTrue(out.startswith("STALE"), out)
-
-    def test_stale_when_latest_pointer_has_moved(self):
-        bcr.read_pointer = lambda _p: "20260202-000000-lvs"
-        out = bcr.check_pex_layout_freshness(self.CITE)
-        self.assertTrue(out.startswith("STALE"), out)
-
-    def test_not_fresh_when_lvs_record_missing(self):
-        bcr.read_layout_record_text = lambda _i: None
-        out = bcr.check_pex_layout_freshness(self.CITE)
-        self.assertTrue(out.startswith("unverified"), out)
-
-    def test_not_fresh_when_lvs_record_has_no_provenance(self):
-        bcr.read_layout_record_text = lambda _i: "no provenance here"
-        out = bcr.check_pex_layout_freshness(self.CITE)
-        self.assertTrue(out.startswith("unverified"), out)
-
-    def test_not_fresh_when_git_history_unavailable(self):
-        bcr.current_schematic_sha = lambda: ""
-        out = bcr.check_pex_layout_freshness(self.CITE)
-        self.assertTrue(out.startswith("unverified"), out)
-
-    def test_unverified_when_pointer_missing(self):
-        bcr.read_pointer = lambda _p: None
-        out = bcr.check_pex_layout_freshness(self.CITE)
-        self.assertTrue(out.startswith("unverified"), out)
-
-    def test_unverified_when_record_has_no_layout_record_line(self):
-        self.assertTrue(bcr.check_pex_layout_freshness("nothing").startswith("unverified"))
-
-    def test_check_stays_active_under_ignore_sim_freshness(self):
-        # The layout section is not normalised away by --ignore-sim-freshness.
-        bcr.current_schematic_sha = lambda: "bbb2222"
-        self.assertTrue(bcr.check_pex_layout_freshness(self.CITE).startswith("STALE"))
-        text = "head\n" + bcr.LAYOUT_SECTION_HEADING + "\n| PEX | STALE |\n"
-        self.assertIn("| PEX | STALE |", bcr.normalize_sim_freshness(text))
-
-
-class TestLvsGeometryFreshness(unittest.TestCase):
-    """Issue #287: LVS/PEX freshness is also content-based on the routed GDS."""
-
-    SCH = "Schematic freshness: netlisted from commit `aaa1111`\n"
-    GDS = b"gds-bytes-A"
-
-    def setUp(self):
-        import hashlib
-
-        self.sha = hashlib.sha256(self.GDS).hexdigest()
-        root = Path(tempfile.mkdtemp())
-        self.addCleanup(lambda: __import__("shutil").rmtree(root, ignore_errors=True))
-        self.reports = root / "layout" / "ldo-core" / "reports"
-        self.reports.mkdir(parents=True)
-        self._orig = (bcr.LAYOUT_DIR, bcr.current_schematic_sha)
-        self.addCleanup(lambda: (setattr(bcr, "LAYOUT_DIR", self._orig[0]),
-                                 setattr(bcr, "current_schematic_sha", self._orig[1])))
-        bcr.LAYOUT_DIR = root / "layout"
-        bcr.current_schematic_sha = lambda: "aaa1111"
-        self.lvs = self._record("20260101-000000-lvs", self.GDS, self.sha, lvs=True)
-        self._record("20260101-000001-drc", self.GDS)
-        (self.reports / "LATEST-LVS").write_text("20260101-000000-lvs\n")
-        (self.reports / "LATEST").write_text("20260101-000001-drc\n")
-        self.cite = "**Layout record**: `layout/ldo-core/reports/20260101-000000-lvs`\n"
-
-    def _record(self, rid, gds, sha=None, lvs=False):
-        import json as _j
-
-        d = self.reports / rid
-        d.mkdir()
-        (d / "ldo_core.gds").write_bytes(gds)
-        if lvs:
-            env = {"layout_sha256": sha} if sha is not None else {}
-            (d / "lvs.json").write_text(_j.dumps({"environment": env}))
-            (d / "record.md").write_text(self.SCH)
-        return d
-
-    def test_fresh_when_gds_identical(self):
-        self.assertTrue(bcr.check_lvs_geometry_freshness(self.lvs).startswith("fresh"))
-        self.assertTrue(bcr.check_pex_layout_freshness(self.cite).startswith("fresh"))
-
-    def test_changed_current_gds_makes_lvs_and_pex_stale(self):
-        (self.reports / "20260101-000001-drc" / "ldo_core.gds").write_bytes(b"rerouted")
-        self.assertTrue(bcr.check_lvs_geometry_freshness(self.lvs).startswith("STALE"))
-        self.assertTrue(bcr.check_pex_layout_freshness(self.cite).startswith("STALE"))
-
-    def test_new_layout_record_with_identical_bytes_stays_fresh(self):
-        self._record("20260202-000000-new", self.GDS)
-        (self.reports / "LATEST").write_text("20260202-000000-new\n")
-        self.assertTrue(bcr.check_lvs_geometry_freshness(self.lvs).startswith("fresh"))
-        self.assertTrue(bcr.check_pex_layout_freshness(self.cite).startswith("fresh"))
-
-    def test_tampered_cited_gds_detected(self):
-        (self.lvs / "ldo_core.gds").write_bytes(b"tampered")
-        self.assertTrue(bcr.check_lvs_geometry_freshness(self.lvs).startswith("STALE"))
-        self.assertTrue(bcr.check_pex_layout_freshness(self.cite).startswith("STALE"))
-
-    def test_missing_cited_gds_is_stale(self):
-        (self.lvs / "ldo_core.gds").unlink()
-        self.assertTrue(bcr.check_lvs_geometry_freshness(self.lvs).startswith("STALE"))
-
-    def test_missing_hash_unverified(self):
-        d = self._record("20260303-000000-nohash", self.GDS, None, lvs=True)
-        out = bcr.check_lvs_geometry_freshness(d)
-        self.assertTrue(out.startswith("unverified"), out)
-
-    def test_missing_lvs_json_unverified(self):
-        (self.lvs / "lvs.json").unlink()
-        self.assertTrue(bcr.check_lvs_geometry_freshness(self.lvs).startswith("unverified"))
-        self.assertFalse(bcr.check_pex_layout_freshness(self.cite).startswith("fresh"))
-
-    def test_corrupt_lvs_json_unverified(self):
-        (self.lvs / "lvs.json").write_text("{not json")
-        self.assertTrue(bcr.check_lvs_geometry_freshness(self.lvs).startswith("unverified"))
-
-    def test_missing_latest_pointer_unverified(self):
-        (self.reports / "LATEST").unlink()
-        out = bcr.check_lvs_geometry_freshness(self.lvs)
-        self.assertTrue(out.startswith("unverified"), out)
-        self.assertFalse(bcr.check_pex_layout_freshness(self.cite).startswith("fresh"))
-
-    def test_missing_current_gds_unverified(self):
-        (self.reports / "20260101-000001-drc" / "ldo_core.gds").unlink()
-        self.assertTrue(bcr.check_lvs_geometry_freshness(self.lvs).startswith("unverified"))
-
-    def test_stale_schematic_still_wins_over_fresh_geometry(self):
-        bcr.current_schematic_sha = lambda: "bbb2222"
-        self.assertTrue(bcr.check_pex_layout_freshness(self.cite).startswith("STALE"))
-
-    def test_geometry_verdict_survives_ignore_sim_freshness(self):
-        (self.reports / "20260101-000001-drc" / "ldo_core.gds").write_bytes(b"rerouted")
-        out = bcr.check_lvs_geometry_freshness(self.lvs)
-        text = "head\n" + bcr.LAYOUT_SECTION_HEADING + "\n| LVS | STALE |\n"
-        self.assertTrue(out.startswith("STALE"))
-        self.assertIn("| LVS | STALE |", bcr.normalize_sim_freshness(text))
-
-
 class TestOfflineCheck(unittest.TestCase):
     """Issue #503: the CI gate is offline -- it never fetches from the store
     and fails loud on a missing or digest-mismatched record."""
@@ -634,21 +518,27 @@ def _stub_store_fetch(testcase: unittest.TestCase) -> None:
 class TestNoSelfReferentialProvenance(unittest.TestCase):
     """PR #49 review: the generated report must not embed the identity of the
     commit that generates it, or `--check` fails by construction on the commit
-    that ships the regenerated file."""
+    that ships the regenerated file.
+
+    Both modules' `git` are recorded: the only call site today is
+    `_layout_evidence.current_schematic_sha` (the schematic history behind
+    every layout freshness verdict), and a generator-side call must not go
+    unseen either."""
 
     def setUp(self):
         _stub_store_fetch(self)
-        self._orig_git = bcr.git
+        self._orig = (bcr.git, le.git)
         self.calls: list[tuple[str, ...]] = []
 
         def recording_git(*args: str) -> str:
             self.calls.append(args)
-            return self._orig_git(*args)
+            return self._orig[0](*args)
 
         bcr.git = recording_git
+        le.git = recording_git
 
     def tearDown(self):
-        bcr.git = self._orig_git
+        bcr.git, le.git = self._orig
 
     def test_generator_never_asks_git_for_head_or_worktree_state(self):
         bcr.generate_report(skip_netlist_freshness=True)
@@ -671,6 +561,132 @@ class TestNoSelfReferentialProvenance(unittest.TestCase):
             bcr.generate_report(skip_netlist_freshness=True),
             bcr.generate_report(skip_netlist_freshness=True),
         )
+
+
+def _imports(module) -> set[str]:
+    """Every module `module` imports anywhere in its source."""
+    tree = ast.parse(Path(module.__file__).read_text())
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names.add(node.module)
+    return names
+
+
+def _imported_from(module, source: str) -> list[str]:
+    """The names `module` imports with `from <source> import ...`."""
+    tree = ast.parse(Path(module.__file__).read_text())
+    return [
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.module == source
+        for alias in node.names
+    ]
+
+
+class TestLayoutEvidenceSplit(unittest.TestCase):
+    """Issue #885: the layout (DRC/LVS/Area/PEX) evidence helpers live in
+    `measurements/_layout_evidence.py` and are re-exported on the generator,
+    which reaches the PDK through `sim/bin/_pdk_env.py` instead of executing
+    the whole corner runner through `load_corner_run_module()`."""
+
+    REEXPORTED = (
+        "AREA_ROW",
+        "LDO_CORE_CELL",
+        "LAYOUT_RECORD_RE",
+        "OVERALL_MD_RE",
+        "SCHEMATIC_FILE",
+        "SCHEMATIC_FRESHNESS_RE",
+        "area_coverage_clause",
+        "check_area_freshness",
+        "check_drc_input_freshness",
+        "check_lvs_geometry_freshness",
+        "check_pex_layout_freshness",
+        "check_schematic_freshness_from_record",
+        "combine_freshness",
+        "current_schematic_sha",
+        "drc_row_detail",
+        "extract_overall_verdict_md",
+        "extract_pex_results",
+        "latest_area_record",
+        "layout_record",
+        "read_layout_record_text",
+        "read_pointer",
+        "rel",
+    )
+
+    def test_layout_evidence_imports_neither_store_manifest_pdk_env_nor_the_corner_runner(self):
+        imports = _imports(le)
+        self.assertLessEqual(
+            imports - {"__future__"},
+            {"json", "os", "re", "sys", "pathlib", "_record_common", "_digest", "_official_drc"},
+        )
+        self.assertEqual(_imported_from(le, "_record_common"), ["git"])
+
+    def test_layout_helpers_are_defined_in_layout_evidence(self):
+        """The monkeypatch targets the moved tests rely on must be the globals
+        the helpers actually read -- an alias re-imported from elsewhere would
+        make a patch on `_layout_evidence.<name>` silently miss."""
+        for name in self.REEXPORTED:
+            if callable(getattr(le, name)):
+                self.assertEqual(getattr(le, name).__module__, "_layout_evidence", name)
+
+    def test_layout_helpers_are_reexported_on_the_generator(self):
+        for name in self.REEXPORTED:
+            self.assertIs(getattr(bcr, name), getattr(le, name), name)
+
+    def test_build_layout_section_is_a_generator_wrapper_over_layout_evidence(self):
+        """`bcr.build_layout_section()` keeps its no-argument call shape and
+        supplies the PEX record selector `_layout_evidence` deliberately does
+        not own."""
+        self.assertIsNot(bcr.build_layout_section, le.build_layout_section)
+        calls: list[int] = []
+        orig = bcr.latest_pex_record
+        bcr.latest_pex_record = lambda: calls.append(1) or None
+        self.addCleanup(setattr, bcr, "latest_pex_record", orig)
+        lines = bcr.build_layout_section()
+        self.assertEqual(calls, [1])
+        self.assertIn(
+            "| Post-layout PEX (issue #20) | **ERROR** | no `sim/pex-post-layout/records/` record | — |",
+            lines,
+        )
+
+    def test_generator_no_longer_imports_the_corner_runner_shim(self):
+        self.assertEqual(
+            _imported_from(bcr, "_record_common"),
+            [
+                "INPUT_FINGERPRINT_VERSION",
+                "build_input_fingerprint",
+                "git",
+                "mc_input_sections",
+                "pvt_input_sections",
+            ],
+        )
+        self.assertTrue({"_pdk_env", "_corner_model", "_layout_evidence"} <= _imports(bcr))
+
+    def test_importing_the_generator_executes_neither_the_corner_runner_nor_the_batch_backend(self):
+        """The property the shim drop buys: a report import no longer runs
+        `corner-run.py`, `_batch_backend.py` or any batch adapter."""
+        code = (
+            "import sys; sys.path.insert(0, sys.argv[1]); "
+            "import build_characterization_report; "
+            "print(' '.join(sorted(sys.modules)))"
+        )
+        loaded = set(
+            subprocess.run(
+                [sys.executable, "-c", code, str(MEASUREMENTS_DIR)],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.split()
+        )
+        self.assertTrue({"_pdk_env", "_corner_model", "_layout_evidence"} <= loaded)
+        self.assertFalse(
+            {"corner_run", "_batch_backend", "_batch_adapters", "_batch_allowlist"} & loaded
+        )
+        self.assertFalse([m for m in loaded if m.startswith("batch_")])
 
 
 def _report_fixture(
@@ -842,8 +858,10 @@ class TestNormalizeSimFreshness(unittest.TestCase):
 
 
 class TestCheckCli(unittest.TestCase):
-    """Issue #220: the gate itself, exercised end to end PDK-free -- this is
-    what `npm run check:ci` invokes on every push/PR."""
+    """Issue #220: the PDK-free regenerate-and-compare mode (`--check
+    --ignore-sim-freshness`), exercised end to end. Not what headless CI
+    runs: `npm run check:ci` reaches the report only through the offline
+    citation check (`check:characterization` in package.json)."""
 
     def setUp(self):
         _stub_store_fetch(self)
@@ -1118,478 +1136,6 @@ class TestInputFreshness(unittest.TestCase):
         self.assertEqual(fp, bcr.build_input_fingerprint("pvt", dict(reversed(list(a.items())))))
         self.assertEqual(fp["version"], bcr.INPUT_FINGERPRINT_VERSION)
 
-
-
-class TestAreaRow(unittest.TestCase):
-    """Issue #236: the Area row reads a layout area record's verdict and
-    detects a changed routed GDS as stale, without recomputing anything."""
-
-    SPEC_ROWS = [{"parameter": "Area", "draft_target": "< 0.1 mm² total core area",
-                  "draft_stretch": "—", "src": "G+S", "note": ""}]
-
-    def setUp(self):
-        import hashlib
-
-        self._tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self._tmp.name)
-        self.reports = self.root / "layout" / "ldo-core" / "reports"
-        (self.reports / "L1").mkdir(parents=True)
-        (self.reports / "A1").mkdir()
-        self.gds = self.reports / "L1" / "ldo_core.gds"
-        self.gds.write_bytes(b"routed-v1")
-        (self.reports / "LATEST").write_text("L1\n")
-        (self.reports / "LATEST-AREA").write_text("A1\n")
-        self.rec = {
-            "record_id": "A1", "cell": "ldo_core", "verdict": "FAIL", "area_mm2": "0.4",
-            "limit_mm2": "0.1", "width_um": "1", "height_um": "1", "convention": "conv.",
-            "gds": {"path": "layout/ldo-core/reports/L1/ldo_core.gds",
-                    "sha256": hashlib.sha256(b"routed-v1").hexdigest()},
-        }
-        self._write_rec()
-        (self.reports / "A1" / "record.md").write_text("# rec\n")
-        self._saved = (bcr.REPO_ROOT, bcr.LAYOUT_DIR)
-        bcr.REPO_ROOT, bcr.LAYOUT_DIR = self.root, self.root / "layout"
-
-    def tearDown(self):
-        bcr.REPO_ROOT, bcr.LAYOUT_DIR = self._saved
-        self._tmp.cleanup()
-
-    def _write_rec(self):
-        (self.reports / "A1" / "area.json").write_text(json.dumps(self.rec))
-
-    def _row(self):
-        table, detail = bcr.build_spec_row_table(self.SPEC_ROWS, True)
-        return table[-1], detail[-1]
-
-    def test_verdict_is_read_from_the_record_not_derived(self):
-        self.rec["verdict"] = "PASS"  # contradicts area_mm2 on purpose
-        self._write_rec()
-        row, detail = self._row()
-        self.assertIn("**PASS**", row)
-        self.assertIn("**PASS**", detail)
-
-    def test_fresh_when_current_routed_gds_matches(self):
-        row, detail = self._row()
-        self.assertIn("**FAIL**", row)
-        self.assertTrue(row.endswith("| fresh (GDS sha256) |"), row)
-        self.assertIn("GDS freshness: fresh", detail)
-
-    def test_changed_routed_gds_is_stale(self):
-        # A re-route: LATEST now names a new record whose GDS bytes differ.
-        (self.reports / "L2").mkdir()
-        (self.reports / "L2" / "ldo_core.gds").write_bytes(b"routed-v2")
-        (self.reports / "LATEST").write_text("L2\n")
-        row, detail = self._row()
-        self.assertTrue(row.endswith("| STALE (GDS sha256) |"), row)
-        self.assertIn("GDS freshness: STALE", detail)
-
-    def test_edited_cited_gds_is_stale(self):
-        self.gds.write_bytes(b"routed-v1-edited")
-        row, _ = self._row()
-        self.assertIn("STALE", row)
-
-    def test_missing_pointer_is_an_error_row_not_na(self):
-        (self.reports / "LATEST-AREA").unlink()
-        row, _ = self._row()
-        self.assertIn("**ERROR**", row)
-
-    def test_area_freshness_survives_ignore_sim_freshness(self):
-        """The headless GDS-hash freshness must still be compared under
-        --ignore-sim-freshness: a stale Area row may not normalise away."""
-        row, detail = self._row()
-        text = bcr.LAYOUT_SECTION_HEADING + "\n"
-        fresh = "\n".join([row, detail, text])
-        (self.reports / "L2").mkdir()
-        (self.reports / "L2" / "ldo_core.gds").write_bytes(b"routed-v2")
-        (self.reports / "LATEST").write_text("L2\n")
-        row2, detail2 = self._row()
-        stale = "\n".join([row2, detail2, text])
-        self.assertNotEqual(bcr.normalize_sim_freshness(fresh), bcr.normalize_sim_freshness(stale))
-
-    def test_pre_318_record_without_coverage_gets_no_clause(self):
-        _, detail = self._row()
-        self.assertNotIn("Coverage (from the record)", detail)
-
-    def test_coverage_disclosure_is_quoted_next_to_the_verdict(self):
-        """Issue #318: a footprint measured without the capacitors, beside an
-        official-DRC FAIL and a stale LVS, must say so in the Area detail."""
-        self.rec["coverage"] = {
-            "statement": "The measured footprint omits 4 schematic element(s) (C_X).",
-            "official_drc": {"state": "violations", "detail": "9 markers in 2 rule families"},
-            "lvs": {"record": "V0", "freshness": "STALE", "detail": "checked a different GDS"},
-            "capacitor_demonstrator": {"record": "layout/cap-rail-demo/reports/D1/record.md"},
-        }
-        self._write_rec()
-        _, detail = self._row()
-        self.assertIn("omits 4 schematic element(s)", detail)
-        self.assertIn("Official-deck DRC on the same layout record: violations", detail)
-        self.assertIn("LVS at mint time: STALE", detail)
-        self.assertIn("does not certify the core", detail)
-
-    def test_committed_area_record_discloses_coverage(self):
-        bcr.REPO_ROOT, bcr.LAYOUT_DIR = self._saved
-        text = (MEASUREMENTS_DIR / "characterization.md").read_text()
-        area = [ln for ln in text.splitlines() if ln.startswith("- **Area**")]
-        self.assertEqual(len(area), 1)
-        self.assertIn("C_COMP", area[0])
-        # The official-deck verdict is read from the committed record, so accept
-        # either rendering; the synthetic-record test above pins "violations".
-        self.assertRegex(
-            area[0],
-            r"Official-deck DRC on the same layout record: (violations|clean)",
-        )
-        # The LVS freshness verdict is read from the committed record (STALE or
-        # fresh depending on whether LATEST-LVS checked the measured GDS); the
-        # synthetic-record test above pins the STALE rendering.
-        self.assertIn("LVS at mint time: ", area[0])
-
-    def test_area_is_no_longer_na_in_the_committed_report(self):
-        bcr.REPO_ROOT, bcr.LAYOUT_DIR = self._saved
-        text = (MEASUREMENTS_DIR / "characterization.md").read_text()
-        area = [ln for ln in text.splitlines() if ln.startswith("| Area |")]
-        self.assertEqual(len(area), 1)
-        self.assertNotIn("N/A", area[0])
-        self.assertIn("layout/ldo-core/reports/", area[0])
-
-
-class TestDrcRowDetail(unittest.TestCase):
-    """Issue #260 / PR #268 review: the DRC row's verdict covers both the
-    curated deck and the official `sky130A_mr.drc` deck, so its parenthetical
-    must name each deck -- a FAIL beside only `status=clean, violation_count=0`
-    contradicts itself."""
-
-    LYRDB = """<?xml version="1.0" encoding="utf-8"?>
-<report-database>
- <top-cell>ldo_core</top-cell>
- <categories>
-  <category><name>m2.5</name><description>d</description><categories/></category>
-  <category><name>via.1a_b</name><description>d</description><categories/></category>
- </categories>
- <items>
-{items} </items>
-</report-database>
-"""
-    ITEM = (
-        "  <item><category>'{rule}'</category><cell>ldo_core</cell>"
-        "<values><value>polygon: (0,0;0,0.16;0.16,0.16;0.16,0)</value></values></item>\n"
-    )
-    RUN_OK = {"deck_present": True, "klayout_found": True, "exit_code": 0}
-
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.d = Path(self._tmp.name)
-        (self.d / "drc.json").write_text(json.dumps({"status": "clean", "violation_count": 0}))
-
-    def tearDown(self):
-        self._tmp.cleanup()
-
-    def _official(self, rules, run=None):
-        (self.d / "mr-drc.run.json").write_text(json.dumps(run or self.RUN_OK))
-        items = "".join(self.ITEM.format(rule=r) for r in rules)
-        (self.d / "mr-drc.lyrdb").write_text(self.LYRDB.format(items=items))
-
-    def test_official_violations_surface_beside_curated_clean(self):
-        self._official(["m2.5", "m2.5", "via.1a_b"])
-        detail = bcr.drc_row_detail(self.d)
-        self.assertIn("curated deck: status=clean, violation_count=0", detail)
-        self.assertIn(
-            "official deck `sky130A_mr.drc`: violations, violation_count=3 in 2 rule families", detail
-        )
-
-    def test_official_clean_is_labelled_clean(self):
-        self._official([])
-        detail = bcr.drc_row_detail(self.d)
-        self.assertIn("official deck `sky130A_mr.drc`: clean", detail)
-
-    def test_official_error_is_not_clean(self):
-        self._official([], run={"deck_present": True, "klayout_found": True, "exit_code": 1})
-        detail = bcr.drc_row_detail(self.d)
-        self.assertIn("official deck `sky130A_mr.drc`: ERROR", detail)
-        self.assertNotIn("official deck `sky130A_mr.drc`: clean", detail)
-
-    def test_truncated_official_report_is_an_error(self):
-        self._official([])
-        p = self.d / "mr-drc.lyrdb"
-        p.write_text(p.read_text()[:40])
-        self.assertIn("official deck `sky130A_mr.drc`: ERROR", bcr.drc_row_detail(self.d))
-
-    def test_pre_dual_deck_record_says_official_not_run(self):
-        detail = bcr.drc_row_detail(self.d)
-        self.assertIn("curated deck: status=clean", detail)
-        self.assertIn("official deck: not run in this record", detail)
-
-    def test_committed_report_drc_row_names_both_decks(self):
-        text = (MEASUREMENTS_DIR / "characterization.md").read_text()
-        rows = [ln for ln in text.splitlines() if ln.startswith("| DRC (issue #16) |")]
-        self.assertEqual(len(rows), 1)
-        self.assertIn("curated deck:", rows[0])
-        self.assertIn("official deck", rows[0])
-
-
-class TestDrcInputFreshness(unittest.TestCase):
-    """Issue #304: the DRC row's Freshness covers the GDS bytes the checkers
-    read, not only the schematic commit. Every case renders the REAL DRC row
-    through `build_layout_section` against a PDK-free fixture tree, so what is
-    asserted is what the committed report would say."""
-
-    RID = "20260101-000000-drc"
-    SCH = "aaa1111"
-    GDS = b"routed-gds-bytes"
-    RECORD_MD = "## Overall verdict: FAIL\n\nSchematic freshness: netlisted from commit `aaa1111`\n"
-    LYRDB = TestDrcRowDetail.LYRDB
-    ITEM = TestDrcRowDetail.ITEM
-
-    def setUp(self):
-        import hashlib
-        import shutil
-
-        self.sha = hashlib.sha256(self.GDS).hexdigest()
-        root = Path(tempfile.mkdtemp())
-        self.addCleanup(lambda: shutil.rmtree(root, ignore_errors=True))
-        saved = (bcr.LAYOUT_DIR, bcr.SIM_DIR, bcr.current_schematic_sha, bcr._sha256_of)
-        self.addCleanup(lambda: (
-            setattr(bcr, "LAYOUT_DIR", saved[0]), setattr(bcr, "SIM_DIR", saved[1]),
-            setattr(bcr, "current_schematic_sha", saved[2]), setattr(bcr, "_sha256_of", saved[3]),
-        ))
-        bcr.LAYOUT_DIR = root / "layout"
-        bcr.SIM_DIR = root / "sim"  # no PEX record: that row renders its own ERROR line
-        bcr.current_schematic_sha = lambda: self.SCH
-        reports = bcr.LAYOUT_DIR / "ldo-core" / "reports"
-        self.d = reports / self.RID
-        self.d.mkdir(parents=True)
-        (reports / "LATEST").write_text(self.RID + "\n")
-        (self.d / "record.md").write_text(self.RECORD_MD)
-        (self.d / "ldo_core.gds").write_bytes(self.GDS)
-        self.write_drc()
-        self.write_run()
-
-    # -- fixture writers ---------------------------------------------------
-
-    def write_drc(self, content_hash="__default__", file="/elsewhere/out/ldo_core.gds", **extra):
-        drc = {"status": "clean", "violation_count": 0}
-        if file is not None:
-            drc["file"] = file
-        if content_hash is not None:
-            if content_hash == "__default__":
-                content_hash = "sha256:" + self.sha
-            drc["provenance"] = {"input": {"content_hash": content_hash, "role": "layout"}}
-        drc.update(extra)
-        (self.d / "drc.json").write_text(json.dumps(drc))
-
-    def write_run(self, input_sha256="__default__", rules=("m2.5", "m2.5", "via.1a_b")):
-        run = dict(TestDrcRowDetail.RUN_OK)
-        if input_sha256 is not None:
-            run["input_sha256"] = self.sha if input_sha256 == "__default__" else input_sha256
-        (self.d / "mr-drc.run.json").write_text(json.dumps(run))
-        items = "".join(self.ITEM.format(rule=r) for r in rules)
-        (self.d / "mr-drc.lyrdb").write_text(self.LYRDB.format(items=items))
-
-    # -- readers -----------------------------------------------------------
-
-    def row(self) -> str:
-        rows = [ln for ln in bcr.build_layout_section() if ln.startswith("| DRC (issue #16) |")]
-        self.assertEqual(len(rows), 1)
-        return rows[0]
-
-    def freshness(self) -> str:
-        return self.row().rstrip(" |").rsplit("|", 1)[-1].strip()
-
-    def verdict_cells(self) -> str:
-        return self.row().rsplit("|", 2)[0]
-
-    def note(self) -> str:
-        notes = [ln for ln in bcr.build_layout_section() if ln.startswith("DRC freshness detail")]
-        self.assertEqual(len(notes), 1)
-        return notes[0]
-
-    # -- acceptance --------------------------------------------------------
-
-    def test_matching_bytes_and_schematic_are_fresh(self):
-        self.assertEqual(self.freshness(), "fresh")
-        self.assertIn("official deck's recorded input_sha256", self.note())
-
-    def test_appended_gds_bytes_are_stale_with_schematic_unchanged(self):
-        before = self.verdict_cells()
-        with (self.d / "ldo_core.gds").open("ab") as f:
-            f.write(b"\x00\x04\x04\x00")
-        self.assertEqual(self.freshness(), "STALE")
-        self.assertIn("curated deck's recorded input content_hash", self.note())
-        # The verdict and both decks' results are the record's own, unchanged.
-        self.assertEqual(self.verdict_cells(), before)
-
-    def test_both_verdicts_stay_visible_whatever_the_freshness(self):
-        for mutate in (lambda: None, lambda: (self.d / "ldo_core.gds").write_bytes(b"x"),
-                       lambda: self.write_drc(content_hash=None)):
-            mutate()
-            row = self.row()
-            self.assertIn("**FAIL**", row)
-            self.assertIn("curated deck: status=clean, violation_count=0", row)
-            self.assertIn(
-                "official deck `sky130A_mr.drc`: violations, violation_count=3 in 2 rule families", row
-            )
-
-    def test_moved_schematic_is_stale_even_with_matching_bytes(self):
-        bcr.current_schematic_sha = lambda: "bbb2222"
-        self.assertEqual(self.freshness(), "STALE")
-
-    def test_missing_gds_is_stale(self):
-        (self.d / "ldo_core.gds").unlink()
-        self.assertEqual(self.freshness(), "STALE")
-
-    def test_unreadable_gds_is_not_fresh(self):
-        def boom(_p):
-            raise OSError("permission denied")
-
-        bcr._sha256_of = boom
-        self.assertEqual(self.freshness(), "unverified")
-        self.assertIn("unreadable", self.note())
-
-    def test_cited_file_is_resolved_inside_the_record_not_at_its_absolute_path(self):
-        # The recorded absolute path is the flow's run-time out dir; a file
-        # that happens to exist there must not stand in for the record's GDS.
-        self.write_drc(file=str(Path(self._outside_gds(b"other-bytes"))))
-        self.assertEqual(self.freshness(), "fresh")
-        (self.d / "ldo_core.gds").write_bytes(b"other-bytes")
-        self.assertEqual(self.freshness(), "STALE")
-
-    def _outside_gds(self, data: bytes) -> str:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        p = Path(tmp.name) / "ldo_core.gds"
-        p.write_bytes(data)
-        return str(p)
-
-    # -- missing / malformed provenance ------------------------------------
-
-    def test_missing_curated_input_hash_is_unverified(self):
-        self.write_drc(content_hash=None)
-        self.assertEqual(self.freshness(), "unverified")
-        self.assertIn("provenance.input.content_hash", self.note())
-
-    def test_missing_input_file_is_unverified_not_inferred_from_the_directory(self):
-        self.write_drc(file=None)
-        self.assertEqual(self.freshness(), "unverified")
-        self.assertIn("no input file", self.note())
-
-    def test_malformed_curated_hashes_are_unverified(self):
-        for bad in ("md5:" + self.sha[:32], "sha256:" + self.sha[:40], "sha256:", 1234, None, ""):
-            with self.subTest(bad=bad):
-                drc = {"status": "clean", "violation_count": 0, "file": "ldo_core.gds",
-                       "provenance": {"input": {"content_hash": bad, "role": "layout"}}}
-                (self.d / "drc.json").write_text(json.dumps(drc))
-                self.assertEqual(self.freshness(), "unverified")
-
-    def test_non_layout_input_role_is_unverified(self):
-        drc = json.loads((self.d / "drc.json").read_text())
-        drc["provenance"]["input"]["role"] = "netlist"
-        (self.d / "drc.json").write_text(json.dumps(drc))
-        self.assertEqual(self.freshness(), "unverified")
-
-    def test_corrupt_or_missing_drc_json_is_unverified(self):
-        (self.d / "drc.json").write_text("{not json")
-        self.assertEqual(self.freshness(), "unverified")
-        (self.d / "drc.json").write_text("[]")
-        self.assertEqual(self.freshness(), "unverified")
-        (self.d / "drc.json").unlink()
-        self.assertEqual(self.freshness(), "unverified")
-
-    def test_missing_record_md_is_unverified(self):
-        (self.d / "record.md").unlink()
-        self.assertEqual(self.freshness(), "unverified")
-
-    def test_official_input_hash_mismatch_is_stale(self):
-        self.write_run(input_sha256="0" * 64)
-        self.assertEqual(self.freshness(), "STALE")
-        self.assertIn("official deck's recorded input_sha256", self.note())
-
-    def test_malformed_official_input_hash_is_unverified(self):
-        for bad in ("deadbeef", None, 7):
-            with self.subTest(bad=bad):
-                run = dict(TestDrcRowDetail.RUN_OK, input_sha256=bad)
-                (self.d / "mr-drc.run.json").write_text(json.dumps(run))
-                self.assertEqual(self.freshness(), "unverified")
-
-    def test_unreadable_official_run_record_is_unverified_and_its_verdict_an_error(self):
-        (self.d / "mr-drc.run.json").write_text("{not json")
-        self.assertEqual(self.freshness(), "unverified")
-        self.assertIn("official deck `sky130A_mr.drc`: ERROR", self.row())
-
-    # -- legacy records ----------------------------------------------------
-
-    def test_legacy_dual_deck_record_without_official_input_hash_is_unverified(self):
-        # The shape of every dual-deck record minted before #304.
-        self.write_run(input_sha256=None)
-        self.assertEqual(self.freshness(), "unverified")
-        self.assertIn("records no input_sha256", self.note())
-        self.assertIn("**FAIL**", self.row())
-
-    def test_legacy_pre_dual_deck_record_is_judged_on_the_curated_deck(self):
-        for name in ("mr-drc.run.json", "mr-drc.lyrdb"):
-            (self.d / name).unlink()
-        self.assertEqual(self.freshness(), "fresh")
-        self.assertIn("official deck: not run in this record", self.row())
-        (self.d / "ldo_core.gds").write_bytes(b"rerouted")
-        self.assertEqual(self.freshness(), "STALE")
-
-    def test_legacy_curated_envelope_without_provenance_is_unverified(self):
-        for name in ("mr-drc.run.json", "mr-drc.lyrdb"):
-            (self.d / name).unlink()
-        (self.d / "drc.json").write_text(json.dumps(
-            {"file": "ldo_core.gds", "status": "clean", "violation_count": 0, "provenance": None}
-        ))
-        self.assertEqual(self.freshness(), "unverified")
-
-    def test_check_never_modifies_the_record(self):
-        before = {p.name: p.read_bytes() for p in self.d.iterdir()}
-        (self.d / "ldo_core.gds").write_bytes(b"changed")
-        before["ldo_core.gds"] = b"changed"
-        self.row()
-        self.assertEqual({p.name: p.read_bytes() for p in self.d.iterdir()}, before)
-
-    # -- hash spelling -----------------------------------------------------
-
-    def test_hash_prefix_spellings_are_normalized(self):
-        for curated, official in (
-            ("sha256:" + self.sha, self.sha),
-            (self.sha, "sha256:" + self.sha),
-            ("SHA256:" + self.sha.upper(), self.sha.upper()),
-            (" sha256:" + self.sha + "\n", self.sha),
-        ):
-            with self.subTest(curated=curated, official=official):
-                self.write_drc(content_hash=curated)
-                self.write_run(input_sha256=official)
-                self.assertEqual(self.freshness(), "fresh")
-
-    def test_normalize_sha256(self):
-        self.assertEqual(bcr.normalize_sha256("sha256:" + self.sha), self.sha)
-        self.assertEqual(bcr.normalize_sha256(self.sha.upper()), self.sha)
-        for bad in (None, 1, "", "sha256:", "md5:" + self.sha, "sha1:" + self.sha, self.sha + "0"):
-            self.assertIsNone(bcr.normalize_sha256(bad), bad)
-
-    # -- headless check ----------------------------------------------------
-
-    def test_drc_staleness_survives_ignore_sim_freshness(self):
-        (self.d / "ldo_core.gds").write_bytes(b"rerouted")
-        row = self.row()
-        self.assertTrue(row.endswith("| STALE |"), row)
-        text = "head\n| Out | x | PASS | r | fresh | fresh |\n" + bcr.LAYOUT_SECTION_HEADING + "\n" + row + "\n"
-        self.assertIn(row, bcr.normalize_sim_freshness(text))
-        fresh_text = text.replace("| STALE |", "| fresh |")
-        self.assertNotEqual(bcr.normalize_sim_freshness(text), bcr.normalize_sim_freshness(fresh_text))
-
-
-class TestCommittedDrcRow(unittest.TestCase):
-    """The committed rollup's DRC row is the live renderer's output for the
-    real tree (headless -- no PDK needed for the layout section)."""
-
-    def test_committed_drc_row_matches_the_live_renderer(self):
-        text = (MEASUREMENTS_DIR / "characterization.md").read_text()
-        live = bcr.build_layout_section()
-        for prefix in ("| DRC (issue #16) |", "DRC freshness detail"):
-            committed = [ln for ln in text.splitlines() if ln.startswith(prefix)]
-            rendered = [ln for ln in live if ln.startswith(prefix)]
-            self.assertEqual(len(rendered), 1, prefix)
-            self.assertEqual(committed, rendered, prefix)
 
 
 class TestMalformedCampaignVerdict(unittest.TestCase):
