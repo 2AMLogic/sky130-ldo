@@ -3,7 +3,7 @@
 The Loom Guide maintains this backlog snapshot from GitHub lifecycle labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-06T14:08:50Z (snapshot; compare against live labels)_
+_Generated: 2026-12-06T17:01:01Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -22,7 +22,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 - **#301**: spec: decide whether DR-008 through DR-012 ratified on merge *(held)*
 - **#786**: Verify the graded PSRR batch adapter and publish its 45-corner fleet record *(held)*
-- **#945**: characterization.md publishes Enable/shutdown PASS from a superseded August record; four rows need regeneration before item 8 can be current
+- **#945**: characterization.md publishes Enable/shutdown PASS from a superseded August record; four rows need regeneration before item 8 can be current *(held)*
 
 ## Ready
 
@@ -42,7 +42,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#945**: characterization.md publishes Enable/shutdown PASS from a superseded August record; four rows need regeneration before item 8 can be current
+- **#948**: Remove stale claims that headless CI regenerates the characterization report
 
 ## PRs Awaiting Review
 
@@ -74,7 +74,7 @@ Issues carrying `loom:curated`.
 - **#786**: Verify the graded PSRR batch adapter and publish its 45-corner fleet record *(curated)* *(held)*
 - **#805**: DR-008 ratification: reconcile the thermal-restart market escalation with integrated-comparator evidence *(curated)*
 - **#919**: Finish the 15-corner staircase of the re-centred thermal comparator (ratio 1.85, M_TSPR 11 um) *(curated)* *(held)*
-- **#945**: characterization.md publishes Enable/shutdown PASS from a superseded August record; four rows need regeneration before item 8 can be current *(curated)*
+- **#945**: characterization.md publishes Enable/shutdown PASS from a superseded August record; four rows need regeneration before item 8 can be current *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 

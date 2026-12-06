@@ -11,6 +11,7 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-06
 
+- **PR #947**: fix(signoff): regenerate rollup and item 5 on four November records
 - **Issue #943** (closed): Track the published Loom release containing the consumer migration test fix
 
 ### 2026-12-05
