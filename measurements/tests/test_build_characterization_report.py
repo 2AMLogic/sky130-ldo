@@ -858,8 +858,10 @@ class TestNormalizeSimFreshness(unittest.TestCase):
 
 
 class TestCheckCli(unittest.TestCase):
-    """Issue #220: the gate itself, exercised end to end PDK-free -- this is
-    what `npm run check:ci` invokes on every push/PR."""
+    """Issue #220: the PDK-free regenerate-and-compare mode (`--check
+    --ignore-sim-freshness`), exercised end to end. Not what headless CI
+    runs: `npm run check:ci` reaches the report only through the offline
+    citation check (`check:characterization` in package.json)."""
 
     def setUp(self):
         _stub_store_fetch(self)

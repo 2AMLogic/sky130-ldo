@@ -1226,9 +1226,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--ignore-sim-freshness",
         action="store_true",
-        help="with --check: compare everything EXCEPT the per-sim/ Freshness column "
-        "(which only a PDK-equipped machine can evaluate). Implies "
-        "--no-netlist-freshness. This is the mode CI runs on every push/PR.",
+        help="with --check: regenerate the report and compare everything EXCEPT the "
+        "per-sim/ Freshness column (which only a PDK-equipped machine can evaluate). "
+        "Implies --no-netlist-freshness. Not what headless CI runs: the "
+        "`check:characterization` script in package.json selects --offline, which "
+        "checks citations only.",
     )
     parser.add_argument(
         "--offline",
