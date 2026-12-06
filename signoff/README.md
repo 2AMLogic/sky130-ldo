@@ -987,7 +987,21 @@ with `klt artifact get <manifest>#<name>`, which emits bytes only when they
 hash to the committed store manifest's digest — and a plain
 `build_characterization_report.py --check` passes. Without them those four
 cells read `netlist snapshot not found`, so a plain `--check` reports a
-freshness-only diff while `--check --ignore-sim-freshness` (what CI runs) and
-`--check --offline` still pass. Never commit the staged copies: a tracked file
+freshness-only diff while `--check --ignore-sim-freshness` and
+`--check --offline` still pass. CI's headless job runs `npm run check:ci`, whose
+`check:characterization` is `--check --offline` (cited records exist and match
+their manifest digests); it does not run `--ignore-sim-freshness` and does not
+evaluate any Freshness cell. Never commit the staged copies: a tracked file
 duplicating a stored object is what `scripts/check_artifact_manifests.py`
 rejects.
+
+*Freshness re-graded on the declared toolchain (#945 review round):* the first
+cut of the rollup was generated with xschem 3.4.7, so PSRR, Enable / shutdown and
+Stability published `fresh`. `sim/pdk.json` declares xschem 3.4.4; with 3.4.4
+(sky130A PDK at `f6eeac7d`, the four netlist snapshots staged from the store and
+each re-verified against its manifest sha256) all three read `STALE`, and
+Dropout @ 50 mA reads `fresh`. Load transient is `STALE` under both versions. The
+rollup was regenerated with plain `build_characterization_report.py` and item 8's
+pin re-moved (`artifact-pins.json`, `block-manifest.json`,
+`evidence/characterization.generic.json`, `records/t1-tier-report.json`); no
+item changed status. The item 5 records and their ratified bounds are untouched.
