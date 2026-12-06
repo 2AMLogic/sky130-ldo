@@ -110,6 +110,41 @@ class Item5Envelopes(unittest.TestCase):
             m.RATIFIED["iq"]["iq_no_load_ua"] = orig
 
 
+class LoadTransientLegMapping(unittest.TestCase):
+    """The load-transient record grades each direction's excursion and recovery
+    on every declared C_out/ESR leg, as `<name>__<leg>` (issue #945), so the
+    ratified-bound tags must follow the record the rollup cites: a mapping left
+    on the pre-grid unsuffixed names either cannot wrap that record or leaves
+    its leg measurements untagged. Needs nothing but python3 (reads the
+    committed envelope)."""
+
+    BOUNDS = {
+        "undershoot_rise_v": {"max": 0.15}, "overshoot_rise_v": {"max": 0.15},
+        "undershoot_fall_v": {"max": 0.15}, "overshoot_fall_v": {"max": 0.15},
+        "recovery_rise_us": {"max": 20}, "recovery_fall_us": {"max": 20},
+    }
+
+    def test_every_leg_measurement_of_the_cited_record_is_tagged(self):
+        rid = _rollup()["load-transient"][0]
+        env = json.loads(m.output_path("load-transient", rid).read_text())
+        seen = set()
+        for meas in env["measurements"]:
+            base = meas["name"].split("__")[0]
+            if base not in self.BOUNDS:
+                continue
+            seen.add(meas["name"])
+            self.assertEqual(meas.get("spec_row"), "load-transient", meas["name"])
+            for field, value in self.BOUNDS[base].items():
+                self.assertEqual((meas["limits"] or {}).get(field), value, meas["name"])
+        self.assertEqual(seen, set(m.RATIFIED["load-transient"]))
+
+    def test_pre_grid_record_is_refused(self):
+        # 20260926-013955-6449a98 measured a single C_out/ESR point under the
+        # unsuffixed names: it must not wrap as if it had graded the legs.
+        with self.assertRaises(m.WrapError):
+            m.build_envelope("load-transient", "20260926-013955-6449a98")
+
+
 class StoreHeldRecordFetchContract(unittest.TestCase):
     """A store-held record is fetched exactly once per artifact (issue #729).
 
