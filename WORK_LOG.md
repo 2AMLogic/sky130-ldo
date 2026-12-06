@@ -9,8 +9,19 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-12-06
+
+- **Issue #943** (closed): Track the published Loom release containing the consumer migration test fix
+
+### 2026-12-05
+
+- **PR #940**: chore(loom): resync installed Loom to v0.20.92
+
 ### 2026-12-04
 
+- **PR #929**: fix(sim): report thermal interval bounds for floor-limited resets
+- **Issue #937** (closed): Use the declared PSRR limits to grade and label the bias PVT report
+- **PR #938**: fix(sim): drive bias PVT PSRR headings and grading from PSRR_MEAS
 - **Issue #933** (closed): Keep the bias PVT candidate patch local to each run
 - **PR #936**: fix(sim): keep bias PVT patch selection local to each run
 - **PR #934**: refactor(sim): translate measurements once in chained_request_shape
