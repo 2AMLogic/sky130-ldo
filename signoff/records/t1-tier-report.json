@@ -369,7 +369,7 @@
           "reason": null
         },
         {
-          "citation": "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case.sim.json",
+          "citation": "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp.sim.json",
           "rows": [
             "thermal"
           ],
@@ -400,7 +400,7 @@
           "signoff/evidence/item5-psrr-dc-20261029-092008-5ba605f.sim.json",
           "signoff/evidence/item5-iq-20261110-223334-f66373a0.sim.json",
           "signoff/evidence/item5-startup-20261117-221657-efb6bd6b.sim.json",
-          "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case.sim.json",
+          "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp.sim.json",
           "signoff/evidence/item5-loop-gain-20261029-092024-5ba605f.sim.json"
         ],
         "failed_rows": [
@@ -415,6 +415,10 @@
         ],
         "uncovered_rows": [],
         "declared_gaps": [
+          {
+            "id": "current-limit-continuous-short",
+            "gap": "Continuous-short survival at Vin,max requires a qualified assembly thermal envelope and recovery after fault removal. The electrical clamp record holds the short for 2 ms at imposed temperature."
+          },
           {
             "id": "area",
             "gap": "layout measurement (GDS bounding box), not a netlist simulation; currently a FAILING spec row: 0.451931 mm2 against the ratified < 0.1 mm2 (a lower bound, since the four capacitors C_COMP, C_CL, C_SS and C_TS are not drawn), graded by layout/ldo-core/reports/20261023-170539-a8292e91 and rolled up in measurements/characterization.md; klt economy --budget-um2 can grade it, but no grader envelope kind exists for a layout-area verdict"
@@ -495,7 +499,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:645ee0281a299df1f99bdc4e80030a6fa4248f63ffe1b758a2746c57f992686f",
+        "content_hash": "sha256:f57f4fc1a1b90d18e914d690c4244aa77978fc4cf0ac2276ced78478c2d5d868",
         "input_verified": null,
         "exit_status": 0,
         "attestation": {

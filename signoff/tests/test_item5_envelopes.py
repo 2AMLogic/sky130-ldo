@@ -46,6 +46,9 @@ def _rollup() -> dict[str, tuple[str, str]]:
             rec = re.search(r"/records/([\w-]+)\.md|/hysteresis/([\w-]+)/", cells[3])
             status = {"FAIL": "fail", "PARTIAL": "pass_partial", "PASS": "pass"}
             verdict = re.search(r"\*\*(\w+)\*\*", cells[2]).group(1)
+            if cells[0] == "Current limit":
+                # This envelope grades the electrical clause of the compound row.
+                verdict = re.search(r"electrical clamp \*\*(PASS|FAIL)\*\*", cells[2]).group(1)
             out[_ROW_BENCH[cells[0]]] = (rec.group(1) or rec.group(2), status[verdict])
     return out
 
@@ -82,11 +85,27 @@ class Item5Envelopes(unittest.TestCase):
             env = json.loads(m.output_path(bench, rid).read_text())
             for meas in env["measurements"]:
                 if "spec_row" in meas:
-                    row, bound = m.RATIFIED[bench][meas["name"]]
+                    name = meas["name"]
+                    if bench == "thermal":
+                        name = m.COMPARATOR_METRICS[name]
+                    row, bound = m.RATIFIED[bench][name]
                     self.assertEqual(meas["spec_row"], row)
                     lim = meas["limits"] or {}
                     for k, v in bound.items():
                         self.assertEqual(lim.get(k), v, f"{bench}/{meas['name']}:{k}")
+
+    def test_thermal_envelope_names_comparator_edges(self):
+        names = {"ts_cmp_trip_lower_c", "ts_cmp_hysteresis_lower_c"}
+        for rid in (m._report.THERMAL_HYSTERESIS_RECORD, "20261105-202028-97cd9a9e-qual-15corner"):
+            with self.subTest(record=rid):
+                env = m.build_envelope("thermal", rid)
+                for entry in [env, *env["corners"]]:
+                    self.assertEqual({metric["name"] for metric in entry["measurements"]}, names)
+
+    def test_continuous_short_is_a_declared_gap(self):
+        manifest = json.loads((ROOT / "signoff/block-manifest.json").read_text())
+        gaps = {row["id"] for row in manifest["spec_rows"]["5"] if row.get("gap")}
+        self.assertIn("current-limit-continuous-short", gaps)
 
     def test_every_citation_has_its_own_manifest_pin(self):
         man = json.loads((ROOT / "signoff" / "block-manifest.json").read_text())

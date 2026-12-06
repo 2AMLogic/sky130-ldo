@@ -1,0 +1,1077 @@
+{
+  "schema_version": 1,
+  "netlist": "sim/thermal/hysteresis/20261203-230838-a15b6033-vout-30case/netlist.spice",
+  "status": "pass_partial",
+  "corner_count": 29,
+  "passed": 29,
+  "failed": 0,
+  "errored": 0,
+  "wrapper": "TS_CMP crosses VIN/2 at the recorded comparator brackets. Each case reports the trip lower edge and minimum interval in degrees C. The load is part of the case ID. Unresolved crossings appear in coverage.skipped. Output recovery from a prepared shutdown is graded separately in the source record.",
+  "source_record": {
+    "bench": "thermal",
+    "record_id": "20261203-230838-a15b6033-vout-30case",
+    "path": "sim/thermal/hysteresis/20261203-230838-a15b6033-vout-30case/result-regraded-024516.json",
+    "sha256": "sha256:f2363c3a579cc4e4f9abf6071704b51a87e49c5d30e3d6e57d6b54d3ee5d88d2",
+    "overall_pass": false,
+    "matrix_is_subset": true
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "ngspice-47 : Circuit level simulation program",
+    "pdk": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "platform": "Linux 7.0.0-1018-aws x86_64",
+    "remote": {
+      "backend": "batch",
+      "jobs": 94
+    }
+  },
+  "provenance": {
+    "input": {
+      "path": "sim/thermal/hysteresis/20261203-230838-a15b6033-vout-30case/netlist.spice",
+      "role": "netlist",
+      "content_hash": "sha256:ee714c11292e66767a6ed8b42666057e5db7774ea8aa597f559f6e49831aeb63"
+    }
+  },
+  "metrics": {
+    "sim__corner__count": 29,
+    "sim__corner__passed_count": 29,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0
+  },
+  "coverage": {
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "thermal:ff_2.97V_1.8k:ts_cmp_hysteresis_lower_c",
+      "thermal:ff_2.97V_1.8k:ts_cmp_trip_lower_c",
+      "thermal:ff_3.30V_1.8k:ts_cmp_hysteresis_lower_c",
+      "thermal:ff_3.30V_1.8k:ts_cmp_trip_lower_c",
+      "thermal:ff_3.30V_36:ts_cmp_hysteresis_lower_c",
+      "thermal:ff_3.30V_36:ts_cmp_trip_lower_c",
+      "thermal:ff_3.63V_1.8k:ts_cmp_hysteresis_lower_c",
+      "thermal:ff_3.63V_1.8k:ts_cmp_trip_lower_c",
+      "thermal:ff_3.63V_36:ts_cmp_hysteresis_lower_c",
+      "thermal:ff_3.63V_36:ts_cmp_trip_lower_c",
+      "thermal:fs_2.97V_1.8k:ts_cmp_hysteresis_lower_c",
+      "thermal:fs_2.97V_1.8k:ts_cmp_trip_lower_c",
+      "thermal:fs_2.97V_36:ts_cmp_hysteresis_lower_c",
+      "thermal:fs_2.97V_36:ts_cmp_trip_lower_c",
+      "thermal:fs_3.30V_1.8k:ts_cmp_hysteresis_lower_c",
+      "thermal:fs_3.30V_1.8k:ts_cmp_trip_lower_c",
+      "thermal:fs_3.30V_36:ts_cmp_hysteresis_lower_c",
+      "thermal:fs_3.30V_36:ts_cmp_trip_lower_c",
+      "thermal:fs_3.63V_1.8k:ts_cmp_hysteresis_lower_c",
+      "thermal:fs_3.63V_1.8k:ts_cmp_trip_lower_c",
+      "thermal:fs_3.63V_36:ts_cmp_hysteresis_lower_c",
+      "thermal:fs_3.63V_36:ts_cmp_trip_lower_c",
+      "thermal:sf_2.97V_1.8k:ts_cmp_hysteresis_lower_c",
+      "thermal:sf_2.97V_1.8k:ts_cmp_trip_lower_c",
+      "thermal:sf_2.97V_36:ts_cmp_hysteresis_lower_c",
+      "thermal:sf_2.97V_36:ts_cmp_trip_lower_c",
+      "thermal:sf_3.30V_1.8k:ts_cmp_hysteresis_lower_c",
+      "thermal:sf_3.30V_1.8k:ts_cmp_trip_lower_c",
+      "thermal:sf_3.30V_36:ts_cmp_hysteresis_lower_c",
+      "thermal:sf_3.30V_36:ts_cmp_trip_lower_c",
+      "thermal:sf_3.63V_1.8k:ts_cmp_hysteresis_lower_c",
+      "thermal:sf_3.63V_1.8k:ts_cmp_trip_lower_c",
+      "thermal:sf_3.63V_36:ts_cmp_hysteresis_lower_c",
+      "thermal:sf_3.63V_36:ts_cmp_trip_lower_c",
+      "thermal:ss_2.97V_1.8k:ts_cmp_hysteresis_lower_c",
+      "thermal:ss_2.97V_1.8k:ts_cmp_trip_lower_c",
+      "thermal:ss_2.97V_36:ts_cmp_hysteresis_lower_c",
+      "thermal:ss_2.97V_36:ts_cmp_trip_lower_c",
+      "thermal:ss_3.30V_1.8k:ts_cmp_hysteresis_lower_c",
+      "thermal:ss_3.30V_1.8k:ts_cmp_trip_lower_c",
+      "thermal:ss_3.30V_36:ts_cmp_hysteresis_lower_c",
+      "thermal:ss_3.30V_36:ts_cmp_trip_lower_c",
+      "thermal:ss_3.63V_1.8k:ts_cmp_hysteresis_lower_c",
+      "thermal:ss_3.63V_1.8k:ts_cmp_trip_lower_c",
+      "thermal:ss_3.63V_36:ts_cmp_hysteresis_lower_c",
+      "thermal:ss_3.63V_36:ts_cmp_trip_lower_c",
+      "thermal:tt_2.97V_1.8k:ts_cmp_hysteresis_lower_c",
+      "thermal:tt_2.97V_1.8k:ts_cmp_trip_lower_c",
+      "thermal:tt_2.97V_36:ts_cmp_hysteresis_lower_c",
+      "thermal:tt_2.97V_36:ts_cmp_trip_lower_c",
+      "thermal:tt_3.30V_1.8k:ts_cmp_hysteresis_lower_c",
+      "thermal:tt_3.30V_1.8k:ts_cmp_trip_lower_c",
+      "thermal:tt_3.30V_36:ts_cmp_hysteresis_lower_c",
+      "thermal:tt_3.30V_36:ts_cmp_trip_lower_c",
+      "thermal:tt_3.63V_1.8k:ts_cmp_hysteresis_lower_c",
+      "thermal:tt_3.63V_1.8k:ts_cmp_trip_lower_c",
+      "thermal:tt_3.63V_36:ts_cmp_hysteresis_lower_c",
+      "thermal:tt_3.63V_36:ts_cmp_trip_lower_c"
+    ],
+    "skipped": [
+      {
+        "id": "thermal:ff_2.97V_36",
+        "reason": "cold_exc: predicate never flips above 180 C within the grid"
+      }
+    ],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": [],
+    "measurements_declared": 2,
+    "measurements_with_limits": 2
+  },
+  "measurements": [
+    {
+      "name": "ts_cmp_trip_lower_c",
+      "unit": "C",
+      "limits": {
+        "min": 125
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ss_3.63V_1.8k",
+        "value": 161.875,
+        "margin": 36.875
+      },
+      "spec_row": "thermal"
+    },
+    {
+      "name": "ts_cmp_hysteresis_lower_c",
+      "unit": "C",
+      "limits": {
+        "min": 0
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "fs_2.97V_1.8k",
+        "value": 11.875,
+        "margin": 11.875
+      },
+      "spec_row": "thermal"
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt_2.97V_1.8k",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 175.625,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 50.625
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 12.5,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 12.5
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_2.97V_1.8k",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 170.9375,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 45.9375
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 12.5,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 12.5
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_2.97V_1.8k",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 179.6875,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 54.6875
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 12.8125,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 12.8125
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_2.97V_1.8k",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 169.375,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 44.375
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 12.8125,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 12.8125
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_2.97V_1.8k",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 181.25,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 56.25
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 11.875,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 11.875
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_3.30V_1.8k",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 172.1875,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 47.1875
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 12.8125,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 12.8125
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_3.30V_1.8k",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 166.5625,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 41.5625
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 12.5,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 12.5
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_3.30V_1.8k",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 176.875,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 51.875
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 12.8125,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 12.8125
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_3.30V_1.8k",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 165.9375,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 40.9375
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 12.8125,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 12.8125
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_3.30V_1.8k",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 178.125,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 53.125
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 12.5,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 12.5
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_3.63V_1.8k",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 168.125,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 43.125
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 12.8125,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 12.8125
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_3.63V_1.8k",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 161.875,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 36.875
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 12.5,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 12.5
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_3.63V_1.8k",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 173.4375,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 48.4375
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 12.8125,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 12.8125
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_3.63V_1.8k",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 162.1875,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 37.1875
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 13.125,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 13.125
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_3.63V_1.8k",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 174.0625,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 49.0625
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 12.5,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 12.5
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_2.97V_36",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 176.25,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 51.25
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 13.125,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 13.125
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_2.97V_36",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 171.5625,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 46.5625
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 13.125,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 13.125
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_2.97V_36",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 170,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 45
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 13.4375,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 13.4375
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_2.97V_36",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 182.1875,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 57.1875
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 12.8125,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 12.8125
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_3.30V_36",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 172.8125,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 47.8125
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 13.4375,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 13.4375
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_3.30V_36",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 167.1875,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 42.1875
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 13.125,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 13.125
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_3.30V_36",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 177.5,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 52.5
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 13.4375,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 13.4375
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_3.30V_36",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 166.5625,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 41.5625
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 13.4375,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 13.4375
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_3.30V_36",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 178.75,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 53.75
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 13.125,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 13.125
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_3.63V_36",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 168.75,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 43.75
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 13.4375,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 13.4375
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_3.63V_36",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 162.5,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 37.5
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 13.125,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 13.125
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_3.63V_36",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 174.375,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 49.375
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 13.75,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 13.75
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_3.63V_36",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 162.5,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 37.5
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 13.4375,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 13.4375
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_3.63V_36",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": null,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "ts_cmp_trip_lower_c",
+          "value": 175.0,
+          "unit": "C",
+          "limits": {
+            "min": 125
+          },
+          "status": "pass",
+          "margin": 50.0
+        },
+        {
+          "name": "ts_cmp_hysteresis_lower_c",
+          "value": 13.4375,
+          "unit": "C",
+          "limits": {
+            "min": 0
+          },
+          "status": "pass",
+          "margin": 13.4375
+        }
+      ],
+      "diagnostics": []
+    }
+  ]
+}

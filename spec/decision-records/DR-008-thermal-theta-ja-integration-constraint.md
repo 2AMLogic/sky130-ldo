@@ -393,7 +393,11 @@ keys need:
    tests record state only. The December output qualification grades VOUT
    separately on heating and cooling at both loads (see “Output turn-off
    and restart” below). [Output qualification (#908)](https://github.com/2AMLogic/sky130-ldo/issues/908).
-2. **Meeting the nominal values.** At light load the November interval
+2. **Production nominal targets fail.** Carry this FAIL into any release
+   disposition under #301. At tt/3.30 V the comparator trip/reset midpoints
+   are 172.34/159.22 °C at 1.8 kΩ and 172.97/159.22 °C at 36 Ω.
+   Both miss 150/135 °C, and the respective intervals of 13.125 and
+   13.75 °C miss 15 °C. At light load the November interval
    midpoints missed the 15 °C target by 1.5625–2.5 °C. The December
    midpoints miss by 1.5625–2.8125 °C. The worst conservative edge falls
    short by 2.8125 °C in November and 3.125 °C in December.
@@ -471,10 +475,10 @@ keys need:
   [DR-015 / #767](DR-015-pdk-pin-migration.md). DR-015 compared FET
   models across builds and found all 40,651 non-comment FET-model lines
   identical. At tt/27 °C/3.30 V all 55 finite loop-gain measurements had
-  zero difference. This supports carrying forward the November volare
-  inputs for (A) and (B) as estimates. (A)'s 31.3 µA full-load Iq and
-  (B)'s 197.912 mA at 125 °C and −0.18719 mA/°C slope were measured on
-  `c6d73a35`. Neither current was remeasured across its matrix by DR-015.
+  zero difference. Decision (A) uses the production Iq matrix executed on
+  `f6eeac7d`, detailed below. Decision (B)'s 197.912 mA at 125 °C and
+  −0.18719 mA/°C slope come from the November record on `c6d73a35` and
+  enter the short-equilibrium calculation as estimates.
   A PDK pin change requires re-deriving both θJA estimates, in addition
   to the design changes listed under Consequences. The November thermal
   records do not establish trip or reset on the new pin. In #706 the
@@ -542,12 +546,25 @@ keys need:
 
 ### Decision (A) rated power on the production DUT
 
-The November production Iq record supersedes the September record used in
-(A). Its largest reported full-load Iq is 31.3 µA, at both `ff/−40 °C/3.63 V`
-and `ff/27 °C/3.63 V`. VOUT regulates at 1.79913 V and 1.79899 V,
-respectively. Both corners fail the 30 µA Iq target. For package sizing,
-use (A)'s specified minimum VOUT of 1.764 V for the worst-case voltage
-drop. [Production Iq record](../../sim/iq/records/20261105-052332-05df7a01.md).
+The #706 production leg independently measured full-load Iq on the current
+ciel pin. The three 50 mA requests each cover five process corners at
+−40, 27 and 125 °C. All three worker reports stamp `f6eeac7d` as the
+executed revision. The submitter recorded `c6d73a35`. The production
+DUT schematic matches the recorded SHA-256, and the Iq bench changes
+since `db9f161a` affect comments only.
+[Production leg and source hashes](../../sim/iq/diagnostics/issue-706/runs/iq-base/leg.json) ·
+[Worker reports at 2.97 V](../../sim/iq/diagnostics/issue-706/runs/iq-base/klt-out/v2.97-tran2/report.json),
+[3.30 V](../../sim/iq/diagnostics/issue-706/runs/iq-base/klt-out/v3.30-tran2/report.json) and
+[3.63 V](../../sim/iq/diagnostics/issue-706/runs/iq-base/klt-out/v3.63-tran2/report.json).
+
+Across the 45 regulated full-load points, the largest reported supply
+current magnitude is 50.0313 mA at ff/3.63 V, at both −40 and 27 °C.
+Subtracting the 50 mA load gives **31.3 µA** to the record's 0.1 µA
+print resolution. This reproduces the earlier November maximum and
+exceeds the 30 µA Iq target. Decision (A) pairs that input with the
+specified 1.764 V minimum output for the worst-case voltage drop.
+[Paired Iq record](../../sim/iq/records/20261121-042335-db9f161a-i706-paired.md) ·
+[Earlier Iq record](../../sim/iq/records/20261105-052332-05df7a01.md).
 
 ```
 P_rated = (3.63 − 1.764) V × 50 mA + 3.63 V × 31.3 µA = 93.413619 mW
@@ -625,7 +642,10 @@ removal. The two θJA constraints in the original Decision use
 dissipation at rated load and under short, respectively.
 
 The gf180-ldo Thermal row delegates sustained-short survivability to the
-assembly and specifies ≤346 mW at its 95 mA untrimmed limit ceiling. Its
+assembly. Its 62–95 mA untrimmed window applies at clamp onset.
+At dead short its measured maximum is 95.1005 mA at ff/125 °C/3.63 V.
+That operating point dissipates 345.215 mW, rounded up to the specified
+346 mW ceiling. [gf180-ldo DR-0005](https://github.com/2AMLogic/gf180-ldo/blob/7212732aaa14bebe6d2d82fff81594e79e17f2ee/spec/decision-records/DR-0005-current-limit-window.md). Its
 specification leaves thermal shutdown to a superseding decision if an
 assembly cannot absorb that power. SKY130's current-limit window is TBD
 over PVT. In the 45-corner November record the largest observed sustained
@@ -633,15 +653,12 @@ short current is 231.725 mA at `ss/−40 °C/3.63 V`, about 841 mW of
 dissipation at this imposed temperature (3.63 V × 231.725 mA). That
 observed maximum cannot set an assembly power ceiling while the SKY130
 clamp has no specified maximum and the safe fault envelope is open. The
-gf180-ldo ceiling was set by its own decision record, DR-0005 (current-limit
-window), which amended the clamp window and derived the ≤ 346 mW ceiling
-from the measured worst case. That path does not port yet: it needs a
-SKY130 clamp window first, which is TBD, so the equivalent record is owed
-here and belongs to the operator under #301. DR-005
-calls for a thermal backstop because the current clamp alone can allow
-heating above 125 °C. The resulting fault temperature depends on the
-assembly, and protection through a held short still needs a measurement
-with thermal feedback.
+SKY130 clamp window and corresponding power ceiling need an operator
+decision under #301. DR-005 calls for a thermal backstop because the
+current clamp allows heating above 125 °C. Extending the single-corner
+study to an assembly rating requires measured pass-to-sensor coupling
+and clamp dissipation across the fault envelope, plus regulated VOUT
+after fault removal in both the conducting and tripped states.
 [gf180-ldo Thermal row and notes 5 and 9](https://github.com/2AMLogic/gf180-ldo/blob/7212732aaa14bebe6d2d82fff81594e79e17f2ee/spec/spec-table-lock.json) ·
 [DR-005 rationale](DR-005-thermal-shutdown-trip.md) ·
 [Held-short qualification (#909)](https://github.com/2AMLogic/sky130-ldo/issues/909).
@@ -719,6 +736,17 @@ ceiling. The three EE items are addressed by this revision; the market
 items remain open for operator disposition under #301 and are not
 resolved here. [EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7401657165) ·
 [Market review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7401761902).
+
+On 2026-12-06 at `8b81d384`, EE requested changes and market escalated.
+The production nominal targets carry a FAIL at both loads. T1 item 5
+identifies the comparator measurement node and records continuous-short
+survival as a coverage gap alongside the passing electrical clamp.
+Decision (A) now cites the current-pin production Iq sweep. The missing
+rated-load heating bracket, same-device recovery after a thermally reached
+trip, upper fault-temperature and mismatch margins, and assembly-specific
+short-power and recovery limits remain open under #301.
+[EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7452037285) ·
+[Market review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7452103026).
 
 DR-008 requires fresh EE, market and Judge reviews of the revised head
 and operator release under #301.

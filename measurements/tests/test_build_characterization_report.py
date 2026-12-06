@@ -1185,6 +1185,16 @@ class TestMalformedCampaignVerdict(unittest.TestCase):
                 self.assertIn(f"**{word}**", row)
                 self.assertEqual(bcr.EVIDENCE_ERRORS, [])
 
+    def test_electrical_clamp_pass_leaves_continuous_short_unqualified(self):
+        self.SLUG = "current-limit"
+        bcr.EVIDENCE_MAP[self.PARAM] = self.SLUG
+        for overall, grade, clamp in ((True, "PARTIAL", "PASS"), (False, "FAIL", "FAIL")):
+            with self.subTest(overall=overall):
+                self._write("20260101-000000-clamp", overall)
+                row, detail = self._row()
+                for text in (row, detail):
+                    self.assertIn(f"**{grade}** (electrical clamp **{clamp}**, continuous-short survival unqualified)", text)
+
     def test_non_boolean_verdicts_are_errors_not_pass_or_fail(self):
         bad = ["false", "true", "", "PASS", 0, 1, None, self.MISSING, [], [True], {}, {"a": 1}]
         for value in bad:

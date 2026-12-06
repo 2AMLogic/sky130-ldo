@@ -98,7 +98,7 @@
       },
       {
         "content_hash": "sha256:ee714c11292e66767a6ed8b42666057e5db7774ea8aa597f559f6e49831aeb63",
-        "file": "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case.sim.json",
+        "file": "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp.sim.json",
         "rows": [
           "thermal"
         ]
@@ -120,7 +120,7 @@
       "file": "sim/pex-post-layout/klt-responses/20260825-125102-3b4e121.pex.json"
     },
     "8": {
-      "content_hash": "sha256:645ee0281a299df1f99bdc4e80030a6fa4248f63ffe1b758a2746c57f992686f",
+      "content_hash": "sha256:f57f4fc1a1b90d18e914d690c4244aa77978fc4cf0ac2276ced78478c2d5d868",
       "file": "signoff/evidence/characterization.generic.json"
     },
     "9": {
@@ -155,6 +155,10 @@
       },
       {
         "id": "current-limit"
+      },
+      {
+        "gap": "Continuous-short survival at Vin,max requires a qualified assembly thermal envelope and recovery after fault removal. The electrical clamp record holds the short for 2 ms at imposed temperature.",
+        "id": "current-limit-continuous-short"
       },
       {
         "id": "startup"

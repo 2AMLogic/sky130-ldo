@@ -769,6 +769,15 @@ def build_spec_row_table(
             detail.append(f"- **{param}**: ERROR — {msg}")
             continue
         verdict = "PASS" if overall else "FAIL"
+        table_grade = f"**{verdict}**"
+        detail_grade = f"{table_grade} (vs the ratified spec row)"
+        coverage_note = ""
+        if slug == "current-limit":
+            row_verdict = "PARTIAL" if overall else "FAIL"
+            table_grade = f"**{row_verdict}** (electrical clamp **{verdict}**, continuous-short survival unqualified)"
+            detail_grade = table_grade
+            coverage_note = ("The electrical bench imposes junction temperature during the short. "
+                             "Continuous-short survival requires a qualified assembly and recovery after fault removal. ")
         tally = sim_corner_tally(record) or sim_mc_sample_tally(record) or "n/a"
 
         if pdk is not None:
@@ -791,13 +800,13 @@ def build_spec_row_table(
         subset_flag = " (PVT subset)" if subset_reason else ""
 
         table.append(
-            f"| {param} | {row['draft_target']} | **{verdict}**{subset_flag} | "
+            f"| {param} | {row['draft_target']} | {table_grade}{subset_flag} | "
             f"[`{record_id}`]({record_rel}) | {inputs_short} | {freshness_short} |"
         )
         detail_line = (
-            f"- **{param}**: **{verdict}** (vs the ratified spec row) — "
+            f"- **{param}**: {detail_grade} — "
             f"`sim/{slug}` record [`{record_id}`]({record_rel}), {tally}. "
-            f"Experiment/solver inputs: {inputs}. "
+            f"{coverage_note}Experiment/solver inputs: {inputs}. "
             f"Freshness: {freshness}."
         )
         failing = sim_failing_measurements(record)
@@ -932,7 +941,9 @@ def thermal_hysteresis_row(row: dict) -> tuple[str, str]:
         detail += "Failed comparator bounds: " + ", ".join(failed) + ". "
     detail += (f"The VOUT grade records {turn_off}/{count} turn-offs and {recovery}/{count} recoveries from a prepared shutdown "
                "with EN held. Restart after a thermally reached "
-               "shutdown and the 15 °C nominal interval remain unqualified by these grades. "
+               "shutdown remains unqualified. The production nominal trip, reset and interval "
+               "miss the DR-005 targets at both loads (see [DR-008](../spec/decision-records/"
+               "DR-008-thermal-theta-ja-integration-constraint.md)). "
                f"The worker PDK recorded for {worker['n_points']} points is `{worker['pinned_commit'][:8]}`. "
                f"The run used {engine} and {tool_versions['xschem']}. All crossings extrapolate the device "
                f"models above 125 °C. [Final regrade]({rel(path)}).")
