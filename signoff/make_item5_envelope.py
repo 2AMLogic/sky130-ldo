@@ -96,7 +96,7 @@ RECORDS = [
     ("current-limit", "20261122-220637-f1d875fa"),
     ("startup", "20261117-221657-efb6bd6b"),
     ("enable-shutdown", "20260825-111526-933dfdd"),
-    ("thermal", "20261105-202028-97cd9a9e-qual-15corner"),
+    ("thermal", _report.THERMAL_HYSTERESIS_RECORD),
     ("loop-gain", "20261029-092024-5ba605f"),
 ]
 
@@ -470,10 +470,28 @@ def build_hysteresis_envelope(bench: str, rid: str) -> dict:
     equal the ratified ``RATIFIED[bench]`` bounds.
     """
     rec_dir = _hysteresis_dir(bench, rid)
-    rec_path = rec_dir / "result.json"
+    two_load = rid == _report.THERMAL_HYSTERESIS_RECORD
+    rec_path = rec_dir / (_report.THERMAL_REGRADE if two_load else "result.json")
     rec = json.loads(rec_path.read_text())
     tags = RATIFIED[bench]
-    exp = {m["name"]: m for m in json.loads((REPO_ROOT / "sim" / bench / "experiment.json").read_text())["measurements"]}
+    experiment = json.loads((REPO_ROOT / "sim" / bench / "experiment.json").read_text())
+    exp = {m["name"]: m for m in experiment["measurements"]}
+    if two_load:
+        try:
+            measured, unresolved = _report.thermal_resolved_cases(rec, experiment)
+        except (KeyError, TypeError, ValueError, IndexError) as exc:
+            raise WrapError(f"{bench} {rid}: {exc}") from exc
+        if not measured:
+            raise WrapError(f"{bench} {rid}: no resolved comparator brackets")
+        skipped = [{"id": f"{bench}:{cid}", "reason": why} for cid, why in unresolved.items()]
+        wrapper = ("Wrapped from the recorded brackets in the final two-load VOUT regrade. Each measured case "
+                   "uses its trip lower edge and minimum interval. The load is part of the case ID. "
+                   "Unresolved crossings appear in coverage.skipped. Output recovery from a prepared "
+                   "shutdown is graded separately in the source record.")
+    else:
+        measured = rec["corners"]
+        skipped = []
+        wrapper = WRAPPER + HYSTERESIS_WRAPPER
     for name, (row, bound) in tags.items():
         if _limits(exp[name]) != bound:
             raise WrapError(
@@ -485,8 +503,8 @@ def build_hysteresis_envelope(bench: str, rid: str) -> dict:
     snap = rec_dir / "netlist.spice"
 
     corners, checked = [], []
-    for cid, c in rec["corners"].items():
-        process, supply = cid.split("_")
+    for cid, c in measured.items():
+        process, supply, *_ = cid.split("_")
         supply_v = float(supply.rstrip("V"))
         trip_lo, h_min = _report.thermal_corner_edges(c)
         ms = []
@@ -517,15 +535,16 @@ def build_hysteresis_envelope(bench: str, rid: str) -> dict:
     n_fail = sum(1 for c in corners if c["status"] == "fail")
     n_pass = len(corners) - n_fail
     complete = rec.get("complete") is True
-    skipped = [] if complete else [{"id": f"{bench}:hysteresis", "reason": "record is not complete"}]
-    status = "fail" if n_fail else ("pass" if complete else "pass_partial")
+    if not complete:
+        skipped.append({"id": f"{bench}:hysteresis", "reason": "record is not complete"})
+    status = "fail" if n_fail else ("pass_partial" if skipped else "pass")
     return _envelope(
         bench=bench, rid=rid, rec=rec, rec_path=rec_path, snap=snap,
         status=status, corners=corners, rollup=rollup, checked=checked,
         skipped=skipped, n_pass=n_pass, n_fail=n_fail,
-        wrapper=WRAPPER + HYSTERESIS_WRAPPER,
+        wrapper=wrapper,
         overall_pass=status == "pass",
-        matrix_is_subset=False,
+        matrix_is_subset=bool(two_load and skipped),
         remote={"backend": rec.get("backend"), "jobs": len(rec.get("jobs") or [])},
         measurements_declared=len(rollup),
         measurements_with_limits=len(rollup),

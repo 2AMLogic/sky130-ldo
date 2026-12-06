@@ -374,11 +374,11 @@ keys need:
    November and 11.875 °C in the December two-load run. At 36 Ω the
    December run found a positive interval at the 14 corners that tripped.
    The [characterization report](../../measurements/characterization.md)
-   marks Thermal **PASS** because the November staircase meets both
-   manifest bounds at every corner (trip lower edge ≥ 125 °C and
-   interval lower edge ≥ 0 °C). Neither bound grades the nominal interval
-   or the output restarting. The staircase predicate is `TS_CMP < VIN/2`.
-   All 354 November point records sample `ts_cmp_v` alone.
+   grades the December comparator bounds **PARTIAL**. All 29 resolved
+   cases meet the manifest bounds (trip lower edge ≥ 125 °C and interval
+   lower edge ≥ 0 °C). The rated-load trip at ff/2.97 V is unresolved.
+   The 15 °C nominal interval and VOUT restart require separate evidence.
+   The staircase predicate is `TS_CMP < VIN/2`. All 354 November point records sample `ts_cmp_v` alone.
    The earlier single-corner development run at `tt/3.30V`
    does include VOUT samples alongside `TS_CMP`. Its crossing brackets
    were determined from the comparator state. [Development record](../../sim/thermal/hysteresis/20261008-190150-0275a8b-dev1/result.json).
@@ -455,9 +455,8 @@ keys need:
   The December sweep adds 36 Ω and resolves turn-off at 14 of 15
   rated-load corners. Both loads are resistive. A held short engages the
   active current clamp. The clamp (`XM_CLIM`) and thermal shutdown
-  (`XM_TSHUT`) both drive the pass gate at `EA_OUT`. Their interaction
-  during a fault, and the temperature difference between the dissipating
-  pass device and the sensor, remain unmeasured. [Graded netlist](../../sim/thermal/hysteresis/20261105-202028-97cd9a9e-qual-15corner/netlist.spice).
+  (`XM_TSHUT`) both drive the pass gate at `EA_OUT`. The held-short study below
+  exercises both controls with the pass device and sensor at one temperature. [Graded netlist](../../sim/thermal/hysteresis/20261105-202028-97cd9a9e-qual-15corner/netlist.spice).
 - **Model extrapolation.** The measured bracket edges span 148.75–181.56 °C
   at light load and 148.75–182.50 °C at rated load in December.
   These runs use the BSIM models above DR-004's characterized
@@ -470,7 +469,14 @@ keys need:
   refers to that earlier build. [The current pin](../../sim/pdk.json) is
   `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (ciel) following
   [DR-015 / #767](DR-015-pdk-pin-migration.md). DR-015 compared FET
-  model content and loop-gain results across builds. The November thermal
+  models across builds and found all 40,651 non-comment FET-model lines
+  identical. At tt/27 °C/3.30 V all 55 finite loop-gain measurements had
+  zero difference. This supports carrying forward the November volare
+  inputs for (A) and (B) as estimates. (A)'s 31.3 µA full-load Iq and
+  (B)'s 197.912 mA at 125 °C and −0.18719 mA/°C slope were measured on
+  `c6d73a35`. Neither current was remeasured across its matrix by DR-015.
+  A PDK pin change requires re-deriving both θJA estimates, in addition
+  to the design changes listed under Consequences. The November thermal
   records do not establish trip or reset on the new pin. In #706 the
   submitter resolved the volare build. Only sibling jobs reported the
   ciel worker stamp, leaving the thermal workers' revision unverified.
@@ -491,13 +497,13 @@ keys need:
   PASS, 1 UNRESOLVED, 0 FAIL; automatic recovery to the ratified
   1.764–1.836 V Output window on cooling 30/30 PASS (the measured
   recovered VOUT spans 1.797421–1.801435 V). All 30 recoveries release
-  the +0.5 µA-prepared trip, at reset temperatures 12.2–14.1 °C below
-  their own trip bracket, where the comparator cannot trip thermally; none
-  is evidence of restart after a thermally reached shutdown. The one
-  unresolved turn-off case, ff/2.97 V at 36 Ω, differs only in having no
+  a +0.5 µA-prepared trip. In the 29 cases with a resolved heating
+  bracket, the recovery point is 12.2–14.1 °C below its lower edge.
+  Restart following a thermally reached shutdown remains untested by
+  this staircase. The unresolved turn-off case, ff/2.97 V at 36 Ω, has no
   thermal trip up to the 180 °C ceiling (`t_trip_rising_c` errors); its
-  166.72 °C reset is released from the prepared state like the rest. Onset order is unresolved on all
-  59 graded edges. The final regrade reports that both signals had moved
+  166.72 °C reset is released from the prepared state like the rest.
+  Onset order is unresolved on all 59 graded edges. The final regrade reports that both signals had moved
   before the post-removal sample on 40 edges and that the samples could
   not establish order on the other 19. At 49 µs after stimulus removal,
   `TS_CMP` had crossed half the supply while VOUT had yet to reach its
@@ -517,8 +523,8 @@ keys need:
   V3.4.7 against the declared baseline ngspice 42 / xschem 3.4.4
   (`on_baseline: False`, recorded not gated; the paired campaign ran
   ngspice-47 on remote executors); it carries no input fingerprint, so
-  `measurements/characterization.md` reports its experiment/solver inputs
-  and netlist freshness as `unverified`.
+  the previous characterization report listed its inputs and netlist
+  freshness as `unverified`. The report now cites December's final regrade.
 - **Run provenance.** Both records name `feature/issue-231`. The graded
   run used a clean tree at `9d3e4fca`, which landed on main via #542.
   The dependent run names `16b7450c`, the #545 merge commit on main.
@@ -592,7 +598,14 @@ At 85 °C ambient and 90 °C/W, the November curve predicts about 148.24 °C
 while the pass device conducts into the short. This exceeds the August
 light-load trip floor and lies below the September and integrated floors.
 The upper endpoints extrapolate short current above its last measured
-temperature of 125 °C. If the sensor tracks that equilibrium and the
+temperature of 125 °C. The table assumes the pass FET and sensor share
+one temperature. During a powered short the pass FET generates the heat.
+A cooler sensor reaches trip only at a higher pass-device junction
+temperature. The 161.875 °C upper edge and the corresponding upper θJA
+endpoints (111 and 197 °C/W) therefore give an optimistic estimate of
+where shutdown begins. The pass device can remain powered over a wider
+temperature range. The gradient magnitude is unmeasured.
+If the sensor tracks that equilibrium and the
 light-load trip floor holds under current limiting, a short can persist
 above the rated temperature without triggering shutdown. In the #908
 bench, going from 1.8 kΩ to 36 Ω raised the trip midpoint by
@@ -667,30 +680,35 @@ a PR description tied to the two-load evidence. [EE review](https://github.com/2
 [Judge review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7401154472) ·
 [Dispositions on #805](https://github.com/2AMLogic/sky130-ldo/issues/805#issuecomment-7401168667).
 
-Four qualification gaps remain for ratification under #301.
+On `f77c3176`, EE requested the current-pin characterization citation, the
+direction of the pass-to-sensor gradient and the provenance of the (A)/(B)
+currents. The market key escalated thermally reached restart, sustained-short
+survivability and the trip guard band, and requested the characterization
+correction. The generated report and its signoff evidence now cite the
+December two-load regrade. [EE findings](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7433774788) ·
+[Market findings](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7433775102) ·
+[Characterization report](../../measurements/characterization.md).
 
-- **Characterization-report evidence tier.** The generated
-  `measurements/characterization.md` still grades the Thermal row PASS on
-  the November record `20261105-202028-97cd9a9e-qual-15corner`, which ran
-  the 1.8 kΩ load only on the earlier PDK build and does not establish
-  trip or reset on the current pin. The row must be re-pointed at the
-  current-pin two-load record (#908) by regenerating the report with the
-  generator changed to cite it, or carry an explicit operator
-  disposition; this record does not edit the generated file.
+Three qualification gaps remain for ratification under #301.
 
 - **Rated-load turn-off.** #917 closed #908 with 15/15 light-load and
   14/15 rated-load turn-offs, and recovery from a prepared shutdown at
   both loads at every corner. The heating transition at `ff/2.97V` and
   36 Ω still needs a validated bracket or an explicit operator disposition.
+  The two-load staircase leaves restart after a thermally reached trip open.
 - **Thresholds and margins.** #924 closed the #907 sizing study.
   Candidate results do not change the production nominal misses. The
   guard-band interpretation, high-temperature model validity and paired
   trip/reset mismatch margins still need evidence or an operator ruling.
-- **Held-short protection.** #909 tracks pass-current interruption and
-  reapplication under self-heating and VOUT recovery after release.
-  The separate #914 study reports an ss/3.63 V case under review.
-  The safe assembly envelope and protection across corners still need
-  qualification or explicit operator disposition. [Held-short study](https://github.com/2AMLogic/sky130-ldo/pull/914).
+- **Held-short protection.** #914 closed #909 with a single-temperature
+  electrothermal simulation at ss/3.63 V and 85 °C ambient. At 90 °C/W
+  the powered short settled at 148.04 °C. At 200 °C/W the pass current
+  cycled between trip (163.75 °C) and reset (149.25 °C). VOUT recovered
+  into its window after release at reset, but stayed at 0 V in the
+  0.5–1 ms observation window after release at 158.75 °C while tripped.
+  This one corner leaves the safe assembly envelope, a short-power ceiling
+  and protection across corners open for qualification or operator disposition.
+  [Regulated-start held-short record](../../sim/current-limit/diagnostics/20261204-053239-9f2d242f-self-heating-short-regulated-start/record.md).
 
 At `0ae62226` EE requested the three corrections above (characterization
 evidence tier, 29 + 1 recovery qualification, Decision (B)'s November

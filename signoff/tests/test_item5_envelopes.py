@@ -44,7 +44,9 @@ def _rollup() -> dict[str, tuple[str, str]]:
         if len(cells) >= 4 and cells[0] in _ROW_BENCH:
             # `/records/<id>.md` (harness record) or `/<bench>/hysteresis/<id>/` (directory record)
             rec = re.search(r"/records/([\w-]+)\.md|/hysteresis/([\w-]+)/", cells[3])
-            out[_ROW_BENCH[cells[0]]] = (rec.group(1) or rec.group(2), "fail" if "FAIL" in cells[2] else "pass")
+            status = {"FAIL": "fail", "PARTIAL": "pass_partial", "PASS": "pass"}
+            verdict = re.search(r"\*\*(\w+)\*\*", cells[2]).group(1)
+            out[_ROW_BENCH[cells[0]]] = (rec.group(1) or rec.group(2), status[verdict])
     return out
 
 

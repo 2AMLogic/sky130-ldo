@@ -116,6 +116,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import json
+import math
 import re
 import shutil
 import subprocess  # noqa: F401 -- kept importable here; tests patch bcr.subprocess.run
@@ -820,12 +821,10 @@ def build_spec_row_table(
 # --------------------------------------------------------------------------
 
 THERMAL_ROW = "Thermal"
-# The record the Thermal row grades (issue #551): the 15-corner (5 process x 3
-# supply) batch qualification of the integrated regenerative comparator
-# (#511/#231). Named explicitly rather than "latest under hysteresis/" because
-# that directory also holds a tt/3.30 V dev record and two smoke records, none
-# of which is a PVT qualification. Decision note: sim/docs/integrated-regen-comparator.md.
-THERMAL_HYSTERESIS_RECORD = "20261105-202028-97cd9a9e-qual-15corner"
+# Pin the final corrected grade. The acquisition and two subsequent grades
+# share one directory, alongside other campaigns using different DUTs.
+THERMAL_HYSTERESIS_RECORD = "20261203-230838-a15b6033-vout-30case"
+THERMAL_REGRADE = "result-regraded-024516.json"
 
 
 def thermal_corner_edges(corner: dict) -> tuple[float, float]:
@@ -844,95 +843,100 @@ def thermal_corner_fails(corner: dict, trip_min: float, hyst_min: float) -> bool
     return trip_lo < trip_min or h_min < hyst_min
 
 
-def thermal_hysteresis_row(row: dict) -> tuple[str, str]:
-    """(table_line, detail_line) for the Thermal row, graded from
-    `sim/thermal/hysteresis/<THERMAL_HYSTERESIS_RECORD>/result.json`.
+def thermal_resolved_cases(record: dict, experiment: dict) -> tuple[dict, dict]:
+    """Separate measured brackets from explicitly unresolved cases in the #908 matrix."""
+    cases = record["cases"]
+    axes = experiment["corners"]
+    expected = {f"{proc}_{supply:.2f}V_{load}" for proc in axes["process"]
+                for supply in axes["supply_v"] for load in ("1.8k", "36")}
+    if record["complete"] is not True or set(cases) != expected:
+        raise ValueError("incomplete two-load thermal matrix")
+    measured, unresolved = {}, {}
+    for cid, case in cases.items():
+        if cid != f"{case['process']}_{case['supply_v']:.2f}V_{case['load_label']}":
+            raise ValueError(f"{cid}: inconsistent case identity")
+        if case.get("hysteresis_c") is None:
+            if case["turn_off"]["verdict"] != "UNRESOLVED":
+                raise ValueError(f"{cid}: missing interval without an unresolved turn-off")
+            unresolved[cid] = case["t_trip_rising_c"]["error"]
+        else:
+            if not all(math.isfinite(value) for value in thermal_corner_edges(case)):
+                raise ValueError(f"{cid}: nonfinite bracket edge")
+            measured[cid] = case
+    return measured, unresolved
 
-    Bounds are read from `sim/thermal/experiment.json` (the existing DR-005
-    bounds on `trip_temp_c` and `hysteresis_c`), never restated here. Each
-    corner is graded on its conservative bracket edge (trip lower edge,
-    hysteresis `min`) so bisection tolerance can only cost margin, not add it.
-    """
+
+def thermal_load_summary(cases: dict, measured: dict) -> str:
+    summaries = []
+    for load, label in (("1.8k", "1.8 kΩ"), ("36", "36 Ω")):
+        total = sum(c["load_label"] == load for c in cases.values())
+        edges = [thermal_corner_edges(c) for c in measured.values() if c["load_label"] == load]
+        detail = f"{label}: {len(edges)}/{total} resolved"
+        if edges:
+            trips, intervals = zip(*edges)
+            detail += f" (lowest trip edge {min(trips):g} °C, interval floor {min(intervals):g} °C)"
+        summaries.append(detail)
+    return ". ".join(summaries)
+
+
+def thermal_hysteresis_row(row: dict) -> tuple[str, str]:
+    """Grade the comparator bounds and disclose VOUT evidence separately."""
     param = row["parameter"]
-    rec_dir = SIM_DIR / "thermal" / "hysteresis" / THERMAL_HYSTERESIS_RECORD
-    rec_rel = rel(rec_dir / "result.json")
+    directory = SIM_DIR / "thermal" / "hysteresis" / THERMAL_HYSTERESIS_RECORD
+    path = directory / THERMAL_REGRADE
+    evidence = f"[`{THERMAL_HYSTERESIS_RECORD}`]({rel(path)})"
     try:
-        result = json.loads((rec_dir / "result.json").read_text())
-        manifest = json.loads((SIM_DIR / "thermal" / "experiment.json").read_text())
-        bounds = {m["name"]: m for m in manifest["measurements"]}
-        trip_min = bounds["trip_temp_c"]["min"]
-        hyst_min = bounds["hysteresis_c"]["min"]
-        corners = result["corners"]
-        if not isinstance(corners, dict) or not corners:
-            raise ValueError("no corners")
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        msg = f"cannot read the Thermal hysteresis record `{rec_rel}`: {exc}"
+        record = json.loads(path.read_text())
+        experiment = json.loads((SIM_DIR / "thermal/experiment.json").read_text())
+        measured, unresolved = thermal_resolved_cases(record, experiment)
+        bounds = {m["name"]: m for m in experiment["measurements"]}
+        trip_min, hyst_min = bounds["trip_temp_c"]["min"], bounds["hysteresis_c"]["min"]
+        failed = [cid for cid, case in measured.items() if thermal_corner_fails(case, trip_min, hyst_min)]
+        loads = thermal_load_summary(record["cases"], measured)
+        cases = record["cases"].values()
+        turn_off = sum(c["turn_off"]["verdict"] == "PASS" for c in cases)
+        recovery = sum(c["recovery"]["verdict"] == "PASS" for c in cases)
+        count = len(cases)
+        tool_versions = record["tools"]
+        engine = tool_versions["ngspice"].split(" :")[0]
+        worker = record["worker_pdk"]
+        pin = json.loads((SIM_DIR / "pdk.json").read_text())["open_pdks_commit"]
+        worker_match = (worker["all_executed_and_matched_pin"] is True
+                        and worker["n_points"] == record["n_points"] and worker["pinned_commit"] == pin)
+        hashes = record["fingerprints"]
+        inputs_match = (worker_match and sha256_file(directory / "netlist.spice") == hashes["netlist_spice_sha256"]
+                        and sha256_file(SIM_DIR / "spiceinit") == hashes["spiceinit_sha256"])
+        schematics_match = all(sha256_file(SIM_DIR.parent / hashes[key + "_path"]) == hashes[key + "_sha256"]
+                               for key in ("dut_schematic", "testbench_schematic"))
+    except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+        msg = f"cannot grade the Thermal record {evidence}: {exc}"
         EVIDENCE_ERRORS.append(f"{param}: {msg}")
         return (
-            f"| {param} | {row['draft_target']} | **ERROR** | `{rec_rel}` | — | — |",
+            f"| {param} | {row['draft_target']} | **ERROR** | {evidence} | — | — |",
             f"- **{param}**: ERROR — {msg}",
         )
 
-    failing: list[str] = []
-    at_cap: list[str] = []
-    cap = (result.get("grid_top_c") or {}).get("ff")
-    min_hyst = None
-    min_trip = None
-    for cid, c in corners.items():
-        trip_lo, trip_hi = c["t_trip_rising_c"]["bracket"]
-        h_min = c["hysteresis_c"]["min"]
-        min_hyst = h_min if min_hyst is None else min(min_hyst, h_min)
-        min_trip = trip_lo if min_trip is None else min(min_trip, trip_lo)
-        if thermal_corner_fails(c, trip_min, hyst_min):
-            failing.append(cid)
-        if cap is not None and cid.startswith("ff_") and trip_hi >= cap:
-            at_cap.append(cid)
-    complete = result.get("complete") is True
-    verdict = "PASS" if (complete and not failing) else "FAIL"
-    tally = f"{len(corners) - len(failing)}/{len(corners)} corner(s) PASS"
-    tools = result.get("tools") or {}
-    decl = tools.get("declared") or {}
-    baseline = (
-        "off the declared toolchain baseline "
-        f"(`on_baseline: {tools.get('on_baseline')}`; ran {tools.get('ngspice', '?').split(' :')[0]} / "
-        f"{tools.get('xschem', '?')}, declared ngspice {decl.get('ngspice', '?')} / "
-        f"xschem {decl.get('xschem', '?')}; recorded as found, not interpreted)"
-        if tools.get("on_baseline") is False
-        else "on the declared toolchain baseline"
-    )
-    table_line = (
-        f"| {param} | {row['draft_target']} | **{verdict}** | "
-        f"[`{THERMAL_HYSTERESIS_RECORD}`]({rel(rec_dir)}/) | "
-        f"unverified | unverified |"
-    )
-    detail = (
-        f"- **{param}**: **{verdict}** (vs the ratified spec row) — `sim/thermal/hysteresis` "
-        f"integrated-comparator qualification record [`{THERMAL_HYSTERESIS_RECORD}`]({rel(rec_dir)}/) "
-        f"(`result.json`, issue #{result.get('issue')}, backend `{result.get('backend')}`, "
-        f"{result.get('n_points')} points, complete: {str(complete).lower()}), {tally}. "
-        f"Graded against the existing `sim/thermal/experiment.json` bounds (trip >= {trip_min} C, "
-        f"hysteresis >= {hyst_min} C), on each corner's conservative bracket edge: lowest trip "
-        f"bracket edge {min_trip:g} C, minimum hysteresis {min_hyst:g} C. "
-        f"Bisection tolerance {result.get('bisection_tol_c')} C. "
-        "Replaces the legacy 15-corner DC-temp `sim/thermal/records/20260926-095154-f6ab418` "
-        "(pre-#230 comparator; a DC `temp` continuation cannot resolve a hysteresis window) as "
-        "the graded evidence; the legacy and dev (`20261008-190150-0275a8b-dev1`, tt/3.30 V, "
-        "non-PVT) records are not graded. "
-        f"Disclosed limits: ff bisection upper bound lowered to {cap} C (190 C aborts with "
-        "`timestep_too_small`), "
-        + (
-            f"and the trip bracket touches that bound at {', '.join(at_cap)} (trip found, no margin above it); "
-            if at_cap
-            else "no ff trip bracket touches it; "
-        )
-        + "hot/cold_exc scenarios only — cold-start, EN-reenable and disturbance amplitude are "
-        f"not covered by this record; toolchain {baseline}. "
-        "Experiment/solver inputs: unverified (no input fingerprint in this record). "
-        "Freshness: unverified (the record is not checked against a live schematic re-netlist)."
-    )
-    if failing:
-        detail += f" Failing corner(s): {', '.join(failing)}."
-    return table_line, detail
+    verdict = "PARTIAL" if unresolved else "PASS"
+    if failed:
+        verdict = "FAIL"
+    inputs = "match" if inputs_match else "STALE"
+    sources = "match" if schematics_match else "STALE"
+    table = (f"| {param} | {row['draft_target']} | **{verdict}** (comparator bounds) | {evidence} | "
+             f"{inputs} (worker PDK, deck, spiceinit) | {sources} (DUT and bench hashes) |")
+    detail = (f"- **{param}**: **{verdict}** against the comparator bounds in `sim/thermal/experiment.json` "
+              f"(trip ≥ {trip_min:g} °C, interval ≥ {hyst_min:g} °C). "
+              f"{loads}. ")
+    if unresolved:
+        detail += "Unresolved: " + ", ".join(f"`{cid}` ({why})" for cid, why in unresolved.items()) + ". "
+    if failed:
+        detail += "Failed comparator bounds: " + ", ".join(failed) + ". "
+    detail += (f"The VOUT grade records {turn_off}/{count} turn-offs and {recovery}/{count} recoveries from a prepared shutdown "
+               "with EN held. Restart after a thermally reached "
+               "shutdown and the 15 °C nominal interval remain unqualified by these grades. "
+               f"The worker PDK recorded for {worker['n_points']} points is `{worker['pinned_commit'][:8]}`. "
+               f"The run used {engine} and {tool_versions['xschem']}. All crossings extrapolate the device "
+               f"models above 125 °C. [Final regrade]({rel(path)}).")
+    return table, detail
 
 
 def generate_report(skip_netlist_freshness: bool = False) -> str:
@@ -1193,6 +1197,12 @@ def offline_check(report_text: str) -> list[str]:
                 errors.append(f"{name}: committed twin does not hash to the manifest digest")
         elif entry is None:
             errors.append(f"{name}: neither committed nor listed in an artifact manifest")
+    lines = report_text.splitlines()
+    if any(line.startswith("| Thermal |") for line in lines):
+        row = next(row for row in parse_spec_rows(SPEC_FILE.read_text()) if row["parameter"] == THERMAL_ROW)
+        table, detail = thermal_hysteresis_row(row)
+        if "**ERROR**" in table or table not in lines or detail not in lines:
+            errors.append("Thermal row differs from the current two-load regrade or its input hashes")
     for rel_path in sorted(set(_REPORT_LAYOUT_LINK_RE.findall(report_text))):
         if not (REPO_ROOT / rel_path).is_file():
             errors.append(f"{rel_path}: cited by the report but missing")

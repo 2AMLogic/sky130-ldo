@@ -369,12 +369,12 @@
           "reason": null
         },
         {
-          "citation": "signoff/evidence/item5-thermal-20261105-202028-97cd9a9e-qual-15corner.sim.json",
+          "citation": "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case.sim.json",
           "rows": [
             "thermal"
           ],
-          "status": "met",
-          "reason": null
+          "status": "unmet",
+          "reason": "partial_coverage"
         },
         {
           "citation": "signoff/evidence/item5-loop-gain-20261029-092024-5ba605f.sim.json",
@@ -400,6 +400,7 @@
           "signoff/evidence/item5-psrr-dc-20261029-092008-5ba605f.sim.json",
           "signoff/evidence/item5-iq-20261110-223334-f66373a0.sim.json",
           "signoff/evidence/item5-startup-20261117-221657-efb6bd6b.sim.json",
+          "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case.sim.json",
           "signoff/evidence/item5-loop-gain-20261029-092024-5ba605f.sim.json"
         ],
         "failed_rows": [
@@ -409,7 +410,8 @@
           "load-transient",
           "psrr",
           "stability",
-          "startup"
+          "startup",
+          "thermal"
         ],
         "uncovered_rows": [],
         "declared_gaps": [
@@ -429,8 +431,7 @@
           "current-limit": "derived",
           "enable-shutdown": "derived",
           "line-regulation": "derived",
-          "output": "derived",
-          "thermal": "derived"
+          "output": "derived"
         }
       }
     },
@@ -494,7 +495,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:e59e1a6b7de6336f34f183a11da7d66610fecb4d6298a5a3e49d2480925b0232",
+        "content_hash": "sha256:645ee0281a299df1f99bdc4e80030a6fa4248f63ffe1b758a2746c57f992686f",
         "input_verified": null,
         "exit_status": 0,
         "attestation": {
