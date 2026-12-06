@@ -3,7 +3,7 @@
 The Loom Guide maintains this backlog snapshot from GitHub lifecycle labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-06T14:08:50Z (snapshot; compare against live labels)_
+_Generated: 2026-12-06T16:15:40Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -22,7 +22,6 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 - **#301**: spec: decide whether DR-008 through DR-012 ratified on merge *(held)*
 - **#786**: Verify the graded PSRR batch adapter and publish its 45-corner fleet record *(held)*
-- **#945**: characterization.md publishes Enable/shutdown PASS from a superseded August record; four rows need regeneration before item 8 can be current
 
 ## Ready
 
@@ -42,13 +41,13 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#945**: characterization.md publishes Enable/shutdown PASS from a superseded August record; four rows need regeneration before item 8 can be current
+- **#948**: Remove stale claims that headless CI regenerates the characterization report
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#949**: docs: stop claiming headless CI regenerates the characterization report
 
 ## Approved (Awaiting Merge)
 
@@ -74,7 +73,6 @@ Issues carrying `loom:curated`.
 - **#786**: Verify the graded PSRR batch adapter and publish its 45-corner fleet record *(curated)* *(held)*
 - **#805**: DR-008 ratification: reconcile the thermal-restart market escalation with integrated-comparator evidence *(curated)*
 - **#919**: Finish the 15-corner staircase of the re-centred thermal comparator (ratio 1.85, M_TSPR 11 um) *(curated)* *(held)*
-- **#945**: characterization.md publishes Enable/shutdown PASS from a superseded August record; four rows need regeneration before item 8 can be current *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -90,13 +88,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 1 |
-| Important | 3 |
+| Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 8 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 15 |
+| Curated | 14 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
