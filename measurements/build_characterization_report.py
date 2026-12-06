@@ -888,6 +888,26 @@ def thermal_load_summary(cases: dict, measured: dict) -> str:
     return ". ".join(summaries)
 
 
+def thermal_nominal_result(measured: dict) -> tuple[str, str]:
+    """Compare DR-005's nominal targets to the resolved TT brackets at each load."""
+    verdict = "PASS"
+    samples = []
+    for load, label in (("1.8k", "1.8 kΩ"), ("36", "36 Ω")):
+        case = measured.get(f"tt_3.30V_{load}")
+        if case is None:
+            samples.append(f"{label} unresolved")
+            if verdict == "PASS":
+                verdict = "PARTIAL"
+            continue
+        trip, reset, interval = case["t_trip_rising_c"], case["t_reset_falling_c"], case["hysteresis_c"]
+        # Use the measured resolution. DR-005 specifies no extra tolerance.
+        bounds = (trip["bracket"], reset["bracket"], (interval["min"], interval["max"]))
+        if any(not low <= target <= high for target, (low, high) in zip((150, 135, 15), bounds)):
+            verdict = "FAIL"
+        samples.append(f"{label} {trip['midpoint']:.2f}/{reset['midpoint']:.2f}/{interval['midpoint']:g} °C")
+    return verdict, ", ".join(samples)
+
+
 def thermal_hysteresis_row(row: dict) -> tuple[str, str]:
     """Grade the comparator bounds and disclose VOUT evidence separately."""
     param = row["parameter"]
@@ -902,6 +922,7 @@ def thermal_hysteresis_row(row: dict) -> tuple[str, str]:
         trip_min, hyst_min = bounds["trip_temp_c"]["min"], bounds["hysteresis_c"]["min"]
         failed = [cid for cid, case in measured.items() if thermal_corner_fails(case, trip_min, hyst_min)]
         loads = thermal_load_summary(record["cases"], measured)
+        nominal, midpoints = thermal_nominal_result(measured)
         cases = record["cases"].values()
         turn_off = sum(c["turn_off"]["verdict"] == "PASS" for c in cases)
         recovery = sum(c["recovery"]["verdict"] == "PASS" for c in cases)
@@ -930,9 +951,11 @@ def thermal_hysteresis_row(row: dict) -> tuple[str, str]:
         verdict = "FAIL"
     inputs = "match" if inputs_match else "STALE"
     sources = "match" if schematics_match else "STALE"
-    table = (f"| {param} | {row['draft_target']} | **{verdict}** (comparator bounds) | {evidence} | "
+    table = (f"| {param} | {row['draft_target']} | DR-005 nominal **{nominal}**, "
+             f"comparator bounds **{verdict}** ({len(measured)}/{count} resolved) | {evidence} | "
              f"{inputs} (worker PDK, deck, spiceinit) | {sources} (DUT and bench hashes) |")
-    detail = (f"- **{param}**: **{verdict}** against the comparator bounds in `sim/thermal/experiment.json` "
+    detail = (f"- **{param}**: DR-005 nominal **{nominal}**. Trip/reset/interval midpoints at tt/3.30 V "
+              f"against 150/135/15 °C are {midpoints}. Comparator bounds **{verdict}** in `sim/thermal/experiment.json` "
               f"(trip ≥ {trip_min:g} °C, interval ≥ {hyst_min:g} °C). "
               f"{loads}. ")
     if unresolved:
@@ -941,9 +964,8 @@ def thermal_hysteresis_row(row: dict) -> tuple[str, str]:
         detail += "Failed comparator bounds: " + ", ".join(failed) + ". "
     detail += (f"The VOUT grade records {turn_off}/{count} turn-offs and {recovery}/{count} recoveries from a prepared shutdown "
                "with EN held. Restart after a thermally reached "
-               "shutdown remains unqualified. The production nominal trip, reset and interval "
-               "miss the DR-005 targets at both loads (see [DR-008](../spec/decision-records/"
-               "DR-008-thermal-theta-ja-integration-constraint.md)). "
+               "shutdown remains unqualified. See [DR-008](../spec/decision-records/"
+               "DR-008-thermal-theta-ja-integration-constraint.md). "
                f"The worker PDK recorded for {worker['n_points']} points is `{worker['pinned_commit'][:8]}`. "
                f"The run used {engine} and {tool_versions['xschem']}. All crossings extrapolate the device "
                f"models above 125 °C. [Final regrade]({rel(path)}).")
@@ -1209,7 +1231,9 @@ def offline_check(report_text: str) -> list[str]:
         elif entry is None:
             errors.append(f"{name}: neither committed nor listed in an artifact manifest")
     lines = report_text.splitlines()
-    if any(line.startswith("| Thermal |") for line in lines):
+    if not any(line.startswith("| Thermal |") for line in lines):
+        errors.append("Thermal row missing from the characterization report")
+    else:
         row = next(row for row in parse_spec_rows(SPEC_FILE.read_text()) if row["parameter"] == THERMAL_ROW)
         table, detail = thermal_hysteresis_row(row)
         if "**ERROR**" in table or table not in lines or detail not in lines:

@@ -458,7 +458,9 @@ class TestOfflineCheck(unittest.TestCase):
         self.rec = bcr.SIM_DIR / "s" / "records"
         self.rec.mkdir(parents=True)
         (self.rec / "r1.md").write_text("# r1\n")
-        self.text = "| row | [`r1`](../sim/s/records/r1.md) |\n"
+        thermal = ("| Thermal | target | grade |", "- **Thermal**: detail")
+        self.enterContext(unittest.mock.patch.object(bcr, "thermal_hysteresis_row", return_value=thermal))
+        self.text = "\n".join(("| row | [`r1`](../sim/s/records/r1.md) |", *thermal))
 
     def _manifest(self, digest):
         (bcr.ARTIFACT_MANIFEST_DIR / "s-r1.manifest.json").write_text(
@@ -1315,7 +1317,8 @@ class TestThermalHysteresisRow(unittest.TestCase):
 
     def test_two_load_regrade_discloses_unresolved_trip_and_prepared_recovery(self):
         table, detail = self.render()
-        self.assertIn("**PARTIAL**", table)
+        self.assertIn("DR-005 nominal **FAIL**, comparator bounds **PARTIAL** (29/30 resolved)", table)
+        self.assertIn("1.8 kΩ 172.34/159.22/13.125 °C, 36 Ω 172.97/159.22/13.75 °C", detail)
         self.assertIn(bcr.THERMAL_REGRADE, table)
         self.assertIn("1.8 kΩ: 15/15 resolved", detail)
         self.assertIn("interval floor 11.875 °C", detail)
@@ -1325,13 +1328,19 @@ class TestThermalHysteresisRow(unittest.TestCase):
         self.assertIn("29/30 turn-offs and 30/30 recoveries from a prepared shutdown", detail)
 
     def test_measured_bound_failure_takes_precedence_over_unresolved(self):
-        case = self.record["cases"]["tt_3.30V_36"]
+        case = self.record["cases"]["ss_3.30V_36"]
         for field, value in (("t_trip_rising_c", {"bracket": [124.9, 130]}),
                              ("hysteresis_c", {"min": -0.5})):
             with self.subTest(field=field), unittest.mock.patch.dict(case, {field: value}):
                 table, detail = self.render()
-                self.assertIn("**FAIL**", table)
-                self.assertIn("Failed comparator bounds: tt_3.30V_36", detail)
+                self.assertIn("comparator bounds **FAIL**", table)
+                self.assertIn("Failed comparator bounds: ss_3.30V_36", detail)
+
+    def test_resolving_last_corner_does_not_clear_nominal_failure(self):
+        case = self.record["cases"]["ff_2.97V_36"]
+        case.update({k: self.record["cases"]["ff_3.30V_36"][k]
+                     for k in ("t_trip_rising_c", "hysteresis_c", "turn_off")})
+        self.assertIn("DR-005 nominal **FAIL**, comparator bounds **PASS** (30/30 resolved)", self.render()[0])
 
     def test_missing_case_cannot_be_a_full_matrix(self):
         del self.record["cases"]["ff_2.97V_36"]
@@ -1348,6 +1357,8 @@ class TestThermalHysteresisRow(unittest.TestCase):
         report = "\n".join(bcr.thermal_hysteresis_row(row))
         self.assertEqual(bcr.offline_check(report), [])
         self.assertTrue(bcr.offline_check(report.replace("**PARTIAL**", "**PASS**")))
+        self.assertTrue(bcr.offline_check(report.replace("nominal **FAIL**", "nominal **PASS**")))
+        self.assertIn("Thermal row missing", " ".join(bcr.offline_check("")))
 
     def test_missing_final_grade_is_a_diagnosed_error(self):
         table, _ = bcr.thermal_hysteresis_row(self.ROW)

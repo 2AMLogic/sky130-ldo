@@ -748,5 +748,13 @@ short-power and recovery limits remain open under #301.
 [EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7452037285) ·
 [Market review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7452103026).
 
+On 2026-12-06 at `1dc5a22d`, EE requested a visible nominal FAIL,
+disclosure of the partial item 8 regeneration and identification of the
+superseded TS_CMP envelope. Market escalated continuous-short survival
+and restart after a thermal trip. The revised report carries both the
+nominal FAIL and the 29/30 comparator coverage. The qualification gaps
+above remain open. [EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7456141179) ·
+[Market review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7456141550).
+
 DR-008 requires fresh EE, market and Judge reviews of the revised head
 and operator release under #301.

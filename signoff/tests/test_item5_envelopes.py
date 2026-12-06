@@ -49,6 +49,9 @@ def _rollup() -> dict[str, tuple[str, str]]:
             if cells[0] == "Current limit":
                 # This envelope grades the electrical clause of the compound row.
                 verdict = re.search(r"electrical clamp \*\*(PASS|FAIL)\*\*", cells[2]).group(1)
+            elif cells[0] == "Thermal":
+                # This envelope wraps the comparator floors across the matrix.
+                verdict = re.search(r"comparator bounds \*\*(\w+)\*\*", cells[2]).group(1)
             out[_ROW_BENCH[cells[0]]] = (rec.group(1) or rec.group(2), status[verdict])
     return out
 
@@ -101,6 +104,14 @@ class Item5Envelopes(unittest.TestCase):
                 env = m.build_envelope("thermal", rid)
                 for entry in [env, *env["corners"]]:
                     self.assertEqual({metric["name"] for metric in entry["measurements"]}, names)
+
+    def test_item8_carries_both_thermal_grades_from_the_rollup(self):
+        report = (ROOT / "measurements/characterization.md").read_text()
+        thermal = next(line for line in report.splitlines() if line.startswith("| Thermal |"))
+        verdict = thermal.split("|")[3].strip().replace("**", "")
+        envelope = json.loads((ROOT / "signoff/evidence/characterization.generic.json").read_text())
+        for summary in (envelope["summary"], (ROOT / "signoff/README.md").read_text()):
+            self.assertIn(verdict, summary)
 
     def test_continuous_short_is_a_declared_gap(self):
         manifest = json.loads((ROOT / "signoff/block-manifest.json").read_text())
