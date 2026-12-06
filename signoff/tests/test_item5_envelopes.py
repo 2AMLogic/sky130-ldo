@@ -113,10 +113,30 @@ class Item5Envelopes(unittest.TestCase):
         for summary in (envelope["summary"], (ROOT / "signoff/README.md").read_text()):
             self.assertIn(verdict, summary)
 
-    def test_continuous_short_is_a_declared_gap(self):
-        manifest = json.loads((ROOT / "signoff/block-manifest.json").read_text())
-        gaps = {row["id"] for row in manifest["spec_rows"]["5"] if row.get("gap")}
-        self.assertIn("current-limit-continuous-short", gaps)
+    def test_current_limit_grade_only_credits_the_electrical_clause(self):
+        # check.sh compares this report with a fresh run of the pinned grader.
+        report = json.loads((ROOT / "signoff/records/t1-tier-report.json").read_text())
+        item = next(item for item in report["items"] if item["id"] == 5)
+        met = {
+            row
+            for citation in item["citations_graded"] if citation["status"] == "met"
+            for row in citation["rows"]
+        }
+        self.assertIn("current-limit-electrical", met)
+        self.assertIn("output", met)
+        self.assertNotIn("current-limit", met)
+        gaps = {gap["id"] for gap in item["detail"]["declared_gaps"]}
+        self.assertIn("current-limit", gaps)
+
+    def test_superseded_shutdown_pass_cannot_earn_credit(self):
+        report = json.loads((ROOT / "signoff/records/t1-tier-report.json").read_text())
+        items = {item["id"]: item for item in report["items"]}
+        august = "20260825-111526-933dfdd"
+        for citation in items[5]["citations_graded"]:
+            if "enable-shutdown" in citation["rows"]:
+                self.assertNotIn(august, citation["citation"])
+        if _rollup()["enable-shutdown"][0] == august:
+            self.assertEqual(items[8]["status"], "unmet")
 
     def test_every_citation_has_its_own_manifest_pin(self):
         man = json.loads((ROOT / "signoff" / "block-manifest.json").read_text())

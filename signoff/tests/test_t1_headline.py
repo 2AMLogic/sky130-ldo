@@ -154,9 +154,9 @@ class TestMain(RunMixin, unittest.TestCase):
 class TestCommittedTree(unittest.TestCase):
     """The committed README and record must agree -- this is the check on `main`."""
 
-    def test_committed_record_is_9_of_11(self):
+    def test_committed_record_is_8_of_11(self):
         doc = json.loads((ROOT / "signoff" / "records" / "t1-tier-report.json").read_text())
-        self.assertEqual(m.counts_from_record(doc), (9, 11, "null"))
+        self.assertEqual(m.counts_from_record(doc), (8, 11, "null"))
 
     def test_committed_readme_matches_the_record(self):
         self.assertEqual(m.main(["check-t1-headline.py"]), 0)

@@ -76,9 +76,9 @@
       },
       {
         "content_hash": "sha256:b18233e6ee86fe06ad5c3fac54caea9af01754c1af832b974f6b75fc7e45bb24",
-        "file": "signoff/evidence/item5-current-limit-20261122-220637-f1d875fa.sim.json",
+        "file": "signoff/evidence/item5-current-limit-20261122-220637-f1d875fa-electrical.sim.json",
         "rows": [
-          "current-limit",
+          "current-limit-electrical",
           "output"
         ]
       },
@@ -87,13 +87,6 @@
         "file": "signoff/evidence/item5-startup-20261117-221657-efb6bd6b.sim.json",
         "rows": [
           "startup"
-        ]
-      },
-      {
-        "content_hash": "sha256:564f63f4b1e2b4659ad7b1598dcfdd57b2d4217fb29fb3038ac909c98edb34d3",
-        "file": "signoff/evidence/item5-enable-shutdown-20260825-111526-933dfdd.sim.json",
-        "rows": [
-          "enable-shutdown"
         ]
       },
       {
@@ -154,16 +147,17 @@
         "ratified": false
       },
       {
+        "gap": "Continuous-short survival at Vin,max requires a qualified assembly thermal envelope and recovery after fault removal. The electrical clamp record holds the short for 2 ms at imposed temperature.",
         "id": "current-limit"
       },
       {
-        "gap": "Continuous-short survival at Vin,max requires a qualified assembly thermal envelope and recovery after fault removal. The electrical clamp record holds the short for 2 ms at imposed temperature.",
-        "id": "current-limit-continuous-short"
+        "id": "current-limit-electrical"
       },
       {
         "id": "startup"
       },
       {
+        "gap": "November campaign 20261124-042548-d0bee518 failed 9 of 45 corners. Its item 5 envelope is pending.",
         "id": "enable-shutdown"
       },
       {

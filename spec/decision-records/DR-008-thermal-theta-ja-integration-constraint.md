@@ -756,5 +756,13 @@ nominal FAIL and the 29/30 comparator coverage. The qualification gaps
 above remain open. [EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7456141179) ·
 [Market review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7456141550).
 
+At `4bcd7f90`, EE requested a current characterization rollup and market
+again escalated continuous-short survival and automatic restart. Item 8 is
+unmet pending regeneration of the four superseded citations. Item 5 credits
+the 2 ms electrical clamp separately and identifies the ratified Current
+limit row as incomplete. The physical qualification gaps above remain open.
+[EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7457278056) ·
+[Market review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7457250568).
+
 DR-008 requires fresh EE, market and Judge reviews of the revised head
 and operator release under #301.

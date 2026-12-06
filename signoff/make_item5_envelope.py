@@ -96,7 +96,8 @@ RECORDS = [
     ("iq", "20261110-223334-f66373a0"),
     ("current-limit", "20261122-220637-f1d875fa"),
     ("startup", "20261117-221657-efb6bd6b"),
-    ("enable-shutdown", "20260825-111526-933dfdd"),
+    # The November Enable/shutdown campaign supersedes the August PASS.
+    # Restore this citation when the November envelope is available.
     ("thermal", _report.THERMAL_HYSTERESIS_RECORD),
     ("loop-gain", "20261029-092024-5ba605f"),
 ]
@@ -140,12 +141,12 @@ RATIFIED: dict[str, dict[str, tuple[str, dict[str, float]]]] = {
         "iq_full_load_ua": ("iq", {"max": 30}),
     },
     # Output: 1.8 V +-2 % (graded at 50 mA over the 45-point matrix here);
-    # Current limit: never engages for I_load <= 50 mA, survives a Vout = 0 short
+    # The 2 ms short and the clamp knee grade only the electrical clause.
     "current-limit": {
         "vout_50ma_v": ("output", _BAND),
-        "ilim_short_ma": ("current-limit", {"min": 50}),
-        "ilim_knee_ma": ("current-limit", {"min": 50}),
-        "ishort_ripple_pct": ("current-limit", {"max": 100}),
+        "ilim_short_ma": ("current-limit-electrical", {"min": 50}),
+        "ilim_knee_ma": ("current-limit-electrical", {"min": 50}),
+        "ishort_ripple_pct": ("current-limit-electrical", {"max": 100}),
     },
     # Startup: inside +-2 % window, overshoot <= +2 % — measured on the
     # per-leg names the #336 twelve-leg grid expanded (the strict-0 V
@@ -683,6 +684,9 @@ def build_envelope(bench: str, rid: str) -> dict:
 def output_path(bench: str, rid: str) -> Path:
     # Earlier comparator wraps used VOUT metric names and remain in the archive.
     suffix = "-ts-cmp" if _is_hysteresis(bench, rid) else ""
+    if bench == "current-limit":
+        # Preserve the original envelopes that tagged the whole spec row.
+        suffix = "-electrical"
     return OUT_DIR / f"item5-{bench}-{rid}{suffix}.sim.json"
 
 

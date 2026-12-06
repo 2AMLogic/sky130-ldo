@@ -5,7 +5,7 @@
   "tier": null,
   "t1_item_count": 11,
   "build_t1_item_count": 11,
-  "t1_met_count": 9,
+  "t1_met_count": 8,
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:08dcbfd2c3f2df152868d86c0ad2aa6a43d393b1d266f0b1e914cd8f0a329c58",
   "build": {
@@ -344,9 +344,9 @@
           "reason": "check_failed"
         },
         {
-          "citation": "signoff/evidence/item5-current-limit-20261122-220637-f1d875fa.sim.json",
+          "citation": "signoff/evidence/item5-current-limit-20261122-220637-f1d875fa-electrical.sim.json",
           "rows": [
-            "current-limit",
+            "current-limit-electrical",
             "output"
           ],
           "status": "met",
@@ -359,14 +359,6 @@
           ],
           "status": "unmet",
           "reason": "check_failed"
-        },
-        {
-          "citation": "signoff/evidence/item5-enable-shutdown-20260825-111526-933dfdd.sim.json",
-          "rows": [
-            "enable-shutdown"
-          ],
-          "status": "met",
-          "reason": null
         },
         {
           "citation": "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp.sim.json",
@@ -416,8 +408,12 @@
         "uncovered_rows": [],
         "declared_gaps": [
           {
-            "id": "current-limit-continuous-short",
+            "id": "current-limit",
             "gap": "Continuous-short survival at Vin,max requires a qualified assembly thermal envelope and recovery after fault removal. The electrical clamp record holds the short for 2 ms at imposed temperature."
+          },
+          {
+            "id": "enable-shutdown",
+            "gap": "November campaign 20261124-042548-d0bee518 failed 9 of 45 corners. Its item 5 envelope is pending."
           },
           {
             "id": "area",
@@ -432,8 +428,7 @@
           "iq"
         ],
         "row_sources": {
-          "current-limit": "derived",
-          "enable-shutdown": "derived",
+          "current-limit-electrical": "derived",
           "line-regulation": "derived",
           "output": "derived"
         }
@@ -491,21 +486,10 @@
       "partition": null,
       "text": "one aggregated, current artifact summarizing per-spec-row performance across conditions, with the evidence record each verdict rests on (#309 tracks the aggregation tool). For a digital or mixed-signal digital partition this includes Fmax, area, and power across the corner set, not just functional pass/fail. Unlike every other T1 item, this one names no specific `klt` verb for its evidence, which may be a hand-assembled record (e.g. a committed Markdown characterization report) rather than one `klt` verb's own JSON output. `klt signoff --attest 8 --inventory FILE` (issue #4311) produces the generic envelope mechanically \u2014 report present, each spec row cited, each cited envelope present and passing its own `--check`, and for a digital partition Fmax/area/power bound per corner \u2014 and a met citation discloses whether the tool produced it; a bare hand-written envelope still grades. `klt signoff --manifest` grades it via an opt-in **generic evidence envelope** (`\"kind\": \"generic\"`, issue #1152) \u2014 a minimal, hand-rolled JSON wrapper asserting `status: \"pass\"|\"fail\"` for whatever record backs it. Item 8 is the only T1 item that accepts a *bare* generic envelope. Items 1, 2, 9 and 10 accept only the artifact-anchored form (issue #2718), and items 3\u20137 and 11 reject the generic kind entirely: see `docs/cli/signoff.md`'s \"Generic evidence (opt-in, non-`klt`-native)\" section for the envelope shape. The full opt-in kind -> item mapping (including kinds whose scope is currently empty) is published by `klt signoff --describe-grader` and the `klt signoff --help` epilog.",
       "notes": [],
-      "status": "met",
-      "reason": null,
+      "status": "unmet",
+      "reason": "check_failed",
       "graded_by_build": true,
-      "citation": {
-        "file": "signoff/evidence/characterization.generic.json",
-        "command": null,
-        "kind": "generic",
-        "check_status": "pass",
-        "content_hash": "sha256:f7a080d821db7636e7e7ede07838a117842172627c873b9830294f0aa815c254",
-        "input_verified": null,
-        "exit_status": 0,
-        "attestation": {
-          "tool_produced": false
-        }
-      }
+      "citation": null
     },
     {
       "tier": "T1",
