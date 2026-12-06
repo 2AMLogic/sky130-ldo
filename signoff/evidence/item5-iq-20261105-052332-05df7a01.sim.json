@@ -1,0 +1,2812 @@
+{
+  "schema_version": 1,
+  "netlist": "sim/iq/netlist-snapshots/20261105-052332-05df7a01.spice",
+  "status": "fail",
+  "corner_count": 45,
+  "passed": 40,
+  "failed": 5,
+  "errored": 0,
+  "wrapper": "NOT a `klt sim` run. Hand-wrapped by signoff/make_item5_envelope.py from the committed harness-format record named in `source_record`; every value, limit and verdict is copied verbatim and nothing was re-simulated. Measurements tagged with a `spec_row` carry that row's RATIFIED bound (spec/target-spec.md, DR-006), which the script checked against the record's own limit before writing. The input pin is the netlist snapshot the record simulated, not necessarily the current schematic: see measurements/characterization.md for per-record freshness.",
+  "source_record": {
+    "bench": "iq",
+    "record_id": "20261105-052332-05df7a01",
+    "path": "sim/iq/records/20261105-052332-05df7a01.json",
+    "sha256": "sha256:396dae8833b6c484a25d811ab51942fba0d8a4746b97b0c2fcfca16c1d0507c5",
+    "overall_pass": false,
+    "matrix_is_subset": false
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "ngspice-46 (remote executor, reported by klt sim)",
+    "pdk": "c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+    "platform": "Linux 7.0.0-1014-aws x86_64"
+  },
+  "provenance": {
+    "input": {
+      "path": "sim/iq/netlist-snapshots/20261105-052332-05df7a01.spice",
+      "role": "netlist",
+      "content_hash": "sha256:11950c6485ee767cb918d47cb2b979535af3b1da7f9965fb269693534ff592e8"
+    }
+  },
+  "metrics": {
+    "sim__corner__count": 45,
+    "sim__corner__passed_count": 40,
+    "sim__corner__failed_count": 5,
+    "sim__corner__errored_count": 0
+  },
+  "coverage": {
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "iq:ff_-40c_2.97v:iq_full_load_ua",
+      "iq:ff_-40c_2.97v:iq_no_load_ua",
+      "iq:ff_-40c_2.97v:vout_full_load_v",
+      "iq:ff_-40c_2.97v:vout_no_load_v",
+      "iq:ff_-40c_3.30v:iq_full_load_ua",
+      "iq:ff_-40c_3.30v:iq_no_load_ua",
+      "iq:ff_-40c_3.30v:vout_full_load_v",
+      "iq:ff_-40c_3.30v:vout_no_load_v",
+      "iq:ff_-40c_3.63v:iq_full_load_ua",
+      "iq:ff_-40c_3.63v:iq_no_load_ua",
+      "iq:ff_-40c_3.63v:vout_full_load_v",
+      "iq:ff_-40c_3.63v:vout_no_load_v",
+      "iq:ff_125c_2.97v:iq_full_load_ua",
+      "iq:ff_125c_2.97v:iq_no_load_ua",
+      "iq:ff_125c_2.97v:vout_full_load_v",
+      "iq:ff_125c_2.97v:vout_no_load_v",
+      "iq:ff_125c_3.30v:iq_full_load_ua",
+      "iq:ff_125c_3.30v:iq_no_load_ua",
+      "iq:ff_125c_3.30v:vout_full_load_v",
+      "iq:ff_125c_3.30v:vout_no_load_v",
+      "iq:ff_125c_3.63v:iq_full_load_ua",
+      "iq:ff_125c_3.63v:iq_no_load_ua",
+      "iq:ff_125c_3.63v:vout_full_load_v",
+      "iq:ff_125c_3.63v:vout_no_load_v",
+      "iq:ff_27c_2.97v:iq_full_load_ua",
+      "iq:ff_27c_2.97v:iq_no_load_ua",
+      "iq:ff_27c_2.97v:vout_full_load_v",
+      "iq:ff_27c_2.97v:vout_no_load_v",
+      "iq:ff_27c_3.30v:iq_full_load_ua",
+      "iq:ff_27c_3.30v:iq_no_load_ua",
+      "iq:ff_27c_3.30v:vout_full_load_v",
+      "iq:ff_27c_3.30v:vout_no_load_v",
+      "iq:ff_27c_3.63v:iq_full_load_ua",
+      "iq:ff_27c_3.63v:iq_no_load_ua",
+      "iq:ff_27c_3.63v:vout_full_load_v",
+      "iq:ff_27c_3.63v:vout_no_load_v",
+      "iq:fs_-40c_2.97v:iq_full_load_ua",
+      "iq:fs_-40c_2.97v:iq_no_load_ua",
+      "iq:fs_-40c_2.97v:vout_full_load_v",
+      "iq:fs_-40c_2.97v:vout_no_load_v",
+      "iq:fs_-40c_3.30v:iq_full_load_ua",
+      "iq:fs_-40c_3.30v:iq_no_load_ua",
+      "iq:fs_-40c_3.30v:vout_full_load_v",
+      "iq:fs_-40c_3.30v:vout_no_load_v",
+      "iq:fs_-40c_3.63v:iq_full_load_ua",
+      "iq:fs_-40c_3.63v:iq_no_load_ua",
+      "iq:fs_-40c_3.63v:vout_full_load_v",
+      "iq:fs_-40c_3.63v:vout_no_load_v",
+      "iq:fs_125c_2.97v:iq_full_load_ua",
+      "iq:fs_125c_2.97v:iq_no_load_ua",
+      "iq:fs_125c_2.97v:vout_full_load_v",
+      "iq:fs_125c_2.97v:vout_no_load_v",
+      "iq:fs_125c_3.30v:iq_full_load_ua",
+      "iq:fs_125c_3.30v:iq_no_load_ua",
+      "iq:fs_125c_3.30v:vout_full_load_v",
+      "iq:fs_125c_3.30v:vout_no_load_v",
+      "iq:fs_125c_3.63v:iq_full_load_ua",
+      "iq:fs_125c_3.63v:iq_no_load_ua",
+      "iq:fs_125c_3.63v:vout_full_load_v",
+      "iq:fs_125c_3.63v:vout_no_load_v",
+      "iq:fs_27c_2.97v:iq_full_load_ua",
+      "iq:fs_27c_2.97v:iq_no_load_ua",
+      "iq:fs_27c_2.97v:vout_full_load_v",
+      "iq:fs_27c_2.97v:vout_no_load_v",
+      "iq:fs_27c_3.30v:iq_full_load_ua",
+      "iq:fs_27c_3.30v:iq_no_load_ua",
+      "iq:fs_27c_3.30v:vout_full_load_v",
+      "iq:fs_27c_3.30v:vout_no_load_v",
+      "iq:fs_27c_3.63v:iq_full_load_ua",
+      "iq:fs_27c_3.63v:iq_no_load_ua",
+      "iq:fs_27c_3.63v:vout_full_load_v",
+      "iq:fs_27c_3.63v:vout_no_load_v",
+      "iq:sf_-40c_2.97v:iq_full_load_ua",
+      "iq:sf_-40c_2.97v:iq_no_load_ua",
+      "iq:sf_-40c_2.97v:vout_full_load_v",
+      "iq:sf_-40c_2.97v:vout_no_load_v",
+      "iq:sf_-40c_3.30v:iq_full_load_ua",
+      "iq:sf_-40c_3.30v:iq_no_load_ua",
+      "iq:sf_-40c_3.30v:vout_full_load_v",
+      "iq:sf_-40c_3.30v:vout_no_load_v",
+      "iq:sf_-40c_3.63v:iq_full_load_ua",
+      "iq:sf_-40c_3.63v:iq_no_load_ua",
+      "iq:sf_-40c_3.63v:vout_full_load_v",
+      "iq:sf_-40c_3.63v:vout_no_load_v",
+      "iq:sf_125c_2.97v:iq_full_load_ua",
+      "iq:sf_125c_2.97v:iq_no_load_ua",
+      "iq:sf_125c_2.97v:vout_full_load_v",
+      "iq:sf_125c_2.97v:vout_no_load_v",
+      "iq:sf_125c_3.30v:iq_full_load_ua",
+      "iq:sf_125c_3.30v:iq_no_load_ua",
+      "iq:sf_125c_3.30v:vout_full_load_v",
+      "iq:sf_125c_3.30v:vout_no_load_v",
+      "iq:sf_125c_3.63v:iq_full_load_ua",
+      "iq:sf_125c_3.63v:iq_no_load_ua",
+      "iq:sf_125c_3.63v:vout_full_load_v",
+      "iq:sf_125c_3.63v:vout_no_load_v",
+      "iq:sf_27c_2.97v:iq_full_load_ua",
+      "iq:sf_27c_2.97v:iq_no_load_ua",
+      "iq:sf_27c_2.97v:vout_full_load_v",
+      "iq:sf_27c_2.97v:vout_no_load_v",
+      "iq:sf_27c_3.30v:iq_full_load_ua",
+      "iq:sf_27c_3.30v:iq_no_load_ua",
+      "iq:sf_27c_3.30v:vout_full_load_v",
+      "iq:sf_27c_3.30v:vout_no_load_v",
+      "iq:sf_27c_3.63v:iq_full_load_ua",
+      "iq:sf_27c_3.63v:iq_no_load_ua",
+      "iq:sf_27c_3.63v:vout_full_load_v",
+      "iq:sf_27c_3.63v:vout_no_load_v",
+      "iq:ss_-40c_2.97v:iq_full_load_ua",
+      "iq:ss_-40c_2.97v:iq_no_load_ua",
+      "iq:ss_-40c_2.97v:vout_full_load_v",
+      "iq:ss_-40c_2.97v:vout_no_load_v",
+      "iq:ss_-40c_3.30v:iq_full_load_ua",
+      "iq:ss_-40c_3.30v:iq_no_load_ua",
+      "iq:ss_-40c_3.30v:vout_full_load_v",
+      "iq:ss_-40c_3.30v:vout_no_load_v",
+      "iq:ss_-40c_3.63v:iq_full_load_ua",
+      "iq:ss_-40c_3.63v:iq_no_load_ua",
+      "iq:ss_-40c_3.63v:vout_full_load_v",
+      "iq:ss_-40c_3.63v:vout_no_load_v",
+      "iq:ss_125c_2.97v:iq_full_load_ua",
+      "iq:ss_125c_2.97v:iq_no_load_ua",
+      "iq:ss_125c_2.97v:vout_full_load_v",
+      "iq:ss_125c_2.97v:vout_no_load_v",
+      "iq:ss_125c_3.30v:iq_full_load_ua",
+      "iq:ss_125c_3.30v:iq_no_load_ua",
+      "iq:ss_125c_3.30v:vout_full_load_v",
+      "iq:ss_125c_3.30v:vout_no_load_v",
+      "iq:ss_125c_3.63v:iq_full_load_ua",
+      "iq:ss_125c_3.63v:iq_no_load_ua",
+      "iq:ss_125c_3.63v:vout_full_load_v",
+      "iq:ss_125c_3.63v:vout_no_load_v",
+      "iq:ss_27c_2.97v:iq_full_load_ua",
+      "iq:ss_27c_2.97v:iq_no_load_ua",
+      "iq:ss_27c_2.97v:vout_full_load_v",
+      "iq:ss_27c_2.97v:vout_no_load_v",
+      "iq:ss_27c_3.30v:iq_full_load_ua",
+      "iq:ss_27c_3.30v:iq_no_load_ua",
+      "iq:ss_27c_3.30v:vout_full_load_v",
+      "iq:ss_27c_3.30v:vout_no_load_v",
+      "iq:ss_27c_3.63v:iq_full_load_ua",
+      "iq:ss_27c_3.63v:iq_no_load_ua",
+      "iq:ss_27c_3.63v:vout_full_load_v",
+      "iq:ss_27c_3.63v:vout_no_load_v",
+      "iq:tt_-40c_2.97v:iq_full_load_ua",
+      "iq:tt_-40c_2.97v:iq_no_load_ua",
+      "iq:tt_-40c_2.97v:vout_full_load_v",
+      "iq:tt_-40c_2.97v:vout_no_load_v",
+      "iq:tt_-40c_3.30v:iq_full_load_ua",
+      "iq:tt_-40c_3.30v:iq_no_load_ua",
+      "iq:tt_-40c_3.30v:vout_full_load_v",
+      "iq:tt_-40c_3.30v:vout_no_load_v",
+      "iq:tt_-40c_3.63v:iq_full_load_ua",
+      "iq:tt_-40c_3.63v:iq_no_load_ua",
+      "iq:tt_-40c_3.63v:vout_full_load_v",
+      "iq:tt_-40c_3.63v:vout_no_load_v",
+      "iq:tt_125c_2.97v:iq_full_load_ua",
+      "iq:tt_125c_2.97v:iq_no_load_ua",
+      "iq:tt_125c_2.97v:vout_full_load_v",
+      "iq:tt_125c_2.97v:vout_no_load_v",
+      "iq:tt_125c_3.30v:iq_full_load_ua",
+      "iq:tt_125c_3.30v:iq_no_load_ua",
+      "iq:tt_125c_3.30v:vout_full_load_v",
+      "iq:tt_125c_3.30v:vout_no_load_v",
+      "iq:tt_125c_3.63v:iq_full_load_ua",
+      "iq:tt_125c_3.63v:iq_no_load_ua",
+      "iq:tt_125c_3.63v:vout_full_load_v",
+      "iq:tt_125c_3.63v:vout_no_load_v",
+      "iq:tt_27c_2.97v:iq_full_load_ua",
+      "iq:tt_27c_2.97v:iq_no_load_ua",
+      "iq:tt_27c_2.97v:vout_full_load_v",
+      "iq:tt_27c_2.97v:vout_no_load_v",
+      "iq:tt_27c_3.30v:iq_full_load_ua",
+      "iq:tt_27c_3.30v:iq_no_load_ua",
+      "iq:tt_27c_3.30v:vout_full_load_v",
+      "iq:tt_27c_3.30v:vout_no_load_v",
+      "iq:tt_27c_3.63v:iq_full_load_ua",
+      "iq:tt_27c_3.63v:iq_no_load_ua",
+      "iq:tt_27c_3.63v:vout_full_load_v",
+      "iq:tt_27c_3.63v:vout_no_load_v"
+    ],
+    "skipped": [],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": [],
+    "measurements_declared": 4,
+    "measurements_with_limits": 4
+  },
+  "measurements": [
+    {
+      "name": "iq_no_load_ua",
+      "unit": "uA",
+      "limits": {
+        "min": 0,
+        "max": 30
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "fs_-40c_2.97v",
+        "value": 10.8095,
+        "margin": 10.8095
+      },
+      "spec_row": "iq"
+    },
+    {
+      "name": "iq_full_load_ua",
+      "unit": "uA",
+      "limits": {
+        "min": 0,
+        "max": 30
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "ff_-40c_3.63v",
+        "value": 31.299999999997997,
+        "margin": -1.299999999997997
+      },
+      "spec_row": "iq"
+    },
+    {
+      "name": "vout_no_load_v",
+      "unit": "V",
+      "limits": {
+        "min": 1.764,
+        "max": 1.836
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "fs_125c_3.63v",
+        "value": 1.818557,
+        "margin": 0.017443000000000097
+      }
+    },
+    {
+      "name": "vout_full_load_v",
+      "unit": "V",
+      "limits": {
+        "min": 1.764,
+        "max": 1.836
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ss_125c_2.97v",
+        "value": 1.798354,
+        "margin": 0.034353999999999996
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt_-40c_2.97v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 11.5524,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 11.5524
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 25.799999999999436,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 4.200000000000564
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.80155,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03445000000000009
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798881,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03488099999999994
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_-40c_3.30v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 13.529900000000001,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 13.529900000000001
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 27.399999999996872,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 2.600000000003128
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.801635,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03436499999999998
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798985,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034985000000000044
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_-40c_3.63v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 15.549600000000002,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 14.450399999999998
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 29.299999999995997,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 0.7000000000040032
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.801776,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03422400000000003
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.799064,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.035063999999999984
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_27c_2.97v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 11.9235,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 11.9235
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 25.899999999995373,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 4.100000000004627
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.80222,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03378000000000014
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.79872,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034720000000000084
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_27c_3.30v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 13.8712,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 13.8712
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 27.599999999995685,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 2.400000000004315
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.802385,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03361500000000017
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798832,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034831999999999974
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_27c_3.63v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 15.857000000000001,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 14.142999999999999
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 29.399999999998872,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 0.6000000000011276
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.802653,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.033347000000000016
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798916,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03491599999999995
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_125c_2.97v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 11.8713,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 11.8713
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 25.600000000000623,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 4.399999999999377
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.804787,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.031213000000000157
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798417,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03441699999999992
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_125c_3.30v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 13.719,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 13.719
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 27.19999999999806,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 2.8000000000019405
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.80552,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.030480000000000063
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798547,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03454699999999988
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_125c_3.63v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 15.607199999999999,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 14.392800000000001
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 28.89999999999837,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 1.1000000000016286
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.806625,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.02937500000000015
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.79864,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034640000000000004
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_-40c_2.97v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 11.8218,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 11.8218
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 23.90000000000031,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 6.099999999999689
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.801486,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034514000000000156
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798821,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03482099999999999
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_-40c_3.30v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 13.9013,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 13.9013
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 25.799999999999436,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 4.200000000000564
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.801566,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034434000000000076
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798926,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03492600000000001
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_-40c_3.63v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 16.038899999999998,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 13.961100000000002
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 27.799999999994498,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 2.2000000000055024
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.801697,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03430299999999997
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.799007,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03500700000000001
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_27c_2.97v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 12.1823,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 12.1823
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 24.199999999995057,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 5.8000000000049425
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.802126,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03387400000000018
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798652,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034651999999999905
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_27c_3.30v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 14.224400000000001,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 14.224400000000001
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 25.999999999998245,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 4.000000000001755
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.80228,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03371999999999997
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798765,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034764999999999935
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_27c_3.63v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 16.323900000000002,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 13.676099999999998
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 27.89999999999737,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 2.1000000000026304
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.802525,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.033475000000000144
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798851,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034850999999999965
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_125c_2.97v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 12.1088,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 12.1088
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 23.99999999999625,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 6.000000000003752
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.804165,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03183500000000006
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798354,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034353999999999996
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_125c_3.30v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 14.0438,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 14.0438
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 25.69999999999656,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 4.30000000000344
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.804674,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03132600000000019
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798483,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03448300000000004
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_125c_3.63v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 16.0429,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 13.9571
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 27.499999999999748,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 2.5000000000002522
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.80544,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.030560000000000143
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798576,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03457599999999994
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_-40c_2.97v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 11.4038,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 11.4038
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 28.099999999996182,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 1.9000000000038177
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.801629,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03437100000000015
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798949,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.0349489999999999
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_-40c_3.30v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 13.3233,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 13.3233
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 29.599999999997685,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 0.40000000000231495
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.801721,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03427900000000017
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.799053,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.035053
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_-40c_3.63v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 15.286,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 14.714
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 31.299999999997997,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "fail",
+          "margin": -1.299999999997997
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.801877,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034123000000000125
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.799134,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.035134
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_27c_2.97v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 11.777899999999999,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 11.777899999999999
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 28.00000000000025,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 1.9999999999997513
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.802344,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03365600000000013
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798794,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03479399999999999
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_27c_3.30v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 13.6731,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 13.6731
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 29.599999999997685,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 0.40000000000231495
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.802527,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.033473000000000086
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798906,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03490599999999988
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_27c_3.63v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 15.607399999999998,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 14.392600000000002
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 31.299999999997997,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "fail",
+          "margin": -1.299999999997997
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.802827,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03317300000000012
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798992,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03499199999999991
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_125c_2.97v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 11.734499999999999,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 11.734499999999999
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 27.599999999995685,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 2.400000000004315
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.806322,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.029678000000000093
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798456,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03445600000000004
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_125c_3.30v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 13.535,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 13.535
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 29.099999999997184,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 0.9000000000028159
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.80791,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.02809000000000017
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.7986,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034599999999999964
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_125c_3.63v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 15.3774,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 14.6226
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 30.69999999999462,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "fail",
+          "margin": -0.6999999999946205
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.810421,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.02557900000000002
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.7987,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03469999999999995
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_-40c_2.97v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 12.3625,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 12.3625
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 24.89999999999437,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 5.100000000005629
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.80149,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03451000000000004
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798841,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.0348409999999999
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_-40c_3.30v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 14.4105,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 14.4105
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 26.69999999999756,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 3.3000000000024414
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.801566,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034434000000000076
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798947,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03494700000000006
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_-40c_3.63v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 16.4938,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 13.5062
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 28.499999999993808,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 1.5000000000061924
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.801688,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03431200000000012
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.799029,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03502899999999998
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_27c_2.97v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 12.6786,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 12.6786
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 25.19999999999606,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 4.800000000003941
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.802107,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03389300000000017
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.79868,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034680000000000044
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_27c_3.30v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 14.6834,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 14.6834
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 26.89999999999637,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 3.1000000000036287
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.802247,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.033753000000000144
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798794,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03479399999999999
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_27c_3.63v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 16.720299999999998,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 13.279700000000002
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 28.69999999999956,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 1.3000000000004412
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.802471,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03352900000000014
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798882,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03488200000000008
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_125c_2.97v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 12.5469,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 12.5469
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 24.999999999997247,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 5.000000000002753
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.80389,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03211000000000008
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.7984,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034399999999999986
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_125c_3.30v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 14.4414,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 14.4414
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 26.599999999994683,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 3.400000000005317
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.8043,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03170000000000006
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798531,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03453100000000009
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_125c_3.63v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 16.3713,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 13.628699999999998
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 28.299999999994995,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 1.700000000005005
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.804919,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.031081000000000136
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798627,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03462699999999996
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_-40c_2.97v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 10.8095,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 10.8095
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 26.89999999999637,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 3.1000000000036287
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.801625,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034375000000000044
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798918,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034918000000000005
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_-40c_3.30v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 12.7215,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 12.7215
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 28.599999999996683,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 1.4000000000033168
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.801722,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03427800000000003
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.799019,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03501899999999991
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_-40c_3.63v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 14.6808,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 14.6808
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 30.39999999999987,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "fail",
+          "margin": -0.3999999999998707
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.801887,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03411300000000006
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.799097,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.035096999999999934
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_27c_2.97v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 11.2204,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 11.2204
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 26.800000000000434,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 3.199999999999566
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.802375,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.033625000000000016
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798756,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03475600000000001
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_27c_3.30v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 13.1146,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 13.1146
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 28.499999999993808,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 1.5000000000061924
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.802574,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03342600000000018
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798865,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034864999999999924
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_27c_3.63v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 15.0519,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 14.9481
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 30.19999999999412,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "fail",
+          "margin": -0.19999999999411955
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.802896,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03310400000000002
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798946,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03494599999999992
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_125c_2.97v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 11.2403,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 11.2403
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 26.39999999999587,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 3.6000000000041297
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.809376,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.02662399999999998
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798378,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03437800000000002
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_125c_3.30v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 13.0449,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 13.0449
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 28.00000000000025,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 1.9999999999997513
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.813026,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.02297400000000005
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798518,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.03451800000000005
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_125c_3.63v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_no_load_ua",
+          "value": 14.8949,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 14.8949
+        },
+        {
+          "name": "iq_full_load_ua",
+          "value": 29.599999999997685,
+          "unit": "uA",
+          "limits": {
+            "min": 0,
+            "max": 30
+          },
+          "status": "pass",
+          "margin": 0.40000000000231495
+        },
+        {
+          "name": "vout_no_load_v",
+          "value": 1.818557,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.017443000000000097
+        },
+        {
+          "name": "vout_full_load_v",
+          "value": 1.798613,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.034613000000000005
+        }
+      ],
+      "diagnostics": []
+    }
+  ]
+}
