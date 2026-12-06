@@ -3,12 +3,12 @@
 The Loom Guide maintains this backlog snapshot from GitHub lifecycle labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-06T12:15:59Z (snapshot; compare against live labels)_
+_Generated: 2026-12-06T14:08:50Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review *(held: champion ratification hold)*
 
 ## Very Important
 
@@ -22,6 +22,7 @@ _None._
 
 - **#301**: spec: decide whether DR-008 through DR-012 ratified on merge *(held)*
 - **#786**: Verify the graded PSRR batch adapter and publish its 45-corner fleet record *(held)*
+- **#945**: characterization.md publishes Enable/shutdown PASS from a superseded August record; four rows need regeneration before item 8 can be current
 
 ## Ready
 
@@ -35,25 +36,25 @@ _None._
 
 - **#629**: characterization.md Output row reads PASS on light-load-only evidence; record 20261115-133911-1caff9b9 is full-load evidence against that same window — open PR #633 (held)
 - **#639**: xschem pin migration: migrate sky130-ldo to the fleet 3.4.7 — open PR #641 (held)
-- **#805**: DR-008 ratification: reconcile the thermal-restart market escalation with integrated-comparator evidence — open PR #810 (in review)
+- **#805**: DR-008 ratification: reconcile the thermal-restart market escalation with integrated-comparator evidence — open PR #810 (held)
 
 ## In Progress
 
 Issues currently being built (`loom:building`).
 
-_None._
+- **#945**: characterization.md publishes Enable/shutdown PASS from a superseded August record; four rows need regeneration before item 8 can be current
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review
+_None._
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review — closes #805 *(held: champion ratification hold)*
 
 ## Proposed
 
@@ -73,6 +74,7 @@ Issues carrying `loom:curated`.
 - **#786**: Verify the graded PSRR batch adapter and publish its 45-corner fleet record *(curated)* *(held)*
 - **#805**: DR-008 ratification: reconcile the thermal-restart market escalation with integrated-comparator evidence *(curated)*
 - **#919**: Finish the 15-corner staircase of the re-centred thermal comparator (ratio 1.85, M_TSPR 11 um) *(curated)* *(held)*
+- **#945**: characterization.md publishes Enable/shutdown PASS from a superseded August record; four rows need regeneration before item 8 can be current *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -86,15 +88,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 1 |
-| Important | 2 |
+| Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 0 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 8 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 0 |
-| Curated | 14 |
+| PRs awaiting review | 0 |
+| Approved PRs awaiting merge | 1 |
+| Curated | 15 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
