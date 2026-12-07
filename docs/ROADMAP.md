@@ -18,15 +18,9 @@ delivery. Unmet, both `check_failed`: **5** (full corner verification against
 the ratified spec) and **7** (post-layout verification).
 [`signoff/README.md`](../signoff/README.md) has the per-item reading.
 
-**Item 5, row by row** (verdict and freshness are separate facts):
-
-| Row | Verdict | Record state |
-|---|---|---|
-| Output, Line regulation, Current limit, Startup, Enable/shutdown | PASS | STALE against the current schematic |
-| Thermal | PASS, 15/15 corners | integrated-comparator hysteresis record (PR #555, #559) |
-| Dropout @ 50 mA | FAIL | STALE, single-corner subset |
-| Load regulation 44/45, Load transient 0/45, PSRR 0/45, Iq 36/45, Stability 7/45 | FAIL | STALE |
-| Area | FAIL, 0.4519 mm² against < 0.1 mm² | fresh (GDS sha256) |
+The [characterization report](../measurements/characterization.md#per-spec-row-characterization)
+gives the verdict and evidence freshness for each spec row, and the
+[signoff README](../signoff/README.md#why-each-item-reads-the-way-it-does) explains the overall **Item 5** grade.
 
 The staleness has one cause: the regenerative thermal comparator was integrated
 into the schematic (#230), so earlier netlist snapshots no longer match. The
