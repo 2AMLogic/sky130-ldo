@@ -19,3 +19,8 @@ Latest: `20261028-study-459/report.md` (supersedes `20261009-study-246/report.md
 DR-013 bias candidate (issue #467): `python3 layout/bin/ldo-area-budget-dr013.py`
 (extends the #459 inputs; `R_BIAS` as a single straight `res_xhigh_po` body).
 Latest for that candidate: `20261029-study-467/report.md`.
+
+Issue #968 high-VIN Iq candidate: `python3 layout/bin/ldo-area-budget-dr013-968.py`
+(the same DR-013 method; `R_BIAS` as a single straight `res_xhigh_po` W=0.35 L=370
+body with a 1:2 `M_BIASN2` mirror). Latest for that candidate:
+`20261207-study-968/report.md`.

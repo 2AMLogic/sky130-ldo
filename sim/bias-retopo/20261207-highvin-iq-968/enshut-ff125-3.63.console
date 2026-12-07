@@ -1,0 +1,10 @@
+experiment      : enable-shutdown
+record id       : 20261207-145804-2f8ffacd (not written: --no-write)
+PDK             : /home/ubuntu/.ciel/sky130A (open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7)
+testbench       : sim/enable-shutdown/testbench/tb_enable_shutdown.sch
+corner points   : 1 (SUBSET)
+scratch run dir : /home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/enable-shutdown/20261207-145804-2f8ffacd.ephemeral-2499564
+[  1/1] ff_125c_3.63v        PASS  iq_shutdown_static_ua=0.08645, iq_shutdown_after_edge_ua=0.0385459, iq_shutdown_after_edge_mean_ua=0.0378936, leak_vin_vout_ua=0.103285, vout_pre_disable_v=1.81972, vout_hold_2ms_v=1.81861, vout_disabled_static_v=0.246243, ivout_held_1v8_ua=0.546207
+
+evidence : not recorded (--no-write)
+overall  : PASS
