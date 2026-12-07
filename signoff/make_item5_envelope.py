@@ -264,9 +264,12 @@ def parse_citations(report_text: str) -> list[tuple[str, str]]:
         start += 1
     if start == end or not lines[start].startswith("| Parameter |"):
         raise WrapError(f"expected the Parameter table after {_SPEC_TABLE_HEADING!r}")
+    header = [cell.strip() for cell in lines[start].strip("|").split("|")]
+    if header.count("Evidence") != 1 or header.index("Evidence") != 3:
+        raise WrapError("expected exactly one Evidence header in column 4 of the Parameter table")
     records: list[tuple[str, str]] = []
     seen: dict[str, str] = {}
-    for line in lines[start:end]:
+    for line in lines[start + 1:end]:
         if not line.startswith("|"):
             break
         cells = [c.strip() for c in line.strip("|").split("|")]
@@ -311,7 +314,7 @@ def parse_citations(report_text: str) -> list[tuple[str, str]]:
 
 
 def cited_records() -> list[tuple[str, str]]:
-    """``parse_citations`` over the committed rollup: the records to wrap."""
+    """Read the rollup and check that every citation has a backing source."""
     path = REPO_ROOT / CHARACTERIZATION_REL
     try:
         records = parse_citations(path.read_text())
@@ -322,6 +325,10 @@ def cited_records() -> list[tuple[str, str]]:
                 target = REPO_ROOT / "sim" / bench / "records" / f"{rid}.md"
             if not target.is_file():
                 raise WrapError(f"missing cited source {target.relative_to(REPO_ROOT)}")
+            if bench != _THERMAL_BENCH:
+                twin = target.with_suffix(".json")
+                if not twin.is_file() and _report._store_manifest_entry(bench, rid) is None:
+                    raise WrapError(f"{twin.relative_to(REPO_ROOT)}: no local JSON twin or store manifest entry")
         return records
     except OSError as e:
         raise WrapError(f"{CHARACTERIZATION_REL}: cannot read the rollup ({e})") from e

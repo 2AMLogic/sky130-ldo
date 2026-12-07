@@ -205,20 +205,24 @@ class CitationSelection(unittest.TestCase):
         self._refused(_report(rows), "no table row cites a record for iq")
 
     def _check_entry_points_refuse(self, report: str, problem: str) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            (root / "sim").symlink_to(ROOT / "sim", target_is_directory=True)
-            rollup = root / m.CHARACTERIZATION_REL
-            rollup.parent.mkdir()
-            rollup.write_text(report)
-            out = root / "signoff" / "evidence"
-            with mock.patch.object(m, "REPO_ROOT", root), mock.patch.object(m, "OUT_DIR", out), \
-                 mock.patch.object(m, "output_path", side_effect=AssertionError("started the envelope loop")):
-                for args in ([], ["--check"], ["--check", "--offline"]):
-                    with self.subTest(args=args), contextlib.redirect_stderr(io.StringIO()) as err:
-                        self.assertEqual(m.main(args), 1)
-                        self.assertIn(problem, err.getvalue())
-                        self.assertFalse(out.exists())
+        for args in ([], ["--check"], ["--check", "--offline"]):
+            with self.subTest(args=args), tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                (root / "sim").symlink_to(ROOT / "sim", target_is_directory=True)
+                rollup = root / m.CHARACTERIZATION_REL
+                rollup.parent.mkdir()
+                rollup.write_text(report)
+                out = root / "signoff" / "evidence"
+                with (
+                    mock.patch.object(m, "REPO_ROOT", root),
+                    mock.patch.object(m, "OUT_DIR", out),
+                    mock.patch.object(m, "fetch_entry_bytes", side_effect=AssertionError("fetched from the store")),
+                    contextlib.redirect_stdout(io.StringIO()),
+                    contextlib.redirect_stderr(io.StringIO()) as err,
+                ):
+                    self.assertEqual(m.main(args), 1)
+                self.assertFalse(out.exists())
+                self.assertIn(problem, err.getvalue())
 
     def test_detail_table_cannot_supply_a_missing_row(self):
         report = (ROOT / m.CHARACTERIZATION_REL).read_text()
@@ -227,6 +231,13 @@ class CitationSelection(unittest.TestCase):
         detail_table = f"### Evidence detail\n\n{header}\n|---|---|---|---|---|---|\n{row}\n"
         moved = report.replace(row + "\n", "").replace("### Evidence detail", detail_table)
         self._check_entry_points_refuse(moved, "no table row cites a record for iq")
+
+    def test_evidence_header_must_label_the_citation_column(self):
+        report = (ROOT / m.CHARACTERIZATION_REL).read_text()
+        for headers in ("| Previous evidence | Evidence |", "| Evidence | Evidence |"):
+            with self.subTest(headers=headers):
+                mislabeled = report.replace("| Evidence | Inputs |", headers, 1)
+                self._check_entry_points_refuse(mislabeled, "expected exactly one Evidence header in column 4")
 
     def test_swapped_source_kind_is_refused(self):
         report = (ROOT / m.CHARACTERIZATION_REL).read_text()
@@ -245,6 +256,20 @@ class CitationSelection(unittest.TestCase):
                 original = _cite(bench, rid, directory=(bench == "thermal"))
                 missing = _cite(bench, "missing-record", directory=(bench == "thermal"))
                 self._check_entry_points_refuse(report.replace(original, missing, 1), f"missing cited source sim/{bench}/")
+
+    def test_markdown_only_source_is_refused_before_writing(self):
+        report = (ROOT / m.CHARACTERIZATION_REL).read_text()
+        rid = "20261121-042335-db9f161a-i706-paired"
+        dropout_row = next(line for line in report.splitlines() if line.startswith("| Dropout @ 50 mA |"))
+        for bench in ("iq", "current-limit"):
+            with self.subTest(bench=bench):
+                original = _cite(bench, _rollup()[bench][0])
+                row = next(line for line in report.splitlines() if line.startswith("|") and original in line)
+                orphan_row = row.replace(original, _cite(bench, rid))
+                reordered = report.replace(row + "\n", "").replace(dropout_row, f"{dropout_row}\n{orphan_row}")
+                self._check_entry_points_refuse(
+                    reordered, f"sim/{bench}/records/{rid}.json: no local JSON twin or store manifest entry"
+                )
 
     def test_check_modes_use_the_cited_kind_when_record_ids_overlap(self):
         bench = "dropout-vs-load"
