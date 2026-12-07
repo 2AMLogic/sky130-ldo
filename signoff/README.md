@@ -1005,3 +1005,35 @@ rollup was regenerated with plain `build_characterization_report.py` and item 8'
 pin re-moved (`artifact-pins.json`, `block-manifest.json`,
 `evidence/characterization.generic.json`, `records/t1-tier-report.json`); no
 item changed status. The item 5 records and their ratified bounds are untouched.
+
+## Note from #503 (Iq row re-pinned to the full-matrix record, item 5 re-wrapped, item 8 re-pinned)
+
+Operator ruling 2026-12-06 on #503 (`/fleet:decide` round 20261206-r27, slate
+H, option a): re-pin Iq only; keep PSRR/Stability on their records. The Iq row
+had cited `20261110-223334-f66373a0`, an 18-corner ll/hh PVT subset, only
+because the generator's newest-first rule picks the newest campaign record.
+The generator now carries one per-slug pin (`RECORD_OVERRIDES` in
+`measurements/build_characterization_report.py`) naming
+`20261105-052332-05df7a01`, the full 45-corner PVT matrix record, for the `iq`
+row and nothing else; a pin that cannot be honoured fails loud rather than
+falling back to newest-first. A global "prefer the newest full-matrix record"
+rule was rejected when the ruling was read, because it would also move the
+Stability row.
+
+Only the Iq table row and its evidence-detail bullet move. The verdict stays
+**FAIL** and the row is no longer marked `(PVT subset)`: 40/45 corners PASS,
+with `iq_full_load_ua` above the 30 µA bound at the five 3.63 V corners
+(30.2–31.3 µA, worst 31.3 µA at ff / −40 °C). The rollup is still 9 FAIL /
+4 PASS / 3 N/A. Item 5 cites a new envelope
+(`signoff/evidence/item5-iq-20261105-052332-05df7a01.sim.json`); the superseded
+`20261110` and `20260910` envelopes stay in place, append-only. Both records
+simulated byte-identical netlist snapshots, so the item-5 pin's digest is
+unchanged. The re-graded `records/t1-tier-report.json` differs from the
+previous one in item 5's Iq citation and item 8's `content_hash`; no item
+changed status, so the headline stays 9/11, `tier: null`. PSRR and Stability
+are untouched. No spec row, DR or sim record changed.
+
+*Reproducing this rollup:* regenerated on the declared toolchain as the #945
+note above describes (xschem 3.4.4, the four store-held snapshots staged from
+the store), with a plain `--check` passing; the Iq snapshot stays unstaged, so
+that Freshness cell still reads `netlist snapshot not found`.

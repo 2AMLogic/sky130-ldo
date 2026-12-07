@@ -236,6 +236,153 @@ class TestLatestSimRecordStoreOnly(unittest.TestCase):
                 bcr.latest_sim_record("s")
 
 
+class TestRecordOverrides(unittest.TestCase):
+    """Issue #503 (operator ruling r27, option a): a slug pinned in
+    `RECORD_OVERRIDES` cites exactly that record instead of the newest
+    campaign record, every other slug keeps newest-first selection, and a
+    pin that cannot be honoured fails loud rather than silently reverting to
+    newest-first -- which would undo the ruling without a trace."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        root = Path(self._tmp.name)
+        self._orig = (
+            bcr.SIM_DIR,
+            bcr.ARTIFACT_MANIFEST_DIR,
+            bcr._fetch_store_record,
+            bcr.RECORD_OVERRIDES,
+        )
+        bcr.SIM_DIR = root / "sim"
+        bcr.ARTIFACT_MANIFEST_DIR = root / "manifests"
+        bcr.ARTIFACT_MANIFEST_DIR.mkdir()
+        bcr.RECORD_OVERRIDES = {}
+        self.addCleanup(self._restore)
+
+    def _restore(self):
+        (
+            bcr.SIM_DIR,
+            bcr.ARTIFACT_MANIFEST_DIR,
+            bcr._fetch_store_record,
+            bcr.RECORD_OVERRIDES,
+        ) = self._orig
+
+    def _write_record(self, slug: str, record_id: str, **extra) -> None:
+        records_dir = bcr.SIM_DIR / slug / "records"
+        records_dir.mkdir(parents=True, exist_ok=True)
+        data = {"record_id": record_id, "overall_pass": True}
+        data.update(extra)
+        (records_dir / f"{record_id}.json").write_text(json.dumps(data))
+        (records_dir / f"{record_id}.md").write_text(f"# {record_id}\n")
+
+    def _manifest(self, slug: str, record_id: str) -> None:
+        (bcr.ARTIFACT_MANIFEST_DIR / f"{slug}-{record_id}.manifest.json").write_text(
+            json.dumps({"entries": [{"name": f"sim/{slug}/records/{record_id}.json"}]})
+        )
+
+    def test_pinned_record_is_cited_instead_of_the_newest_campaign_record(self):
+        self._write_record("s", "20260101-000000-full")
+        self._write_record("s", "20260303-000000-subset")
+        bcr.RECORD_OVERRIDES["s"] = "20260101-000000-full"
+        data, md = bcr.latest_sim_record("s")
+        self.assertEqual(data["record_id"], "20260101-000000-full")
+        self.assertEqual(md.name, "20260101-000000-full.md")
+
+    def test_a_slug_without_a_pin_keeps_newest_first_selection(self):
+        self._write_record("t", "20260101-000000-first")
+        self._write_record("t", "20260303-000000-second")
+        bcr.RECORD_OVERRIDES["s"] = "20260101-000000-full"
+        data, _md = bcr.latest_sim_record("t")
+        self.assertEqual(data["record_id"], "20260303-000000-second")
+
+    def test_pinned_store_only_record_is_fetched(self):
+        d = bcr.SIM_DIR / "s" / "records"
+        d.mkdir(parents=True)
+        (d / "20260101-old.json").write_text(json.dumps({"record_id": "20260101-old"}))
+        (d / "20260101-old.md").write_text("# old\n")
+        (d / "20260202-new.md").write_text("# new\n")
+        self._manifest("s", "20260202-new")
+        bcr.RECORD_OVERRIDES["s"] = "20260202-new"
+        bcr._fetch_store_record = lambda slug, rid: {"record_id": rid}
+        data, md = bcr.latest_sim_record("s")
+        self.assertEqual(data["record_id"], "20260202-new")
+        self.assertEqual(md.name, "20260202-new.md")
+
+    def test_pin_to_a_missing_record_fails_loud_without_fallback(self):
+        self._write_record("s", "20260101-000000-only")
+        bcr.RECORD_OVERRIDES["s"] = "20260202-000000-absent"
+        with self.assertRaisesRegex(RuntimeError, "20260202-000000-absent"):
+            bcr.latest_sim_record("s")
+
+    def test_pin_to_a_slug_with_no_records_dir_fails_loud(self):
+        bcr.RECORD_OVERRIDES["s"] = "20260101-000000-absent"
+        with self.assertRaisesRegex(RuntimeError, "20260101-000000-absent"):
+            bcr.latest_sim_record("s")
+
+    def test_pin_to_a_derived_record_is_refused(self):
+        self._write_record("s", "20260101-000000-yield", evidence_kind="yield")
+        bcr.RECORD_OVERRIDES["s"] = "20260101-000000-yield"
+        with self.assertRaisesRegex(RuntimeError, "20260101-000000-yield.*evidence_kind"):
+            bcr.latest_sim_record("s")
+
+    def test_pin_to_a_non_object_twin_is_refused(self):
+        d = bcr.SIM_DIR / "s" / "records"
+        d.mkdir(parents=True)
+        (d / "20260101-list.json").write_text("[1, 2]")
+        (d / "20260101-list.md").write_text("# list\n")
+        bcr.RECORD_OVERRIDES["s"] = "20260101-list"
+        with self.assertRaisesRegex(RuntimeError, "20260101-list.*not a campaign record"):
+            bcr.latest_sim_record("s")
+
+    def test_pin_to_an_unreadable_committed_twin_fails_loud(self):
+        d = bcr.SIM_DIR / "s" / "records"
+        d.mkdir(parents=True)
+        (d / "20260101-broken.json").write_text("{not json")
+        (d / "20260101-broken.md").write_text("# broken\n")
+        bcr.RECORD_OVERRIDES["s"] = "20260101-broken"
+        with self.assertRaisesRegex(RuntimeError, "20260101-broken"):
+            bcr.latest_sim_record("s")
+
+    def test_fetch_failure_for_a_pinned_store_only_record_fails_loud(self):
+        d = bcr.SIM_DIR / "s" / "records"
+        d.mkdir(parents=True)
+        (d / "20260101-old.json").write_text(json.dumps({"record_id": "20260101-old"}))
+        (d / "20260101-old.md").write_text("# old\n")
+        (d / "20260202-new.md").write_text("# new\n")
+        self._manifest("s", "20260202-new")
+        bcr.RECORD_OVERRIDES["s"] = "20260202-new"
+
+        def boom(slug, rid):
+            raise RuntimeError(f"sim/{slug}/records/{rid}.json: store unreachable")
+
+        bcr._fetch_store_record = boom
+        with self.assertRaisesRegex(RuntimeError, "20260202-new"):
+            bcr.latest_sim_record("s")
+
+
+class TestLiveRecordOverrides(unittest.TestCase):
+    """The committed `RECORD_OVERRIDES` table against the real tree, with no
+    store fetch (headless CI has no broker): every pin names a slug a spec
+    row actually cites, and a record that is citable -- its `.md` is
+    committed and its JSON twin is either committed and a campaign record or
+    listed in an artifact manifest."""
+
+    def test_every_pinned_slug_is_a_row_evidence_slug(self):
+        cited = {slug for slug in bcr.EVIDENCE_MAP.values() if slug is not None}
+        self.assertEqual(sorted(bcr.RECORD_OVERRIDES), sorted(set(bcr.RECORD_OVERRIDES) & cited))
+
+    def test_every_pinned_record_is_citable(self):
+        for slug, rid in bcr.RECORD_OVERRIDES.items():
+            with self.subTest(slug=slug):
+                md = bcr.SIM_DIR / slug / "records" / f"{rid}.md"
+                self.assertTrue(md.is_file(), md)
+                twin = md.with_suffix(".json")
+                if twin.is_file():
+                    self.assertIsNone(json.loads(twin.read_text()).get("evidence_kind"))
+                else:
+                    self.assertIsNotNone(bcr._store_manifest_entry(slug, rid))
+
+
 class TestCheckNetlistFreshnessTolerance(unittest.TestCase):
     """Issue #215 (option 3): a record shape this checker doesn't recognize
     (e.g. missing `links.netlist_snapshot`) must produce a diagnosed error
