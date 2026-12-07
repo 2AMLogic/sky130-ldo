@@ -219,3 +219,36 @@ bounds as the candidate's runs, on the Spot batch fleet:
 Consequence for the record: (a) is **not** a better answer than the candidate on Iq, PSRR/PM or area. Both fail the `< 30 uA` bound at the high-VIN, low-R / hot corners, and the
 DR-007 PSRR/stability gaps are independent of the `R_BIAS` change. This points the next ruling at the `< 30 uA` bound (at VIN 3.63 V) and DR-007, not at the resistor choice.
 Not established: a second ratio, Monte Carlo mismatch (available, not run), a measured baseline Iq grid of the schematic of record. This addendum does not ratify DR-013 or DR-009.
+
+## Addendum 2026-12-07 (issue #968, operator rulings of 2026-11-10 and 2026-12-06 on #467): the high-VIN Iq candidate
+
+Additive; the text above is unchanged. Status stays `proposed`; no spec row or bound is changed; this addendum does not ratify DR-013 or DR-009. Record:
+`sim/bias-retopo/20261207-highvin-iq-968/record.md` (patch `candidate-k2h.patch`; ledger `../20261207-iq-ledger-968/`; PSRR `../20261207-psrr-k2h-968/`; loop
+`../20261207-loop-k2h-968/`; area `layout/area-study/20261207-study-968/`).
+
+The #536 attribution found three of the DR-013 candidate's ten full-load Iq exceedances caused by the bias change (ff/125C/3.30V, fs/125C/3.63V, ll/125C/3.30V), all
+at 125 C, where that candidate's bias is +5.5 to +8.4 % above the design of record's. The rulings commissioned one new candidate aimed at high-VIN Iq. It was designed
+from a branch-current ledger of the full LDO and measured on the Spot batch fleet (one candidate, no revision, no sweep):
+
+- **Candidate:** `R_BIAS` `res_xhigh_po` W=0.35 L=370 (one straight body, 2.171 x the DR-013 candidate's body) and `M_BIASN2` as two unit copies of `M_BIASN1`
+  (mirror 1:2). The 1:2 mirror halves the reference branch, which pays one of the 6.5 units of `I_ref` that make up the bias share of Iq (alternative (a) turned the
+  other way); the length is matched to the design of record at ff/125 C, the largest hot shift in the bias grid, instead of at 27 C; W=0.35 um keeps the 2.171 x
+  body one straight body inside the 439 um core width.
+- **Ledger** (`sim/iq` deck, a 0 V source in every branch, 7 points x 2 loads, three designs): full-load Iq is no-load Iq plus `M_SENSE`'s replica of the pass current
+  (12.5 to 14.3 uA, 1.5 to 1.7 x its geometric ratio) and the `M_CLP` current that balances its 1/12.5 mirror. Both are load-only and did not move with either
+  resistor. The rest scales with `I_ref = (VIN - V_GS) / R_BIAS` (+30 % from 2.97 to 3.63 V at tt/27C) and is the only thing the resistor change moves.
+- **Iq, 63 points, same campaign** (one engine and pin for all three designs; the design of record and the DR-013 candidate re-run beside, reproducing their
+  ngspice-46 records to 0.1 uA): the candidate is over 30 uA at **0 of 63** points at full load (21.6 to 29.4 uA; no-load 8.3 to 16.1 uA). The three caused
+  points: 27.8 / 28.0 / 27.7 uA. The seven pre-existing points: **all cleared** (28.5 to 29.4 uA). No point in budget for the other two designs fails. On the
+  same campaign the design of record fails 8 of 63 and the DR-013 candidate 10 of 63.
+- **PSRR / stability** (45 points on the #467 legs, beside the DR-013 candidate): PSRR at 1 kHz 0.5 dB lower at every point (worst 20.15 / 20.32 dB against
+  > 50 dB); at 100 kHz within 0.4 dB (1 mA passes, 50 mA fails, as before). PM < 45 deg at 213 leg-points against 197 (worst per leg 0.4 to 1.1 deg lower at
+  0 mA, 0.3 to 1.4 deg higher at 1 and 50 mA); GM < 10 dB at 0. The DR-007 gaps stand, unchanged in kind.
+- **EN=0 leakage** (one corner, ff/125C/3.63V, the #492 method): 86 pA static. The candidate adds no branch.
+- **Area** (`layout/bin/ldo-area-budget-dr013-968.py`, the #467 method): 0.0831 mm^2 with the stacked-MiM overlay (0.0944 to 0.0962 mm^2 in the single-level
+  counterfactuals), `< 0.1 mm^2` **without a fold waiver**: one straight body.
+
+Verdict: **qualified under both gates** -- the `< 30 uA` Iq row at all 63 points and the `< 0.1 mm^2` Area row without a fold waiver (geometric estimate). Nothing
+blocks it on those two rows. Not established: Monte Carlo (the corner matrix is deterministic; a 1:2 mirror moves ratio matching onto `M_BIASN1/N2`), the 0.6 to
+1.5 uA margins at six hot / high-VIN points, DRC of W=0.35 um on `res_xhigh_po`, and the bias-scaled rows not re-run here (current-limit window, soft-start ramp,
+thermal trip). PSRR and stability still fail their rows as before (DR-007). Adoption remains the two-key and operator step; the schematic of record is unchanged.
