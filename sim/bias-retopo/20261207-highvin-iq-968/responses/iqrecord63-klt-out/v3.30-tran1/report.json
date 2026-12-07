@@ -1,0 +1,1403 @@
+{
+  "schema_version": 3,
+  "netlist": {
+    "path": "sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-requests/v3.30-tran1.spice",
+    "scope": "repo"
+  },
+  "status": "pass",
+  "corner_count": 21,
+  "passed": 21,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 21,
+    "sim__corner__passed_count": 21,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "9b6580c321766c6d56e9d78cc7a5cc26e9d53cc7a4e222a6c50b57ad4706adda",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-requests/v3.30-tran1.spice",
+        "scope": "repo",
+        "sha256": "9b6580c321766c6d56e9d78cc7a5cc26e9d53cc7a4e222a6c50b57ad4706adda"
+      }
+    ],
+    "netlist_closure_scope": "staged",
+    "netlist_identity": "sha256:ecdb972f37a455302521e3c47f7110b0c9fe6e39baf13f8b7eb48f22c0493921",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-516d5f2c3d1d",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "c7i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 30,
+      "client_submitted_at": "2026-12-07T15:41:16.893427Z",
+      "client_launched_at": "2026-12-07T15:41:38.631620Z",
+      "client_status_terminal_at": "2026-12-07T15:42:40.881963Z",
+      "client_collected_at": "2026-12-07T15:42:41.973102Z",
+      "runner_netlist_closure": [
+        {
+          "sha256": "9b6580c321766c6d56e9d78cc7a5cc26e9d53cc7a4e222a6c50b57ad4706adda"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.1.dev957+gaa6c053a00f7",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "analysis_steps",
+          "options.ngspice_init"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+        },
+        "pdk": {
+          "variant": "sky130A",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set num_threads=1",
+            "* ngspice init settings for the sky130 PDK model libraries.",
+            "*",
+            "* The corner runner copies this file into its scratch run directory as",
+            "* `.spiceinit` before invoking ngspice, so runs do not depend on whatever",
+            "* happens to be in ~/.spiceinit. To drive ngspice by hand with the same",
+            "* settings, copy this file to `.spiceinit` in your working directory.",
+            "*",
+            "* Same settings as the sibling sky130-bandgap harness (same PDK, same pin):",
+            "* derived from the PDK's own libs.tech/ngspice/spinit, kept in-repo so the",
+            "* settings a record was produced under are versioned with the harness.",
+            "set ngbehavior=hsa     ; HSPICE-ish compatibility, required to read PDK libs",
+            "set skywaterpdk        ; skip some checks for faster lib loading",
+            "set ng_nomodcheck      ; do not check model parameters",
+            "option noinit          ; do not dump operating point data into the log",
+            "option klu             ; KLU direct linear solver"
+          ],
+          "sha256": "sha256:6520507f68abb2a233cbc9c068578edd83c01f09479551ee162b080e2da96bff"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "match",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+      "runner_corner_section_libs": null,
+      "runner_osdi_preload": null,
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 21,
+        "job_unit_count": 21,
+        "per_unit_timeout_s": 150,
+        "overhead_s": 120.0,
+        "job_bound_s": 3270.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 23,
+        "recommended_hosts": 1,
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "match"
+      }
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 21,
+    "measurements_declared": 2,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"tt/novdd/-40C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[10,\"sf/novdd/27C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[10,\"sf/novdd/27C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[11,\"sf/novdd/125C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[11,\"sf/novdd/125C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[12,\"fs/novdd/-40C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[12,\"fs/novdd/-40C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[13,\"fs/novdd/27C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[13,\"fs/novdd/27C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[14,\"fs/novdd/125C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[14,\"fs/novdd/125C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[15,\"ll/novdd/-40C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[15,\"ll/novdd/-40C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[16,\"ll/novdd/27C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[16,\"ll/novdd/27C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[17,\"ll/novdd/125C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[17,\"ll/novdd/125C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[18,\"hh/novdd/-40C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[18,\"hh/novdd/-40C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[19,\"hh/novdd/27C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[19,\"hh/novdd/27C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[20,\"hh/novdd/125C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[20,\"hh/novdd/125C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[3,\"ss/novdd/-40C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[3,\"ss/novdd/-40C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[4,\"ss/novdd/27C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[4,\"ss/novdd/27C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[5,\"ss/novdd/125C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[5,\"ss/novdd/125C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[6,\"ff/novdd/-40C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[6,\"ff/novdd/-40C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[7,\"ff/novdd/27C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[7,\"ff/novdd/27C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[8,\"ff/novdd/125C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[8,\"ff/novdd/125C\",\"tran1.vout_no_load\"]/observation",
+      "measurement:[9,\"sf/novdd/-40C\",\"tran1.iq_no_load_raw\"]/observation",
+      "measurement:[9,\"sf/novdd/-40C\",\"tran1.vout_no_load\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"sf/novdd/27C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"sf/novdd/27C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"sf/novdd/125C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"sf/novdd/125C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"fs/novdd/-40C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"fs/novdd/-40C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"fs/novdd/27C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"fs/novdd/27C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"fs/novdd/125C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"fs/novdd/125C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[15,\"ll/novdd/-40C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[15,\"ll/novdd/-40C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[16,\"ll/novdd/27C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[16,\"ll/novdd/27C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[17,\"ll/novdd/125C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[17,\"ll/novdd/125C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[18,\"hh/novdd/-40C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[18,\"hh/novdd/-40C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[19,\"hh/novdd/27C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[19,\"hh/novdd/27C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[20,\"hh/novdd/125C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[20,\"hh/novdd/125C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ss/novdd/-40C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ss/novdd/-40C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ss/novdd/27C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ss/novdd/27C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ss/novdd/125C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ss/novdd/125C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ff/novdd/-40C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ff/novdd/-40C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ff/novdd/27C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ff/novdd/27C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ff/novdd/125C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ff/novdd/125C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"sf/novdd/-40C\",\"tran1.iq_no_load_raw\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"sf/novdd/-40C\",\"tran1.vout_no_load\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.1.dev957+gaa6c053a00f7",
+    "klt_git_commit": "aa6c053a00f75fc92dd7b4524658e8112f4aba16",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@aa6c053a00f75fc92dd7b4524658e8112f4aba16",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.volare"
+      ],
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:49:15Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sky130.lib.spice",
+      "content_hash": "sha256:48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:9b6580c321766c6d56e9d78cc7a5cc26e9d53cc7a4e222a6c50b57ad4706adda",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "tran1.vout_no_load",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 1.801635,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/-40C",
+        "value": 1.801566
+      },
+      "max": {
+        "corner_id": "fs/novdd/125C",
+        "value": 1.813026
+      },
+      "step": "tran1"
+    },
+    {
+      "name": "tran1.iq_no_load_raw",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": -1.35299e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ll/novdd/27C",
+        "value": -1.60977e-05
+      },
+      "max": {
+        "corner_id": "hh/novdd/-40C",
+        "value": -1.19952e-05
+      },
+      "step": "tran1"
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/novdd/-40C",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 5.877,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.801635,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.35299e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/tt_novdd_n40C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/tt_novdd_n40C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "tt/novdd/27C",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 6.327,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.802385,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.38712e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/tt_novdd_27C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/tt_novdd_27C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "tt/novdd/125C",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 6.276,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.80552,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.3719e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/tt_novdd_125C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/tt_novdd_125C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ss/novdd/-40C",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 5.875,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.801566,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.39013e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ss_novdd_n40C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ss_novdd_n40C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ss/novdd/27C",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 6.175,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.80228,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.42244e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ss_novdd_27C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ss_novdd_27C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ss/novdd/125C",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 6.274,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.804674,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.40438e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ss_novdd_125C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ss_novdd_125C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ff/novdd/-40C",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 6.124,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.801721,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.33233e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ff_novdd_n40C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ff_novdd_n40C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ff/novdd/27C",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 6.325,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.802527,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.36731e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ff_novdd_27C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ff_novdd_27C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ff/novdd/125C",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 5.925,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.80791,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.3535e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ff_novdd_125C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ff_novdd_125C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "sf/novdd/-40C",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 6.174,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.801566,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.44105e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/sf_novdd_n40C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/sf_novdd_n40C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "sf/novdd/27C",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 5.723,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.802247,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.46834e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/sf_novdd_27C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/sf_novdd_27C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "sf/novdd/125C",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 5.824,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.8043,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.44414e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/sf_novdd_125C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/sf_novdd_125C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "fs/novdd/-40C",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 5.624,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.801722,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.27215e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/fs_novdd_n40C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/fs_novdd_n40C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "fs/novdd/27C",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 5.823,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.802574,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.31146e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/fs_novdd_27C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/fs_novdd_27C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "fs/novdd/125C",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 5.673,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.813026,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.30449e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/fs_novdd_125C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/fs_novdd_125C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ll/novdd/-40C",
+      "process": "ll",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 5.573,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.801671,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.56933e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ll_novdd_n40C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ll_novdd_n40C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ll/novdd/27C",
+      "process": "ll",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 5.974,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.80245,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.60977e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ll_novdd_27C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ll_novdd_27C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ll/novdd/125C",
+      "process": "ll",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 6.027,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.805711,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.59638e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ll_novdd_125C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/ll_novdd_125C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "hh/novdd/-40C",
+      "process": "hh",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 5.924,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.801614,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.19952e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/hh_novdd_n40C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/hh_novdd_n40C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "hh/novdd/27C",
+      "process": "hh",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 5.924,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.802344,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.22885e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/hh_novdd_27C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/hh_novdd_27C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "hh/novdd/125C",
+      "process": "hh",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 5.924,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "tran1.vout_no_load",
+          "value": 1.805412,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        },
+        {
+          "name": "tran1.iq_no_load_raw",
+          "value": -1.21245e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "tran1"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/hh_novdd_125C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106/klt-out/v3.30-tran1/hh_novdd_125C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "tran1",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "batch_ngspice_init_unverified",
+      "severity": "warning",
+      "feature": "options.ngspice_init",
+      "simulator_application": "unverified",
+      "jobs": [
+        {
+          "job_id": "klt-sim-516d5f2c3d1d",
+          "fleet_index": null,
+          "request_identity": "digest_reported"
+        }
+      ],
+      "message": "Worker reports do not confirm that ngspice applied options.ngspice_init. Jobs marked digest_reported reported the requested init contents. For jobs marked unverified, the request identity is also unknown."
+    }
+  ]
+}

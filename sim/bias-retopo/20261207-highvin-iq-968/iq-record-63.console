@@ -1,0 +1,73 @@
+experiment      : iq
+record id       : 20261207-153821-e5d96236 (not written: --no-write)
+PDK             : /home/ubuntu/.ciel/sky130A (open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7)
+testbench       : sim/iq/testbench/tb_iq.sch
+corner points   : 63 (SUBSET)
+scratch run dir : /home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/build/iq/20261207-153821-e5d96236.ephemeral-1829106
+backend         : batch (6 klt sim request(s))
+[  1/63] tt_-40c_2.97v        PASS  iq_no_load_ua=11.5524, iq_full_load_ua=25.8, vout_no_load_v=1.80155, vout_full_load_v=1.79888
+[  2/63] tt_-40c_3.30v        PASS  iq_no_load_ua=13.5299, iq_full_load_ua=27.5, vout_no_load_v=1.80164, vout_full_load_v=1.79899
+[  3/63] tt_-40c_3.63v        PASS  iq_no_load_ua=15.5496, iq_full_load_ua=29.3, vout_no_load_v=1.80178, vout_full_load_v=1.79906
+[  4/63] tt_27c_2.97v         PASS  iq_no_load_ua=11.9235, iq_full_load_ua=25.9, vout_no_load_v=1.80222, vout_full_load_v=1.79872
+[  5/63] tt_27c_3.30v         PASS  iq_no_load_ua=13.8712, iq_full_load_ua=27.6, vout_no_load_v=1.80238, vout_full_load_v=1.79883
+[  6/63] tt_27c_3.63v         PASS  iq_no_load_ua=15.857, iq_full_load_ua=29.4, vout_no_load_v=1.80265, vout_full_load_v=1.79892
+[  7/63] tt_125c_2.97v        PASS  iq_no_load_ua=11.8713, iq_full_load_ua=25.6, vout_no_load_v=1.80479, vout_full_load_v=1.79842
+[  8/63] tt_125c_3.30v        PASS  iq_no_load_ua=13.719, iq_full_load_ua=27.2, vout_no_load_v=1.80552, vout_full_load_v=1.79855
+[  9/63] tt_125c_3.63v        PASS  iq_no_load_ua=15.6072, iq_full_load_ua=28.9, vout_no_load_v=1.80662, vout_full_load_v=1.79864
+[ 10/63] ss_-40c_2.97v        PASS  iq_no_load_ua=11.8218, iq_full_load_ua=23.9, vout_no_load_v=1.80149, vout_full_load_v=1.79882
+[ 11/63] ss_-40c_3.30v        PASS  iq_no_load_ua=13.9013, iq_full_load_ua=25.8, vout_no_load_v=1.80157, vout_full_load_v=1.79893
+[ 12/63] ss_-40c_3.63v        PASS  iq_no_load_ua=16.0389, iq_full_load_ua=27.8, vout_no_load_v=1.8017, vout_full_load_v=1.79901
+[ 13/63] ss_27c_2.97v         PASS  iq_no_load_ua=12.1823, iq_full_load_ua=24.2, vout_no_load_v=1.80213, vout_full_load_v=1.79865
+[ 14/63] ss_27c_3.30v         PASS  iq_no_load_ua=14.2244, iq_full_load_ua=26, vout_no_load_v=1.80228, vout_full_load_v=1.79876
+[ 15/63] ss_27c_3.63v         PASS  iq_no_load_ua=16.3239, iq_full_load_ua=27.9, vout_no_load_v=1.80252, vout_full_load_v=1.79885
+[ 16/63] ss_125c_2.97v        PASS  iq_no_load_ua=12.1088, iq_full_load_ua=24, vout_no_load_v=1.80417, vout_full_load_v=1.79835
+[ 17/63] ss_125c_3.30v        PASS  iq_no_load_ua=14.0438, iq_full_load_ua=25.7, vout_no_load_v=1.80467, vout_full_load_v=1.79848
+[ 18/63] ss_125c_3.63v        PASS  iq_no_load_ua=16.0429, iq_full_load_ua=27.5, vout_no_load_v=1.80544, vout_full_load_v=1.79858
+[ 19/63] ff_-40c_2.97v        PASS  iq_no_load_ua=11.4038, iq_full_load_ua=28.1, vout_no_load_v=1.80163, vout_full_load_v=1.79895
+[ 20/63] ff_-40c_3.30v        PASS  iq_no_load_ua=13.3233, iq_full_load_ua=29.6, vout_no_load_v=1.80172, vout_full_load_v=1.79905
+[ 21/63] ff_-40c_3.63v        FAIL  iq_no_load_ua=15.286, iq_full_load_ua=31.3, vout_no_load_v=1.80188, vout_full_load_v=1.79913
+[ 22/63] ff_27c_2.97v         PASS  iq_no_load_ua=11.7779, iq_full_load_ua=28, vout_no_load_v=1.80234, vout_full_load_v=1.79879
+[ 23/63] ff_27c_3.30v         PASS  iq_no_load_ua=13.6731, iq_full_load_ua=29.6, vout_no_load_v=1.80253, vout_full_load_v=1.79891
+[ 24/63] ff_27c_3.63v         FAIL  iq_no_load_ua=15.6074, iq_full_load_ua=31.3, vout_no_load_v=1.80283, vout_full_load_v=1.79899
+[ 25/63] ff_125c_2.97v        PASS  iq_no_load_ua=11.7345, iq_full_load_ua=27.6, vout_no_load_v=1.80632, vout_full_load_v=1.79846
+[ 26/63] ff_125c_3.30v        PASS  iq_no_load_ua=13.535, iq_full_load_ua=29.1, vout_no_load_v=1.80791, vout_full_load_v=1.7986
+[ 27/63] ff_125c_3.63v        FAIL  iq_no_load_ua=15.3774, iq_full_load_ua=30.7, vout_no_load_v=1.81042, vout_full_load_v=1.7987
+[ 28/63] sf_-40c_2.97v        PASS  iq_no_load_ua=12.3625, iq_full_load_ua=24.9, vout_no_load_v=1.80149, vout_full_load_v=1.79884
+[ 29/63] sf_-40c_3.30v        PASS  iq_no_load_ua=14.4105, iq_full_load_ua=26.7, vout_no_load_v=1.80157, vout_full_load_v=1.79895
+[ 30/63] sf_-40c_3.63v        PASS  iq_no_load_ua=16.4938, iq_full_load_ua=28.5, vout_no_load_v=1.80169, vout_full_load_v=1.79903
+[ 31/63] sf_27c_2.97v         PASS  iq_no_load_ua=12.6786, iq_full_load_ua=25.2, vout_no_load_v=1.80211, vout_full_load_v=1.79868
+[ 32/63] sf_27c_3.30v         PASS  iq_no_load_ua=14.6834, iq_full_load_ua=26.9, vout_no_load_v=1.80225, vout_full_load_v=1.79879
+[ 33/63] sf_27c_3.63v         PASS  iq_no_load_ua=16.7203, iq_full_load_ua=28.7, vout_no_load_v=1.80247, vout_full_load_v=1.79888
+[ 34/63] sf_125c_2.97v        PASS  iq_no_load_ua=12.5469, iq_full_load_ua=25, vout_no_load_v=1.80389, vout_full_load_v=1.7984
+[ 35/63] sf_125c_3.30v        PASS  iq_no_load_ua=14.4414, iq_full_load_ua=26.6, vout_no_load_v=1.8043, vout_full_load_v=1.79853
+[ 36/63] sf_125c_3.63v        PASS  iq_no_load_ua=16.3713, iq_full_load_ua=28.3, vout_no_load_v=1.80492, vout_full_load_v=1.79863
+[ 37/63] fs_-40c_2.97v        PASS  iq_no_load_ua=10.8095, iq_full_load_ua=26.9, vout_no_load_v=1.80163, vout_full_load_v=1.79892
+[ 38/63] fs_-40c_3.30v        PASS  iq_no_load_ua=12.7215, iq_full_load_ua=28.6, vout_no_load_v=1.80172, vout_full_load_v=1.79902
+[ 39/63] fs_-40c_3.63v        FAIL  iq_no_load_ua=14.6808, iq_full_load_ua=30.4, vout_no_load_v=1.80189, vout_full_load_v=1.7991
+[ 40/63] fs_27c_2.97v         PASS  iq_no_load_ua=11.2204, iq_full_load_ua=26.8, vout_no_load_v=1.80238, vout_full_load_v=1.79876
+[ 41/63] fs_27c_3.30v         PASS  iq_no_load_ua=13.1146, iq_full_load_ua=28.5, vout_no_load_v=1.80257, vout_full_load_v=1.79886
+[ 42/63] fs_27c_3.63v         FAIL  iq_no_load_ua=15.0519, iq_full_load_ua=30.2, vout_no_load_v=1.8029, vout_full_load_v=1.79895
+[ 43/63] fs_125c_2.97v        PASS  iq_no_load_ua=11.2403, iq_full_load_ua=26.4, vout_no_load_v=1.80938, vout_full_load_v=1.79838
+[ 44/63] fs_125c_3.30v        PASS  iq_no_load_ua=13.0449, iq_full_load_ua=28, vout_no_load_v=1.81303, vout_full_load_v=1.79852
+[ 45/63] fs_125c_3.63v        PASS  iq_no_load_ua=14.8949, iq_full_load_ua=29.6, vout_no_load_v=1.81856, vout_full_load_v=1.79861
+[ 46/63] ll_-40c_2.97v        PASS  iq_no_load_ua=13.3996, iq_full_load_ua=27.6, vout_no_load_v=1.80158, vout_full_load_v=1.79891
+[ 47/63] ll_-40c_3.30v        PASS  iq_no_load_ua=15.6933, iq_full_load_ua=29.7, vout_no_load_v=1.80167, vout_full_load_v=1.79901
+[ 48/63] ll_-40c_3.63v        FAIL  iq_no_load_ua=18.0346, iq_full_load_ua=31.8, vout_no_load_v=1.80182, vout_full_load_v=1.79909
+[ 49/63] ll_27c_2.97v         PASS  iq_no_load_ua=13.8397, iq_full_load_ua=27.8, vout_no_load_v=1.80227, vout_full_load_v=1.79875
+[ 50/63] ll_27c_3.30v         PASS  iq_no_load_ua=16.0977, iq_full_load_ua=29.8, vout_no_load_v=1.80245, vout_full_load_v=1.79886
+[ 51/63] ll_27c_3.63v         FAIL  iq_no_load_ua=18.3979, iq_full_load_ua=31.9, vout_no_load_v=1.80273, vout_full_load_v=1.79895
+[ 52/63] ll_125c_2.97v        PASS  iq_no_load_ua=13.8154, iq_full_load_ua=27.5, vout_no_load_v=1.80492, vout_full_load_v=1.79846
+[ 53/63] ll_125c_3.30v        PASS  iq_no_load_ua=15.9638, iq_full_load_ua=29.5, vout_no_load_v=1.80571, vout_full_load_v=1.79859
+[ 54/63] ll_125c_3.63v        FAIL  iq_no_load_ua=18.1568, iq_full_load_ua=31.4, vout_no_load_v=1.80689, vout_full_load_v=1.79868
+[ 55/63] hh_-40c_2.97v        PASS  iq_no_load_ua=10.2408, iq_full_load_ua=24.5, vout_no_load_v=1.80154, vout_full_load_v=1.79886
+[ 56/63] hh_-40c_3.30v        PASS  iq_no_load_ua=11.9952, iq_full_load_ua=26, vout_no_load_v=1.80161, vout_full_load_v=1.79896
+[ 57/63] hh_-40c_3.63v        PASS  iq_no_load_ua=13.788, iq_full_load_ua=27.6, vout_no_load_v=1.80175, vout_full_load_v=1.79904
+[ 58/63] hh_27c_2.97v         PASS  iq_no_load_ua=10.5604, iq_full_load_ua=24.6, vout_no_load_v=1.80219, vout_full_load_v=1.79869
+[ 59/63] hh_27c_3.30v         PASS  iq_no_load_ua=12.2885, iq_full_load_ua=26, vout_no_load_v=1.80234, vout_full_load_v=1.7988
+[ 60/63] hh_27c_3.63v         PASS  iq_no_load_ua=14.0517, iq_full_load_ua=27.6, vout_no_load_v=1.8026, vout_full_load_v=1.79889
+[ 61/63] hh_125c_2.97v        PASS  iq_no_load_ua=10.4898, iq_full_load_ua=24.2, vout_no_load_v=1.80471, vout_full_load_v=1.79838
+[ 62/63] hh_125c_3.30v        PASS  iq_no_load_ua=12.1245, iq_full_load_ua=25.6, vout_no_load_v=1.80541, vout_full_load_v=1.79851
+[ 63/63] hh_125c_3.63v        PASS  iq_no_load_ua=13.7968, iq_full_load_ua=27.1, vout_no_load_v=1.80647, vout_full_load_v=1.7986
+
+evidence : not recorded (--no-write)
+overall  : FAIL

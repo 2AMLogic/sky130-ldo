@@ -1,0 +1,8 @@
+klt: batch job klt-sim-fb5ee04ff0cb submitting to s3://<bucket>/jobs/klt-sim-fb5ee04ff0cb
+klt sim: batch job klt-sim-fb5ee04ff0cb: submitted
+klt sim: batch job klt-sim-fb5ee04ff0cb launched; re-attach with `klt sim <request> --backend batch --attach klt-sim-fb5ee04ff0cb`
+klt sim: batch job klt-sim-fb5ee04ff0cb state=no status.json yet elapsed=1s
+klt sim: batch job klt-sim-fb5ee04ff0cb: running
+klt sim: batch job klt-sim-fb5ee04ff0cb state=running elapsed=32s
+klt sim: batch job klt-sim-fb5ee04ff0cb: done
+klt: warning: 2 installs provide PDK variant 'sky130A'; read ~/.ciel (PDK_ROOT environment variable), skipped ~/.volare (search root: ~/.volare). Resolution is first-match-wins, so a pinned open_pdks build may not be the one this client read -- set $PDK_ROOT to choose which install this client resolves (the only client-side pin backend 'batch' accepts); the runner reads its own install, selected by models.pdk.

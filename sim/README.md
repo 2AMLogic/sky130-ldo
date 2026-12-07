@@ -481,7 +481,13 @@ append-only record family already uses — `bias-retopo-grid.py`, for instance, 
 `corner_base()`'s `key` because its committed rows never carried one.
 `sim/bin/bias-retopo-pvt.py`, `sim/bin/rcz-fleet-confirm.py`,
 `sim/bin/rcz-adaptive-370.py` and `sim/bin/bias-retopo-grid.py` (folded on by #586)
-are the four drivers on it. A campaign whose grid is a deliberate superset of
+are the four drivers on it; `sim/bin/bias-retopo-ledger.py` (issue #968) is a fifth:
+the `sim/iq` deck with a 0 V source in series with one pin of every Iq branch, so a
+bias candidate can be aimed at the branches that carry the current. Its sibling
+`sim/bin/bias-retopo-iq63.py` drives the corner runner itself (one `--backend batch
+--no-write` leg per design, candidate patches applied for netlisting only and
+reverted) so several designs' 63-point Iq grids share one engine and pin. A
+campaign whose grid is a deliberate superset of
 `fc.PROCESS` passes `base_request(..., order=…)` with its own process ordering: the
 bias grid adds the resistor-only skew corners `ll`/`hh`, which `pdk.json` declares
 but the MOS-corner campaigns do not run. Tests:
