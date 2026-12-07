@@ -5,15 +5,18 @@ record's currency check fetches its twin from the broker; without them the
 store-backed citation chain is verified structurally instead (no fetch), so a
 missing binary is never a silent skip.
  Checks that signoff/make_item5_envelope.py's
-committed output is current, that each envelope cites the record
-measurements/characterization.md cites, and that each envelope's verdict equals
-that record's verdict there -- a wrap must never grade a row differently from
-the evidence it copies.
+committed output is current and that each envelope's verdict equals the
+verdict measurements/characterization.md gives the record it wraps -- a wrap
+must never grade a row differently from the evidence it copies. Which record
+stands for each bench is itself read from that rollup (issue #962); the
+CitationSelection cases below pin that reading against synthetic tables.
 """
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import io
 import json
 import re
 import shutil
@@ -48,6 +51,57 @@ def _rollup() -> dict[str, tuple[str, str]]:
     return out
 
 
+# Synthetic per-spec-row tables in the generator's shape, so the CitationSelection
+# cases are built from structure rather than from whichever record ids happen
+# to be committed today (issue #962).
+_RIDS = {bench: f"20260101-000000-{i:08x}" for i, bench in enumerate(_ROW_BENCH.values(), 1)}
+_RIDS["thermal"] += "-qual-15corner"
+_EXPECTED = [(bench, _RIDS[bench]) for bench in _ROW_BENCH.values()]
+
+
+def _cite(bench: str, rid: str, *, directory: bool = False) -> str:
+    link = f"../sim/{bench}/hysteresis/{rid}/" if directory else f"../sim/{bench}/records/{rid}.md"
+    return f"[`{rid}`]({link})"
+
+
+def _row(param: str, cell: str) -> str:
+    return f"| {param} | < target | **PASS** | {cell} | fresh | fresh |"
+
+
+def _rows(overrides: dict[str, str] | None = None) -> list[str]:
+    """A table row per supported bench (Thermal as the directory link the
+    generator emits), preceded by the Output row the report carries but the
+    wrapper does not wrap. `overrides` replaces a bench's Evidence cell."""
+    overrides = overrides or {}
+    rows = [_row("Output", _cite("mc-output-accuracy", "20260101-000000-000000ff"))]
+    for param, bench in _ROW_BENCH.items():
+        cell = overrides.get(bench) or _cite(bench, _RIDS[bench], directory=(bench == "thermal"))
+        rows.append(_row(param, cell))
+    return rows
+
+
+def _report(rows: list[str]) -> str:
+    """A rollup text in the generator's section layout. Besides the table it
+    repeats an iq citation in an Evidence-detail bullet and names the Iq row in
+    the layout table: neither may be read as a citation."""
+    return "\n".join([
+        "# LDO characterization report (against the ratified spec)", "",
+        "## Per-spec-row characterization", "",
+        "| Parameter | Ratified target | Verdict (vs ratified target) | Evidence | Inputs | Freshness |",
+        "|---|---|---|---|---|---|",
+        *rows, "",
+        "### Evidence detail", "",
+        f"- **Iq (excl. load current)**: **FAIL** (vs the ratified spec row) — `sim/iq` record "
+        f"{_cite('iq', _RIDS['iq'])}, 40/45 corner(s) PASS.",
+        "",
+        m._report.LAYOUT_SECTION_HEADING, "",
+        "| Check | Verdict (record's own) | Record | Freshness |",
+        "|---|---|---|---|",
+        "| Iq (excl. load current) | **PASS** | [`20260101-000000-000000ee`](../layout/ldo-core/reports/20260101-000000-000000ee/record.md) | fresh |",
+        "",
+    ])
+
+
 class Item5Envelopes(unittest.TestCase):
     def test_committed_envelopes_are_current(self):
         if shutil.which("klt") is None:
@@ -59,7 +113,7 @@ class Item5Envelopes(unittest.TestCase):
             problems = m.offline_check()
             self.assertEqual(problems, [], "\n".join(problems))
             return
-        for bench, rid in m.RECORDS:
+        for bench, rid in m.cited_records():
             path = m.output_path(bench, rid)
             self.assertTrue(path.is_file(), path)
             self.assertEqual(path.read_text(), m.envelope_text(bench, rid), path.name)
@@ -67,7 +121,7 @@ class Item5Envelopes(unittest.TestCase):
     def test_records_and_verdicts_match_characterization(self):
         rollup = _rollup()
         self.assertEqual(set(rollup), set(_ROW_BENCH.values()))
-        for bench, rid in m.RECORDS:
+        for bench, rid in m.cited_records():
             char_rid, verdict = rollup[bench]
             self.assertEqual(rid, char_rid, bench)
             env = json.loads(m.output_path(bench, rid).read_text())
@@ -76,7 +130,7 @@ class Item5Envelopes(unittest.TestCase):
     def test_tagged_measurements_carry_ratified_bounds(self):
         # The ratified row's own fields must match exactly; a record may add
         # its own extra guards (iq's `min: 0`, kept verbatim by the wrapper).
-        for bench, rid in m.RECORDS:
+        for bench, rid in m.cited_records():
             env = json.loads(m.output_path(bench, rid).read_text())
             for meas in env["measurements"]:
                 if "spec_row" in meas:
@@ -90,7 +144,7 @@ class Item5Envelopes(unittest.TestCase):
         man = json.loads((ROOT / "signoff" / "block-manifest.json").read_text())
         pins = json.loads((ROOT / "signoff" / "artifact-pins.json").read_text())["pins"]
         cited = {c["file"]: c["content_hash"] for c in man["evidence"]["5"]}
-        self.assertEqual(set(cited), {m.output_path(b, r).relative_to(ROOT).as_posix() for b, r in m.RECORDS})
+        self.assertEqual(set(cited), {m.output_path(b, r).relative_to(ROOT).as_posix() for b, r in m.cited_records()})
         for f, h in cited.items():
             self.assertTrue(
                 any(p["item"] == "5" and p["cited_envelope"] == f and p["sha256"] == h and p["manifest_pinned"] for p in pins), f)
@@ -104,7 +158,7 @@ class Item5Envelopes(unittest.TestCase):
         # Operator ruling on issue #503 (r27, option a): the Iq row's evidence
         # is the full 45-corner PVT matrix record, never a PVT subset. Reads
         # the committed envelope, so it needs nothing but python3.
-        rid = dict(m.RECORDS)["iq"]
+        rid = dict(m.cited_records())["iq"]
         env = json.loads(m.output_path("iq", rid).read_text())
         self.assertEqual(env["status"], "fail")
         self.assertEqual(env["corner_count"], 45)
@@ -119,6 +173,215 @@ class Item5Envelopes(unittest.TestCase):
                 m.build_envelope("iq", "20260910-034648-6c0436d")
         finally:
             m.RATIFIED["iq"]["iq_no_load_ua"] = orig
+
+
+class CitationSelection(unittest.TestCase):
+    """The (bench, record) pairs are read from the rollup's per-spec-row table
+    at every entry point (issue #962) -- there is no hand-kept list to fall out
+    of step with it. Each case must select exactly the cited records or refuse
+    with WrapError, which every entry point turns into "nothing written"."""
+
+    IQ = "Iq (excl. load current)"
+
+    def _refused(self, text: str, *fragments: str) -> None:
+        with self.assertRaises(m.WrapError) as caught:
+            m.parse_citations(text)
+        for fragment in fragments:
+            self.assertIn(fragment, str(caught.exception))
+
+    def test_one_citation_per_supported_bench_in_row_order(self):
+        self.assertEqual(m.parse_citations(_report(_rows())), _EXPECTED)
+
+    def test_row_the_wrapper_does_not_wrap_is_passed_over(self):
+        # Output's Monte Carlo record stays the report's (item 8): never
+        # selected here, and not a missing citation either.
+        self.assertEqual([b for b, _ in m.parse_citations(_report(_rows()))], [b for b, _ in _EXPECTED])
+
+    def test_only_the_per_spec_row_table_is_read(self):
+        # _report() repeats an iq citation in an Evidence-detail bullet and
+        # names the Iq row in the layout table; with the table's own row gone
+        # iq is still refused, so neither was taken as its citation.
+        rows = [r for r in _rows() if not r.startswith(f"| {self.IQ} |")]
+        self._refused(_report(rows), "no table row cites a record for iq")
+
+    def _check_entry_points_refuse(self, report: str, problem: str) -> None:
+        for args in ([], ["--check"], ["--check", "--offline"]):
+            with self.subTest(args=args), tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                (root / "sim").symlink_to(ROOT / "sim", target_is_directory=True)
+                rollup = root / m.CHARACTERIZATION_REL
+                rollup.parent.mkdir()
+                rollup.write_text(report)
+                out = root / "signoff" / "evidence"
+                with (
+                    mock.patch.object(m, "REPO_ROOT", root),
+                    mock.patch.object(m, "OUT_DIR", out),
+                    mock.patch.object(m, "fetch_entry_bytes", side_effect=AssertionError("fetched from the store")),
+                    contextlib.redirect_stdout(io.StringIO()),
+                    contextlib.redirect_stderr(io.StringIO()) as err,
+                ):
+                    self.assertEqual(m.main(args), 1)
+                self.assertFalse(out.exists())
+                self.assertIn(problem, err.getvalue())
+
+    def test_detail_table_cannot_supply_a_missing_row(self):
+        report = (ROOT / m.CHARACTERIZATION_REL).read_text()
+        row = next(line for line in report.splitlines() if line.startswith(f"| {self.IQ} |"))
+        header = next(line for line in report.splitlines() if line.startswith("| Parameter |"))
+        detail_table = f"### Evidence detail\n\n{header}\n|---|---|---|---|---|---|\n{row}\n"
+        moved = report.replace(row + "\n", "").replace("### Evidence detail", detail_table)
+        self._check_entry_points_refuse(moved, "no table row cites a record for iq")
+
+    def test_evidence_header_must_label_the_citation_column(self):
+        report = (ROOT / m.CHARACTERIZATION_REL).read_text()
+        for headers in ("| Previous evidence | Evidence |", "| Evidence | Evidence |"):
+            with self.subTest(headers=headers):
+                mislabeled = report.replace("| Evidence | Inputs |", headers, 1)
+                self._check_entry_points_refuse(mislabeled, "expected exactly one Evidence header in column 4")
+
+    def test_swapped_source_kind_is_refused(self):
+        report = (ROOT / m.CHARACTERIZATION_REL).read_text()
+        for bench in ("iq", "thermal"):
+            with self.subTest(bench=bench):
+                rid, _ = _rollup()[bench]
+                original = _cite(bench, rid, directory=(bench == "thermal"))
+                swapped = _cite(bench, rid, directory=(bench != "thermal"))
+                self._check_entry_points_refuse(report.replace(original, swapped, 1), f"expected a citation of sim/{bench}/")
+
+    def test_cited_source_must_exist(self):
+        report = (ROOT / m.CHARACTERIZATION_REL).read_text()
+        for bench in ("iq", "thermal"):
+            with self.subTest(bench=bench):
+                rid, _ = _rollup()[bench]
+                original = _cite(bench, rid, directory=(bench == "thermal"))
+                missing = _cite(bench, "missing-record", directory=(bench == "thermal"))
+                self._check_entry_points_refuse(report.replace(original, missing, 1), f"missing cited source sim/{bench}/")
+
+    def test_markdown_only_source_is_refused_before_writing(self):
+        report = (ROOT / m.CHARACTERIZATION_REL).read_text()
+        rid = "20261121-042335-db9f161a-i706-paired"
+        dropout_row = next(line for line in report.splitlines() if line.startswith("| Dropout @ 50 mA |"))
+        for bench in ("iq", "current-limit"):
+            with self.subTest(bench=bench):
+                original = _cite(bench, _rollup()[bench][0])
+                row = next(line for line in report.splitlines() if line.startswith("|") and original in line)
+                orphan_row = row.replace(original, _cite(bench, rid))
+                reordered = report.replace(row + "\n", "").replace(dropout_row, f"{dropout_row}\n{orphan_row}")
+                self._check_entry_points_refuse(
+                    reordered, f"sim/{bench}/records/{rid}.json: no local JSON twin or store manifest entry"
+                )
+
+    def test_check_modes_use_the_cited_kind_when_record_ids_overlap(self):
+        bench = "dropout-vs-load"
+        rid, _ = _rollup()[bench]
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            rollup = root / m.CHARACTERIZATION_REL
+            rollup.parent.mkdir()
+            rollup.symlink_to(ROOT / m.CHARACTERIZATION_REL)
+            sim = root / "sim" / bench
+            other = sim / "hysteresis" / rid
+            other.mkdir(parents=True)
+            (other / "result.json").write_text("{}")
+            for name in ("records", "netlist-snapshots"):
+                (sim / name).symlink_to(ROOT / "sim" / bench / name, target_is_directory=True)
+            out = root / "evidence"
+            out.symlink_to(m.OUT_DIR, target_is_directory=True)
+            with mock.patch.object(m, "REPO_ROOT", root), mock.patch.object(m, "OUT_DIR", out), \
+                 mock.patch.object(m, "RATIFIED", {bench: m.RATIFIED[bench]}):
+                for args in (["--check"], ["--check", "--offline"]):
+                    with self.subTest(args=args), contextlib.redirect_stdout(io.StringIO()):
+                        self.assertEqual(m.main(args), 0)
+
+    def test_rollup_without_the_table_is_refused(self):
+        self._refused("# a rollup with no per-spec-row table\n", "no per-spec-row table between")
+
+    def test_missing_citation_is_refused(self):
+        # the generator's N/A and no-record cells
+        for cell in ("—", "no record found under `sim/iq/records/`"):
+            with self.subTest(cell=cell):
+                self._refused(_report(_rows({"iq": cell})), f"'{self.IQ}' row", "is not one citation of a sim/iq record")
+
+    def test_every_missing_bench_is_named(self):
+        # Output and Dropout kept: the other ten are named at once, in RATIFIED order
+        text = _report(_rows()[:2])
+        rest = [b for b in m.RATIFIED if b != "dropout-vs-load"]
+        self._refused(text, "no table row cites a record for " + ", ".join(rest))
+
+    def test_duplicate_citation_is_refused(self):
+        rows = _rows()
+        (iq_row,) = [r for r in rows if r.startswith(f"| {self.IQ} |")]
+        self._refused(_report(rows + [iq_row]), f"'{self.IQ}' and '{self.IQ}' rows both map to sim/iq")
+        # a second spec row mapped onto the same bench is the same defect
+        with mock.patch.dict(m._report.EVIDENCE_MAP, {"Iq (full load)": "iq"}):
+            self._refused(
+                _report(rows + [_row("Iq (full load)", _cite("iq", _RIDS["iq"]))]),
+                f"'{self.IQ}' and 'Iq (full load)' rows both map to sim/iq",
+            )
+
+    def test_wrong_bench_citation_is_refused(self):
+        self._refused(
+            _report(_rows({"iq": _cite("psrr-dc", _RIDS["iq"])})),
+            f"'{self.IQ}' row cites sim/psrr-dc but maps to sim/iq",
+        )
+        self._refused(
+            _report(_rows({"thermal": _cite("loop-gain", _RIDS["thermal"], directory=True)})),
+            "'Thermal' row cites sim/loop-gain but maps to sim/thermal",
+        )
+
+    def test_malformed_citation_is_refused(self):
+        rid = _RIDS["iq"]
+        for cell in (
+            f"{_cite('iq', rid)} and {_cite('iq', rid)}",  # two citations in one cell
+            f"[{rid}](../sim/iq/records/{rid}.md)",  # link text is not the record id
+            f"`sim/iq/records/{rid}.json`",  # a path, not a citation (the Thermal ERROR shape)
+            _cite("iq", rid) + " (PVT subset)",
+        ):
+            with self.subTest(cell=cell):
+                self._refused(_report(_rows({"iq": cell})), f"'{self.IQ}' row", "is not one citation")
+        self._refused(
+            _report(_rows({"iq": f"[`20260101-000000-ffffffff`](../sim/iq/records/{rid}.md)"})),
+            f"'{self.IQ}' row: link text '20260101-000000-ffffffff' differs from the cited record '{rid}'",
+        )
+
+    def test_thermal_hysteresis_directory_link_is_selected(self):
+        self.assertEqual(
+            [pair for pair in m.parse_citations(_report(_rows())) if pair[0] == "thermal"],
+            [("thermal", _RIDS["thermal"])],
+        )
+
+    def test_single_citation_change_moves_only_that_source(self):
+        new = "20261207-000000-deadbeef"
+        got = m.parse_citations(_report(_rows({"iq": _cite("iq", new)})))
+        self.assertEqual([b for b, _ in got], [b for b, _ in _EXPECTED])
+        self.assertEqual([r for b, r in got if b != "iq"], [r for b, r in _EXPECTED if b != "iq"])
+        self.assertEqual(dict(got)["iq"], new)
+
+    def test_committed_rollup_selects_what_its_rows_cite(self):
+        # the real rollup, against this file's own independent parse of it
+        self.assertEqual(m.cited_records(), [(b, _rollup()[b][0]) for b in _ROW_BENCH.values()])
+
+    def test_unreadable_rollup_is_refused(self):
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(m, "REPO_ROOT", Path(td)):
+            with self.assertRaises(m.WrapError) as caught:
+                m.cited_records()
+        self.assertIn(f"{m.CHARACTERIZATION_REL}: cannot read the rollup", str(caught.exception))
+
+    def test_write_refuses_before_writing_on_a_broken_rollup(self):
+        # Output and Dropout cited, ten benches missing: the write entry point
+        # exits 1 and creates nothing -- not even the evidence directory.
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "measurements").mkdir()
+            (root / "measurements" / "characterization.md").write_text(_report(_rows()[:2]))
+            out = root / "signoff" / "evidence"
+            err = io.StringIO()
+            with mock.patch.object(m, "REPO_ROOT", root), mock.patch.object(m, "OUT_DIR", out), \
+                 contextlib.redirect_stderr(err):
+                rc = m.main([])
+            self.assertEqual(rc, 1)
+            self.assertFalse(out.exists())
+        self.assertIn("FATAL: measurements/characterization.md: no table row cites a record for", err.getvalue())
 
 
 class LoadTransientLegMapping(unittest.TestCase):
