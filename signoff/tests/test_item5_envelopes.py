@@ -204,6 +204,70 @@ class CitationSelection(unittest.TestCase):
         rows = [r for r in _rows() if not r.startswith(f"| {self.IQ} |")]
         self._refused(_report(rows), "no table row cites a record for iq")
 
+    def _check_entry_points_refuse(self, report: str, problem: str) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "sim").symlink_to(ROOT / "sim", target_is_directory=True)
+            rollup = root / m.CHARACTERIZATION_REL
+            rollup.parent.mkdir()
+            rollup.write_text(report)
+            out = root / "signoff" / "evidence"
+            with mock.patch.object(m, "REPO_ROOT", root), mock.patch.object(m, "OUT_DIR", out), \
+                 mock.patch.object(m, "output_path", side_effect=AssertionError("started the envelope loop")):
+                for args in ([], ["--check"], ["--check", "--offline"]):
+                    with self.subTest(args=args), contextlib.redirect_stderr(io.StringIO()) as err:
+                        self.assertEqual(m.main(args), 1)
+                        self.assertIn(problem, err.getvalue())
+                        self.assertFalse(out.exists())
+
+    def test_detail_table_cannot_supply_a_missing_row(self):
+        report = (ROOT / m.CHARACTERIZATION_REL).read_text()
+        row = next(line for line in report.splitlines() if line.startswith(f"| {self.IQ} |"))
+        header = next(line for line in report.splitlines() if line.startswith("| Parameter |"))
+        detail_table = f"### Evidence detail\n\n{header}\n|---|---|---|---|---|---|\n{row}\n"
+        moved = report.replace(row + "\n", "").replace("### Evidence detail", detail_table)
+        self._check_entry_points_refuse(moved, "no table row cites a record for iq")
+
+    def test_swapped_source_kind_is_refused(self):
+        report = (ROOT / m.CHARACTERIZATION_REL).read_text()
+        for bench in ("iq", "thermal"):
+            with self.subTest(bench=bench):
+                rid, _ = _rollup()[bench]
+                original = _cite(bench, rid, directory=(bench == "thermal"))
+                swapped = _cite(bench, rid, directory=(bench != "thermal"))
+                self._check_entry_points_refuse(report.replace(original, swapped, 1), f"expected a citation of sim/{bench}/")
+
+    def test_cited_source_must_exist(self):
+        report = (ROOT / m.CHARACTERIZATION_REL).read_text()
+        for bench in ("iq", "thermal"):
+            with self.subTest(bench=bench):
+                rid, _ = _rollup()[bench]
+                original = _cite(bench, rid, directory=(bench == "thermal"))
+                missing = _cite(bench, "missing-record", directory=(bench == "thermal"))
+                self._check_entry_points_refuse(report.replace(original, missing, 1), f"missing cited source sim/{bench}/")
+
+    def test_check_modes_use_the_cited_kind_when_record_ids_overlap(self):
+        bench = "dropout-vs-load"
+        rid, _ = _rollup()[bench]
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            rollup = root / m.CHARACTERIZATION_REL
+            rollup.parent.mkdir()
+            rollup.symlink_to(ROOT / m.CHARACTERIZATION_REL)
+            sim = root / "sim" / bench
+            other = sim / "hysteresis" / rid
+            other.mkdir(parents=True)
+            (other / "result.json").write_text("{}")
+            for name in ("records", "netlist-snapshots"):
+                (sim / name).symlink_to(ROOT / "sim" / bench / name, target_is_directory=True)
+            out = root / "evidence"
+            out.symlink_to(m.OUT_DIR, target_is_directory=True)
+            with mock.patch.object(m, "REPO_ROOT", root), mock.patch.object(m, "OUT_DIR", out), \
+                 mock.patch.object(m, "RATIFIED", {bench: m.RATIFIED[bench]}):
+                for args in (["--check"], ["--check", "--offline"]):
+                    with self.subTest(args=args), contextlib.redirect_stdout(io.StringIO()):
+                        self.assertEqual(m.main(args), 0)
+
     def test_rollup_without_the_table_is_refused(self):
         self._refused("# a rollup with no per-spec-row table\n", "no per-spec-row table between")
 

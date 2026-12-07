@@ -98,11 +98,9 @@ OUT_DIR = REPO_ROOT / "signoff" / "evidence"
 #: against REPO_ROOT where it is read.
 CHARACTERIZATION_REL = "measurements/characterization.md"
 
-#: Bounds the per-spec-row table inside the rollup. Only table rows between
-#: these two headings are read: the Evidence-detail bullets below the table
-#: repeat the same links in prose, and the layout section has a Record column
-#: of its own.
+#: The generated table immediately follows this heading.
 _SPEC_TABLE_HEADING = "## Per-spec-row characterization"
+_THERMAL_BENCH = _report.EVIDENCE_MAP[_report.THERMAL_ROW]
 
 #: One whole Evidence cell of that table: a harness record
 #: (``[`<id>`](../sim/<bench>/records/<id>.md)``) or a directory record
@@ -255,18 +253,22 @@ def parse_citations(report_text: str) -> list[tuple[str, str]]:
     """
     lines = report_text.splitlines()
     try:
-        start = lines.index(_SPEC_TABLE_HEADING)
+        start = lines.index(_SPEC_TABLE_HEADING) + 1
         end = lines.index(_report.LAYOUT_SECTION_HEADING, start)
     except ValueError:
         raise WrapError(
             f"no per-spec-row table between {_SPEC_TABLE_HEADING!r} and "
             f"{_report.LAYOUT_SECTION_HEADING!r} -- regenerate the rollup"
         ) from None
+    while start < end and not lines[start].strip():
+        start += 1
+    if start == end or not lines[start].startswith("| Parameter |"):
+        raise WrapError(f"expected the Parameter table after {_SPEC_TABLE_HEADING!r}")
     records: list[tuple[str, str]] = []
     seen: dict[str, str] = {}
     for line in lines[start:end]:
         if not line.startswith("|"):
-            continue
+            break
         cells = [c.strip() for c in line.strip("|").split("|")]
         param = cells[0]
         bench = _report.EVIDENCE_MAP.get(param)
@@ -291,6 +293,10 @@ def parse_citations(report_text: str) -> list[tuple[str, str]]:
             raise WrapError(
                 f"'{param}' row cites sim/{cite['bench']} but maps to sim/{bench}"
             )
+        hysteresis = bench == _THERMAL_BENCH
+        if (cite["directory"] is not None) != hysteresis:
+            expected = "hysteresis/<id>/" if hysteresis else "records/<id>.md"
+            raise WrapError(f"'{param}' row: expected a citation of sim/{bench}/{expected}")
         path_id = cite["record"] or cite["directory"]
         if cite["rid"] != path_id:
             raise WrapError(
@@ -308,7 +314,15 @@ def cited_records() -> list[tuple[str, str]]:
     """``parse_citations`` over the committed rollup: the records to wrap."""
     path = REPO_ROOT / CHARACTERIZATION_REL
     try:
-        return parse_citations(path.read_text())
+        records = parse_citations(path.read_text())
+        for bench, rid in records:
+            if bench == _THERMAL_BENCH:
+                target = _hysteresis_dir(bench, rid) / "result.json"
+            else:
+                target = REPO_ROOT / "sim" / bench / "records" / f"{rid}.md"
+            if not target.is_file():
+                raise WrapError(f"missing cited source {target.relative_to(REPO_ROOT)}")
+        return records
     except OSError as e:
         raise WrapError(f"{CHARACTERIZATION_REL}: cannot read the rollup ({e})") from e
     except WrapError as e:
@@ -455,9 +469,10 @@ def offline_check() -> list[str]:
         if not out.is_file():
             errors.append(f"{rel}: missing -- run python3 signoff/make_item5_envelope.py")
             continue
-        if _is_hysteresis(bench, rid) or (REPO_ROOT / "sim" / bench / "records" / f"{rid}.json").is_file():
+        hysteresis = bench == _THERMAL_BENCH
+        if hysteresis or (REPO_ROOT / "sim" / bench / "records" / f"{rid}.json").is_file():
             try:
-                text = envelope_text(bench, rid)
+                text = envelope_text(bench, rid, hysteresis=hysteresis)
             except WrapError as e:
                 errors.append(f"{rel}: {e}")
                 continue
@@ -638,8 +653,12 @@ def build_hysteresis_envelope(bench: str, rid: str) -> dict:
     )
 
 
-def build_envelope(bench: str, rid: str) -> dict:
-    if _is_hysteresis(bench, rid):
+def build_envelope(bench: str, rid: str, *, hysteresis: bool | None = None) -> dict:
+    # Direct callers can still wrap historical records by ID. Rollup callers
+    # pass the validated link kind, even when both sources have the same ID.
+    if hysteresis is None:
+        hysteresis = _is_hysteresis(bench, rid)
+    if hysteresis:
         return build_hysteresis_envelope(bench, rid)
     rec, rec_path, rec_sha, manifest = _load(bench, rid)
     tags = RATIFIED[bench]
@@ -761,8 +780,8 @@ def output_path(bench: str, rid: str) -> Path:
     return OUT_DIR / f"item5-{bench}-{rid}.sim.json"
 
 
-def envelope_text(bench: str, rid: str) -> str:
-    return json.dumps(build_envelope(bench, rid), indent=2) + "\n"
+def envelope_text(bench: str, rid: str, *, hysteresis: bool | None = None) -> str:
+    return json.dumps(build_envelope(bench, rid, hysteresis=hysteresis), indent=2) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -790,7 +809,7 @@ def main(argv: list[str] | None = None) -> int:
         out = output_path(bench, rid)
         rel = out.relative_to(REPO_ROOT)
         try:
-            text = envelope_text(bench, rid)
+            text = envelope_text(bench, rid, hysteresis=bench == _THERMAL_BENCH)
         except WrapError as e:
             print(f"FATAL: {e}", file=sys.stderr)
             return 1
