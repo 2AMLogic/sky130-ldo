@@ -98,9 +98,9 @@
       },
       {
         "content_hash": "sha256:ee714c11292e66767a6ed8b42666057e5db7774ea8aa597f559f6e49831aeb63",
-        "file": "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp.sim.json",
+        "file": "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp-comparator.sim.json",
         "rows": [
-          "thermal"
+          "thermal-comparator"
         ]
       },
       {
@@ -167,7 +167,11 @@
         "id": "enable-shutdown"
       },
       {
+        "gap": "The nominal trip/reset/interval grade still fails (172.34/159.22/13.125 C against 150/135/15 C), and rated-load turn-off at ff/2.97 V is unresolved (29 of 30 comparator cases). Restart after a heat-induced trip is also open. The comparator floors are credited to thermal-comparator only.",
         "id": "thermal"
+      },
+      {
+        "id": "thermal-comparator"
       },
       {
         "gap": "layout measurement (GDS bounding box), not a netlist simulation; currently a FAILING spec row: 0.451931 mm2 against the ratified < 0.1 mm2 (a lower bound, since the four capacitors C_COMP, C_CL, C_SS and C_TS are not drawn), graded by layout/ldo-core/reports/20261023-170539-a8292e91 and rolled up in measurements/characterization.md; klt economy --budget-um2 can grade it, but no grader envelope kind exists for a layout-area verdict",

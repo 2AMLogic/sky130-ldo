@@ -369,9 +369,9 @@
           "reason": "check_failed"
         },
         {
-          "citation": "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp.sim.json",
+          "citation": "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp-comparator.sim.json",
           "rows": [
-            "thermal"
+            "thermal-comparator"
           ],
           "status": "unmet",
           "reason": "partial_coverage"
@@ -401,7 +401,7 @@
           "signoff/evidence/item5-iq-20261105-052332-05df7a01.sim.json",
           "signoff/evidence/item5-startup-20261117-221657-efb6bd6b.sim.json",
           "signoff/evidence/item5-enable-shutdown-20261124-042548-d0bee518.sim.json",
-          "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp.sim.json",
+          "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp-comparator.sim.json",
           "signoff/evidence/item5-loop-gain-20261124-152314-4ddb44da.sim.json"
         ],
         "failed_rows": [
@@ -413,13 +413,17 @@
           "psrr",
           "stability",
           "startup",
-          "thermal"
+          "thermal-comparator"
         ],
         "uncovered_rows": [],
         "declared_gaps": [
           {
             "id": "current-limit",
             "gap": "Continuous-short survival at Vin,max requires a qualified assembly thermal envelope and recovery after fault removal. The electrical clamp record holds the short for 2 ms at imposed temperature."
+          },
+          {
+            "id": "thermal",
+            "gap": "The nominal trip/reset/interval grade still fails (172.34/159.22/13.125 C against 150/135/15 C), and rated-load turn-off at ff/2.97 V is unresolved (29 of 30 comparator cases). Restart after a heat-induced trip is also open. The comparator floors are credited to thermal-comparator only."
           },
           {
             "id": "area",

@@ -146,6 +146,8 @@ class Item5Envelopes(unittest.TestCase):
                     if bench == "thermal":
                         name = m.COMPARATOR_METRICS[name]
                     row, bound = m.RATIFIED[bench][name]
+                    if bench == "thermal":
+                        row = "thermal-comparator"  # floors grade the comparator clause only
                     self.assertEqual(meas["spec_row"], row)
                     lim = meas["limits"] or {}
                     for k, v in bound.items():
@@ -181,6 +183,16 @@ class Item5Envelopes(unittest.TestCase):
         self.assertNotIn("current-limit", met)
         gaps = {gap["id"] for gap in item["detail"]["declared_gaps"]}
         self.assertIn("current-limit", gaps)
+
+    def test_thermal_comparator_floors_never_credit_the_full_thermal_row(self):
+        env = m.build_envelope("thermal", m._report.THERMAL_HYSTERESIS_RECORD)
+        self.assertEqual({x["spec_row"] for x in env["measurements"]}, {"thermal-comparator"})
+        report = json.loads((ROOT / "signoff/records/t1-tier-report.json").read_text())
+        item = next(item for item in report["items"] if item["id"] == 5)
+        met = {row for c in item["citations_graded"] if c["status"] == "met" for row in c["rows"]}
+        self.assertNotIn("thermal", met)
+        gaps = {gap["id"] for gap in item["detail"]["declared_gaps"]}
+        self.assertIn("thermal", gaps)
 
     def test_shutdown_citation_uses_the_record_graded_in_the_rollup(self):
         report = json.loads((ROOT / "signoff/records/t1-tier-report.json").read_text())

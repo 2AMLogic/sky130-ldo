@@ -623,7 +623,9 @@ def build_hysteresis_envelope(bench: str, rid: str) -> dict:
         wrapper = ("TS_CMP crosses VIN/2 at the recorded comparator brackets. Each case reports the "
                    "trip lower edge and minimum interval in degrees C. The load is part of the case ID. "
                    "Unresolved crossings appear in coverage.skipped. Output recovery from a prepared "
-                   "shutdown is graded separately in the source record.")
+                   "shutdown is graded separately in the source record. These floors credit only the "
+                   "`thermal-comparator` clause; the full `thermal` row also depends on the nominal "
+                   "trip/reset/interval grade and stays a declared gap.")
     else:
         measured = rec["corners"]
         skipped = []
@@ -634,6 +636,10 @@ def build_hysteresis_envelope(bench: str, rid: str) -> dict:
                 f"{bench} {rid}: experiment.json carries limits {_limits(exp[name])} for {name} "
                 f"but the ratified '{row}' row requires {bound}"
             )
+    # The two-load floors grade only the comparator clause. The full Thermal row
+    # also needs the nominal trip/reset/interval grade and the rated-load bracket,
+    # so this envelope must never credit it (Judge finding on PR #810).
+    comparator_row = "thermal-comparator"
     trip_min = tags["trip_temp_c"][1]["min"]
     hyst_min = tags["hysteresis_c"][1]["min"]
     snap = rec_dir / "netlist.spice"
@@ -668,7 +674,7 @@ def build_hysteresis_envelope(bench: str, rid: str) -> dict:
             "name": name, "unit": "C", "limits": wc["limits"],
             "status": "fail" if any(m["status"] == "fail" for _, m in pts) else "pass",
             "worst_case": {"corner_id": wc_id, "value": wc["value"], "margin": wc["margin"]},
-            "spec_row": tags[source][0],
+            "spec_row": comparator_row if two_load else tags[source][0],
         })
     n_fail = sum(1 for c in corners if c["status"] == "fail")
     n_pass = len(corners) - n_fail
@@ -814,7 +820,8 @@ def build_envelope(bench: str, rid: str, *, hysteresis: bool | None = None) -> d
 
 def output_path(bench: str, rid: str) -> Path:
     # Earlier comparator wraps used VOUT metric names and remain in the archive.
-    suffix = "-ts-cmp" if bench == _THERMAL_BENCH else ""
+    # The earlier "-ts-cmp" envelope tagged the whole thermal row; keep it as archive.
+    suffix = "-ts-cmp-comparator" if bench == _THERMAL_BENCH else ""
     if bench == "current-limit":
         # Preserve the original envelopes that tagged the whole spec row.
         suffix = "-electrical"
