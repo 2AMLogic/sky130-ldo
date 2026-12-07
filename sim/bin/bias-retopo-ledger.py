@@ -38,7 +38,11 @@ insertion, grid, grading and record rendering are here.
 
 Usage:
     python3 sim/bin/bias-retopo-ledger.py [--record-id ID] [--designs record,dr013,k2h]
-                                          [--issue-points-only] [--workers 2] [--dry-run]
+                                          [--issue-points-only] [--workers 2] [--dry-run | --re-render]
+
+`--re-render` rewrites only `record.md` of a record directory that is not yet
+committed, from the `summary.json` the run already wrote (the rows are the
+evidence; the text is a view of them). It never runs or submits anything.
 """
 
 from __future__ import annotations
@@ -116,32 +120,40 @@ SENSE = [
     ("R_FB_C", 1, "fb", "0", "device_to_node"),
 ]
 # Branches that draw from VIN through a sensed pin: their sum equals -i(vvin)
-# up to the unsensed remainder (EN clamps, C_CL / C_TS leakage, M_CLIM, M_TSHUT,
-# M_INVP), which the record reports rather than assumes.
+# up to the unsensed remainder (M_RCOP, which supplies the NB-referenced M_RCOS, EN
+# clamps, C_CL / C_TS leakage, M_CLIM, M_TSHUT, M_INVP), which the record reports
+# rather than assumes.
 VIN_BRANCHES = [
     "rbias", "biasp1", "tail", "mirp1", "mirp2", "pass", "sense", "clp",
     "tsps", "tspr", "rcd1", "rcd2", "rcc1", "rcc2", "sschg",
 ]
+# (label, branch currents to sum, the same current sensed again in series, load offset)
+# A branch is sensed at one device and, as a check, again at the device in series
+# with it (the NMOS drain under a PMOS drain, the resistor under the diode): the
+# row shows the first, and the table's check row reports how far the second
+# differs. `load_offset` is the deck's load current that the pass device also
+# carries at full load.
 GROUPS = [
-    ("reference branch, `R_BIAS`", ["rbias"]),
-    ("mirror branch, `M_BIASN2` / `M_BIASP1`", ["biasn2", "biasp1"]),
-    ("error-amplifier tail, `M_TAIL`", ["tail"]),
-    ("  `M_IN1` (FB side)", ["in1"]),
-    ("  `M_IN2` (VREF side)", ["in2"]),
-    ("  `M_IN2S` (soft-start replica)", ["in2s"]),
-    ("EA output branch, `M_MIRP2` / `M_MIR2`", ["mirp2", "mir2"]),
-    ("EA turnaround diode, `M_MIRP1` / `M_MIR4`", ["mirp1", "mir4"]),
-    ("current-limit reference, `M_CLP`", ["clp"]),
-    ("current-limit sense, `M_SENSE` / `M_CLN1`", ["sense", "cln1"]),
-    ("  `M_CLN2` (sense / 12.5)", ["cln2"]),
-    ("thermal sense, `M_TSPS` / `M_TSD1`", ["tsps", "tsd1"]),
-    ("thermal reference, `M_TSPR` / `M_TSR1`", ["tspr", "tsr1"]),
-    ("thermal comparator loads, `M_RCD1` + `M_RCD2`", ["rcd1", "rcd2"]),
-    ("thermal comparator latch, `M_RCC1` + `M_RCC2`", ["rcc1", "rcc2"]),
-    ("  `M_RCTAIL` / `M_RCN1` / `M_RCN2`", ["rctail", "rcn1", "rcn2"]),
-    ("soft-start charge, `M_SSCHG`", ["sschg"]),
-    ("pass device, `M_PASS` (load + divider)", ["pass"]),
-    ("feedback divider, `R_FB_A/B/C`", ["fb"]),
+    ("reference branch, `R_BIAS`", ["rbias"], ["biasn1"], False),
+    ("mirror branch, `M_BIASN2` -> `M_BIASP1`", ["biasp1"], ["biasn2"], False),
+    ("error-amplifier tail, `M_TAIL`", ["tail"], ["in1", "in2", "in2s"], False),
+    ("  `M_IN1` (FB side)", ["in1"], ["mir1"], False),
+    ("  `M_IN2` (VREF side)", ["in2"], ["mir3"], False),
+    ("  `M_IN2S` (soft-start replica)", ["in2s"], [], False),
+    ("EA output branch, `M_MIRP2` -> `M_MIR2`", ["mirp2"], ["mir2"], False),
+    ("EA turnaround diode, `M_MIRP1` -> `M_MIR4`", ["mirp1"], ["mir4"], False),
+    ("current-limit reference, `M_CLP`", ["clp"], ["cln2"], False),
+    ("current-limit sense replica, `M_SENSE`", ["sense"], ["cln1"], False),
+    ("thermal sense, `M_TSPS`", ["tsps"], ["tsd1"], False),
+    ("thermal reference, `M_TSPR`", ["tspr"], ["tsr1"], False),
+    ("thermal comparator VIN draw, `M_RCD1` + `M_RCD2` + `M_RCC1` + `M_RCC2`",
+     ["rcd1", "rcd2", "rcc1", "rcc2"], ["rctail"], False),
+    ("  of which the NB-referenced tail `M_RCTAIL` (`M_RCN1` + `M_RCN2`)", ["rctail"], ["rcn1", "rcn2"], False),
+    ("  NB-referenced output sink `M_RCOS` (supplied by the unsensed `M_RCOP`)", ["rcos"], [], False),
+    ("soft-start charge, `M_SSCHG`", ["sschg"], [], False),
+    ("pass device, `M_PASS` (load + divider)", ["pass"], ["fb"], True),
+    ("feedback divider, `R_FB_A/B/C`", ["fb"], [], False),
+    ("bias return, `M_ENN` (reference + mirror)", ["enn"], ["rbias", "biasn2"], False),
 ]
 PROBES = [("vvin", "i(vvin)", "A"), ("vout", "v(vout)", "V"), ("ven", "i(ven)", "A"), ("vvref", "i(vvref)", "A")]
 
@@ -251,6 +263,16 @@ def group_ua(r: dict | None, names: list[str]) -> float | None:
     return 1e6 * sum(r[n] for n in names)
 
 
+def check_ua(r: dict | None, group: tuple) -> float | None:
+    """The series-sensed second view of a branch minus the first, in uA."""
+    _label, primary, check, load_offset = group
+    a = group_ua(r, primary)
+    b = group_ua(r, check) if check else None
+    if b is not None and load_offset and r is not None and r["load"] == "50ma":
+        b += 5e4
+    return None if a is None or b is None else a - b
+
+
 def fnum(x: float | None, f: str = "{:.3f}") -> str:
     return "n/a" if x is None else f.format(x)
 
@@ -296,14 +318,17 @@ def render(record_id: str, designs: list[str], pts: list[tuple], rows: list[dict
             if not any(at):
                 continue
             head += [f"## Branch currents, `{d}`, {'no load' if load == 'noload' else '50 mA'}", "", header, sep]
-            for label, names in GROUPS:
-                head.append(f"| {label} | " + " | ".join(fnum(group_ua(r, names)) for r in at) + " |")
+            for group in GROUPS:
+                head.append(f"| {group[0]} | " + " | ".join(fnum(group_ua(r, group[1])) for r in at) + " |")
+            checks = [[abs(x) for x in (check_ua(r, g) for g in GROUPS) if x is not None] for r in at]
+            head.append("| check: largest gap between a branch's two sense points (nA) | "
+                        + " | ".join(fnum(None if not c else 1e3 * max(c), "{:.1f}") for c in checks) + " |")
             sensed = [group_ua(r, VIN_BRANCHES) for r in at]
             vin = [None if r is None or r.get("vvin") is None else -1e6 * r["vvin"] for r in at]
             head += [
                 "| sum of the sensed VIN branches | " + " | ".join(fnum(x) for x in sensed) + " |",
                 "| `-i(vvin)` (the deck's own probe) | " + " | ".join(fnum(x) for x in vin) + " |",
-                "| remainder: unsensed VIN paths (EN clamps, `C_CL`/`C_TS`, `M_CLIM`, `M_TSHUT`, `M_INVP`) | "
+                "| remainder: unsensed VIN paths (`M_RCOP` supplying `M_RCOS`, EN clamps, `C_CL`/`C_TS`, `M_CLIM`, `M_TSHUT`, `M_INVP`) | "
                 + " | ".join(fnum(None if x is None or y is None else x - y) for x, y in zip(vin, sensed)) + " |",
                 "| Iq, `sim/iq` definition (`-i(vvin)` - 50 mA at full load) | " + " | ".join(fnum(iq_ua(r)) for r in at) + " |",
                 "| `i(ven)`, `i(vvref)` (A, expected 0) | "
@@ -316,13 +341,15 @@ def render(record_id: str, designs: list[str], pts: list[tuple], rows: list[dict
     # Load-dependent share per branch: 50 mA minus no load, per design and point.
     head += ["## Load-dependent share (50 mA minus no load)", "", header, sep]
     for d in designs:
-        for label, names in GROUPS:
+        for group in GROUPS:
+            if group[3]:
+                continue  # the pass device's load share is the point of this table, not a term
             cells = []
             for p, t, v in pts:
-                a = group_ua(idx.get((d, p, t, v, "50ma")), names)
-                b = group_ua(idx.get((d, p, t, v, "noload")), names)
+                a = group_ua(idx.get((d, p, t, v, "50ma")), group[1])
+                b = group_ua(idx.get((d, p, t, v, "noload")), group[1])
                 cells.append(fdelta(a, b))
-            head.append(f"| `{d}` {label} | " + " | ".join(cells) + " |")
+            head.append(f"| `{d}` {group[0]} | " + " | ".join(cells) + " |")
         a = [iq_ua(idx.get((d, p, t, v, "50ma"))) for p, t, v in pts]
         b = [iq_ua(idx.get((d, p, t, v, "noload"))) for p, t, v in pts]
         head.append(f"| `{d}` **Iq** | " + " | ".join(fdelta(x, y) for x, y in zip(a, b)) + " |")
@@ -330,16 +357,17 @@ def render(record_id: str, designs: list[str], pts: list[tuple], rows: list[dict
 
     series = [p for p in pts if p in VIN_SERIES]
     if series:
-        head += ["## What moves with VIN (tt/27C, 3.63 V minus 2.97 V)", "", header, sep]
+        vcols = [f"tt/27C/{v:.2f}V" for _p, _t, v in series[:-1]] + [f"tt/27C/{series[-1][2]:.2f}V minus {series[0][2]:.2f}V"]
+        head += ["## What moves with VIN (tt/27C)", "", "| branch | " + " | ".join(vcols) + " |", "|---|" + "---|" * len(vcols)]
         for d in designs:
             for load in LOADS:
-                for label, names in GROUPS:
+                for group in GROUPS:
                     cells = []
                     for p, t, v in series:
-                        a = group_ua(idx.get((d, "tt", 27.0, 3.63, load)), names)
-                        b = group_ua(idx.get((d, "tt", 27.0, 2.97, load)), names)
-                        cells.append(fdelta(a, b) if v == 3.63 else fnum(group_ua(idx.get((d, p, t, v, load)), names)))
-                    head.append(f"| `{d}` {load} {label} | " + " | ".join(cells) + " |")
+                        a = group_ua(idx.get((d, "tt", 27.0, 3.63, load)), group[1])
+                        b = group_ua(idx.get((d, "tt", 27.0, 2.97, load)), group[1])
+                        cells.append(fdelta(a, b) if v == 3.63 else fnum(group_ua(idx.get((d, p, t, v, load)), group[1])))
+                    head.append(f"| `{d}` {load} {group[0]} | " + " | ".join(cells) + " |")
                 a = iq_ua(idx.get((d, "tt", 27.0, 3.63, load)))
                 b = iq_ua(idx.get((d, "tt", 27.0, 2.97, load)))
                 head.append(f"| `{d}` {load} **Iq** | " + " | ".join(
@@ -351,13 +379,13 @@ def render(record_id: str, designs: list[str], pts: list[tuple], rows: list[dict
         head += ["## What moves with the resistor change (50 mA; each candidate minus `record`)", "", header, sep]
         base = designs[0]
         for d in designs[1:]:
-            for label, names in GROUPS:
+            for group in GROUPS:
                 cells = []
                 for p, t, v in issue:
-                    x = group_ua(idx.get((d, p, t, v, "50ma")), names)
-                    y = group_ua(idx.get((base, p, t, v, "50ma")), names)
+                    x = group_ua(idx.get((d, p, t, v, "50ma")), group[1])
+                    y = group_ua(idx.get((base, p, t, v, "50ma")), group[1])
                     cells.append(fdelta(x, y))
-                head.append(f"| `{d}` {label} | " + " | ".join(cells) + " |")
+                head.append(f"| `{d}` {group[0]} | " + " | ".join(cells) + " |")
             x = [iq_ua(idx.get((d, p, t, v, "50ma"))) for p, t, v in issue]
             y = [iq_ua(idx.get((base, p, t, v, "50ma"))) for p, t, v in issue]
             head.append(f"| `{d}` **Iq** | " + " | ".join(fdelta(a, b) for a, b in zip(x, y)) + " |")
@@ -378,11 +406,22 @@ def main() -> int:
     ap.add_argument("--out-root", default="sim/bias-retopo",
                     help="where the record directory goes (use sim/build/... for a dry run)")
     ap.add_argument("--dry-run", action="store_true", help="write the requests, submit nothing")
+    ap.add_argument("--re-render", action="store_true",
+                    help="rewrite record.md of an UNCOMMITTED record from its summary.json (no run, no submit)")
     args = ap.parse_args()
     designs = [d for d in args.designs.split(",") if d]
     unknown = [d for d in designs if d not in DESIGNS]
     if unknown:
         sys.exit(f"unknown design(s) {unknown}; choose from {sorted(DESIGNS)}")
+    if args.re_render:
+        out = REPO / args.out_root / args.record_id
+        saved = json.loads((out / "summary.json").read_text())
+        rows = saved["rows"]
+        designs = unique([r["design"] for r in rows])
+        pts = [p for p in ISSUE_POINTS + VIN_SERIES if any((r["process"], r["temp_c"], r["vsup"]) == p for r in rows)]
+        (out / "record.md").write_text(render(args.record_id, designs, pts, rows, saved["errors"]))
+        print(f"re-rendered: {out / 'record.md'}")
+        return 0
     pts = list(ISSUE_POINTS) + ([] if args.issue_points_only else VIN_SERIES)
     out = REPO / args.out_root / args.record_id
     pdk, pdk_root, env = fc.preamble(args.workers, out)

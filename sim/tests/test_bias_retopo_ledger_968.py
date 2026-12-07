@@ -151,6 +151,21 @@ class GradeAndRender(unittest.TestCase):
         self.assertAlmostEqual(led.iq_ua(self.row("record", "tt", 27.0, 3.3, "50ma")), 17.2)
         self.assertIsNone(led.iq_ua({"load": "noload"}))
 
+    def test_a_branch_sensed_twice_is_shown_once_and_the_gap_is_checked(self):
+        r = self.row("record", "tt", 27.0, 3.3, "50ma")
+        r["biasn2"] = r["biasp1"] + 2e-9
+        r["fb"] = 0.6e-6
+        r["pass"] = 50e-3 + 0.6e-6
+        mirror = next(g for g in led.GROUPS if g[0].startswith("mirror branch"))
+        self.assertAlmostEqual(led.group_ua(r, mirror[1]), 1.1)  # not 2.2: one branch, one value
+        self.assertAlmostEqual(led.check_ua(r, mirror), -0.002)
+        pas = next(g for g in led.GROUPS if g[0].startswith("pass device"))
+        self.assertAlmostEqual(led.check_ua(r, pas), 0.0)  # the 50 mA load is removed before the check
+        # a branch with no series twin has no check to report
+        self.assertIsNone(led.check_ua(r, next(g for g in led.GROUPS if g[0].startswith("soft-start"))))
+        r["in2s"] = None
+        self.assertIsNone(led.check_ua(r, next(g for g in led.GROUPS if g[0].startswith("error-amplifier"))))
+
     def test_record_reconciles_the_sensed_branches_against_the_deck_probe(self):
         rows = [self.row(d, p, t, v, load, scale=s, vin=-(4.2e-6 * s + (13.6e-6 if load == "50ma" else 0)))
                 for s, d in enumerate(("record", "dr013", "k2h"), start=1)
@@ -159,8 +174,10 @@ class GradeAndRender(unittest.TestCase):
         self.assertIn("| `-i(vvin)` (the deck's own probe) | 17.800 | 17.800 | 17.800 | 17.800 |", text)
         self.assertIn("| remainder: unsensed VIN paths", text)
         # 0.6 uA of the 4.2 uA at k2h (scale 3) comes from paths the ledger does not sense
-        self.assertIn("| remainder: unsensed VIN paths (EN clamps, `C_CL`/`C_TS`, `M_CLIM`, `M_TSHUT`, `M_INVP`) | 0.600 |", text)
-        self.assertIn("## What moves with VIN (tt/27C, 3.63 V minus 2.97 V)", text)
+        self.assertIn("| remainder: unsensed VIN paths (`M_RCOP` supplying `M_RCOS`, EN clamps, `C_CL`/`C_TS`, `M_CLIM`, `M_TSHUT`, `M_INVP`) | 0.600 |", text)
+        self.assertIn("| check: largest gap between a branch's two sense points (nA) |", text)
+        self.assertIn("## What moves with VIN (tt/27C)", text)
+        self.assertIn("| branch | tt/27C/2.97V | tt/27C/3.30V | tt/27C/3.63V minus 2.97V |", text)
         self.assertIn("## What moves with the resistor change (50 mA; each candidate minus `record`)", text)
         self.assertIn("Rows returned: 42 of 42; failed submits: 0.", text)
         self.assertIn("--designs record,dr013,k2h", text)
