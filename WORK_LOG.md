@@ -11,6 +11,25 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-07
 
+- **PR #971**: feat(bias-retopo): high-VIN Iq bias candidate meeting Iq < 30 uA at all 63 points without a fold waiver (#968)
+- **PR #965**: refactor(signoff): select item 5 envelope sources from the rollup's citations
+- **PR #970**: docs: link roadmap Item 5 to the characterization report
+- **PR #967**: chore: replace per-campaign *.log re-includes with directory rules
+- **PR #969**: chore(loom): resync installed Loom to v0.20.103
+- **PR #641**: ci: source-build fleet-pinned xschem 3.4.7, drop apt 3.4.4 install
+- **PR #956**: test: add hook-only guard fixture check for variable-derived writes
+- **PR #960**: perf(ci): batch the JSON lint and source compile into one process
+- **Issue #968** (closed): DR-013: design and measure the high-VIN Iq bias candidate to clear the 3 caused full-load Iq exceedances (#467)
+- **Issue #962** (closed): Use characterization citations to select item 5 envelope sources
+- **Issue #963** (closed): Remove the hand-copied item-5 verdict table from docs/ROADMAP.md: it contradicts measurements/characterization.md
+- **Issue #964** (closed): Replace the 14 per-campaign `*.log` re-include rules in .gitignore with two directory rules (sim/*/diagnostics/, sim/tests/fixtures/)
+- **Issue #639** (closed): xschem pin migration: migrate sky130-ldo to the fleet 3.4.7
+- **Issue #235** (closed): Auditor guard review: worktree-write-confinement-unresolved-var
+- **Issue #950** (closed): Correct three item 5 pin notes that call stale netlist snapshots fresh
+- **Issue #948** (closed): Remove stale claims that headless CI regenerates the characterization report
+- **Issue #945** (closed): characterization.md publishes Enable/shutdown PASS from a superseded August record; four rows need regeneration before item 8 can be current
+- **Issue #503** (closed): measurements: characterization generator cannot see artifact-store-only sim records (iq 20261105-052332-05df7a01)
+- **Issue #958** (closed): Remove the per-file `json.tool` spawn from `npm run lint`: 263 s of every CI run (87% of `check:ci`), and it grows with the evidence
 - **PR #961**: chore(loom): resync installed Loom to v0.20.101
 - **PR #957**: fix(signoff): cite the full-matrix Iq record, re-pin items 5 and 8
 
