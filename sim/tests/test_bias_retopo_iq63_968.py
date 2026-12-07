@@ -214,16 +214,94 @@ class EngineSummary(unittest.TestCase):
 
 
 class Main(unittest.TestCase):
-    def test_a_partial_design_list_is_refused_before_anything_runs(self):
-        with mock.patch.object(sys, "argv", ["x", "--record-id", "r", "--designs", "record,k2h"]), \
-             contextlib.redirect_stderr(io.StringIO()):
-            with self.assertRaises(SystemExit) as cm:
-                iq.main()
-        self.assertIn("run all of", str(cm.exception))
+    def console_for(self, base: str, shift: float) -> str:
+        """A corner-runner console for one 63-point leg: the committed `base`
+        figures moved by `shift`, in the runner's own line format."""
+        lines = []
+        rows = committed_legs()[base]
+        for i, q in enumerate(sorted(rows, key=lambda q: (q[2], ORDER.index(q[0]), q[1])), 1):
+            r = rows[q]
+            fl = round(r["iq_full_load_ua"] + shift, 1)
+            lines.append(f"[{i:3d}/63] {q[0]}_{q[1]}c_{q[2]}v   {'PASS' if fl < 30 else 'FAIL'}  iq_no_load_ua={r['iq_no_load_ua']:.4f}, "
+                         f"iq_full_load_ua={fl}, vout_no_load_v=1.8022, vout_full_load_v=1.7989")
+        return "\n".join(lines) + "\noverall  : PASS\n"
 
-    def test_an_existing_record_is_never_rewritten(self):
+    def test_main_runs_each_leg_with_its_patch_applied_then_reverted_and_grades(self):
         with tempfile.TemporaryDirectory() as td:
-            (Path(td) / "summary.json").write_text("{}")
+            root = Path(td)
+            out = root / "sim" / "bias-retopo" / "r"
+            out.mkdir(parents=True)
+            (out / "candidate-k2h.patch").write_text("patch")  # the record may pre-hold the candidate
+            calls, applied = [], set()
+
+            def fake_run(cmd, **kw):
+                calls.append(cmd)
+                if cmd[3] == "apply" and "-R" not in cmd:
+                    applied.add(cmd[-1])
+                elif cmd[3] == "apply":
+                    applied.discard(cmd[-1])
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            def fake_leg(design, extra, out_dir, tag):
+                self.assertEqual(extra[-len(iq.LEG_ARGS):], iq.LEG_ARGS)
+                self.assertEqual(tag, "63")
+                self.assertEqual(applied, set() if design == "record" else {str(iq.DESIGNS[design].resolve())})
+                shift = {"record": 0.0, "dr013": 0.0, "k2h": -2.5}[design]
+                return self.console_for("record" if design == "record" else "dr013", shift), root
+
+            with mock.patch.object(iq, "REPO", root), mock.patch.object(iq.subprocess, "run", side_effect=fake_run), \
+                 mock.patch.object(iq, "run_leg", side_effect=fake_leg), \
+                 mock.patch.object(sys, "argv", ["x", "--record-id", "r", "--out-root", "sim/bias-retopo"]), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(iq.main(), 0)
+            gits = [c for c in calls if c[0] == "git"]
+            # the record leg is only checked clean; each patched leg: apply, run, revert, then the clean check
+            self.assertEqual([(c[3], "-R" in c) for c in gits],
+                             [("status", False)] + [("apply", False), ("apply", True), ("status", False)] * 2)
+            self.assertEqual(gits[1][-1].split("/")[-1], "candidate-R_BIAS.patch")
+            self.assertEqual(gits[4][-1].split("/")[-1], "candidate-k2h.patch")
+            self.assertEqual(applied, set())
+            summary = json.loads((out / "summary.json").read_text())
+            self.assertTrue(summary["pass_condition_met"])
+            self.assertEqual(sorted(summary["legs"]), ["dr013", "k2h", "record"])
+            self.assertEqual(len(summary["legs"]["k2h"]), 63)
+            self.assertIn("**Pass condition: MET.**", (out / "iq63.md").read_text())
+            self.assertEqual((out / "record.md").read_text(), (out / "iq63.md").read_text())
+            # the consoles and klt trees are run_leg's (mocked here); main adds the summary and the two renders
+            self.assertEqual(sorted(p.name for p in out.iterdir()),
+                             ["candidate-k2h.patch", "iq63.md", "record.md", "summary.json"])
+
+    def test_main_exits_nonzero_and_says_so_when_the_candidate_misses(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ok = subprocess.CompletedProcess([], 0, "", "")
+            legs = lambda d, e, o, tag: (self.console_for("record" if d == "record" else "dr013", 0.0), root)
+            with mock.patch.object(iq, "REPO", root), \
+                 mock.patch.object(iq.subprocess, "run", return_value=ok), \
+                 mock.patch.object(iq, "run_leg", side_effect=legs), \
+                 mock.patch.object(sys, "argv", ["x", "--record-id", "r", "--out-root", "."]), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(iq.main(), 2)
+            self.assertFalse(json.loads((root / "r" / "summary.json").read_text())["pass_condition_met"])
+            self.assertIn("**Pass condition: NOT MET.**", (root / "r" / "iq63.md").read_text())
+
+    def test_a_short_leg_is_refused_before_any_verdict(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ok = subprocess.CompletedProcess([], 0, "", "")
+            short = lambda d, e, o, tag: (self.console_for("record" if d == "record" else "dr013", 0.0).splitlines()[0] + "\n", root)
+            with mock.patch.object(iq, "REPO", root), \
+                 mock.patch.object(iq.subprocess, "run", return_value=ok), \
+                 mock.patch.object(iq, "run_leg", side_effect=short), \
+                 mock.patch.object(sys, "argv", ["x", "--record-id", "r", "--out-root", "."]), \
+                 contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as cm:
+                    iq.main()
+        self.assertIn("1 graded corners, expected 63", str(cm.exception))
+
+    def test_an_existing_campaign_is_never_rerun_into(self):
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "iq-record-63.console").write_text("evidence")
             with mock.patch.object(iq, "REPO", Path(td).parent), \
                  mock.patch.object(sys, "argv", ["x", "--record-id", td.split("/")[-1], "--out-root", "."]), \
                  contextlib.redirect_stderr(io.StringIO()):

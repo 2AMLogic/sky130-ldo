@@ -8,16 +8,18 @@ per design, in one campaign so the three legs share one engine and one PDK pin:
   * `dr013`   `sim/bias-retopo/20261029-fullloop-467/candidate-R_BIAS.patch`;
   * `k2h`     `sim/bias-retopo/20261207-highvin-iq-968/candidate-k2h.patch`.
 
-Each leg is `python3 sim/bin/corner-run.py sim/iq --backend batch --no-write`
-over the 5-process x 3-temperature x 3-supply matrix (45 points) and then
-`--process ll,hh` (the 18 resistor-skew points), exactly as #492's run did: a
-candidate patch is applied to the schematic for netlisting only and reverted in
-a `finally`, and `--no-write` keeps candidate numbers out of `sim/iq/records/`
-(a record there would label them the design of record's). The runner's own
-grading (`iq_no_load_ua` / `iq_full_load_ua`, `< 30 uA` strict, vout 1.764-1.836 V)
-is parsed from its console, so the figures here are the harness's, not a
-re-implementation of its arithmetic. The klt request and response trees are
-copied into the record beside the consoles.
+Each leg is `python3 sim/bin/corner-run.py sim/iq --backend batch --no-write
+--process tt,ss,ff,sf,fs,ll,hh` over the 7-process x 3-temperature x 3-supply
+matrix (63 points, 6 klt sim requests of 21 corners), exactly as #492's two legs
+did in one: a candidate patch is applied to the schematic for netlisting only and
+reverted in a `finally`, and `--no-write` keeps candidate numbers out of
+`sim/iq/records/` (a record there would label them the design of record's). The
+runner's own grading (`iq_no_load_ua` / `iq_full_load_ua`, `< 30 uA` strict, vout
+1.764-1.836 V) is parsed from its console, so the figures here are the harness's,
+not a re-implementation of its arithmetic. The klt request and response trees
+are copied into the record beside the consoles. The per-corner timeout is 150 s
+(about 7 s a corner on the fleet's ngspice-47) so that a 21-corner job's serial
+bound stays under the fleet's whole-job ceiling.
 
 Why the design of record is re-run rather than quoted: the attribution records
 (`sim/iq/records/20261105-052332-05df7a01.md`, `20261110-223334-f66373a0.md`,
@@ -32,7 +34,7 @@ The pass condition (issue #968) is graded here from the same-campaign legs:
   - no point where `record` or `dr013` is < 30 uA has `k2h` >= 30 uA;
   - the seven pre-existing exceedances are reported cleared or still carried.
 
-Output: NEW append-only `sim/bias-retopo/<record-id>/` with the consoles,
+Output: NEW append-only `sim/bias-retopo/<record-id>/` with each leg's console,
 `requests/` and `responses/` per leg, `summary.json`, the generated `iq63.md`
 (tables and verdict) and a `record.md` that carries the same tables for the
 campaign's hand-written narrative to be added around. No local fallback.
@@ -74,10 +76,14 @@ COMMITTED = {
 PROCESS = ["tt", "ss", "ff", "sf", "fs", "ll", "hh"]
 BOUND = 30.0
 CAUSED = [("ff", 125, 3.30), ("fs", 125, 3.63), ("ll", 125, 3.30)]
-LLHH_REASON = (
-    "resistor-skew corners ll/hh of the ratified Iq row's full matrix (DR-013 #478): the same "
-    "sim/iq deck, grading and <30 uA bound as the 45-point leg, run as its own klt sim requests"
+# `corner-run.py` calls any matrix other than the manifest's 5-process one a
+# subset; ll/hh are the ratified Iq row's resistor-skew corners (DR-013 #478).
+MATRIX_REASON = (
+    "the ratified Iq row's full 63-point matrix: the manifest's 5 MOS process corners plus the "
+    "resistor-skew corners ll/hh (DR-013 #478), same sim/iq deck, grading and <30 uA bound"
 )
+LEG_ARGS = ["--process", "tt,ss,ff,sf,fs,ll,hh", "--subset-reason", MATRIX_REASON]
+LEG_TIMEOUT_S = 150
 CORNER_RE = re.compile(
     r"\[\s*\d+/\d+\]\s+(\w+?)_(-?\d+)c_([\d.]+)v\s+(PASS|FAIL)\s+"
     r"iq_no_load_ua=(-?[\d.]+), iq_full_load_ua=(-?[\d.]+), "
@@ -99,7 +105,7 @@ def run_leg(design: str, extra: list[str], out: Path, tag: str) -> tuple[str, Pa
     """Run one corner-runner leg and archive its klt trees; returns the console
     text and the scratch run dir. Exit 2 (a graded FAIL) is a completed run."""
     cmd = [sys.executable, str(SIM / "bin" / "corner-run.py"), "sim/iq", "--backend", "batch",
-           "--timeout", "1500", "--no-write", *extra]
+           "--timeout", str(LEG_TIMEOUT_S), "--no-write", *extra]
     p = subprocess.run(cmd, capture_output=True, text=True, cwd=REPO)
     console = p.stdout + ("\n--- stderr ---\n" + p.stderr if p.stderr.strip() else "")
     (out / f"iq-{design}-{tag}.console").write_text(console)
@@ -289,8 +295,9 @@ def main() -> int:
     if sorted(designs) != sorted(DESIGNS):
         sys.exit(f"the pass condition is graded against both other legs; run all of {sorted(DESIGNS)}")
     out = REPO / args.out_root / args.record_id
-    if (out / "summary.json").exists():
-        sys.exit(f"{out}/summary.json exists; Iq campaign records are append-only (pick a new --record-id)")
+    # The record directory may already hold the candidate patch; campaign output may not.
+    if (out / "summary.json").exists() or list(out.glob("iq-*.console")):
+        sys.exit(f"{out} already holds an Iq campaign; campaign records are append-only (pick a new --record-id)")
     out.mkdir(parents=True, exist_ok=True)
     legs: dict[str, dict] = {}
     for d in designs:
@@ -300,8 +307,7 @@ def main() -> int:
                 p = subprocess.run(["git", "-C", str(REPO), "apply", str(patch)], capture_output=True, text=True)
                 if p.returncode:
                     sys.exit(f"cannot apply {patch.name}: {p.stderr}")
-            console45, _ = run_leg(d, [], out, "45")
-            console18, _ = run_leg(d, ["--process", "ll,hh", "--subset-reason", LLHH_REASON], out, "llhh")
+            console, _ = run_leg(d, LEG_ARGS, out, "63")
         finally:
             if patch is not None:
                 subprocess.run(["git", "-C", str(REPO), "apply", "-R", str(patch)], capture_output=True, text=True)
@@ -309,11 +315,11 @@ def main() -> int:
                                capture_output=True, text=True).stdout.strip()
         if dirty:
             sys.exit(f"{SCHEMATIC} is modified after reverting {patch.name}: {dirty!r}")
-        legs[d] = {**parse_console(console45), **parse_console(console18)}
+        legs[d] = parse_console(console)
         if len(legs[d]) != 63:
             sys.exit(f"{d}: {len(legs[d])} graded corners, expected 63")
     committed = {d: parse_committed(paths) for d, paths in COMMITTED.items()}
-    engines = {d: engine_summary(out / "responses" / f"iq{d}45-klt-out") for d in designs}
+    engines = {d: engine_summary(out / "responses" / f"iq{d}63-klt-out") for d in designs}
     ok, _ = verdict(legs, committed)
     (out / "summary.json").write_text(json.dumps(
         {"record_id": args.record_id, "designs": designs, "bound_ua": BOUND, "caused_points": [list(q) for q in CAUSED],
