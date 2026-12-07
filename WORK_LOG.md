@@ -9,6 +9,11 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-12-07
+
+- **PR #961**: chore(loom): resync installed Loom to v0.20.101
+- **PR #957**: fix(signoff): cite the full-matrix Iq record, re-pin items 5 and 8
+
 ### 2026-12-06
 
 - **PR #949**: docs: stop claiming headless CI regenerates the characterization report
