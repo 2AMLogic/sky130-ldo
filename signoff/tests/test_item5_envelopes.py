@@ -100,6 +100,17 @@ class Item5Envelopes(unittest.TestCase):
         self.assertTrue(env["source_record"]["matrix_is_subset"])
         self.assertNotEqual(env["status"], "pass")
 
+    def test_iq_envelope_cites_the_full_matrix_record(self):
+        # Operator ruling on issue #503 (r27, option a): the Iq row's evidence
+        # is the full 45-corner PVT matrix record, never a PVT subset. Reads
+        # the committed envelope, so it needs nothing but python3.
+        rid = dict(m.RECORDS)["iq"]
+        env = json.loads(m.output_path("iq", rid).read_text())
+        self.assertEqual(env["status"], "fail")
+        self.assertEqual(env["corner_count"], 45)
+        self.assertFalse(env["source_record"]["matrix_is_subset"])
+        self.assertEqual(env["coverage"]["skipped"], [])
+
     def test_limit_disagreeing_with_ratified_bound_is_refused(self):
         orig = m.RATIFIED["iq"]["iq_no_load_ua"]
         m.RATIFIED["iq"]["iq_no_load_ua"] = ("iq", {"max": 29})
