@@ -230,10 +230,10 @@ The #536 attribution found three of the DR-013 candidate's ten full-load Iq exce
 at 125 C, where that candidate's bias is +5.5 to +8.4 % above the design of record's. The rulings commissioned one new candidate aimed at high-VIN Iq. It was designed
 from a branch-current ledger of the full LDO and measured on the Spot batch fleet (one candidate, no revision, no sweep):
 
-- **Candidate:** `R_BIAS` `res_xhigh_po` W=0.35 L=370 (one straight body, 2.171 x the DR-013 candidate's body) and `M_BIASN2` as two unit copies of `M_BIASN1`
+- **Candidate:** `R_BIAS` `res_xhigh_po` W=0.35 L=370 (one straight body, 2.24 x the DR-013 candidate's body in the executed models) and `M_BIASN2` as two unit copies of `M_BIASN1`
   (mirror 1:2). The 1:2 mirror halves the reference branch, which pays one of the 6.5 units of `I_ref` that make up the bias share of Iq (alternative (a) turned the
-  other way); the length is matched to the design of record at ff/125 C, the largest hot shift in the bias grid, instead of at 27 C; W=0.35 um keeps the 2.171 x
-  body one straight body inside the 439 um core width.
+  other way); the length is aimed at the design of record's ff/125 C bias, the largest hot shift in the bias grid, instead of at 27 C (the ledger shows it landing
+  within +0.2 / -2.5 / -2.1 % of the design of record at the three caused points); W=0.35 um keeps the 2.24 x body one straight body inside the 439 um core width.
 - **Ledger** (`sim/iq` deck, a 0 V source in every branch, 7 points x 2 loads, three designs): full-load Iq is no-load Iq plus `M_SENSE`'s replica of the pass current
   (12.5 to 14.3 uA, 1.5 to 1.7 x its geometric ratio) and the `M_CLP` current that balances its 1/12.5 mirror. Both are load-only and did not move with either
   resistor. The rest scales with `I_ref = (VIN - V_GS) / R_BIAS` (+30 % from 2.97 to 3.63 V at tt/27C) and is the only thing the resistor change moves.
@@ -245,10 +245,14 @@ from a branch-current ledger of the full LDO and measured on the Spot batch flee
   > 50 dB); at 100 kHz within 0.4 dB (1 mA passes, 50 mA fails, as before). PM < 45 deg at 213 leg-points against 197 (worst per leg 0.4 to 1.1 deg lower at
   0 mA, 0.3 to 1.4 deg higher at 1 and 50 mA); GM < 10 dB at 0. The DR-007 gaps stand, unchanged in kind.
 - **EN=0 leakage** (one corner, ff/125C/3.63V, the #492 method): 86 pA static. The candidate adds no branch.
+- **Model note** (resistor-only probe, `res-tcr-probe/` in the record): in the executed models `res_xhigh_po` has no temperature dependence (its model card
+  declares `tc1 = -1.47e-3`, which does not reach the result) while `res_high_po` rises 6.1 % at 125 C. That is the whole of the DR-013 candidate's hot bias shift.
+  If the declared xhigh coefficients should apply, the candidate's hot Iq would be about 1.6 to 2.1 uA higher: the three caused points would still pass and the two
+  hot pre-existing points (ff/125C/3.63V, ll/125C/3.63V) would be carried again. Not established either way here.
 - **Area** (`layout/bin/ldo-area-budget-dr013-968.py`, the #467 method): 0.0831 mm^2 with the stacked-MiM overlay (0.0944 to 0.0962 mm^2 in the single-level
   counterfactuals), `< 0.1 mm^2` **without a fold waiver**: one straight body.
 
 Verdict: **qualified under both gates** -- the `< 30 uA` Iq row at all 63 points and the `< 0.1 mm^2` Area row without a fold waiver (geometric estimate). Nothing
-blocks it on those two rows. Not established: Monte Carlo (the corner matrix is deterministic; a 1:2 mirror moves ratio matching onto `M_BIASN1/N2`), the 0.6 to
+blocks it on those two rows. Not established: Monte Carlo (the corner matrix is deterministic; a 1:2 mirror moves ratio matching onto `M_BIASN1/N2`), the temperature coefficient of `res_xhigh_po` as executed (none), the 0.6 to
 1.5 uA margins at six hot / high-VIN points, DRC of W=0.35 um on `res_xhigh_po`, and the bias-scaled rows not re-run here (current-limit window, soft-start ramp,
 thermal trip). PSRR and stability still fail their rows as before (DR-007). Adoption remains the two-key and operator step; the schematic of record is unchanged.

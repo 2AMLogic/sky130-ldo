@@ -5,12 +5,12 @@
     "stacked_total_mm2": 0.08308
   },
   "candidate": {
-    "body_kohm": 2516.6,
-    "body_resistance_ratio_to_dr013": 2.1713,
+    "body_kohm": 2728.7,
+    "body_resistance_ratio_to_dr013": 2.2369,
     "body_width_margin_um": 68.2,
     "body_width_um": 371.28,
     "core_width_um": 439.48,
-    "dr013_body_kohm": 1159.0,
+    "dr013_body_kohm": 1219.8,
     "fold_gates": "N/A: one segment, nothing to fold; #263 M1/M2/joint criteria compare folded vs unsplit",
     "gap_um": 2.0,
     "mirror": "M_BIASN2 = two unit copies of M_BIASN1 (mult=2): one added 4 x 1 um unit device, about 20 um^2 with its S/D areas and spacing (0.02 % of the rectangle), not in the #459 floorplan",
@@ -85,7 +85,7 @@
     "floorplan": "layout/ldo-core/reports/20261022-231908-56dd87fe/floorplan.json",
     "folded_geometry": "layout/folded-res-qual/reports/20261010-033502-704005c/geometry.json",
     "folded_pvt": "layout/folded-res-qual/pvt-reports/20261017-031511-76e0ba72/record.md",
-    "repo_head": "2f8ffacd399d6c6e9c5f2d59de8dc8cd14f03c5d",
+    "repo_head": "64028e7b75cbf7271503791c8a453344d865dc89",
     "schematic": "design/ldo_3v3in_1v8out.sch",
     "schematic_git_last_commit": "a09aa83fe320b5d8970e81db2fc71e55268ffdfa"
   },

@@ -3,8 +3,8 @@
 The #968 study must be the DR-013 method (#467) with only the candidate
 changed: the same #459 inputs, the same full-width strip charge and therefore
 the same rectangle and scenarios as the #467 record. What is its own: the
-candidate's body (one straight `res_xhigh_po` at W=0.35 L=370, 2.171 x the
-DR-013 body) and the plain yes/no on the Area row without a fold waiver.
+candidate's body (one straight `res_xhigh_po` at W=0.35 L=370, 2.24 x the
+DR-013 body in the executed model) and the plain yes/no on the Area row without a fold waiver.
 """
 import json
 import unittest
@@ -39,12 +39,13 @@ class Issue968Budget(unittest.TestCase):
         self.assertEqual(c["fold_gates"], self.dr013["candidate"]["fold_gates"])
 
     def test_body_resistance_follows_the_pinned_xhigh_model(self):
-        # rbody0 = rsheet * (l - 0.0592) / (w - 0.056), rsheet 2000 ohm/sq
-        self.assertAlmostEqual(b968.body_kohm(0.42, 211.0), 2000.0 * (211.0 - 0.0592) / (0.42 - 0.056) / 1000.0)
-        self.assertAlmostEqual(self.b["candidate"]["body_kohm"], 2516.6, places=1)
-        # 2 x for the 1:2 mirror, 1.0857 for the ff / 125 C hot shift
-        self.assertAlmostEqual(self.b["candidate"]["body_resistance_ratio_to_dr013"], 2.1713, places=4)
-        self.assertAlmostEqual(self.b["candidate"]["body_resistance_ratio_to_dr013"] / 2, 1.0857, places=3)
+        # rbody0 = rsheet * (l - 0.0592) / (w - 0.056 - 0.0672 * max(0.69 - w, 0)), rsheet 2000 ohm/sq
+        self.assertAlmostEqual(b968.body_kohm(0.42, 211.0), 2000.0 * (211.0 - 0.0592) / (0.42 - 0.056 - 0.0672 * 0.27) / 1000.0)
+        self.assertAlmostEqual(b968.body_kohm(0.69, 211.0), 2000.0 * (211.0 - 0.0592) / (0.69 - 0.056) / 1000.0)  # no crowding at W >= 0.69
+        # the resistor-only probe measured 2731 / 1220 kohm at tt/27C (heads included)
+        self.assertAlmostEqual(self.b["candidate"]["body_kohm"], 2728.7, places=1)
+        self.assertAlmostEqual(self.b["candidate"]["dr013_body_kohm"], 1219.8, places=1)
+        self.assertAlmostEqual(self.b["candidate"]["body_resistance_ratio_to_dr013"], 2.2369, places=4)
 
     def test_report_answers_the_area_row_without_a_fold_waiver(self):
         text = b968.render(self.b, "r")
@@ -88,7 +89,7 @@ class Issue968Budget(unittest.TestCase):
                 b968.main()
             out = Path(td) / "study"
             self.assertEqual((out / "report.md").read_text(), b968.render(b968.build(), "study"))
-            self.assertEqual(json.loads((out / "budget.json").read_text())["candidate"]["body_kohm"], 2516.6)
+            self.assertEqual(json.loads((out / "budget.json").read_text())["candidate"]["body_kohm"], 2728.7)
 
 
 if __name__ == "__main__":

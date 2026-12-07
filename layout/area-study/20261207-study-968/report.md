@@ -4,7 +4,7 @@ Issue #968 (DR-013). **Geometric estimate only** -- no DRC/LVS/PEX on a full cor
 
 ## Candidate
 
-- `R_BIAS`: res_xhigh_po W=0.35 L=370 (single straight body, no fold); body 2517 kohm = 2.171 x the DR-013 body (1159 kohm at W=0.42 L=211) = 2 x (the 1:2 mirror) x 1.0857 (the ff / 125 C hot shift).
+- `R_BIAS`: res_xhigh_po W=0.35 L=370 (single straight body, no fold); body 2729 kohm = 2.237 x the DR-013 body (1220 kohm at W=0.42 L=211) in the executed model: 2 x (the 1:2 mirror) x 1.118 (aimed at the ff / 125 C hot shift; the model's width-crowding term makes W=0.35 about 8.5 % more resistive per length than the plain sheet ratio).
 - M_BIASN2 = two unit copies of M_BIASN1 (mult=2): one added 4 x 1 um unit device, about 20 um^2 with its S/D areas and spacing (0.02 % of the rectangle), not in the #459 floorplan.
 - Body 371.28 um wide against the 439.48 um core width (68.20 um spare): one straight body, no fold.
 - Charged to the budget as a full-width strip of height 2.88 um + 2 um gap = 2145 um^2 (upper bound: full-width strip at the #459 N=4 strip height (W=0.42 geometry; W=0.35 is no taller)).

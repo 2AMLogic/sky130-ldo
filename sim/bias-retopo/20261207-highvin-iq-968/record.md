@@ -16,7 +16,8 @@ across engines.
 
 ## Candidate (`candidate-k2h.patch`)
 
-- `R_BIAS`: `res_xhigh_po` **W=0.35 L=370**, one straight body (no fold). Body 2517 kohm = **2.171 x** the DR-013 candidate's 1159 kohm body (W=0.42 L=211).
+- `R_BIAS`: `res_xhigh_po` **W=0.35 L=370**, one straight body (no fold). Body 2729 kohm = **2.24 x** the DR-013 candidate's 1220 kohm body (W=0.42 L=211) in the executed
+  models (resistor-only probe below).
 - `M_BIASN2`: **`mult=2`**, i.e. two unit copies of `M_BIASN1` (W=4 L=1 each), so the NMOS mirror is 1:2 instead of 1:1. No other device changes; no branch is added.
 
 Sizing, from the ledger (all figures from `../20261207-iq-ledger-968/record.md`, design of record unless named):
@@ -27,11 +28,12 @@ Sizing, from the ledger (all figures from `../20261207-iq-ledger-968/record.md`,
    current and every BIASP-referenced branch keep theirs, so the reference branch costs half a unit less. The two NB-referenced branches (`M_RCTAIL`, `M_RCOS`, gated by
    the `M_BIASN1` diode) follow `I_ref` and halve with it. This is alternative (a) of DR-013 turned the other way: #492 ran k = 2 (reference branch at twice the current,
    +0.4 to +3.5 uA of Iq); this is k = 0.5.
-2. **Matched to the design of record at the hot corner, not at 27 C.** The DR-013 candidate was sized to the design of record at 27 C, and the three caused points are
-   at 125 C, where its bias is +5.5 to +8.4 % above the design of record's (`20261029-bias-grid-467`). L = 370 at W = 0.35 is 2 x (the mirror) x 1.086 (the ff / 125 C
-   shift, the largest in the grid) the DR-013 body. The ledger confirms it: at ff/125C/3.30 V the candidate's `M_BIASP1` current is the design of record's to
-   +0.2 % (2.087 vs 2.082 uA); it is -2.5 % at fs/125C/3.63 V, -2.1 % at ll/125C/3.30 V and -8.1 % at ll/27C/3.63 V (room), and about -12 % at -40 C.
-3. **W = 0.35 um keeps it one straight body.** At W = 0.42 the 2.171 x body would be 458 um, longer than the 439.48 um core width, and a fold is what DR-013 exists to
+2. **Aimed at the design of record's hot corner, not its 27 C one.** The DR-013 candidate was sized to the design of record at 27 C, and the three caused points are
+   at 125 C, where its bias is +5.5 to +8.4 % above the design of record's (`20261029-bias-grid-467`). L = 370 at W = 0.35 was chosen as 2 x (the mirror) x 1.086
+   (the ff / 125 C shift, the largest in the grid) times the DR-013 body by the plain sheet-resistance formula. The executed model's width-crowding term makes W = 0.35
+   about 8.5 % more resistive per unit length than that formula, so the body is 2.24 x the DR-013 body; the ledger shows where that lands. At ff/125C/3.30 V the
+   candidate's `M_BIASP1` current is the design of record's to +0.2 % (2.087 vs 2.082 uA); it is -2.5 % at fs/125C/3.63 V, -2.1 % at ll/125C/3.30 V and -8.1 % at ll/27C/3.63 V (room), and about -12 % at -40 C.
+3. **W = 0.35 um keeps it one straight body.** At W = 0.42 the 2.24 x body would be about 470 um, longer than the 439.48 um core width, and a fold is what DR-013 exists to
    avoid. At W = 0.35 (the PDK's minimum rule width for `res_xhigh_po`; it ships `sky130_fd_pr__res_xhigh_po_0p35`) the body is 370 um (371.28 um with the 1.28 um
    bbox overhead), 68 um inside the core width. Same flavour, same one-body topology as DR-013; only the width and length differ.
 
@@ -260,6 +262,30 @@ margin) and 0.0944 / 0.0962 mm^2 in the single-2fF counterfactuals (3.8 to 5.6 %
 (371.28 um of the 439.48 um width), so no #263 fold gate applies. Geometric estimate only: no DRC/LVS/PEX on a full core; W=0.35 um is not DRC-checked for this device
 here (nor was W=0.42 in #467).
 
+## Model notes (resistor-only probe, `res-tcr-probe/`)
+
+Four `R_BIAS` bodies at 1 uA, tt at -40 / 27 / 125 C, one local `klt sim --backend local` deck (`res-tcr-probe/tcr.spice`, `tcr.json`, `response.json`; a
+single-unit probe, not a grid), read against the pinned combined library:
+
+| body (W x L, um) | R at -40 C (Mohm) | R at 27 C (Mohm) | R at 125 C (Mohm) | 125 C / 27 C | -40 C / 27 C |
+|---|---|---|---|---|---|
+| `res_xhigh_po` 0.35 x 370 (this candidate) | 2.731 | 2.731 | 2.731 | 1.0000 | 1.0000 |
+| `res_xhigh_po` 0.42 x 211 (DR-013 candidate) | 1.220 | 1.220 | 1.220 | 1.0000 | 1.0000 |
+| `res_xhigh_po` 0.42 x 750 (alternative (a), #492) | 4.344 | 4.344 | 4.344 | 1.0000 | 1.0000 |
+| `res_high_po` 0.42 x 1500 (design of record) | 1.181 | 1.215 | 1.290 | 1.0614 | 0.9715 |
+
+- In the executed models `res_xhigh_po` has **no temperature dependence**, although its `resbody` model card declares `tc1 = -1.47e-3`: the body is an `r = {...}`
+  instance of that model, and the declared coefficients do not reach the result. `res_high_po` follows its declared `tc1 = 0.514e-3` (+6.1 % at 125 C, -2.9 % at
+  -40 C). That difference, not silicon, is the whole of the DR-013 candidate's +5.5 % hot bias shift at tt/fs/sf; the ff (+8.4 %) and ss (+2.8 %) ends add the
+  `res_high_po` width term `rbody_dw = -0.001 + sw_polycd * 2e6`, which tracks the MOS corner's poly-CD parameter (+-2.8 %) while `res_xhigh_po`'s
+  `weff = w - 0.056 + 2*sw_polycd` does not. Every figure here is against the models as executed.
+- Consequence if the declared xhigh coefficients should apply: the candidate's bias share at 125 C would be about 13 % higher (1 / 0.88), about +1.7 uA at the hot
+  3.63 V points. By the ledger's arithmetic the three caused points would still pass (27.8 -> about 29.4, 28.0 -> about 29.7, 27.7 -> about 29.3 uA), and the two hot
+  pre-existing points ff/125C/3.63V and ll/125C/3.63V would be carried again (about 31 uA). The pass condition does not depend on it; the clearing of those two
+  pre-existing points does. Not established either way here.
+- `res_xhigh_po`'s voltco term is below 1e-4 at these voltages and `res_high_po`'s model card carries its voltage coefficients only as a commented-out
+  "to be verified" block, so the width-crowding term is the only geometry effect beyond sheet resistance in play.
+
 ## Verdict
 
 **Qualified under both gates.** The pass condition of the issue is met on the same-campaign 63-point grid: full-load Iq < 30 uA at ff/125C/3.30V (27.8), fs/125C/3.63V
@@ -270,7 +296,7 @@ without a fold waiver by the DR-013 geometric method. No bound or record blocks 
 What this does not claim: adoption (the two-key and operator step), PSRR or stability (the DR-007 gaps stand, 0.5 dB lower PSRR at 1 kHz), Monte Carlo (the corner matrix
 is deterministic; a 1:2 mirror also moves ratio matching onto `M_BIASN1/N2`, DR-013's caveat on alternative (a), here with two unit devices in one model bin; not run),
 the bias-scaled rows this issue does not re-run (current-limit window and soft-start ramp, both about 8 % lower at 27 C and 12 % at -40 C; the current-limit knee of
-95 to 165 mA stays far above 50 mA), a drawn layout.
+95 to 165 mA stays far above 50 mA), the temperature coefficient of `res_xhigh_po` as the executed model applies it (none; model notes), a drawn layout.
 
 ## Out-of-scope observation
 
@@ -280,6 +306,8 @@ geometric ratio. It is independent of the bias, so no bias candidate can move it
 ## Not established
 
 - Margins of 0.6 to 1.5 uA at six hot / high-VIN points against a ~0.1 uA quantisation, and across engines beyond the reproduction shown above.
+- Whether the declared `tc1`/`tc2` of `res_xhigh_po` should apply (the executed model shows none; model notes): the pass condition does not depend on it, the clearing of
+  ff/125C/3.63V and ll/125C/3.63V does.
 - Monte Carlo of the bias pair and of the 1:2 mirror; mismatch of W=0.35 um `res_xhigh_po` (the model's Pelgrom term improves with the longer body: 0.30 % vs 0.37 % at L=211, calculation).
 - The current-limit window, soft-start ramp, thermal trip, line / load regulation and dropout under this bias (not re-run here; see the adoption boundary in #467's rev2 note).
 - A drawn core (DRC/LVS/PEX), including W=0.35 um on `res_xhigh_po`.

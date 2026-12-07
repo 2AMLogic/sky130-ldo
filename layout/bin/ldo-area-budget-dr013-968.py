@@ -10,8 +10,9 @@ differs:
 
   * DR-013 (#467): `res_xhigh_po` W=0.42 L=211, matched to the design of record
     at 27 C; `M_BIASN2` W=4 (1:1 mirror).
-  * #968: `res_xhigh_po` W=0.35 L=370 (two times the DR-013 body at the ff/125 C
-    shift), `M_BIASN2` = two unit copies (mult=2). Still ONE straight body: the
+  * #968: `res_xhigh_po` W=0.35 L=370 (2.24 x the DR-013 body in the executed
+    model: 2 x for the 1:2 mirror, the rest aimed at the ff/125 C shift),
+    `M_BIASN2` = two unit copies (mult=2). Still ONE straight body: the
     resistance per unit length rises by the width ratio 0.364 / 0.294, so the
     longer body still fits the 439.48 um core width. No fold, so #263's fold
     gates (M1/M2, joint equivalence) have nothing to compare.
@@ -41,22 +42,30 @@ spec.loader.exec_module(dr013)
 
 REPO = dr013.REPO
 b4 = dr013.b4
-# The #968 candidate. W=0.35: the xhigh body's effective width is w - 0.056, so
-# ohms per micrometre of length scale as 1 / (w - 0.056); L=370 at W=0.35 is
-# 2.0857 x the DR-013 body's 1159 kohm (2 x for the 1:2 mirror, 1.0857 for the
-# ff / 125 C hot shift), see sim/bias-retopo/20261207-highvin-iq-968/record.md.
+# The #968 candidate; its sizing and where the Iq ledger shows it landing are in
+# sim/bias-retopo/20261207-highvin-iq-968/record.md.
 CAND_W_UM = 0.35
 CAND_L_UM = 370.0
-# Sheet resistance and width/length offsets of sky130_fd_pr__res_xhigh_po in the
-# pinned combined library (libs.tech/combined/models_resistors.spice).
+# Body of `sky130_fd_pr__res_xhigh_po` in the pinned combined library
+# (libs.tech/combined/models_resistors.spice): rbody0 = rsheet * leff / (weff
+# - 0.0672 * max(0.69 - w, 0)), leff = l - 0.0592, weff = w - 0.056 (+ 2 sw_polycd,
+# zero at tt). The last term is the model's current-crowding correction for
+# W < 0.69 um; it makes W = 0.35 about 8.5 % higher-resistive per unit length
+# than the plain sheet-resistance ratio. Checked against a resistor-only probe
+# (sim/bias-retopo/20261207-highvin-iq-968/res-tcr-probe): 2731 / 1220 kohm at
+# tt/27C for the two bodies below against 2729 / 1220 by this formula (the
+# probe includes the two ~0.1 kohm heads; 2728.7 by this formula). The same probe shows the executed
+# model gives this flavour no temperature dependence (125 C / 27 C = 1.0000),
+# although its `resbody` model card declares tc1 = -1.47e-3; the record names it.
 XHIGH_RSHEET = 2000.0
 XHIGH_W_OFF = 0.056
 XHIGH_L_OFF = 0.0592
+XHIGH_CROWDING = 0.0672
 
 
 def body_kohm(w: float, l: float) -> float:
     """Body resistance of one `res_xhigh_po` body (the two ~0.1 kohm heads excluded)."""
-    return XHIGH_RSHEET * (l - XHIGH_L_OFF) / (w - XHIGH_W_OFF) / 1000.0
+    return XHIGH_RSHEET * (l - XHIGH_L_OFF) / (w - XHIGH_W_OFF - XHIGH_CROWDING * max(0.69 - w, 0.0)) / 1000.0
 
 
 def build() -> dict:
@@ -109,8 +118,9 @@ def render(b: dict, rid: str) -> str:
            "full-width strip. The ratified Area row (< 0.1 mm^2, strict) is unchanged and is not claimed met by a layout.", "",
            "## Candidate", "",
            f"- `R_BIAS`: {c['r_bias']}; body {c['body_kohm']:.0f} kohm = {c['body_resistance_ratio_to_dr013']:.3f} x the DR-013 "
-           f"body ({c['dr013_body_kohm']:.0f} kohm at W=0.42 L=211) = 2 x (the 1:2 mirror) x "
-           f"{c['body_resistance_ratio_to_dr013'] / 2:.4f} (the ff / 125 C hot shift).",
+           f"body ({c['dr013_body_kohm']:.0f} kohm at W=0.42 L=211) in the executed model: 2 x (the 1:2 mirror) x "
+           f"{c['body_resistance_ratio_to_dr013'] / 2:.3f} (aimed at the ff / 125 C hot shift; the model's width-crowding term "
+           "makes W=0.35 about 8.5 % more resistive per length than the plain sheet ratio).",
            f"- {c['mirror']}.",
            f"- Body {c['body_width_um']:.2f} um wide against the {c['core_width_um']:.2f} um core width "
            f"({c['body_width_margin_um']:.2f} um spare): one straight body, no fold.",
