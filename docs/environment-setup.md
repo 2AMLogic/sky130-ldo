@@ -65,7 +65,9 @@ repo's harness reads back):
   behind the move is `sim/loop-gain/diagnostics/issue-767/` (DR-015).
 
 **Pinned tool versions** (`tools` block of the same `sim/pdk.json`, issue #291):
-ngspice `42`, xschem `3.4.4`. `--check-env` prints a named
+ngspice `42`, xschem `3.4.7` (the fleet pin, per 2AMLogic/2am#7275; CI
+source-builds it via `.github/scripts/install-xschem`, issue #639).
+`--check-env` prints a named
 `WARN <tool> drifted from declared X to Y` when the installed tool differs;
 `--check-env --require-pdk` (and so `sim/selftest.sh --require-pdk`, as the CI
 `pdk-smoke` job runs it) turns that into a FAIL. Every evidence record's

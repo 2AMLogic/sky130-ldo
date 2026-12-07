@@ -223,7 +223,7 @@ missing notes section all fail. Workflow:
 `spec/decision-records/TEMPLATE.md`. On PRs, CI validates GitHub's merge
 checkout against the PR's base SHA.
 
-### Where this block sits on the evidence ladder: **T1 8/11, `tier: null`**
+### Where this block sits on the evidence ladder: **T1 9/11, `tier: null`**
 
 That number is not prose — it is
 [`signoff/records/t1-tier-report.json`](signoff/records/t1-tier-report.json),
@@ -234,14 +234,14 @@ evidence or the klayout-tools T1 checklist moves. `npm run check:ci` also
 compares this very headline against that record
 (`signoff/check-t1-headline.py`), so the two cannot diverge silently. Items 1
 (design sources), 2 (layout), 3 (DRC clean), 4 (LVS match), 6 (a `klt yield`
-report over the Monte Carlo campaign), 9
+report over the Monte Carlo campaign), 8 (characterization report), 9
 (testbenches shipped), 10 (repo hygiene) and 11 (power delivery, structural: a
-`klt erc` supply-spec run plus the LVS report) are `met`. Items 5 (full corner
-verification), 7 (post-layout verification) and 8 (characterization report) are `unmet`. The report still cites four
-superseded campaigns, including an August Enable/shutdown PASS. The November
-run failed 9 of 45 corners. [Per-item grades and coverage](signoff/README.md).
-
-Item 6 in particular: its yield report's status is
+`klt erc` supply-spec run plus the LVS report) are `met`. The other two — 5
+(full corner verification) and 7 (post-layout verification) — are `unmet`, each
+with a machine-readable reason. [`signoff/README.md`](signoff/README.md) carries
+the per-item reading and the coverage disclosures the grader structurally cannot
+check — read it before drawing any conclusion from either the nine `met` rows or
+the two `unmet` ones. Item 6 in particular: its yield report's status is
 `reported`, not `pass`, because this block's spec ratifies no yield target —
 reported yield is not a ratified yield target. The campaign does carry a recorded
 deterministic negative control (issue #211, a seeded known-bad variant graded

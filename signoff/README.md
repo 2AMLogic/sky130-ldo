@@ -14,8 +14,11 @@ way a hand-maintained checkbox list does. Issue #114 — this repo's gap-to-T1
 tracker — cites it as the item-level verdict and no longer keeps a parallel
 checklist of its own.
 
-**T1 8/11 items met, `tier: null`.** Items 5 (full corner verification),
-7 (post-layout verification) and 8 (characterization report) are unmet.
+**Today: `tier: null`, T1 9/11 items met** (items 1, 2, 3, 4, 6, 8, 9, 10 and 11; issue #423 added 1, 2, 9 and 10). That is
+the honest state of the block, not a placeholder. Read the per-item notes below
+before reading anything into either the nine `met` rows or the two `unmet`
+ones (5 and 7) — none of the `met` rows means what it might look like it
+means.
 
 ## What is here
 
@@ -109,11 +112,11 @@ of the claimant rather than of the tool.
 | 2 | **`met`** | `klt signoff --attest 2 --input` (issue #423) on `layout/ldo-core/reports/20260924-221912-a947aa8/ldo_core.gds` — the GDS items 4 and 11 cite: readable, non-empty top cell `ldo_core`, dbu on grid. **Disclosed:** no regeneration claim (the generator has since moved on and the layout flow needs raw xschem and mints new records, out of scope); items 3, 4 and 11 were re-pinned by issue #553 to the integrated-comparator layout regenerated 2026-11-12 (`layout/ldo-core/reports/20261112-110205-820ba8b3/ldo_core.gds`, `5e617187…`; DRC, LVS and ERC re-run on it, new `M_RC*` devices placed, no `M_TC*`/`M_TSHYS*`), so item 2's attestation, still bound to the older `3e7f504b…` GDS, is no longer aligned with them (re-minting it is not part of #553). The newest committed GDS (`1698311e…`, `20261022-232042-56dd87fe`) is deliberately not the alignment target: its LVS (`20261022-231941-56dd87fe/lvs.json`) is `mismatch`, so moving items 4/11 to it would regress them. Remaining divergence: item 7's PEX pin stays on the older `52307a20…` GDS (`20260825-123551-3b4e121`); its errored PEX envelope was not re-run. |
 | 3 | **`met`** | `klt drc` on that GDS, `status: clean`, `violation_count: 0`, pinned to the GDS's own sha256. **Read the coverage disclosure below before treating this as "DRC clean".** |
 | 4 | **`met`** | `klt lvs`, `status: match`, layout vs. the schematic-derived reference netlist. **Five disclosed warnings below.** Re-pointed by issue #127 at a klt 0.6.0 re-run whose `provenance.input.content_hash` is non-null, so the manifest now pins this citation directly instead of relying only on `signoff/artifact-pins.json`. |
-| 5 | `unmet` / `check_failed` | **Graded from evidence since issue #449.** `signoff/make_item5_envelope.py` wraps the ten cited corner-matrix records into `klt sim`-shaped envelopes (`signoff/evidence/item5-<bench>-<record>.sim.json`) **without re-simulating** — the *wrap* route, not a `klt sim` re-run. Every value, limit and verdict is copied verbatim from the record; the ratified bound is checked against the record's own limit before anything is written, and each envelope is pinned to the netlist snapshot its record simulated (not necessarily the current schematic — `measurements/characterization.md` reports freshness). `spec_rows."5"` declares 15 entries, including the electrical clamp clause and the incomplete ratified Current limit row. Failing rows, named by the grader: `dropout`, `iq`, `load-regulation`, `load-transient`, `psrr`, `stability`, `startup` (`startup` is measurement-driven, PR #652: the #336 twelve-leg ESR-grid record is the first startup evidence that measures ramp monotonicity, and all 540 legs fail the strict 0 V drawdown tolerance — the open decision-record question in `sim/README.md`, #309; the electrical conditions all pass). Covered and passing: the electrical clamp measurements (`current-limit-electrical`) and `output` (both via the #647 current-limit envelope `20261122-220637-f1d875fa`, which supersedes the #177 record's solver-graded 41/45: leg 2's dc `vforce` sweep is now seeded with the bench's IC_SEED `.nodeset` card and leads the deck, and the full matrix is 45/45 PASS with zero #171 solver diagnostics while every graded value matches the superseded record to 4-5 significant digits — no ratified bound was touched), plus `line-regulation`. The November Enable/shutdown campaign failed 9/45 corners. Item 5 carries a gap pending its envelope. The Thermal citation grades `partial_coverage`: its `ts_cmp_trip_lower_c` and `ts_cmp_hysteresis_lower_c` measurements use TS_CMP bracket edges in the 29 resolved cases. The rated-load trip at ff/2.97 V remained unresolved at 180 °C. `iq` is declared `ratified: false` (DR-009 is `proposed`). The 2 ms clamp measurement uses imposed junction temperature. Continuous-short survival across the assembly envelope is unqualified. Declared gaps include `current-limit`, `enable-shutdown`, `area` (a layout measurement, not a netlist sim; a **failing** row at 0.4519 mm² against the ratified < 0.1 mm², and only a lower bound because the four capacitors C_COMP, C_CL, C_SS and C_TS are not drawn; graded by the layout record `20261023-170539-a8292e91`; `klt economy --budget-um2` can grade it, but no grader envelope kind exists for it) and `output-noise` (waived). The dropout record is a one-corner attribution run (`is_subset`), so its envelope could never be better than `pass_partial`. Input and Load are stimulus conditions, not graded rows. As each row-level issue lands a new record, re-mint its envelope (append-only: a new file, re-point the manifest and pin). Row-level design work: #314, #370, #375, #345, #381, #213. |
+| 5 | `unmet` / `check_failed` | **Graded from evidence since issue #449.** `signoff/make_item5_envelope.py` wraps the eleven committed corner-matrix records into `klt sim`-shaped envelopes (`signoff/evidence/item5-<bench>-<record>.sim.json`) **without re-simulating** — the *wrap* route, not a `klt sim` re-run. Every value, limit and verdict is copied verbatim from the record; the ratified bound is checked against the record's own limit before anything is written, and each envelope is pinned to the netlist snapshot its record simulated (not necessarily the current schematic — `measurements/characterization.md` reports freshness). `spec_rows."5"` declares 15 entries, including the electrical clamp clause and the full Current limit row. Failing rows, named by the grader: `thermal` (partial comparator coverage), `dropout`, `enable-shutdown`, `iq`, `load-regulation`, `load-transient`, `psrr`, `stability`, `startup` (`startup` is measurement-driven, PR #652: the #336 twelve-leg ESR-grid record is the first startup evidence that measures ramp monotonicity, and all 540 legs fail the strict 0 V drawdown tolerance — the open decision-record question in `sim/README.md`, #309; the electrical conditions all pass; `enable-shutdown` fails on the November fleet record `20261124-042548-d0bee518` since issue #945 — 36/45 corners, the 9 failing corners carrying run-level solver diagnostics under the #171 gate while every bounded shutdown-Iq and leakage value stays inside its bound — which supersedes the August 45/45 PASS the rollup and this item had kept citing; `load-transient`, `psrr` and `stability` are likewise re-cited on their November records behind unchanged FAILs). Covered and passing: `current-limit-electrical` and `output` (both via the #647 current-limit envelope `20261122-220637-f1d875fa`, which supersedes the #177 record's solver-graded 41/45: leg 2's dc `vforce` sweep is now seeded with the bench's IC_SEED `.nodeset` card and leads the deck, and the full matrix is 45/45 PASS with zero #171 solver diagnostics while every graded value matches the superseded record to 4-5 significant digits — no ratified bound was touched), plus `line-regulation`. Thermal has partial comparator coverage at 29 of 30 load/corner pairs. The missing pair is rated load at ff/2.97 V. `iq` is declared `ratified: false` (DR-009 is `proposed`). Declared gaps: `current-limit` (continuous-short survival requires a qualified assembly and output recovery after fault removal), `area` (a layout measurement, not a netlist sim; a **failing** row at 0.4519 mm² against the ratified < 0.1 mm², and only a lower bound because the four capacitors C_COMP, C_CL, C_SS and C_TS are not drawn; graded by the layout record `20261023-170539-a8292e91`; `klt economy --budget-um2` can grade it, but no grader envelope kind exists for it) and `output-noise` (waived). The dropout record is a one-corner attribution run (`is_subset`), so its envelope could never be better than `pass_partial`. Input and Load are stimulus conditions, not graded rows. As each row-level issue lands a new record, re-mint its envelope (append-only: a new file, re-point the manifest and pin). Row-level design work: #314, #370, #375, #345, #381, #213. |
 | 6 | **`met`** | Cites a real `klt yield` report (`sim/mc-output-accuracy/klt-responses/20260927-093538-227be3e.yield.json`) over the n=200 Monte Carlo campaign: empirical yield **at least 98.1725 % at 95 % confidence** (100 % of 200 samples inside the ratified ±2 % Output window, so the interval is bounded only from below), Cpk 1.34664, sigma-to-spec 4.04σ, sample size `sufficient`, and a deterministic **negative control graded `detected`** — a seeded known-bad variant (feedback divider mis-ratioed +10 %) whose 0/40 in-window draws the same statistics reject with non-overlapping intervals. Issue #203 minted the report (the evidence *kind* the checklist names, which this repo had none of until then); issue #211 added the negative control the item's text also asks for. **The payload status is `reported`, not `pass` — read "Item 6 is `met` — what it says, and the one thing it does not" below before reading anything into this row.** |
 | 7 | `unmet` / `check_failed` | Cites the real `klt pex` run (`sim/pex-post-layout/klt-responses/20260825-125102-3b4e121.pex.json`), pinned to the same layout GDS items 3 and 4 were run on: `status: error`, **135 of 135 delta rows errored, 0 passed**. Item 7 accepts no other evidence kind, so nothing weaker could stand in. A newer `klt pex` record now exists that does *not* error — **and is deliberately still not cited**; see "Item 7 has a passing record that this manifest declines to cite" below. Tracked as issues #122 and #142. |
-| 8 | `unmet` / `check_failed` | Four citations in the pinned characterization report have been superseded. The November Enable/shutdown campaign reverses the August PASS. [Campaign coverage](#item-8-rollup-and-campaign-coverage) |
-| 9 | **`met`** | `klt signoff --attest 9` (issue #423): all 20 tracked `sim/*/testbench/*.sch` exist, the PDK (`sky130A`, `f6eeac7…`) and tools (ngspice 42, xschem 3.4.4) are pinned. **Disclosed:** the declared cold start is the PDK-free harness unit suite (`sim/tests`), not the PDK-gated end-to-end smoke run (`ciel` is absent on the sweep worker). |
+| 8 | **`met`** | Cites `evidence/characterization.generic.json`, a generic envelope wrapping `measurements/characterization.md`. **This says the rollup exists and is current — not that its rows pass.** See below. |
+| 9 | **`met`** | `klt signoff --attest 9` (issue #423): all 20 tracked `sim/*/testbench/*.sch` exist, the PDK (`sky130A`, `f6eeac7…`) and tools (ngspice 42, xschem 3.4.7) are pinned. **Disclosed:** the declared cold start is the PDK-free harness unit suite (`sim/tests`), not the PDK-gated end-to-end smoke run (`ciel` is absent on the sweep worker). |
 | 10 | **`met`** | `klt signoff --attest 10` (issue #423): README, LICENSE, `docs/environment-setup.md`, `sim/README.md` and the CI workflow exist; `npm run lint` and the pin re-hash exit 0. |
 | 11 | **`met`** | Power delivery (structural). A compound citation, as `klt signoff` requires for this item. The first part is the `klt erc` supply-spec run `layout/ldo-core/reports/20261112-110312-820ba8b3/erc_supply.json`, on the layout record `LATEST` names: both supplies are one island each, both ties are checked, and four falsification controls fired. The second part is item 4's own LVS report, on the byte-identical GDS. **Read "Item 11 is `met` — what it says, and what it does not" below; one of its two ties rests on an asserted substrate region, and the antenna half is `clean_partial`.** Issue #112. |
 
@@ -549,18 +552,24 @@ the closed #2391/#2458 filings are history, and the live upstream covers are
 2AMLogic/klayout-tools#6964 and #6899 — see "What would move the needle"
 item 2 for the per-net reason census that named them.)*
 
-### Item 8 rollup and campaign coverage
+### Item 8 is `met`, and what that verdict does and does not say
 
-Item 8 is unmet until the generated report and item 5 envelopes cite the
-November campaigns for Load transient, PSRR, Stability and Enable/shutdown.
-All four campaigns failed. Enable/shutdown changed grade from the August
-PASS to 36 passing and 9 failing corners in November. Item 5 has withdrawn
-the August citation. The machine-readable records for regeneration are in
-the artifact store. [November shutdown record](../sim/enable-shutdown/records/20261124-042548-d0bee518.md)
+`measurements/characterization.md` is the one aggregated, current,
+per-spec-row rollup this item asks for, and it names the `sim/<slug>/records/`
+(or `layout/ldo-core/reports/`) evidence record behind every verdict. It is
+generated by `measurements/build_characterization_report.py`, never
+hand-edited, byte-reproducible against an unchanged tree, and carries its own
+`--check` mode.
 
-Counting the November results gives **10 FAIL, 2 PASS, 1 PARTIAL and 3 N/A**. Dropout, Load regulation, Load transient, PSRR, Iq, Startup/soft-start, Enable/shutdown, Thermal, Area and Stability fail. Output and Line regulation pass. Current limit is PARTIAL because its electrical clamp passes and continuous-short survival remains unqualified.
+The report grades **10 FAIL, 2 PASS, 1 PARTIAL and 3 N/A**. Dropout,
+Load regulation, Load transient, PSRR, Iq, Startup/soft-start, Enable/shutdown,
+Thermal, Area and Stability fail. Output and Line regulation pass.
+Current limit is PARTIAL because its electrical clamp passed while
+continuous-short survival remains unqualified.
 
-Thermal grades DR-005 nominal FAIL, comparator bounds PARTIAL (29/30 resolved). At tt/3.30 V the trip/reset/interval midpoints are 172.34/159.22/13.125 °C at 1.8 kΩ and 172.97/159.22/13.75 °C at 36 Ω against 150/135/15 °C. At ff/2.97 V the 36 Ω trip remains unresolved through 180 °C. [Final regrade](../sim/thermal/hysteresis/20261203-230838-a15b6033-vout-30case/result-regraded-024516.json)
+Thermal grades DR-005 nominal FAIL, comparator bounds PARTIAL (29/30 resolved).
+At tt/3.30 V both loads miss the 150/135/15 °C trip/reset/interval targets.
+At ff/2.97 V the 36 Ω trip remains unresolved through 180 °C. [December regrade](../sim/thermal/hysteresis/20261203-230838-a15b6033-vout-30case/result-regraded-024516.json)
 
 `Output` moved FAIL → PASS with issue #164, and the move is a *bench* fix, not
 a result getting better: no ratified bound was touched and
@@ -583,6 +592,18 @@ at the instantaneous VIN the full 45-corner matrix is 45/45 PASS (worst
 0.595 mV/V at 1 mA, 0.368 mV/V at 50 mA against the ratified 5 mV/V), and the
 superseded record's five FAILs were exactly the `*_125c_2.97v` column. See
 `sim/README.md` → "#196".
+
+`Enable / shutdown` moved PASS → FAIL with issue #945, and the move is a
+*currency* correction rather than a result getting worse or a bound moving: the
+rollup had not been regenerated since four November campaign records landed, so
+it still published the superseded August record's 45/45 PASS. The row now cites
+`sim/enable-shutdown/records/20261124-042548-d0bee518`, which records nine solver failures
+under the #171 gate across 45 corners on volare `c6d73a35`. The bounded
+shutdown-Iq and leakage measurements all met their limits. The same regeneration
+re-cites Load transient, PSRR and Stability on their November records behind
+unchanged FAILs (Load transient reads `STALE`, because that record ran on a DUT
+whose `XR_CZ` differs from the current schematic); see
+`measurements/characterization.md`.
 
 Item 8 is also the only T1 item a `generic` envelope may satisfy. Every other
 item rejects `"kind": "generic"` outright, so this hand-rolled wrapper cannot
@@ -947,3 +968,90 @@ no other rollup row was touched. Only item 8's pin moved
 `records/t1-tier-report.json` differs from the previous one in that
 `content_hash` alone: no item changed status or reason, so no per-item reading
 above needed to change.
+
+## Reproducing the #805 rollup
+
+Use xschem 3.4.7 with sky130A `f6eeac7d`. For the same Freshness cells,
+stage the four November netlist snapshots listed in the #945 note below
+and the November Current limit snapshot at the paths named by their
+artifact manifests. With access to the record store, run
+`python3 measurements/build_characterization_report.py --check`.
+At this tool version the clamp, Enable/shutdown, PSRR and Stability
+netlists match their snapshots. The Load transient snapshot used a
+different compensation resistor and grades STALE. Dropout also grades
+STALE with this xschem version. The source campaigns retain their
+original operating conditions and solver grades.
+
+## Note from #945 (rollup regenerated on four November records, item 5 re-wrapped, item 8 re-pinned)
+
+`measurements/characterization.md` had not been re-cut since four superseding
+campaign records landed, so the rollup still published the August Enable /
+shutdown PASS (45/45) while the November record's own headline is FAIL (36/45).
+It was regenerated with freshness enabled on a pinned-PDK host. The four rows
+now cite `20261124-042548-d0bee518` (Enable / shutdown, PASS → FAIL),
+`20261121-173321-7fd5183b` (Load transient), `20261125-113226-f6089144` (PSRR,
+no longer a PVT subset) and `20261124-152314-4ddb44da` (Stability); the last
+three change the evidence behind an unchanged FAIL. Item 5 cites a new envelope
+for each (append-only: the superseded envelope files are kept), and otherwise
+only item 8's pin moved. The re-graded `records/t1-tier-report.json` differs
+from the previous one in item 5's four citations — `enable-shutdown` joins the
+failing rows — and item 8's `content_hash`; no item changed status, so the
+headline stays 9/11, `tier: null`.
+
+*Reproducing the four evaluated Freshness cells:* those records' netlist
+snapshots are store-held, and the generator compares against a local snapshot
+before it invokes `xschem`. Stage them at the paths the records name — fetch
+with `klt artifact get <manifest>#<name>`, which emits bytes only when they
+hash to the committed store manifest's digest — and a plain
+`build_characterization_report.py --check` passes. Without them those four
+cells read `netlist snapshot not found`, so a plain `--check` reports a
+freshness-only diff while `--check --ignore-sim-freshness` and
+`--check --offline` still pass. CI's headless job runs `npm run check:ci`, whose
+`check:characterization` is `--check --offline` (cited records exist and match
+their manifest digests); it does not run `--ignore-sim-freshness` and does not
+evaluate any Freshness cell. Never commit the staged copies: a tracked file
+duplicating a stored object is what `scripts/check_artifact_manifests.py`
+rejects.
+
+*Freshness re-graded on the declared toolchain (#945 review round):* the first
+cut of the rollup was generated with xschem 3.4.7, so PSRR, Enable / shutdown and
+Stability published `fresh`. `sim/pdk.json` declares xschem 3.4.4; with 3.4.4
+(sky130A PDK at `f6eeac7d`, the four netlist snapshots staged from the store and
+each re-verified against its manifest sha256) all three read `STALE`, and
+Dropout @ 50 mA reads `fresh`. Load transient is `STALE` under both versions. The
+rollup was regenerated with plain `build_characterization_report.py` and item 8's
+pin re-moved (`artifact-pins.json`, `block-manifest.json`,
+`evidence/characterization.generic.json`, `records/t1-tier-report.json`); no
+item changed status. The item 5 records and their ratified bounds are untouched.
+
+## Note from #503 (Iq row re-pinned to the full-matrix record, item 5 re-wrapped, item 8 re-pinned)
+
+Operator ruling 2026-12-06 on #503 (`/fleet:decide` round 20261206-r27, slate
+H, option a): re-pin Iq only; keep PSRR/Stability on their records. The Iq row
+had cited `20261110-223334-f66373a0`, an 18-corner ll/hh PVT subset, only
+because the generator's newest-first rule picks the newest campaign record.
+The generator now carries one per-slug pin (`RECORD_OVERRIDES` in
+`measurements/build_characterization_report.py`) naming
+`20261105-052332-05df7a01`, the full 45-corner PVT matrix record, for the `iq`
+row and nothing else; a pin that cannot be honoured fails loud rather than
+falling back to newest-first. A global "prefer the newest full-matrix record"
+rule was rejected when the ruling was read, because it would also move the
+Stability row.
+
+Only the Iq table row and its evidence-detail bullet move. The verdict stays
+**FAIL** and the row is no longer marked `(PVT subset)`: 40/45 corners PASS,
+with `iq_full_load_ua` above the 30 µA bound at the five 3.63 V corners
+(30.2–31.3 µA, worst 31.3 µA at ff / −40 °C). The rollup is still 9 FAIL /
+4 PASS / 3 N/A. Item 5 cites a new envelope
+(`signoff/evidence/item5-iq-20261105-052332-05df7a01.sim.json`); the superseded
+`20261110` and `20260910` envelopes stay in place, append-only. Both records
+simulated byte-identical netlist snapshots, so the item-5 pin's digest is
+unchanged. The re-graded `records/t1-tier-report.json` differs from the
+previous one in item 5's Iq citation and item 8's `content_hash`; no item
+changed status, so the headline stays 9/11, `tier: null`. PSRR and Stability
+are untouched. No spec row, DR or sim record changed.
+
+*Reproducing this rollup:* regenerated on the declared toolchain as the #945
+note above describes (xschem 3.4.4, the four store-held snapshots staged from
+the store), with a plain `--check` passing; the Iq snapshot stays unstaged, so
+that Freshness cell still reads `netlist snapshot not found`.

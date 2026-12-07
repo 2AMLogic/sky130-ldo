@@ -91,15 +91,14 @@ RECORDS = [
     ("dropout-vs-load", "20261011-092557-7a4e0cc"),
     ("line-regulation", "20260926-200304-35b7392"),
     ("load-regulation", "20260926-010432-228fbc7"),
-    ("load-transient", "20260926-013955-6449a98"),
-    ("psrr-dc", "20261029-092008-5ba605f"),
-    ("iq", "20261110-223334-f66373a0"),
+    ("load-transient", "20261121-173321-7fd5183b"),
+    ("psrr-dc", "20261125-113226-f6089144"),
+    ("iq", "20261105-052332-05df7a01"),
     ("current-limit", "20261122-220637-f1d875fa"),
     ("startup", "20261117-221657-efb6bd6b"),
-    # The November Enable/shutdown campaign supersedes the August PASS.
-    # Restore this citation when the November envelope is available.
+    ("enable-shutdown", "20261124-042548-d0bee518"),
     ("thermal", _report.THERMAL_HYSTERESIS_RECORD),
-    ("loop-gain", "20261029-092024-5ba605f"),
+    ("loop-gain", "20261124-152314-4ddb44da"),
 ]
 
 #: bench -> {measurement: (spec row id, ratified {"min"/"max"} bound)}.
@@ -122,11 +121,25 @@ RATIFIED: dict[str, dict[str, tuple[str, dict[str, float]]]] = {
         "load_reg_pct": ("load-regulation", {"max": 1}),
     },
     # Load transient: peak excursion <= 150 mV, recover to +-1 % in <= 20 us
+    # — on the per-leg names the #313 six-leg C_out x ESR grid expands
+    # (`<name>__<leg>`, one per `window_grid.legs` entry in
+    # sim/load-transient/experiment.json). `vout_pre_v__*` (the bench's own
+    # Output baseline gate) and `settle_err_50ma_pct__*` (diagnostic) carry
+    # no Load transient bound and stay untagged.
     "load-transient": {
-        "undershoot_v": ("load-transient", {"max": 0.15}),
-        "overshoot_v": ("load-transient", {"max": 0.15}),
-        "recovery_rise_us": ("load-transient", {"max": 20}),
-        "recovery_fall_us": ("load-transient", {"max": 20}),
+        f"{name}__{leg}": ("load-transient", bound)
+        for name, bound in (
+            ("undershoot_rise_v", {"max": 0.15}),
+            ("overshoot_rise_v", {"max": 0.15}),
+            ("undershoot_fall_v", {"max": 0.15}),
+            ("overshoot_fall_v", {"max": 0.15}),
+            ("recovery_rise_us", {"max": 20}),
+            ("recovery_fall_us", {"max": 20}),
+        )
+        for leg in (
+            "c330n_esr0", "c330n_esr10m", "c330n_esr500m",
+            "c4u7_esr0", "c4u7_esr10m", "c4u7_esr500m",
+        )
     },
     # PSRR: > 50 dB @ 1 kHz and > 20 dB @ 100 kHz, at 1 mA and 50 mA
     "psrr-dc": {

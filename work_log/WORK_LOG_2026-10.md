@@ -2,6 +2,10 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-07
+
+- **PR #227**: ci: run on GitHub-hosted runners; the shared self-hosted runner is retired
+
 ### 2026-10-02
 
 - **Issue #150** (closed): Follow-on: Work identified in PR #148

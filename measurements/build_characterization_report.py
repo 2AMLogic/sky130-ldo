@@ -280,6 +280,27 @@ def parse_spec_rows(text: str) -> list[dict]:
 # CLI exits nonzero when any are present (issue #255).
 EVIDENCE_ERRORS: list[str] = []
 
+# Per-slug record pins: the record a row cites instead of the newest campaign
+# record under its slug. Newest-first (`latest_sim_record`) is the rule
+# everywhere else; a pin here is an operator decision, never a generator
+# preference, so each entry names its ruling.
+#
+#   iq -> 20261105-052332-05df7a01, the full 45-corner PVT matrix record
+#     (Overall: FAIL). Operator ruling 2026-12-06 on issue #503
+#     (`/fleet:decide` round 20261206-r27, slate H, option a): re-pin Iq only;
+#     keep PSRR/Stability on their records. Newest-first would instead cite
+#     20261110-223334-f66373a0, an 18-corner ll/hh PVT subset whose own stated
+#     reason points at the pinned record for the 45 tt/ss/ff/sf/fs points. A
+#     global "prefer the newest full-matrix record" rule was rejected there:
+#     it would also move the Stability row.
+#
+# A pin that cannot be honoured (record absent, unreadable, or a derived
+# record kind) fails loud. It never falls back to newest-first, which would
+# silently undo the ruling.
+RECORD_OVERRIDES: dict[str, str] = {
+    "iq": "20261105-052332-05df7a01",
+}
+
 
 def _describe_value(value: object) -> str:
     if value is None:
@@ -302,9 +323,18 @@ def latest_sim_record(slug: str) -> tuple[dict, Path] | None:
     Selecting on "no `evidence_kind` key" rather than an allow-list of one
     derived-kind string keeps the *next* new derived record kind from
     silently resurrecting this same bug.
+
+    A slug pinned in `RECORD_OVERRIDES` cites that record instead; see there
+    for why a pin is an operator decision and why it never falls back.
     """
     records_dir = SIM_DIR / slug / "records"
+    pinned = RECORD_OVERRIDES.get(slug)
     if not records_dir.is_dir():
+        if pinned is not None:
+            raise RuntimeError(
+                f"sim/{slug}/records/{pinned}: pinned by RECORD_OVERRIDES but sim/{slug}/records/ "
+                "does not exist"
+            )
         return None
     # Candidates are every committed `.json` twin plus every `.md` record whose
     # twin lives only in the artifact store (issue #503; the twin stopped being
@@ -313,7 +343,12 @@ def latest_sim_record(slug: str) -> tuple[dict, Path] | None:
     for md in records_dir.glob("*.md"):
         if md.stem not in candidates and _store_manifest_entry(slug, md.stem) is not None:
             candidates[md.stem] = None
-    for record_id in sorted(candidates, reverse=True):
+    if pinned is not None and pinned not in candidates:
+        raise RuntimeError(
+            f"sim/{slug}/records/{pinned}: pinned by RECORD_OVERRIDES but no record exists "
+            "there (neither a committed JSON twin nor a .md with an artifact manifest entry)"
+        )
+    for record_id in ([pinned] if pinned is not None else sorted(candidates, reverse=True)):
         json_path = candidates[record_id]
         if json_path is None:
             # Fail loud (no fallback to an older committed record): an
@@ -322,10 +357,25 @@ def latest_sim_record(slug: str) -> tuple[dict, Path] | None:
         else:
             try:
                 data = json.loads(json_path.read_text())
-            except (OSError, json.JSONDecodeError):
+            except (OSError, json.JSONDecodeError) as exc:
+                if pinned is not None:
+                    raise RuntimeError(
+                        f"sim/{slug}/records/{record_id}.json: pinned by RECORD_OVERRIDES but "
+                        f"unreadable: {exc}"
+                    ) from exc
                 continue
         if isinstance(data, dict) and data.get("evidence_kind") is None:
             return data, records_dir / f"{record_id}.md"
+        if pinned is not None:
+            found = (
+                f"a derived record (evidence_kind={_describe_value(data.get('evidence_kind'))})"
+                if isinstance(data, dict)
+                else _describe_value(data)
+            )
+            raise RuntimeError(
+                f"sim/{slug}/records/{record_id}.json: pinned by RECORD_OVERRIDES but is {found}, "
+                "not a campaign record"
+            )
     return None
 
 
@@ -1271,9 +1321,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--ignore-sim-freshness",
         action="store_true",
-        help="with --check: compare everything EXCEPT the per-sim/ Freshness column "
-        "(which only a PDK-equipped machine can evaluate). Implies "
-        "--no-netlist-freshness. This is the mode CI runs on every push/PR.",
+        help="with --check: regenerate the report and compare everything EXCEPT the "
+        "per-sim/ Freshness column (which only a PDK-equipped machine can evaluate). "
+        "Implies --no-netlist-freshness. Not what headless CI runs: the "
+        "`check:characterization` script in package.json selects --offline, which "
+        "checks citations only.",
     )
     parser.add_argument(
         "--offline",

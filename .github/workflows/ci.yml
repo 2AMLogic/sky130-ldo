@@ -40,15 +40,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # Load-bearing, not a nicety (#220). `check:characterization` (inside
-          # `check:ci`) re-generates measurements/characterization.md in
-          # memory to compare against the committed file, and that report's
-          # layout Freshness column resolves the schematic's last-touching
-          # commit with `git log -1 -- design/ldo_3v3in_1v8out.sch`. On the
-          # default depth-1 checkout the grafted tip commit has no parents, so
-          # git reports IT as the last-touching commit of every file -- the
-          # report comes out `STALE` and the check fails on a healthy tree.
-          # Verified by running the check inside a `git clone --depth 1`.
+          # Load-bearing, not a nicety. `check:characterization` (inside
+          # `check:ci`) is the offline citation check (`--check --offline`;
+          # package.json is the authority on the exact invocation) and never
+          # regenerates measurements/characterization.md, so it needs no
+          # history (#948). The full fetch serves the steps that resolve a
+          # merge-base: the spec-table `--base` check below and
+          # `check-evidence-append-only.sh` inside `check:ci` (which diffs
+          # `<merge-base>..HEAD` against origin/main). (#220 first set
+          # fetch-depth: 0 for the report's `git log -1` freshness lookup,
+          # which the offline check does not perform.)
           fetch-depth: 0
 
       - uses: actions/setup-python@v5

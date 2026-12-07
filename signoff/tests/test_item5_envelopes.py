@@ -128,15 +128,16 @@ class Item5Envelopes(unittest.TestCase):
         gaps = {gap["id"] for gap in item["detail"]["declared_gaps"]}
         self.assertIn("current-limit", gaps)
 
-    def test_superseded_shutdown_pass_cannot_earn_credit(self):
+    def test_shutdown_citation_uses_the_record_graded_in_the_rollup(self):
         report = json.loads((ROOT / "signoff/records/t1-tier-report.json").read_text())
-        items = {item["id"]: item for item in report["items"]}
-        august = "20260825-111526-933dfdd"
-        for citation in items[5]["citations_graded"]:
-            if "enable-shutdown" in citation["rows"]:
-                self.assertNotIn(august, citation["citation"])
-        if _rollup()["enable-shutdown"][0] == august:
-            self.assertEqual(items[8]["status"], "unmet")
+        item5 = next(item for item in report["items"] if item["id"] == 5)
+        record_id, verdict = _rollup()["enable-shutdown"]
+        self.assertNotEqual(record_id, "20260825-111526-933dfdd")
+        cited = [entry for entry in item5["citations_graded"] if "enable-shutdown" in entry["rows"]]
+        self.assertEqual(len(cited), 1)
+        expected = m.output_path("enable-shutdown", record_id).relative_to(ROOT).as_posix()
+        self.assertEqual(cited[0]["citation"], expected)
+        self.assertEqual(cited[0]["status"], "met" if verdict == "pass" else "unmet")
 
     def test_every_citation_has_its_own_manifest_pin(self):
         man = json.loads((ROOT / "signoff" / "block-manifest.json").read_text())
@@ -152,6 +153,17 @@ class Item5Envelopes(unittest.TestCase):
         self.assertTrue(env["source_record"]["matrix_is_subset"])
         self.assertNotEqual(env["status"], "pass")
 
+    def test_iq_envelope_cites_the_full_matrix_record(self):
+        # Operator ruling on issue #503 (r27, option a): the Iq row's evidence
+        # is the full 45-corner PVT matrix record, never a PVT subset. Reads
+        # the committed envelope, so it needs nothing but python3.
+        rid = dict(m.RECORDS)["iq"]
+        env = json.loads(m.output_path("iq", rid).read_text())
+        self.assertEqual(env["status"], "fail")
+        self.assertEqual(env["corner_count"], 45)
+        self.assertFalse(env["source_record"]["matrix_is_subset"])
+        self.assertEqual(env["coverage"]["skipped"], [])
+
     def test_limit_disagreeing_with_ratified_bound_is_refused(self):
         orig = m.RATIFIED["iq"]["iq_no_load_ua"]
         m.RATIFIED["iq"]["iq_no_load_ua"] = ("iq", {"max": 29})
@@ -160,6 +172,41 @@ class Item5Envelopes(unittest.TestCase):
                 m.build_envelope("iq", "20260910-034648-6c0436d")
         finally:
             m.RATIFIED["iq"]["iq_no_load_ua"] = orig
+
+
+class LoadTransientLegMapping(unittest.TestCase):
+    """The load-transient record grades each direction's excursion and recovery
+    on every declared C_out/ESR leg, as `<name>__<leg>` (issue #945), so the
+    ratified-bound tags must follow the record the rollup cites: a mapping left
+    on the pre-grid unsuffixed names either cannot wrap that record or leaves
+    its leg measurements untagged. Needs nothing but python3 (reads the
+    committed envelope)."""
+
+    BOUNDS = {
+        "undershoot_rise_v": {"max": 0.15}, "overshoot_rise_v": {"max": 0.15},
+        "undershoot_fall_v": {"max": 0.15}, "overshoot_fall_v": {"max": 0.15},
+        "recovery_rise_us": {"max": 20}, "recovery_fall_us": {"max": 20},
+    }
+
+    def test_every_leg_measurement_of_the_cited_record_is_tagged(self):
+        rid = _rollup()["load-transient"][0]
+        env = json.loads(m.output_path("load-transient", rid).read_text())
+        seen = set()
+        for meas in env["measurements"]:
+            base = meas["name"].split("__")[0]
+            if base not in self.BOUNDS:
+                continue
+            seen.add(meas["name"])
+            self.assertEqual(meas.get("spec_row"), "load-transient", meas["name"])
+            for field, value in self.BOUNDS[base].items():
+                self.assertEqual((meas["limits"] or {}).get(field), value, meas["name"])
+        self.assertEqual(seen, set(m.RATIFIED["load-transient"]))
+
+    def test_pre_grid_record_is_refused(self):
+        # 20260926-013955-6449a98 measured a single C_out/ESR point under the
+        # unsuffixed names: it must not wrap as if it had graded the legs.
+        with self.assertRaises(m.WrapError):
+            m.build_envelope("load-transient", "20260926-013955-6449a98")
 
 
 class StoreHeldRecordFetchContract(unittest.TestCase):

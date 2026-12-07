@@ -414,8 +414,11 @@ keys need:
    #907 sizing study measured 16.25 °C at the nominal corner with a
    1.85 load ratio and production sense bias, but trip rose to 173.91 °C.
    Increasing the sense-bias device width to 11 µm at that ratio gave
-   146.09/131.72 °C at nominal. #919 tracks the unfinished corner sweep
-   of that candidate. The production DUT retains the 17/10 ratio.
+   146.09/131.72 °C and a 14.375 °C interval in the nominal screen.
+   The [#919 partial corner sweep](../../sim/thermal/records/20261204-062747-760aeee8-i907-sizing-compare.md)
+   gives conservative lower bounds of 6.25 °C for trip headroom above
+   125 °C and 1.25 °C for the cooling interval. No crossing pair
+   reached the requested tolerance at any of the 15 corners in that sweep. The production DUT retains the 17/10 ratio.
    [Comparator design](../../design/README.md#regenerative-thermal-comparator-229-standalone-development-cell) ·
    [Sizing study](../../sim/thermal/records/20261204-040313-92d6fd22-i907-sizing-compare.md).
 
@@ -757,12 +760,54 @@ above remain open. [EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#i
 [Market review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7456141550).
 
 At `4bcd7f90`, EE requested a current characterization rollup and market
-again escalated continuous-short survival and automatic restart. Item 8 is
-unmet pending regeneration of the four superseded citations. Item 5 credits
+again escalated continuous-short survival and automatic restart. At that
+revision item 8 was unmet pending regeneration of four superseded citations. Item 5 credits
 the 2 ms electrical clamp separately and identifies the ratified Current
 limit row as incomplete. The physical qualification gaps above remain open.
 [EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7457278056) ·
 [Market review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7457250568).
+
+### December 7 disposition of the reviews at `1eb95a4e`
+
+**Threshold correction and guard band (EE F1, F2, F4).** The production
+150/135/15 °C nominal grade is FAIL at both loads. The #907 sizing screen
+identifies separate adjustments for the interval and its centre. #919
+tracks qualification of the re-centred candidate. At rated load the
+production ff/2.97 V turn-off remains unqualified through 180 °C.
+Ratification under #301 needs a validated fault-temperature range and
+paired trip/reset measurements for each local-mismatch sample before a
+restart margin can be assigned. [Sizing results and candidate bounds](../../sim/thermal/records/20261204-062747-760aeee8-i907-sizing-compare.md)
+
+**Automatic restart and continuous short (EE F3, F5).** Qualification
+requires following the same powered DUT at 1.8 kΩ and 36 Ω with EN held,
+from a heat-induced turn-off through cooling until VOUT returns to
+1.764–1.836 V. The December staircase prepared a new state for every
+cooling point. In the ss/3.63 V assembly model, releasing the short at
+the powered equilibrium or at reset restored regulation at 36 Ω.
+Releasing while tripped at 158.75 °C gave 0 V during the 0.5–1 ms
+observation window. Eventual recovery from that release remains open.
+An assembly rating also needs measured pass-to-sensor thermal coupling,
+a safe pass-junction temperature, and a worst-case dead-short power
+bound across the claimed corners and assemblies. #301 retains the
+market escalation. [Coupled short and release measurements](../../sim/current-limit/diagnostics/20261204-053239-9f2d242f-self-heating-short-regulated-start/record.md)
+
+**Evidence currency (EE F5 provenance and F6).** A live xschem 3.4.7
+netlist of the current clamp bench matched the November snapshot SHA-256
+`b18233e6ee86fe06ad5c3fac54caea9af01754c1af832b974f6b75fc7e45bb24`.
+Its 45/45 electrical PASS covers a 2 ms short at imposed temperature on
+the November PDK. The rollup and item 5 now cite the November Load
+transient, PSRR, Stability and Enable/shutdown campaigns. All four
+grade FAIL. All nine failing Enable/shutdown corners generated solver
+diagnostics on volare `c6d73a35`. Their shutdown-current and leakage
+measurements met the 3 µA and 1 µA limits. T1 item 8 is met for the
+updated rollup. [Characterization report](../../measurements/characterization.md) ·
+[Clamp snapshot digest](../../manifests/artifacts/current-limit-20261122-220637-f1d875fa.manifest.json) ·
+[Enable/shutdown corner results](../../sim/enable-shutdown/records/20261124-042548-d0bee518.md)
+
+The EE key requested changes and the market key escalated at the reviewed
+head. [EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7458498909) ·
+[EE provenance finding](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7458463928) ·
+[Market review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7458464380)
 
 DR-008 requires fresh EE, market and Judge reviews of the revised head
 and operator release under #301.
