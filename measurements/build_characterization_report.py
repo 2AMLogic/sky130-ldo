@@ -963,7 +963,7 @@ def thermal_hysteresis_row(row: dict) -> tuple[str, str]:
     param = row["parameter"]
     directory = SIM_DIR / "thermal" / "hysteresis" / THERMAL_HYSTERESIS_RECORD
     path = directory / THERMAL_REGRADE
-    evidence = f"[`{THERMAL_HYSTERESIS_RECORD}`]({rel(path)})"
+    evidence = f"[`{THERMAL_HYSTERESIS_RECORD}`]({rel(directory)}/)"
     try:
         record = json.loads(path.read_text())
         experiment = json.loads((SIM_DIR / "thermal/experiment.json").read_text())

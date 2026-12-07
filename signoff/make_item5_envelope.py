@@ -19,6 +19,14 @@ Honesty contract (read before trusting an envelope)
   cited record (pinned by sha256 in ``source_record``); nothing is re-measured
   and no verdict is recomputed. The only thing this script adds is the
   ``spec_row`` tag on a measurement and the ``margin`` arithmetic.
+* Which record stands for a bench is the rollup's decision, never this
+  script's: every entry point (write, ``--check``, ``--check --offline``)
+  reads the ``(bench, record)`` pairs from the per-spec-row table of
+  ``measurements/characterization.md`` through the report's own row-to-bench
+  mapping, so the generator's evidence selection -- its per-slug record
+  override included -- is the one selection. Nothing is written unless every
+  bench this script can wrap has exactly one well-formed citation of its own
+  record there (issue #962).
 * The limit carried on each tagged measurement is the **ratified** bound.
   ``RATIFIED`` below states each bound next to the spec row it comes from, and
   the script refuses to write if a record's own limit disagrees with it. So a
@@ -61,6 +69,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -84,22 +93,24 @@ from _store_manifest import (  # noqa: E402 -- the one store-manifest contract (
 
 OUT_DIR = REPO_ROOT / "signoff" / "evidence"
 
-#: (bench, record id) -- the record `measurements/characterization.md` cites
-#: for each row. tests/test_item5_envelopes.py checks this list against that
-#: file, so an envelope cannot drift from the rollup it must agree with.
-RECORDS = [
-    ("dropout-vs-load", "20261011-092557-7a4e0cc"),
-    ("line-regulation", "20260926-200304-35b7392"),
-    ("load-regulation", "20260926-010432-228fbc7"),
-    ("load-transient", "20261121-173321-7fd5183b"),
-    ("psrr-dc", "20261125-113226-f6089144"),
-    ("iq", "20261105-052332-05df7a01"),
-    ("current-limit", "20261122-220637-f1d875fa"),
-    ("startup", "20261117-221657-efb6bd6b"),
-    ("enable-shutdown", "20261124-042548-d0bee518"),
-    ("thermal", _report.THERMAL_HYSTERESIS_RECORD),
-    ("loop-gain", "20261124-152314-4ddb44da"),
-]
+#: The generated rollup whose per-spec-row table names the record each row is
+#: graded on -- the one place that selection is made, so an evidence refresh
+#: edits the rollup, not this file (issue #962). Repo-relative; resolved
+#: against REPO_ROOT where it is read.
+CHARACTERIZATION_REL = "measurements/characterization.md"
+
+#: The generated table immediately follows this heading.
+_SPEC_TABLE_HEADING = "## Per-spec-row characterization"
+_THERMAL_BENCH = _report.EVIDENCE_MAP[_report.THERMAL_ROW]
+
+#: One whole Evidence cell of that table: a harness record
+#: (``[`<id>`](../sim/<bench>/records/<id>.md)``) or a directory record
+#: (``[`<id>`](../sim/<bench>/hysteresis/<id>/)``, the Thermal row's shape).
+#: The link text must repeat the id the path names; that is checked separately.
+_CITATION_RE = re.compile(
+    r"\[`(?P<rid>[A-Za-z0-9_.-]+)`\]\(\.\./sim/(?P<bench>[A-Za-z0-9_.-]+)"
+    r"/(?:records/(?P<record>[A-Za-z0-9_.-]+)\.md|hysteresis/(?P<directory>[A-Za-z0-9_.-]+)/)\)"
+)
 
 #: bench -> {measurement: (spec row id, ratified {"min"/"max"} bound)}.
 #: Row ids are the ones declared under ``spec_rows."5"`` in the manifest.
@@ -235,6 +246,104 @@ class WrapError(Exception):
     """A record does not say what the ratified row requires; nothing is written."""
 
 
+def parse_citations(report_text: str) -> list[tuple[str, str]]:
+    """The ``(bench, record id)`` pairs the per-spec-row table of a rollup
+    text cites, one per bench this script can wrap (a ``RATIFIED`` key), in
+    the table's row order.
+
+    A spec row is matched to its bench by the report's own ``EVIDENCE_MAP``; a
+    row mapped to anything else (the Output row's Monte Carlo record) is not
+    this script's and is passed over. Raises ``WrapError`` -- before anything
+    is written -- unless every supported bench has exactly one table row whose
+    Evidence cell is one citation of that bench's own record: an absent,
+    duplicated, malformed or wrong-bench citation all fail here rather than
+    select a source.
+    """
+    lines = report_text.splitlines()
+    try:
+        start = lines.index(_SPEC_TABLE_HEADING) + 1
+        end = lines.index(_report.LAYOUT_SECTION_HEADING, start)
+    except ValueError:
+        raise WrapError(
+            f"no per-spec-row table between {_SPEC_TABLE_HEADING!r} and "
+            f"{_report.LAYOUT_SECTION_HEADING!r} -- regenerate the rollup"
+        ) from None
+    while start < end and not lines[start].strip():
+        start += 1
+    if start == end or not lines[start].startswith("| Parameter |"):
+        raise WrapError(f"expected the Parameter table after {_SPEC_TABLE_HEADING!r}")
+    header = [cell.strip() for cell in lines[start].strip("|").split("|")]
+    if header.count("Evidence") != 1 or header.index("Evidence") != 3:
+        raise WrapError("expected exactly one Evidence header in column 4 of the Parameter table")
+    records: list[tuple[str, str]] = []
+    seen: dict[str, str] = {}
+    for line in lines[start + 1:end]:
+        if not line.startswith("|"):
+            break
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        param = cells[0]
+        bench = _report.EVIDENCE_MAP.get(param)
+        if bench not in RATIFIED:
+            continue
+        if bench in seen:
+            raise WrapError(
+                f"'{seen[bench]}' and '{param}' rows both map to sim/{bench}: "
+                "one citation per bench"
+            )
+        seen[bench] = param
+        if len(cells) < 4:
+            raise WrapError(f"'{param}' row: malformed table row")
+        cell = cells[3]
+        cite = _CITATION_RE.fullmatch(cell)
+        if cite is None:
+            raise WrapError(
+                f"'{param}' row: Evidence cell {cell!r} is not one citation "
+                f"of a sim/{bench} record"
+            )
+        if cite["bench"] != bench:
+            raise WrapError(
+                f"'{param}' row cites sim/{cite['bench']} but maps to sim/{bench}"
+            )
+        hysteresis = bench == _THERMAL_BENCH
+        if (cite["directory"] is not None) != hysteresis:
+            expected = "hysteresis/<id>/" if hysteresis else "records/<id>.md"
+            raise WrapError(f"'{param}' row: expected a citation of sim/{bench}/{expected}")
+        path_id = cite["record"] or cite["directory"]
+        if cite["rid"] != path_id:
+            raise WrapError(
+                f"'{param}' row: link text {cite['rid']!r} differs from the "
+                f"cited record {path_id!r}"
+            )
+        records.append((bench, cite["rid"]))
+    missing = [b for b in RATIFIED if b not in seen]
+    if missing:
+        raise WrapError(f"no table row cites a record for {', '.join(missing)}")
+    return records
+
+
+def cited_records() -> list[tuple[str, str]]:
+    """Read the rollup and check that every citation has a backing source."""
+    path = REPO_ROOT / CHARACTERIZATION_REL
+    try:
+        records = parse_citations(path.read_text())
+        for bench, rid in records:
+            if bench == _THERMAL_BENCH:
+                target = _hysteresis_dir(bench, rid) / "result.json"
+            else:
+                target = REPO_ROOT / "sim" / bench / "records" / f"{rid}.md"
+            if not target.is_file():
+                raise WrapError(f"missing cited source {target.relative_to(REPO_ROOT)}")
+            if bench != _THERMAL_BENCH:
+                twin = target.with_suffix(".json")
+                if not twin.is_file() and _report._store_manifest_entry(bench, rid) is None:
+                    raise WrapError(f"{twin.relative_to(REPO_ROOT)}: no local JSON twin or store manifest entry")
+        return records
+    except OSError as e:
+        raise WrapError(f"{CHARACTERIZATION_REL}: cannot read the rollup ({e})") from e
+    except WrapError as e:
+        raise WrapError(f"{CHARACTERIZATION_REL}: {e}") from e
+
+
 def _limits(m: dict) -> dict | None:
     lim = {k: m[k] for k in ("min", "max") if m.get(k) is not None}
     return lim or None
@@ -364,16 +473,21 @@ def offline_check() -> list[str]:
     store-backed `--check`'s job. Returns one message per problem (empty =
     consistent).
     """
+    try:
+        records = cited_records()
+    except WrapError as e:
+        return [str(e)]
     errors: list[str] = []
-    for bench, rid in RECORDS:
+    for bench, rid in records:
         out = output_path(bench, rid)
         rel = out.relative_to(REPO_ROOT).as_posix()
         if not out.is_file():
             errors.append(f"{rel}: missing -- run python3 signoff/make_item5_envelope.py")
             continue
-        if _is_hysteresis(bench, rid) or (REPO_ROOT / "sim" / bench / "records" / f"{rid}.json").is_file():
+        hysteresis = bench == _THERMAL_BENCH
+        if hysteresis or (REPO_ROOT / "sim" / bench / "records" / f"{rid}.json").is_file():
             try:
-                text = envelope_text(bench, rid)
+                text = envelope_text(bench, rid, hysteresis=hysteresis)
             except WrapError as e:
                 errors.append(f"{rel}: {e}")
                 continue
@@ -575,8 +689,12 @@ def build_hysteresis_envelope(bench: str, rid: str) -> dict:
     )
 
 
-def build_envelope(bench: str, rid: str) -> dict:
-    if _is_hysteresis(bench, rid):
+def build_envelope(bench: str, rid: str, *, hysteresis: bool | None = None) -> dict:
+    # Direct callers can still wrap historical records by ID. Rollup callers
+    # pass the validated link kind, even when both sources have the same ID.
+    if hysteresis is None:
+        hysteresis = _is_hysteresis(bench, rid)
+    if hysteresis:
         return build_hysteresis_envelope(bench, rid)
     rec, rec_path, rec_sha, manifest = _load(bench, rid)
     tags = RATIFIED[bench]
@@ -696,15 +814,15 @@ def build_envelope(bench: str, rid: str) -> dict:
 
 def output_path(bench: str, rid: str) -> Path:
     # Earlier comparator wraps used VOUT metric names and remain in the archive.
-    suffix = "-ts-cmp" if _is_hysteresis(bench, rid) else ""
+    suffix = "-ts-cmp" if bench == _THERMAL_BENCH else ""
     if bench == "current-limit":
         # Preserve the original envelopes that tagged the whole spec row.
         suffix = "-electrical"
     return OUT_DIR / f"item5-{bench}-{rid}{suffix}.sim.json"
 
 
-def envelope_text(bench: str, rid: str) -> str:
-    return json.dumps(build_envelope(bench, rid), indent=2) + "\n"
+def envelope_text(bench: str, rid: str, *, hysteresis: bool | None = None) -> str:
+    return json.dumps(build_envelope(bench, rid, hysteresis=hysteresis), indent=2) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -722,12 +840,17 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print("OK: committed item-5 envelopes consistent with their citation chains (offline; no store fetch).")
         return 0
+    try:
+        records = cited_records()
+    except WrapError as e:
+        print(f"FATAL: {e}", file=sys.stderr)
+        return 1
     rc = 0
-    for bench, rid in RECORDS:
+    for bench, rid in records:
         out = output_path(bench, rid)
         rel = out.relative_to(REPO_ROOT)
         try:
-            text = envelope_text(bench, rid)
+            text = envelope_text(bench, rid, hysteresis=bench == _THERMAL_BENCH)
         except WrapError as e:
             print(f"FATAL: {e}", file=sys.stderr)
             return 1

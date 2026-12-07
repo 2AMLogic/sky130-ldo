@@ -1468,7 +1468,8 @@ class TestThermalHysteresisRow(unittest.TestCase):
         table, detail = self.render()
         self.assertIn("DR-005 nominal **FAIL**, comparator bounds **PARTIAL** (29/30 resolved)", table)
         self.assertIn("1.8 kΩ 172.34/159.22/13.125 °C, 36 Ω 172.97/159.22/13.75 °C", detail)
-        self.assertIn(bcr.THERMAL_REGRADE, table)
+        self.assertNotIn(bcr.THERMAL_REGRADE, table)  # cell cites the record directory
+        self.assertIn(bcr.THERMAL_REGRADE, detail)
         self.assertIn("1.8 kΩ: 15/15 resolved", detail)
         self.assertIn("interval floor 11.875 °C", detail)
         self.assertIn("36 Ω: 14/15 resolved", detail)
