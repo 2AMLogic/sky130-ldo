@@ -1,0 +1,258 @@
+{
+  "netlist": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-968/sim/bias-retopo/20261207-iq-ledger-968/requests/k2h-v3.30-noload.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/combined/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      "tt",
+      "ff",
+      "ll"
+    ],
+    "temperature_c": [
+      27.0,
+      125.0
+    ]
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "10u 200m uic"
+  },
+  "measurements": [
+    {
+      "name": "rbias",
+      "spice": ".meas tran rbias avg i(v.xldo.v_s_rbias) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "biasp1",
+      "spice": ".meas tran biasp1 avg i(v.xldo.v_s_biasp1) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "tail",
+      "spice": ".meas tran tail avg i(v.xldo.v_s_tail) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "mirp1",
+      "spice": ".meas tran mirp1 avg i(v.xldo.v_s_mirp1) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "mirp2",
+      "spice": ".meas tran mirp2 avg i(v.xldo.v_s_mirp2) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "pass",
+      "spice": ".meas tran pass avg i(v.xldo.v_s_pass) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "sense",
+      "spice": ".meas tran sense avg i(v.xldo.v_s_sense) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "clp",
+      "spice": ".meas tran clp avg i(v.xldo.v_s_clp) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "tsps",
+      "spice": ".meas tran tsps avg i(v.xldo.v_s_tsps) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "tspr",
+      "spice": ".meas tran tspr avg i(v.xldo.v_s_tspr) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "rcd1",
+      "spice": ".meas tran rcd1 avg i(v.xldo.v_s_rcd1) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "rcd2",
+      "spice": ".meas tran rcd2 avg i(v.xldo.v_s_rcd2) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "rcc1",
+      "spice": ".meas tran rcc1 avg i(v.xldo.v_s_rcc1) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "rcc2",
+      "spice": ".meas tran rcc2 avg i(v.xldo.v_s_rcc2) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "sschg",
+      "spice": ".meas tran sschg avg i(v.xldo.v_s_sschg) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "biasn1",
+      "spice": ".meas tran biasn1 avg i(v.xldo.v_s_biasn1) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "biasn2",
+      "spice": ".meas tran biasn2 avg i(v.xldo.v_s_biasn2) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "in1",
+      "spice": ".meas tran in1 avg i(v.xldo.v_s_in1) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "in2",
+      "spice": ".meas tran in2 avg i(v.xldo.v_s_in2) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "in2s",
+      "spice": ".meas tran in2s avg i(v.xldo.v_s_in2s) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "mir1",
+      "spice": ".meas tran mir1 avg i(v.xldo.v_s_mir1) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "mir2",
+      "spice": ".meas tran mir2 avg i(v.xldo.v_s_mir2) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "mir3",
+      "spice": ".meas tran mir3 avg i(v.xldo.v_s_mir3) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "mir4",
+      "spice": ".meas tran mir4 avg i(v.xldo.v_s_mir4) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "cln1",
+      "spice": ".meas tran cln1 avg i(v.xldo.v_s_cln1) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "cln2",
+      "spice": ".meas tran cln2 avg i(v.xldo.v_s_cln2) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "tsd1",
+      "spice": ".meas tran tsd1 avg i(v.xldo.v_s_tsd1) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "tsd2",
+      "spice": ".meas tran tsd2 avg i(v.xldo.v_s_tsd2) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "tsr1",
+      "spice": ".meas tran tsr1 avg i(v.xldo.v_s_tsr1) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "rctail",
+      "spice": ".meas tran rctail avg i(v.xldo.v_s_rctail) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "rcn1",
+      "spice": ".meas tran rcn1 avg i(v.xldo.v_s_rcn1) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "rcn2",
+      "spice": ".meas tran rcn2 avg i(v.xldo.v_s_rcn2) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "rcos",
+      "spice": ".meas tran rcos avg i(v.xldo.v_s_rcos) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "enn",
+      "spice": ".meas tran enn avg i(v.xldo.v_s_enn) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "fb",
+      "spice": ".meas tran fb avg i(v.xldo.v_s_fb) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "vvin",
+      "spice": ".meas tran vvin avg i(vvin) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "vout",
+      "spice": ".meas tran vout avg v(vout) from=199m to=200m",
+      "unit": "V"
+    },
+    {
+      "name": "ven",
+      "spice": ".meas tran ven avg i(ven) from=199m to=200m",
+      "unit": "A"
+    },
+    {
+      "name": "vvref",
+      "spice": ".meas tran vvref avg i(vvref) from=199m to=200m",
+      "unit": "A"
+    }
+  ],
+  "options": {
+    "timeout_s": 1500,
+    "keep_artifacts": true,
+    "ngspice_init": [
+      "* ngspice init settings for the sky130 PDK model libraries.",
+      "*",
+      "* The corner runner copies this file into its scratch run directory as",
+      "* `.spiceinit` before invoking ngspice, so runs do not depend on whatever",
+      "* happens to be in ~/.spiceinit. To drive ngspice by hand with the same",
+      "* settings, copy this file to `.spiceinit` in your working directory.",
+      "*",
+      "* Same settings as the sibling sky130-bandgap harness (same PDK, same pin):",
+      "* derived from the PDK's own libs.tech/ngspice/spinit, kept in-repo so the",
+      "* settings a record was produced under are versioned with the harness.",
+      "set ngbehavior=hsa     ; HSPICE-ish compatibility, required to read PDK libs",
+      "set skywaterpdk        ; skip some checks for faster lib loading",
+      "set ng_nomodcheck      ; do not check model parameters",
+      "option noinit          ; do not dump operating point data into the log",
+      "option klu             ; KLU direct linear solver"
+    ]
+  },
+  "batch": {
+    "capacity_wait_s": 10800
+  },
+  "exclude": [
+    {
+      "process": "ff",
+      "temperature_c": 27.0
+    },
+    {
+      "process": "ll",
+      "temperature_c": 27.0
+    },
+    {
+      "process": "tt",
+      "temperature_c": 125.0
+    }
+  ]
+}
