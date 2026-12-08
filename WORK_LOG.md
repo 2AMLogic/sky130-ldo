@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-07
 
+- **PR #976**: fix: remove retired worktree:return npm script
+- **PR #974**: chore(loom): resync installed Loom to v0.20.108
 - **PR #971**: feat(bias-retopo): high-VIN Iq bias candidate meeting Iq < 30 uA at all 63 points without a fold waiver (#968)
 - **PR #965**: refactor(signoff): select item 5 envelope sources from the rollup's citations
 - **PR #970**: docs: link roadmap Item 5 to the characterization report
@@ -19,6 +21,8 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 - **PR #641**: ci: source-build fleet-pinned xschem 3.4.7, drop apt 3.4.4 install
 - **PR #956**: test: add hook-only guard fixture check for variable-derived writes
 - **PR #960**: perf(ci): batch the JSON lint and source compile into one process
+- **Issue #975** (closed): package.json `worktree:return` points at a script that does not exist
+- **Issue #467** (closed): Bias re-topology so R_BIAS is not one long resistor: new DR, to meet the < 0.1 mm² Area row without a fold waiver (#461)
 - **Issue #968** (closed): DR-013: design and measure the high-VIN Iq bias candidate to clear the 3 caused full-load Iq exceedances (#467)
 - **Issue #962** (closed): Use characterization citations to select item 5 envelope sources
 - **Issue #963** (closed): Remove the hand-copied item-5 verdict table from docs/ROADMAP.md: it contradicts measurements/characterization.md
@@ -673,20 +677,4 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 - **PR #248**: Area budget and compaction-feasibility study (#246)
 - **Issue #245** (closed): Characterization: propagate schematic staleness through PEX source provenance
 - **PR #247**: Characterization: propagate schematic staleness through PEX source provenance
-
-### 2026-10-08
-
-- **Issue #230** (closed): Thermal hysteresis: integrate the demonstrated regenerative comparator into the LDO
-- **PR #242**: feat(thermal): integrate regenerative trip comparator into the LDO; tt/3.30V hysteresis 13.1 C (#230)
-- **Issue #236** (closed): Measure routed core area against the ratified 0.1 mm² limit
-- **PR #240**: Measure routed core area against the ratified 0.1 mm² limit
-- **Issue #229** (closed): Thermal hysteresis: develop and demonstrate a standalone regenerative comparator
-- **Issue #237** (closed): Extend simulation freshness to experiment and solver inputs
-- **PR #234**: Standalone regenerative thermal comparator, tt/3.30V hysteresis demonstration (#229)
-- **PR #238**: Extend simulation freshness to experiment and solver inputs
-
-### 2026-10-08
-
-- **Issue #145** (closed): sim/enable-shutdown: decide whether the near-zero max-only shutdown-current bounds need a noise-safe physicality floor
-- **PR #232**: docs(sim/enable-shutdown): shutdown-current bounds stay max-only, deliberately (#145)
 
