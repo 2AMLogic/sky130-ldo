@@ -629,14 +629,17 @@ def build_hysteresis_envelope(bench: str, rid: str) -> dict:
     else:
         measured = rec["corners"]
         skipped = []
-        wrapper = WRAPPER + HYSTERESIS_WRAPPER
+        wrapper = WRAPPER + HYSTERESIS_WRAPPER + (
+            " These floors credit only the `thermal-comparator` clause; the full `thermal` row "
+            "also depends on the nominal trip/reset/interval grade and stays a declared gap."
+        )
     for name, (row, bound) in tags.items():
         if _limits(exp[name]) != bound:
             raise WrapError(
                 f"{bench} {rid}: experiment.json carries limits {_limits(exp[name])} for {name} "
                 f"but the ratified '{row}' row requires {bound}"
             )
-    # The two-load floors grade only the comparator clause. The full Thermal row
+    # Every staircase's floors (two-load or earlier) grade only the comparator clause. The full Thermal row
     # also needs the nominal trip/reset/interval grade and the rated-load bracket,
     # so this envelope must never credit it (Judge finding on PR #810).
     comparator_row = "thermal-comparator"
@@ -674,7 +677,7 @@ def build_hysteresis_envelope(bench: str, rid: str) -> dict:
             "name": name, "unit": "C", "limits": wc["limits"],
             "status": "fail" if any(m["status"] == "fail" for _, m in pts) else "pass",
             "worst_case": {"corner_id": wc_id, "value": wc["value"], "margin": wc["margin"]},
-            "spec_row": comparator_row if two_load else tags[source][0],
+            "spec_row": comparator_row,
         })
     n_fail = sum(1 for c in corners if c["status"] == "fail")
     n_pass = len(corners) - n_fail

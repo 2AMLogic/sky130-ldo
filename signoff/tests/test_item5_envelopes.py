@@ -160,6 +160,19 @@ class Item5Envelopes(unittest.TestCase):
                 env = m.build_envelope("thermal", rid)
                 for entry in [env, *env["corners"]]:
                     self.assertEqual({metric["name"] for metric in entry["measurements"]}, names)
+                self.assertEqual({x["spec_row"] for x in env["measurements"]}, {"thermal-comparator"})
+
+    def test_every_saved_thermal_staircase_credits_only_the_comparator_clause(self):
+        records = sorted((ROOT / "sim/thermal/hysteresis").glob("*/result.json"))
+        self.assertTrue(records)
+        for path in records:
+            rid = path.parent.name
+            with self.subTest(record=rid):
+                try:
+                    env = m.build_envelope("thermal", rid)
+                except (m.WrapError, KeyError):
+                    continue  # a record the wrapper cannot read mints no envelope
+                self.assertEqual({x["spec_row"] for x in env["measurements"]}, {"thermal-comparator"})
 
     def test_item8_carries_both_thermal_grades_from_the_rollup(self):
         report = (ROOT / "measurements/characterization.md").read_text()
