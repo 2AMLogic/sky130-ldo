@@ -217,7 +217,7 @@ compensation and bypass capacitors is a match over the rest of the circuit.
 
 The active December envelope reports the lower edges of the TS_CMP trip and cooling-interval brackets as `ts_cmp_trip_lower_c` and `ts_cmp_hysteresis_lower_c`. The manifest cites this file. [Active TS_CMP envelope](evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp-comparator.sim.json)
 
-That envelope tags the trip ≥125 °C and interval ≥0 °C floors as `thermal-comparator`, not `thermal`. The full `thermal` row also depends on the nominal trip/reset/interval grade (still FAIL) and on the rated-load bracket at ff/2.97 V, so it is a declared gap and can never read `met` from comparator floors alone. The earlier `-ts-cmp` envelope, which tagged the whole `thermal` row, is retained unmodified as the archive of that tagging (append-only).
+That envelope tags the trip ≥125 °C and interval ≥0 °C floors as `thermal-comparator`, not `thermal`. The full `thermal` row also depends on the nominal trip/reset/interval grade (still FAIL) and on the rated-load bracket at ff/2.97 V, so it is a declared gap and can never read `met` from comparator floors alone. Two earlier December envelopes mis-scoped these floors and were never merged; they are not published. Their history stays in the PR revisions: commit `1dc5a22d` tagged the TS_CMP floors with the full `thermal` row, and commit `faa59739` additionally labeled them with the historical VOUT metric names `trip_temp_c` and `hysteresis_c`. Use this envelope for comparator evidence.
 
 **Why `thermal` and `current-limit` are declared gaps, not graded rows.** Both rows carry a failing or partial grade that this repo already computes, and neither sits in `failed_rows`. The signoff rollup (`klt signoff`) grades a row only from a `klt sim`-shaped envelope, and a declared gap is a prose entry with no grade field. A gap is still the right home for the two rows, for these reasons:
 
@@ -226,7 +226,7 @@ That envelope tags the trip ≥125 °C and interval ≥0 °C floors as `thermal-
 
 **Reader's rule until a graded form exists.** Do not read an empty `failed_rows` as "no failing item 5 row". Read `declared_gaps` together with it: any gap whose text opens with a FAIL or PARTIAL grade is a recorded failure. Once the other failing rows are fixed, `failed_rows` will name only `thermal-comparator`, whose measurements pass, so the gap text is then the only place the Thermal FAIL is recorded.
 
-The superseded, unsuffixed envelope wraps the same regrade and gives the same minima of 161.875 °C and 11.875 °C. It labels those TS_CMP values `trip_temp_c` and `hysteresis_c`, names the historical bench defines from VOUT crossing 0.9 V. Retain it as the archive of that labeling error. Use the active envelope for comparator evidence and the VOUT regrade for output turn-off and prepared-state recovery. [Superseded envelope](evidence/item5-thermal-20261203-230838-a15b6033-vout-30case.sim.json) · [VOUT regrade](../sim/thermal/hysteresis/20261203-230838-a15b6033-vout-30case/result-regraded-024516.json)
+Use the VOUT regrade for output turn-off and prepared-state recovery: [VOUT regrade](../sim/thermal/hysteresis/20261203-230838-a15b6033-vout-30case/result-regraded-024516.json)
 
 ### Item 6 is `met` — what it says, and the one thing it does not
 

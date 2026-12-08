@@ -429,7 +429,11 @@ keys need:
    September DC corners did. At light load the integrated DUT clears it at all 15,
    with a lowest trip bracket edge of 161.875 °C. Five integrated trip
    midpoints exceed the 175 °C upper end of DR-005's #69 as-built window,
-   reaching 181.41 °C at `fs/2.97V`. Issue #1 closed after
+   reaching 181.41 °C at `fs/2.97V`. Those five of 15 and the 181.41 °C
+   maximum describe light load. At rated load (36 Ω), 14 of 15 trips resolve
+   and five of those 14 midpoints exceed 175 °C, reaching 182.34375 °C at
+   `fs/2.97V`; the 15th, `ff/2.97V`, never tripped through the 180 °C
+   search ceiling. Issue #1 closed after
    the operator chose to ratify the targets as written.
    [Operator ruling](https://github.com/2AMLogic/sky130-ldo/issues/1#issuecomment-5673311328),
    [ratification record](DR-006-spec-ratification.md).

@@ -59,7 +59,7 @@ Usage (from the repo root):
     #   confirm a store-held envelope byte-for-byte.
 
 Output files are named ``signoff/evidence/item5-<bench>-<record id>.sim.json``.
-Wraps of TS_CMP staircase edges add ``-ts-cmp`` after the record id.
+Wraps of TS_CMP staircase edges add ``-ts-cmp-comparator`` after the record id.
 An existing file with different content is never overwritten: a newer record
 mints a new file, and the manifest and ``signoff/artifact-pins.json`` are then
 re-pointed at it.
@@ -823,7 +823,7 @@ def build_envelope(bench: str, rid: str, *, hysteresis: bool | None = None) -> d
 
 def output_path(bench: str, rid: str) -> Path:
     # Earlier comparator wraps used VOUT metric names and remain in the archive.
-    # The earlier "-ts-cmp" envelope tagged the whole thermal row; keep it as archive.
+    # Earlier "-ts-cmp" and unsuffixed thermal envelopes mis-scoped the floors and were never merged.
     suffix = "-ts-cmp-comparator" if bench == _THERMAL_BENCH else ""
     if bench == "current-limit":
         # Preserve the original envelopes that tagged the whole spec row.
