@@ -98,6 +98,23 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # The characterization check below shells out to `klt artifact get` for
+      # every record whose JSON twin lives only in the artifact store (issue
+      # #503), so without `klt` on PATH it dies on `FileNotFoundError: 'klt'`
+      # before comparing anything (issue #981). Pinned to the release
+      # signoff/check.sh grades with, read from there rather than restated so
+      # the two cannot drift, and deliberately NOT layout/requirements.txt's
+      # klt pin (check.sh's header explains why they differ). klt alone is not
+      # sufficient: the fetch also needs a reachable artifact broker
+      # ($KLT_ARTIFACT_BROKER -- environment only, never committed; see
+      # manifests/README.md) and fails loud without one, by design (#503).
+      - name: Install pinned klt (klayout-tools)
+        run: |
+          KLT_VERSION="$(sed -n 's/^KLT_VERSION="\(.*\)"$/\1/p' signoff/check.sh)"
+          [ -n "$KLT_VERSION" ] || { echo "FAIL: no KLT_VERSION pin found in signoff/check.sh" >&2; exit 1; }
+          python3 -m pip install --disable-pip-version-check "klayout-tools==${KLT_VERSION}"
+          klt --version
+
       - name: Byte-exact characterization check (includes the live Freshness column)
         run: |
           export PATH="$HOME/.local/bin:$PATH"
