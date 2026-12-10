@@ -984,10 +984,10 @@ above needed to change.
 
 ## Reproducing the #805 rollup
 
-Use xschem 3.4.7 with sky130A `f6eeac7d`. For the same Freshness cells,
-stage the four November netlist snapshots listed in the #945 note below
-and the November Current limit snapshot at the paths named by their
-artifact manifests. With access to the record store, run
+Use xschem 3.4.7 with sky130A `f6eeac7d`, and `klt` with store access
+(`$KLT_ARTIFACT_BROKER`): since #984 the generator fetches a store-held
+netlist snapshot itself, sha256-verified against the record's artifact
+manifest, so nothing is staged. Run
 `python3 measurements/build_characterization_report.py --check`.
 At this tool version the clamp, Enable/shutdown, PSRR and Stability
 netlists match their snapshots. The Load transient snapshot used a
@@ -1024,7 +1024,8 @@ freshness-only diff while `--check --ignore-sim-freshness` and
 their manifest digests); it does not run `--ignore-sim-freshness` and does not
 evaluate any Freshness cell. Never commit the staged copies: a tracked file
 duplicating a stored object is what `scripts/check_artifact_manifests.py`
-rejects.
+rejects. *Superseded by issue #984:* the generator now fetches a store-held
+snapshot itself, so nothing is staged; see the #984 note below.
 
 *Freshness re-graded on the declared toolchain (#945 review round):* the first
 cut of the rollup was generated with xschem 3.4.7, so PSRR, Enable / shutdown and
@@ -1067,4 +1068,38 @@ are untouched. No spec row, DR or sim record changed.
 *Reproducing this rollup:* regenerated on the declared toolchain as the #945
 note above describes (xschem 3.4.4, the four store-held snapshots staged from
 the store), with a plain `--check` passing; the Iq snapshot stays unstaged, so
-that Freshness cell still reads `netlist snapshot not found`.
+that Freshness cell still reads `netlist snapshot not found`. *Superseded by
+issue #984:* the generator now fetches that snapshot from the store, so the
+Iq cell reads `fresh`; see the #984 note below.
+
+## Note from #984 (store-held snapshots read from the store, rollup regenerated, item 8 re-pinned)
+
+`measurements/build_characterization_report.py` read a cited record's netlist
+snapshot from the working tree only. Since #436 a new record's snapshot is
+store-held -- named by its artifact manifest, committed nowhere -- so a
+per-`sim/` Freshness cell was evaluated only on the host that had minted the
+record and still held the untracked copy, and read
+`netlist snapshot not found` on every clean checkout, where a plain `--check`
+failed on those cells alone. The generator now reads a store-held snapshot
+through `klt artifact get`, sha256-verified against the record's artifact
+manifest (the same read its JSON twin gets); a copy still present in the tree
+is used directly. A fetch that fails is a diagnosed `unverified` naming the
+record, never a `fresh`, and a snapshot that is neither in the tree nor in a
+manifest still reads `netlist snapshot not found`.
+
+The rollup was regenerated on a clean checkout (xschem 3.4.7, sky130A
+`f6eeac7d`, `klt` with store access) with nothing staged. The five cells the
+#945 note and the #805 instructions above staged snapshots for reproduce
+unchanged from the store's bytes -- Load transient `STALE`; PSRR, Current
+limit, Enable / shutdown and Stability `fresh`. The Output, Iq and
+Startup / soft-start cells, which read `netlist snapshot not found` whenever
+the rollup was regenerated without their snapshots staged, now read `fresh`:
+their snapshots are store-held too. No verdict, cited record or count moves
+(still 10 FAIL / 2 PASS / 1 PARTIAL / 3 N/A).
+
+Only item 8's pin moved (`artifact-pins.json`, `block-manifest.json`,
+`evidence/characterization.generic.json`); the re-graded
+`records/t1-tier-report.json` differs from the previous one in that
+`content_hash` alone, so no item changed status or reason and no per-item
+reading above needed to change. No ratified bound, spec row, DR or sim record
+changed.
