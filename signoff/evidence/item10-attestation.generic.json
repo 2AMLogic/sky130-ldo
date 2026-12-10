@@ -3,28 +3,35 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 8/8 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 9/9 attestation checks passed (klt signoff --attest)",
   "source": "signoff/evidence/item10-inventory.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 8,
-    "passed_count": 8,
+    "check_count": 9,
+    "passed_count": 9,
     "checks": [
       {
         "check": "present",
         "role": "hygiene",
         "path": ".github/workflows/ci.yml",
         "passed": true,
-        "content_hash": "sha256:2dad6bd55a01d03217f167d7d8d7b799980896c0c70879587d67ce027a811777"
+        "content_hash": "sha256:518fb7d0420d4f9bc22a4f944a6b787a544b3fb44c23737528c327bd0b8c8c78"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": ".github/workflows/pdk-smoke-on-demand.yml",
+        "passed": true,
+        "content_hash": "sha256:e7db60329f77118f6bb82679f1a6f069553f49428ce553896e8d28ff8f646c11"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": ".github/workflows/pdk-smoke.yml",
         "passed": true,
-        "content_hash": "sha256:575822bfbe0f72c93a12b4016ca34411589a974d8c98864fdc565b1c209f018d"
+        "content_hash": "sha256:2d8ecaa788477eff12e191d5b66d87353eb485ec18fc8feea85e3bcb1832141c"
       },
       {
         "check": "present",
@@ -93,7 +100,7 @@
         "path": "signoff/evidence/item10-inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:48d7cbe85175753117785b363f1bdff1621db25b02a61d83a2b4e9f2f27987c0"
+      "content_hash": "sha256:b9a765190d464d29361ef923185516d1bbb51081d613f381ab974adea3ff08ec"
     }
   }
 }

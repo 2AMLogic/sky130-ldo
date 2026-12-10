@@ -1,37 +1,41 @@
 name: PDK smoke
 
-# The PDK-gated harness smoke test, split out of ci.yml (#707) with two
-# entry points:
+# The PDK-gated harness smoke test: the job that does the work, and nothing
+# else. Its only trigger is `workflow_call` -- never a PR event of its own
+# (#982) -- and it has two callers, each a bare `uses:` stub:
 #
-#   - `workflow_call`: ci.yml's `pdk-smoke` job calls this workflow on its
-#     nightly schedule, on manual dispatch, and on a PR that already carries
-#     the `run-pdk-smoke` label when it opens/synchronizes/reopens. The
+#   - ci.yml's `pdk-smoke` job calls this workflow on its nightly schedule,
+#     on manual dispatch, and on a PR that already carries the
+#     `run-pdk-smoke` label when it opens/synchronizes/reopens. The
 #     caller's job-level `if` owns that gate; it is the original smoke job's
-#     gate, unchanged.
-#   - `pull_request: labeled`: adding `run-pdk-smoke` to an open PR runs
-#     smoke immediately on that PR's current head -- the on-demand path the
-#     `labeled` PR activity used to serve in ci.yml's trigger, narrowed to
-#     this one label so unrelated label writes (loom:reviewing, loom:pr,
-#     ...) start no runners and publish no check runs under either required
-#     headless context. Removing the label does not cancel a running smoke.
+#     gate, unchanged (#707).
+#   - pdk-smoke-on-demand.yml's `on-demand-label-gate` job calls it on a PR `labeled`
+#     event: adding `run-pdk-smoke` to an open PR runs smoke immediately on
+#     the PR (on GitHub's test merge commit of its head and base).
 #
-# The `if` below admits everything the caller admits -- a called workflow
-# sees the caller's event, and ci.yml no longer fires on `labeled` -- plus
-# exactly the `run-pdk-smoke` label event, and nothing else.
+# The label gate must live in the caller, not in this job (#982). A job-level
+# `if` that evaluates false does not withhold a check run: GitHub still
+# publishes one, `skipped`, under the job's own name, and the PR check
+# rollup that `gh pr checks` and `loom-daemon forge wait-checks` read shows
+# a workflow's newest check run under a name in place of any earlier one.
+# Until #982 this file also carried `pull_request: labeled` and gated this
+# job on `github.event.label.name`, so every unrelated label write
+# (loom:reviewing, loom:pr, ...) published a `skipped` check run under
+# this job's name and replaced an earlier red smoke result on the same
+# head: both readers then called the PR green (PR #980, head 8db8302e).
+# Called from a stub, this job's result is published as
+# `<stub name> / <name below>`, and only when the job actually runs: ci.yml's
+# stub is `pdk-smoke`, the on-demand stub is `on-demand-label-gate`. A
+# skipped stub publishes only its own bare name (skipped), a context that
+# carries no other result.
 
 on:
   workflow_call: {}
-  pull_request:
-    types: [labeled]
 
 jobs:
   pdk-smoke:
     name: PDK-gated harness smoke test (nightly / workflow_dispatch / 'run-pdk-smoke' label)
     runs-on: ubuntu-latest
-    if: >-
-      github.event_name != 'pull_request' ||
-      github.event.action != 'labeled' ||
-      github.event.label.name == 'run-pdk-smoke'
     steps:
       - uses: actions/checkout@v4
         with:
