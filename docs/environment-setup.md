@@ -65,8 +65,13 @@ repo's harness reads back):
   behind the move is `sim/loop-gain/diagnostics/issue-767/` (DR-015).
 
 **Pinned tool versions** (`tools` block of the same `sim/pdk.json`, issue #291):
-ngspice `45.2` (Ubuntu 26.04 apt `45.2+ds-1`), xschem `3.4.7` (the fleet pin, per 2AMLogic/2am#7275; CI
+ngspice `47` (the upstream `ngspice-47` release, which CI source-builds from a sha256-verified tarball via
+`.github/scripts/install-ngspice`, issue #645 — the version the batch workers ran the 2026-12-04 campaign on;
+Ubuntu 26.04's apt `ngspice` is `45.2+ds-1`, off the pin), xschem `3.4.7` (the fleet pin, per 2AMLogic/2am#7275; CI
 source-builds it via `.github/scripts/install-xschem`, issue #639).
+To put the pinned ngspice on a Debian/Ubuntu host yourself: `bash .github/scripts/install-ngspice` builds the
+same release into `$RUNNER_TEMP/ngspice` (else `$TMPDIR/ngspice`, else `/tmp/ngspice`) and prints the `bin`
+directory to add to `PATH`; `bash .github/scripts/install-ngspice --check` then verifies the install.
 `--check-env` prints a named
 `WARN <tool> drifted from declared X to Y` when the installed tool differs;
 `--check-env --require-pdk` (and so `sim/selftest.sh --require-pdk`, as the CI
