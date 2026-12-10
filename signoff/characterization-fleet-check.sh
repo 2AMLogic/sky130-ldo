@@ -5,15 +5,18 @@
 #
 #   signoff/characterization-fleet-check.sh [--commit <rev>] [--issue <n>]
 #       [--out <dir>] [--tarball-out <path>] [--collect <group>]
-#       [repo-script-submit.py flags: --dry-run, --no-wait, --wait <s>, ...]
+#       [--dry-run] [--no-wait] [--wait <s>] [--timeout <s>]
+#       [--capacity <type>] [--group <id>] [--profile <p>] [--max-launch-attempts <n>]
 #     --commit <rev>        the commit to check (default HEAD)
 #     --issue <n>           recorded with the job as loom.issue
-#     --out <dir>           where the submitter collects the shard (default
+#     --out <dir>           parent of a fresh run directory (default
 #                          ${TMPDIR:-/tmp}/characterization-fleet)
 #     --tarball-out <path>  also keep the submitted source tarball here
 #     --collect <group>     collect an earlier group instead of submitting
 #
-# Everything else is passed to repo-script-submit.py unchanged.
+# Options with values also accept --option=value. The wrapper sets the
+# submitted source and job configuration; only the listed launch controls
+# are passed through to repo-script-submit.py.
 #
 # `measurements/build_characterization_report.py --check` compares the
 # committed measurements/characterization.md with a fresh run. It needs three
@@ -89,13 +92,33 @@ TARBALL_OUT=""
 FORWARD=()
 while [ $# -gt 0 ]; do
     case "$1" in
-        --commit)      [ $# -ge 2 ] || die "$1 needs a value"; COMMIT="$2"; shift 2 ;;
-        --issue)       [ $# -ge 2 ] || die "$1 needs a value"; ISSUE="$2"; shift 2 ;;
-        --out)         [ $# -ge 2 ] || die "$1 needs a value"; OUT="$2"; shift 2 ;;
-        --tarball-out) [ $# -ge 2 ] || die "$1 needs a value"; TARBALL_OUT="$2"; shift 2 ;;
-        --collect)     [ $# -ge 2 ] || die "$1 needs a value"; COLLECT="$2"; shift 2 ;;
-        -h | --help)   usage; exit 0 ;;
-        *)             FORWARD+=("$1"); shift ;;
+        -h | --help) usage; exit 0 ;;
+        --dry-run | --no-wait) FORWARD+=("$1"); shift; continue ;;
+    esac
+    option="${1%%=*}"
+    case "$option" in
+        --commit | --issue | --out | --tarball-out | --collect | \
+        --wait | --timeout | --capacity | --group | --profile | --max-launch-attempts) ;;
+        *) die "unsupported option '$option' (try --help)" ;;
+    esac
+    arg=("$1")
+    if [[ "$1" == *=* ]]; then
+        value="${1#*=}"
+        shift
+    else
+        [[ $# -ge 2 && "$2" != --* ]] || die "$option needs a value"
+        value="$2"
+        arg+=("$2")
+        shift 2
+    fi
+    [ -n "$value" ] || die "$option needs a value"
+    case "$option" in
+        --commit) COMMIT="$value" ;;
+        --issue) ISSUE="$value" ;;
+        --out) OUT="$value" ;;
+        --tarball-out) TARBALL_OUT="$value" ;;
+        --collect) COLLECT="$value" ;;
+        *) FORWARD+=("${arg[@]}") ;;
     esac
 done
 [ -z "$COLLECT" ] || [ -z "$TARBALL_OUT" ] || die "--tarball-out does not apply to --collect"
@@ -112,25 +135,33 @@ fi
 
 [ -n "$OUT" ] || OUT="${TMPDIR:-/tmp}/characterization-fleet"
 
+make_run_dir() {
+    mkdir -p -- "$OUT" && CDPATH='' cd -P -- "$OUT" && mktemp -d -- "$PWD/run.XXXXXX"
+}
+
 print_shard_logs() {
     local log found=""
-    for log in "$OUT"/s*/harness.log; do
+    for log in "$RUN_OUT"/s*/harness.log; do
         [ -f "$log" ] || continue
         found="$log"
         echo "=== $log ==="
-        cat "$log"
+        cat -- "$log" || continue
     done
-    [ -n "$found" ] || echo "no collected harness.log under $OUT (not launched, still running, or nothing collected yet)"
+    [ -n "$found" ] || echo "no collected harness.log under $RUN_OUT (not launched, still running, or nothing collected yet)"
 }
 
 if [ -n "$COLLECT" ]; then
+    RUN_OUT="$(make_run_dir)" || die "cannot create a run directory under '$OUT'"
     rc=0
-    python3 "$SUBMIT" --collect "$COLLECT" --out "$OUT" ${FORWARD[@]+"${FORWARD[@]}"} || rc=$?
+    python3 "$SUBMIT" --collect "$COLLECT" --out "$RUN_OUT" ${FORWARD[@]+"${FORWARD[@]}"} || rc=$?
     print_shard_logs
     exit "$rc"
 fi
 
-SHA="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "$COMMIT^{commit}")" \
+SHALLOW="$(git -C "$REPO_ROOT" rev-parse --is-shallow-repository)" \
+    || die "cannot check Git history in $REPO_ROOT"
+[ "$SHALLOW" = false ] || die "shallow checkout in $REPO_ROOT; run git fetch --unshallow or use a full clone before submitting"
+SHA="$(git -C "$REPO_ROOT" rev-parse --verify --quiet --end-of-options "$COMMIT^{commit}")" \
     || die "cannot resolve commit '$COMMIT' in $REPO_ROOT"
 [ -f "$REPO_ROOT/$JOB_SCRIPT" ] || die "$JOB_SCRIPT is missing beside this script"
 
@@ -162,6 +193,7 @@ gzip -n -c "$TMP/source.tar" > "$TMP/source.tar.gz"
 REPO_SLUG="$(git -C "$REPO_ROOT" remote get-url origin 2>/dev/null \
     | grep -oE '[A-Za-z0-9._-]+/[A-Za-z0-9._-]+(/)?$' | sed -E 's/(\.git)?\/?$//' || true)"
 
+RUN_OUT="$(make_run_dir)" || die "cannot create a run directory under '$OUT'"
 ARGS=(
     --tarball "$TMP/source.tar.gz"
     --commit "$SHA"
@@ -170,12 +202,12 @@ ARGS=(
     --requirements ""
     --image-profile "$IMAGE_PROFILE"
     --wait-for-capacity "$CAPACITY_WAIT"
-    --out "$OUT"
+    --out "$RUN_OUT"
 )
 [ -z "$REPO_SLUG" ] || ARGS+=(--repo "$REPO_SLUG")
 [ -z "$ISSUE" ] || ARGS+=(--issue "$ISSUE")
 
-echo "signoff/characterization-fleet-check.sh: checking $SHA from $REPO_ROOT on the fleet's $IMAGE_PROFILE image; collecting under $OUT"
+echo "signoff/characterization-fleet-check.sh: checking $SHA from $REPO_ROOT on the fleet's $IMAGE_PROFILE image; collecting under $RUN_OUT"
 rc=0
 python3 "$SUBMIT" "${ARGS[@]}" ${FORWARD[@]+"${FORWARD[@]}"} || rc=$?
 print_shard_logs

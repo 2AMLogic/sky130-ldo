@@ -32,17 +32,21 @@ HARNESS_LOG_REL = "s00/harness.log"
 # writes a collected harness.log where the real submitter would, exits as told.
 STUB_SUBMIT = """\
 #!/usr/bin/env python3
+import argparse
 import json
 import os
 import pathlib
 import sys
 
 pathlib.Path(os.environ["STUB_ARGV"]).write_text(json.dumps(sys.argv[1:]))
-log = os.environ.get("STUB_HARNESS_LOG")
-if log:
-    target = pathlib.Path(log)
+parser = argparse.ArgumentParser()
+parser.add_argument("--out")
+args, _ = parser.parse_known_args()
+text = os.environ.get("STUB_HARNESS_TEXT")
+if text:
+    target = pathlib.Path(args.out, "s00/harness.log")
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text("stub harness marker\\n")
+    target.write_text(text + "\\n")
 sys.exit(int(os.environ.get("STUB_RC", "0")))
 """
 
@@ -130,6 +134,10 @@ def _with_placeholder(argv: list[str], flag: str) -> list[str]:
     return [*argv[:at], f"<{flag} value>", *argv[at + 1 :]]
 
 
+def _submitted_out(argv: list[str]) -> Path:
+    return Path(argv[argv.index("--out") + 1])
+
+
 class Fixture:
     """A repo with an `origin` remote and three commits after a root commit
     that already holds the schematic: the schematic's last-touching commit is
@@ -193,7 +201,7 @@ class TestSubmit(unittest.TestCase):
         proc = self.submit("--issue", "986")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(
-            _with_placeholder(self.fx.submitted_argv(), "--tarball"),
+            _with_placeholder(_with_placeholder(self.fx.submitted_argv(), "--tarball"), "--out"),
             [
                 "--tarball", "<--tarball value>",
                 "--commit", self.fx.head,
@@ -202,7 +210,7 @@ class TestSubmit(unittest.TestCase):
                 "--requirements", "",
                 "--image-profile", "sim",
                 "--wait-for-capacity", "600",
-                "--out", str(self.fx.out),
+                "--out", "<--out value>",
                 "--repo", "example/block",
                 "--issue", "986",
             ],
@@ -222,6 +230,38 @@ class TestSubmit(unittest.TestCase):
         argv = self.fx.submitted_argv()
         self.assertEqual(argv[argv.index("--commit") + 1], self.fx.root_sha)
         self.assertEqual(argv[-3:], ["--no-wait", "--wait", "5"])
+
+    def test_rejects_a_missing_commit_or_output_value_before_staging(self):
+        for args in (("--commit", "--dry-run"), ("--out=", "--dry-run")):
+            with self.subTest(args=args):
+                proc = self.submit(*args)
+                self.assertEqual(proc.returncode, 2, proc.stderr)
+                self.assertIn("needs a value", proc.stderr)
+                self.assertFalse(self.tarball.exists())
+                self.assertFalse(self.fx.argv.exists())
+
+    def test_equals_commit_uses_the_same_revision_for_the_submitter_and_archive(self):
+        proc = self.submit(f"--commit={self.fx.root_sha}", "--dry-run")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        argv = self.fx.submitted_argv()
+        commit_options = [arg for arg in argv if arg == "--commit" or arg.startswith("--commit=")]
+        self.assertEqual(commit_options, ["--commit"])
+        tree = _unpack(self.tarball, self.fx.tmp / "older-tree")
+        self.assertEqual(
+            (tree / ".git/refs/heads/source").read_text().strip(),
+            argv[argv.index("--commit") + 1],
+        )
+        self.assertEqual(_git(tree, "rev-parse", "HEAD"), self.fx.root_sha)
+        self.assertFalse((tree / "later.txt").exists())
+
+    def test_rejects_abbreviated_and_wrapper_managed_submitter_options(self):
+        for flag in ("--comm", "--ou", "--coll", "--tarball", "--source-dir", "--script"):
+            with self.subTest(flag=flag):
+                proc = self.submit(f"{flag}=not-forwarded", "--dry-run")
+                self.assertEqual(proc.returncode, 2, proc.stderr)
+                self.assertIn(flag, proc.stderr)
+                self.assertFalse(self.tarball.exists())
+                self.assertFalse(self.fx.argv.exists())
 
     def test_tarball_is_the_tree_plus_history_plus_the_job_script(self):
         self.submit()
@@ -292,11 +332,46 @@ class TestSubmit(unittest.TestCase):
         self.assertEqual((tree / JOB_SCRIPT_REL).read_bytes(), JOB_SCRIPT.read_bytes())
 
     def test_exits_with_the_submitter_code_and_prints_the_collected_harness_log(self):
-        log = self.fx.out / HARNESS_LOG_REL
-        proc = self.submit(env={"STUB_RC": "1", "STUB_HARNESS_LOG": str(log)})
+        proc = self.submit(env={"STUB_RC": "1", "STUB_HARNESS_TEXT": "stub harness marker"})
         self.assertEqual(proc.returncode, 1)
+        log = _submitted_out(self.fx.submitted_argv()) / HARNESS_LOG_REL
         self.assertIn(str(log), proc.stdout)
         self.assertIn("stub harness marker", proc.stdout)
+
+    def test_equals_out_controls_log_collection_in_both_modes(self):
+        out = self.fx.tmp / "equals output"
+        for args in (("--dry-run",), ("--collect", "first-group")):
+            with self.subTest(args=args):
+                proc = self.fx.run(f"--out={out}", *args, env={"STUB_HARNESS_TEXT": "fresh log"})
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                run_out = _submitted_out(self.fx.submitted_argv())
+                self.assertEqual(run_out.parent, out)
+                log = run_out / HARNESS_LOG_REL
+                self.assertEqual(log.read_text(), "fresh log\n")
+                self.assertIn(str(log), proc.stdout)
+                self.assertIn("fresh log", proc.stdout)
+
+    def test_reused_out_never_prints_a_previous_invocations_log(self):
+        first = self.fx.run(
+            "--collect", "first-group", "--out", str(self.fx.out),
+            env={"STUB_HARNESS_TEXT": "previous harness marker"},
+        )
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertIn("previous harness marker", first.stdout)
+        first_out = _submitted_out(self.fx.submitted_argv())
+        for args, rc in (
+            (("--dry-run",), 0),
+            (("--no-wait",), 0),
+            (("--collect", "second-group"), 3),
+            (("--collect", "first-group"), 3),
+            ((), 1),
+        ):
+            with self.subTest(args=args, rc=rc):
+                proc = self.fx.run("--out", str(self.fx.out), *args, env={"STUB_RC": str(rc)})
+                self.assertEqual(proc.returncode, rc, proc.stderr)
+                self.assertNotIn("previous harness marker", proc.stdout)
+                self.assertNotEqual(_submitted_out(self.fx.submitted_argv()), first_out)
+        self.assertEqual((first_out / HARNESS_LOG_REL).read_text(), "previous harness marker\n")
 
     def test_a_passing_submitter_exit_code_is_passed_through(self):
         self.assertEqual(self.submit(env={"STUB_RC": "0"}).returncode, 0)
@@ -305,10 +380,27 @@ class TestSubmit(unittest.TestCase):
         group = "rs-20260101T000000Z-abcdef12"
         proc = self.fx.run("--collect", group, "--out", str(self.fx.out))
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(
-            self.fx.submitted_argv(), ["--collect", group, "--out", str(self.fx.out)]
-        )
+        argv = self.fx.submitted_argv()
+        self.assertEqual(_with_placeholder(argv, "--out"), ["--collect", group, "--out", "<--out value>"])
+        self.assertEqual(_submitted_out(argv).parent, self.fx.out)
         self.assertFalse(self.tarball.exists())
+
+    def test_shallow_checkout_cannot_submit_but_can_collect(self):
+        complete = self.fx.root
+        self.fx.root = self.fx.tmp / "shallow"
+        _git(self.fx.tmp, "clone", "-q", "--depth=1", complete.as_uri(), str(self.fx.root))
+        shutil.copytree(complete / "signoff", self.fx.root / "signoff")
+        self.assertEqual(_git(self.fx.root, "rev-parse", "--is-shallow-repository"), "true")
+        proc = self.submit("--dry-run")
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("git fetch --unshallow", proc.stderr)
+        self.assertFalse(self.tarball.exists())
+        self.assertFalse(self.fx.argv.exists())
+        self.assertFalse(self.fx.out.exists())
+
+        proc = self.fx.run("--collect", "earlier-group", "--out", str(self.fx.out))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(self.fx.submitted_argv()[:2], ["--collect", "earlier-group"])
 
     def test_refuses_without_a_submitter(self):
         proc = self.fx.run("--out", str(self.fx.out), env={"REPO_SCRIPT_SUBMIT": ""})
