@@ -12,7 +12,7 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 ### 2026-12-10
 
 - **PR #980**: fix(sim): update declared ngspice version in sim/pdk.json to 45.2
-- **PR #979**: refactor(signoff): link item 9 to the attested pins, remove README pin parser
+- **PR #979**: refactor(signoff): link item 9 to attested pins, remove README pin parser
 - **PR #810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review
 - **Issue #972** (closed): Link Item 9 to the attested pins and remove the README pin parser
 - **Issue #805** (closed): DR-008 ratification: reconcile the thermal-restart market escalation with integrated-comparator evidence
