@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# install-ngspice -- credential-free install of the pinned ngspice for CI
+# (issue #645; sibling of install-xschem, issue #639).
+#
+#   .github/scripts/install-ngspice           # build + install + verify
+#   .github/scripts/install-ngspice --check   # verify an existing install only
+#
+# WHY NOT APT. This repo's tested-against pin (sim/pdk.json tools.ngspice,
+# issue #291) is 47: the banner the batch workers printed when they executed
+# the 2026-12-04 campaign. `apt install ngspice` delivered 42, then 45.2 when
+# GitHub moved ubuntu-latest from 24.04 to 26.04, each time with no change to
+# the declaration -- so pdk-smoke's --require-pdk gate was reporting the
+# runner image, not the harness. CI holds no infra credentials, so the public
+# release source, verified by sha256, is the route.
+#
+# The build mirrors the fleet's ngspice recipe (2AMLogic/2am
+# infra/aws/build-ihp-pdk-artifact.py): same release tarball, same sha256,
+# same configure line. One disclosed difference: the fleet artifact applies a
+# one-line post-release fix (2am#7180) on top of the same tarball, for a
+# behavioural capacitor inside a subcircuit that is instantiated with m=. This
+# build is the unmodified release, because the pin here is the public source
+# and a fleet patch set is the fleet's to version. Both print the banner
+# sim/pdk.json declares and the drift gate compares.
+#
+# When the next release ships, bump NGSPICE_VERSION, NGSPICE_URL and
+# NGSPICE_SHA256 together (the URL path names the version), then sim/pdk.json
+# and the item 9 and 10 attestations (signoff/README.md).
+#
+# The build lands under "$RUNNER_TEMP/ngspice" (a plain local prefix, no
+# root needed) and its bin dir is exported to GITHUB_PATH, so later steps
+# resolve `ngspice` to it. A prefix is reused only when its stamp matches
+# the source pin, the runner platform and the prefix path it was configured
+# for, and its binary passes the same version check as a fresh build;
+# anything else is rebuilt. A clean runner has no prefix and always builds.
+#
+# A batch run follows the build, with the harness's own sim/spiceinit as the
+# run directory's .spiceinit: it proves the binary accepts every setting the
+# corner runner puts in front of ngspice -- including `option klu`, the solver
+# the fleet baseline is compiled with -- and solves a circuit, before
+# selftest has to say so. Bounded by `timeout` either way.
+set -euo pipefail
+
+NGSPICE_VERSION="47"
+NGSPICE_URL="https://sourceforge.net/projects/ngspice/files/ng-spice-rework/47/ngspice-47.tar.gz/download"
+NGSPICE_SHA256="894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f"
+PREFIX="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ngspice"
+STAMP_FILE="${PREFIX}/.install-ngspice-source"
+work=""
+trap 'rm -rf "${work:-}"' EXIT
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+die() { echo "install-ngspice: $1" >&2; exit 1; }
+
+version_of() { "$1" -v 2>&1 | grep -m1 -oE 'ngspice-[0-9]+(\.[0-9]+)*'; }
+
+if [ "${1:-}" = "--check" ]; then
+  command -v ngspice >/dev/null 2>&1 || die "no ngspice on PATH"
+  got="$(version_of ngspice)" || die "cannot read the ngspice version"
+  [ "$got" = "ngspice-${NGSPICE_VERSION}" ] \
+    || die "ngspice is ${got:-unknown}, want ngspice-${NGSPICE_VERSION}"
+  echo "install-ngspice: ok ($got)"
+  exit 0
+fi
+
+build() {
+  rm -rf "$PREFIX"
+
+  sudo apt-get update -qq
+  sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    ca-certificates curl build-essential bison flex \
+    libreadline-dev libfftw3-dev >/dev/null
+
+  work="$(mktemp -d)"
+  log="$work/build.log"
+
+  curl -fsSL --retry 3 --retry-delay 5 -o "$work/ngspice.tar.gz" "$NGSPICE_URL"
+  if command -v sha256sum >/dev/null 2>&1; then
+    got="$(sha256sum "$work/ngspice.tar.gz" | cut -d' ' -f1)"
+  else
+    got="$(shasum -a 256 "$work/ngspice.tar.gz" | cut -d' ' -f1)"
+  fi
+  [ "$got" = "$NGSPICE_SHA256" ] \
+    || die "ngspice-${NGSPICE_VERSION} source sha256 is ${got}, pinned to ${NGSPICE_SHA256}"
+
+  mkdir -p "$work/src"
+  tar -xzf "$work/ngspice.tar.gz" -C "$work/src" --strip-components=1
+
+  echo "install-ngspice: configuring ngspice-${NGSPICE_VERSION} into ${PREFIX}"
+  if ! (cd "$work/src" && ./configure -q --prefix="$PREFIX" --with-x=no --enable-osdi \
+      --enable-xspice --enable-cider --enable-openmp --enable-klu) >"$log" 2>&1; then
+    tail -n 40 "$log" >&2; die "configure failed -- its last 40 lines are above"
+  fi
+  echo "install-ngspice: building ngspice-${NGSPICE_VERSION}"
+  if ! make -C "$work/src" -s -j"$(nproc)" >"$log" 2>&1; then
+    tail -n 40 "$log" >&2; die "make failed -- its last 40 lines are above"
+  fi
+  if ! make -C "$work/src" -s install >"$log" 2>&1; then
+    tail -n 40 "$log" >&2; die "make install failed -- its last 40 lines are above"
+  fi
+
+  got="$(version_of "${PREFIX}/bin/ngspice")" || die "built ngspice reports no version"
+  [ "$got" = "ngspice-${NGSPICE_VERSION}" ] \
+    || die "built ngspice is ${got}, want ngspice-${NGSPICE_VERSION}"
+
+  smoke="$work/smoke"
+  mkdir -p "$smoke"
+  cp "$REPO_ROOT/sim/spiceinit" "$smoke/.spiceinit"
+  printf '%s\n' \
+    '* install-ngspice smoke: divider operating point under the harness .spiceinit' \
+    'V1 in 0 1.0' \
+    'R1 in out 1k' \
+    'R2 out 0 1k' \
+    '.control' \
+    'op' \
+    'print v(out)' \
+    '.endc' \
+    '.end' > "$smoke/op.cir"
+  (cd "$smoke" && timeout -k 5 120 "${PREFIX}/bin/ngspice" -b op.cir) >"$smoke/out" 2>&1 || true
+  grep -qE '^v\(out\) = 5\.0+e-01$' "$smoke/out" \
+    || die "batch smoke did not solve the divider ($(tr '\n' ' ' < "$smoke/out"))"
+  grep -q 'Using KLU as Direct Linear Solver' "$smoke/out" \
+    || die "batch smoke did not use the KLU solver sim/spiceinit selects ($(tr '\n' ' ' < "$smoke/out"))"
+
+  printf '%s\n' "$stamp" > "$STAMP_FILE"
+  echo "install-ngspice: built ${got} at ${PREFIX} (source sha256 ${NGSPICE_SHA256})"
+}
+
+stamp="ngspice-${NGSPICE_VERSION} sha256:${NGSPICE_SHA256} $(uname -s)-$(uname -m) ${PREFIX}"
+
+if [ "$(cat "$STAMP_FILE" 2>/dev/null || true)" = "$stamp" ] \
+   && [ "$(version_of "${PREFIX}/bin/ngspice" 2>/dev/null || true)" = "ngspice-${NGSPICE_VERSION}" ]; then
+  echo "install-ngspice: ${PREFIX} already has ngspice ${NGSPICE_VERSION} built from ${stamp}; skipping the build"
+else
+  build
+fi
+
+if [ -n "${GITHUB_PATH:-}" ] && [ -n "${CI:-}" ]; then
+  echo "${PREFIX}/bin" >> "$GITHUB_PATH"
+else
+  echo "install-ngspice: add ${PREFIX}/bin to PATH to use it" >&2
+fi

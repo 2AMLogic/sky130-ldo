@@ -47,20 +47,22 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install ngspice + build pinned xschem
+      - name: Build pinned ngspice + xschem
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ngspice
+          .github/scripts/install-ngspice
           .github/scripts/install-xschem
 
       # issue #639: xschem is source-built at the fleet pin (3.4.7) by
       # .github/scripts/install-xschem, exported to later steps via
-      # GITHUB_PATH; only ngspice comes from apt. Log what resolved,
-      # against what sim/pdk.json declares; selftest --require-pdk below
-      # FAILs on drift (issue #291).
+      # GITHUB_PATH. issue #645: ngspice (47) is source-built from the
+      # sha256-pinned upstream release by .github/scripts/install-ngspice the
+      # same way, so neither tool comes from apt. Log what resolved, against
+      # what sim/pdk.json declares; selftest --require-pdk below FAILs on
+      # drift (issue #291).
       - name: Show resolved toolchain versions vs sim/pdk.json
         run: |
           python3 -c "import json;print('declared:', json.load(open('sim/pdk.json')).get('tools'))"
+          echo "ngspice on PATH: $(command -v ngspice)"
           ngspice -v | head -n 2
           xschem --version | head -n 1
 
