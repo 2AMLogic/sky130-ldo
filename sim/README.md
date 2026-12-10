@@ -1644,6 +1644,31 @@ need no broker. Set `$KLT_ARTIFACT_BROKER` (environment only); with it unset,
 before simulating and writes nothing. See `manifests/README.md`. Records minted
 before this change keep their committed files.
 
+## The live, store-backed `--check` runs on the fleet (issue #986)
+
+`measurements/build_characterization_report.py --check` is the only check
+that evaluates `measurements/characterization.md`'s per-`sim/` **Freshness**
+column: it re-netlists every cited testbench with `xschem`, fetches each
+store-only record twin and netlist snapshot with `klt artifact get`, and
+compares the committed report with a fresh run byte for byte. A
+GitHub-hosted runner cannot run it, because the artifact broker admits
+tailnet peers only (`manifests/README.md`), so `pdk-smoke` no longer carries
+it and the headless `checks` job keeps the offline citation check
+(`check:characterization`). Run it on the Spot batch fleet, where the pinned
+toolchain is the `sim` image, from a dispatch worker:
+
+    signoff/characterization-fleet-check.sh [--commit <rev>] [--issue <n>]
+
+The wrapper submits one `repo-script` shard with `--wait-for-capacity 600`,
+prints the shard's collected `harness.log` and exits with the submitter's
+code; `group.json`, `run.json` and the shard's
+`signoff/characterization-fleet-check.log` land under `--out` (default
+`$TMPDIR/characterization-fleet`). It never retries a failed submit and never
+runs the check locally in its place. Whether a shard can reach the broker is
+the fleet's to decide: as of 2026-12-10 a batch instance is not a tailnet
+peer and the job kind passes no environment into the job, so the shard fails
+at its first store fetch until 2am closes that gap.
+
 ## Thermal-hysteresis staircase on the batch fleet (issue #511)
 
 `sim/thermal/run_hysteresis.py` now has a batch route (default) for the #231
