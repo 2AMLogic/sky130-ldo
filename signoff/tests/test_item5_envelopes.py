@@ -47,7 +47,15 @@ def _rollup() -> dict[str, tuple[str, str]]:
         if len(cells) >= 4 and cells[0] in _ROW_BENCH:
             # `/records/<id>.md` (harness record) or `/<bench>/hysteresis/<id>/` (directory record)
             rec = re.search(r"/records/([\w-]+)\.md|/hysteresis/([\w-]+)/", cells[3])
-            out[_ROW_BENCH[cells[0]]] = (rec.group(1) or rec.group(2), "fail" if "FAIL" in cells[2] else "pass")
+            status = {"FAIL": "fail", "PARTIAL": "pass_partial", "PASS": "pass"}
+            verdict = re.search(r"\*\*(\w+)\*\*", cells[2]).group(1)
+            if cells[0] == "Current limit":
+                # This envelope grades the electrical clause of the compound row.
+                verdict = re.search(r"electrical clamp \*\*(PASS|FAIL)\*\*", cells[2]).group(1)
+            elif cells[0] == "Thermal":
+                # This envelope wraps the comparator floors across the matrix.
+                verdict = re.search(r"comparator bounds \*\*(\w+)\*\*", cells[2]).group(1)
+            out[_ROW_BENCH[cells[0]]] = (rec.group(1) or rec.group(2), status[verdict])
     return out
 
 
@@ -134,11 +142,81 @@ class Item5Envelopes(unittest.TestCase):
             env = json.loads(m.output_path(bench, rid).read_text())
             for meas in env["measurements"]:
                 if "spec_row" in meas:
-                    row, bound = m.RATIFIED[bench][meas["name"]]
+                    name = meas["name"]
+                    if bench == "thermal":
+                        name = m.COMPARATOR_METRICS[name]
+                    row, bound = m.RATIFIED[bench][name]
+                    if bench == "thermal":
+                        row = "thermal-comparator"  # floors grade the comparator clause only
                     self.assertEqual(meas["spec_row"], row)
                     lim = meas["limits"] or {}
                     for k, v in bound.items():
                         self.assertEqual(lim.get(k), v, f"{bench}/{meas['name']}:{k}")
+
+    def test_thermal_envelope_names_comparator_edges(self):
+        names = {"ts_cmp_trip_lower_c", "ts_cmp_hysteresis_lower_c"}
+        for rid in (m._report.THERMAL_HYSTERESIS_RECORD, "20261105-202028-97cd9a9e-qual-15corner"):
+            with self.subTest(record=rid):
+                env = m.build_envelope("thermal", rid)
+                for entry in [env, *env["corners"]]:
+                    self.assertEqual({metric["name"] for metric in entry["measurements"]}, names)
+                self.assertEqual({x["spec_row"] for x in env["measurements"]}, {"thermal-comparator"})
+
+    def test_every_saved_thermal_staircase_credits_only_the_comparator_clause(self):
+        records = sorted((ROOT / "sim/thermal/hysteresis").glob("*/result.json"))
+        self.assertTrue(records)
+        for path in records:
+            rid = path.parent.name
+            with self.subTest(record=rid):
+                try:
+                    env = m.build_envelope("thermal", rid)
+                except (m.WrapError, KeyError):
+                    continue  # a record the wrapper cannot read mints no envelope
+                self.assertEqual({x["spec_row"] for x in env["measurements"]}, {"thermal-comparator"})
+
+    def test_item8_carries_both_thermal_grades_from_the_rollup(self):
+        report = (ROOT / "measurements/characterization.md").read_text()
+        thermal = next(line for line in report.splitlines() if line.startswith("| Thermal |"))
+        verdict = thermal.split("|")[3].strip().replace("**", "")
+        envelope = json.loads((ROOT / "signoff/evidence/characterization.generic.json").read_text())
+        for summary in (envelope["summary"], (ROOT / "signoff/README.md").read_text()):
+            self.assertIn(verdict, summary)
+
+    def test_current_limit_grade_only_credits_the_electrical_clause(self):
+        # check.sh compares this report with a fresh run of the pinned grader.
+        report = json.loads((ROOT / "signoff/records/t1-tier-report.json").read_text())
+        item = next(item for item in report["items"] if item["id"] == 5)
+        met = {
+            row
+            for citation in item["citations_graded"] if citation["status"] == "met"
+            for row in citation["rows"]
+        }
+        self.assertIn("current-limit-electrical", met)
+        self.assertIn("output", met)
+        self.assertNotIn("current-limit", met)
+        gaps = {gap["id"] for gap in item["detail"]["declared_gaps"]}
+        self.assertIn("current-limit", gaps)
+
+    def test_thermal_comparator_floors_never_credit_the_full_thermal_row(self):
+        env = m.build_envelope("thermal", m._report.THERMAL_HYSTERESIS_RECORD)
+        self.assertEqual({x["spec_row"] for x in env["measurements"]}, {"thermal-comparator"})
+        report = json.loads((ROOT / "signoff/records/t1-tier-report.json").read_text())
+        item = next(item for item in report["items"] if item["id"] == 5)
+        met = {row for c in item["citations_graded"] if c["status"] == "met" for row in c["rows"]}
+        self.assertNotIn("thermal", met)
+        gaps = {gap["id"] for gap in item["detail"]["declared_gaps"]}
+        self.assertIn("thermal", gaps)
+
+    def test_shutdown_citation_uses_the_record_graded_in_the_rollup(self):
+        report = json.loads((ROOT / "signoff/records/t1-tier-report.json").read_text())
+        item5 = next(item for item in report["items"] if item["id"] == 5)
+        record_id, verdict = _rollup()["enable-shutdown"]
+        self.assertNotEqual(record_id, "20260825-111526-933dfdd")
+        cited = [entry for entry in item5["citations_graded"] if "enable-shutdown" in entry["rows"]]
+        self.assertEqual(len(cited), 1)
+        expected = m.output_path("enable-shutdown", record_id).relative_to(ROOT).as_posix()
+        self.assertEqual(cited[0]["citation"], expected)
+        self.assertEqual(cited[0]["status"], "met" if verdict == "pass" else "unmet")
 
     def test_every_citation_has_its_own_manifest_pin(self):
         man = json.loads((ROOT / "signoff" / "block-manifest.json").read_text())

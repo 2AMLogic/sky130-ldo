@@ -605,7 +605,9 @@ class TestOfflineCheck(unittest.TestCase):
         self.rec = bcr.SIM_DIR / "s" / "records"
         self.rec.mkdir(parents=True)
         (self.rec / "r1.md").write_text("# r1\n")
-        self.text = "| row | [`r1`](../sim/s/records/r1.md) |\n"
+        thermal = ("| Thermal | target | grade |", "- **Thermal**: detail")
+        self.enterContext(unittest.mock.patch.object(bcr, "thermal_hysteresis_row", return_value=thermal))
+        self.text = "\n".join(("| row | [`r1`](../sim/s/records/r1.md) |", *thermal))
 
     def _manifest(self, digest):
         (bcr.ARTIFACT_MANIFEST_DIR / "s-r1.manifest.json").write_text(
@@ -1334,6 +1336,16 @@ class TestMalformedCampaignVerdict(unittest.TestCase):
                 self.assertIn(f"**{word}**", row)
                 self.assertEqual(bcr.EVIDENCE_ERRORS, [])
 
+    def test_electrical_clamp_pass_leaves_continuous_short_unqualified(self):
+        self.SLUG = "current-limit"
+        bcr.EVIDENCE_MAP[self.PARAM] = self.SLUG
+        for overall, grade, clamp in ((True, "PARTIAL", "PASS"), (False, "FAIL", "FAIL")):
+            with self.subTest(overall=overall):
+                self._write("20260101-000000-clamp", overall)
+                row, detail = self._row()
+                for text in (row, detail):
+                    self.assertIn(f"**{grade}** (electrical clamp **{clamp}**, continuous-short survival unqualified)", text)
+
     def test_non_boolean_verdicts_are_errors_not_pass_or_fail(self):
         bad = ["false", "true", "", "PASS", 0, 1, None, self.MISSING, [], [True], {}, {"a": 1}]
         for value in bad:
@@ -1428,75 +1440,80 @@ class TestWindowGridDisclosure(unittest.TestCase):
 
 
 class TestThermalHysteresisRow(unittest.TestCase):
-    """Issue #551: the Thermal row is graded from the 15-corner hysteresis
-    record's result.json against the experiment.json bounds."""
+    """Exercise the final #908 schema, including its unbracketed rated-load case."""
 
     ROW = {"parameter": "Thermal", "draft_target": "target"}
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.sim = Path(self._tmp.name) / "sim"
-        self.rec = self.sim / "thermal" / "hysteresis" / bcr.THERMAL_HYSTERESIS_RECORD
-        self.rec.mkdir(parents=True)
-        (self.sim / "thermal" / "experiment.json").write_text(json.dumps({"measurements": [
-            {"name": "trip_temp_c", "min": 125},
-            {"name": "hysteresis_c", "min": 0},
-        ]}))
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        sim = root / "sim"
+        directory = Path("thermal/hysteresis") / bcr.THERMAL_HYSTERESIS_RECORD
+        (sim / directory).mkdir(parents=True)
+        self.grade = sim / directory / bcr.THERMAL_REGRADE
+        self.record = json.loads((bcr.SIM_DIR / directory / bcr.THERMAL_REGRADE).read_text())
+        for rel in ("design", "sim/thermal/testbench", "sim/thermal/experiment.json",
+                    "sim/spiceinit", "sim/pdk.json", f"sim/{directory}/netlist.spice"):
+            (root / rel).symlink_to(bcr.REPO_ROOT / rel)
         self.addCleanup(setattr, bcr, "SIM_DIR", bcr.SIM_DIR)
-        bcr.SIM_DIR = self.sim
+        bcr.SIM_DIR = sim
         self.addCleanup(bcr.EVIDENCE_ERRORS.clear)
 
-    def _write(self, **over):
-        corner = lambda lo, hi, hmin: {  # noqa: E731
-            "t_trip_rising_c": {"bracket": [lo, hi]},
-            "hysteresis_c": {"min": hmin},
-        }
-        result = {
-            "issue": 1, "backend": "batch", "n_points": 3, "complete": True,
-            "bisection_tol_c": 0.3, "grid_top_c": {"ff": 180},
-            "tools": {"on_baseline": False, "ngspice": "ngspice-46 : x", "xschem": "X 3.4.7",
-                      "declared": {"ngspice": "42", "xschem": "3.4.4"}},
-            "corners": {"tt_3.30V": corner(170, 170.3, 12), "ff_2.97V": corner(179.7, 180, 13)},
-        }
-        result.update(over)
-        (self.rec / "result.json").write_text(json.dumps(result))
+    def render(self):
+        self.grade.write_text(json.dumps(self.record))
+        return bcr.thermal_hysteresis_row(self.ROW)
 
-    def test_pass_discloses_cap_and_toolchain(self):
-        self._write()
-        table, detail = bcr.thermal_hysteresis_row(self.ROW)
-        self.assertIn("**PASS**", table)
-        self.assertIn(bcr.THERMAL_HYSTERESIS_RECORD, table)
-        self.assertIn("2/2 corner(s) PASS", detail)
-        self.assertIn("touches that bound at ff_2.97V", detail)
-        self.assertIn("on_baseline: False", detail)
-        self.assertIn("cold-start, EN-reenable", detail)
+    def test_two_load_regrade_discloses_unresolved_trip_and_prepared_recovery(self):
+        table, detail = self.render()
+        self.assertIn("DR-005 nominal **FAIL**, comparator bounds **PARTIAL** (29/30 resolved)", table)
+        self.assertIn("1.8 kΩ 172.34/159.22/13.125 °C, 36 Ω 172.97/159.22/13.75 °C", detail)
+        self.assertNotIn(bcr.THERMAL_REGRADE, table)  # cell cites the record directory
+        self.assertIn(bcr.THERMAL_REGRADE, detail)
+        self.assertIn("1.8 kΩ: 15/15 resolved", detail)
+        self.assertIn("interval floor 11.875 °C", detail)
+        self.assertIn("36 Ω: 14/15 resolved", detail)
+        self.assertIn("interval floor 12.8125 °C", detail)
+        self.assertIn("ff_2.97V_36", detail)
+        self.assertIn("29/30 turn-offs and 30/30 recoveries from a prepared shutdown", detail)
 
-    def test_trip_below_bound_fails_on_bracket_lower_edge(self):
-        self._write(corners={"tt_3.30V": {"t_trip_rising_c": {"bracket": [124.9, 130]},
-                                         "hysteresis_c": {"min": 10}}})
-        table, detail = bcr.thermal_hysteresis_row(self.ROW)
-        self.assertIn("**FAIL**", table)
-        self.assertIn("Failing corner(s): tt_3.30V", detail)
+    def test_measured_bound_failure_takes_precedence_over_unresolved(self):
+        case = self.record["cases"]["ss_3.30V_36"]
+        for field, value in (("t_trip_rising_c", {"bracket": [124.9, 130]}),
+                             ("hysteresis_c", {"min": -0.5})):
+            with self.subTest(field=field), unittest.mock.patch.dict(case, {field: value}):
+                table, detail = self.render()
+                self.assertIn("comparator bounds **FAIL**", table)
+                self.assertIn("Failed comparator bounds: ss_3.30V_36", detail)
 
-    def test_negative_hysteresis_fails(self):
-        self._write(corners={"tt_3.30V": {"t_trip_rising_c": {"bracket": [170, 171]},
-                                         "hysteresis_c": {"min": -0.5}}})
-        self.assertIn("**FAIL**", bcr.thermal_hysteresis_row(self.ROW)[0])
+    def test_resolving_last_corner_does_not_clear_nominal_failure(self):
+        case = self.record["cases"]["ff_2.97V_36"]
+        case.update({k: self.record["cases"]["ff_3.30V_36"][k]
+                     for k in ("t_trip_rising_c", "hysteresis_c", "turn_off")})
+        self.assertIn("DR-005 nominal **FAIL**, comparator bounds **PASS** (30/30 resolved)", self.render()[0])
 
-    def test_incomplete_record_is_not_a_pass(self):
-        self._write(complete=False)
-        self.assertIn("**FAIL**", bcr.thermal_hysteresis_row(self.ROW)[0])
+    def test_missing_case_cannot_be_a_full_matrix(self):
+        del self.record["cases"]["ff_2.97V_36"]
+        self.assertIn("**ERROR**", self.render()[0])
 
-    def test_missing_record_is_a_diagnosed_error(self):
-        table, detail = bcr.thermal_hysteresis_row(self.ROW)
+    def test_mismatched_execution_pin_or_dut_is_visible(self):
+        self.record["worker_pdk"]["pinned_commit"] = "old"
+        self.record["fingerprints"]["dut_schematic_sha256"] = "old"
+        self.assertIn("STALE (worker PDK, deck, spiceinit) | STALE (DUT and bench hashes)", self.render()[0])
+
+    def test_offline_check_catches_a_stale_thermal_verdict(self):
+        self.grade.write_text(json.dumps(self.record))
+        row = next(r for r in bcr.parse_spec_rows(bcr.SPEC_FILE.read_text()) if r["parameter"] == "Thermal")
+        report = "\n".join(bcr.thermal_hysteresis_row(row))
+        self.assertEqual(bcr.offline_check(report), [])
+        self.assertTrue(bcr.offline_check(report.replace("**PARTIAL**", "**PASS**")))
+        self.assertTrue(bcr.offline_check(report.replace("nominal **FAIL**", "nominal **PASS**")))
+        self.assertIn("Thermal row missing", " ".join(bcr.offline_check("")))
+
+    def test_missing_final_grade_is_a_diagnosed_error(self):
+        table, _ = bcr.thermal_hysteresis_row(self.ROW)
         self.assertIn("**ERROR**", table)
         self.assertTrue(bcr.EVIDENCE_ERRORS)
-
-    def test_live_record_passes_under_existing_bounds(self):
-        bcr.SIM_DIR = Path(bcr.REPO_ROOT) / "sim"
-        table, _ = bcr.thermal_hysteresis_row(self.ROW)
-        self.assertIn("**PASS**", table)
 
 
 if __name__ == "__main__":

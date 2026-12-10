@@ -59,6 +59,7 @@ Usage (from the repo root):
     #   confirm a store-held envelope byte-for-byte.
 
 Output files are named ``signoff/evidence/item5-<bench>-<record id>.sim.json``.
+Wraps of TS_CMP staircase edges add ``-ts-cmp-comparator`` after the record id.
 An existing file with different content is never overwritten: a newer record
 mints a new file, and the manifest and ``signoff/artifact-pins.json`` are then
 re-pointed at it.
@@ -164,12 +165,12 @@ RATIFIED: dict[str, dict[str, tuple[str, dict[str, float]]]] = {
         "iq_full_load_ua": ("iq", {"max": 30}),
     },
     # Output: 1.8 V +-2 % (graded at 50 mA over the 45-point matrix here);
-    # Current limit: never engages for I_load <= 50 mA, survives a Vout = 0 short
+    # The 2 ms short and the clamp knee grade only the electrical clause.
     "current-limit": {
         "vout_50ma_v": ("output", _BAND),
-        "ilim_short_ma": ("current-limit", {"min": 50}),
-        "ilim_knee_ma": ("current-limit", {"min": 50}),
-        "ishort_ripple_pct": ("current-limit", {"max": 100}),
+        "ilim_short_ma": ("current-limit-electrical", {"min": 50}),
+        "ilim_knee_ma": ("current-limit-electrical", {"min": 50}),
+        "ishort_ripple_pct": ("current-limit-electrical", {"max": 100}),
     },
     # Startup: inside +-2 % window, overshoot <= +2 % — measured on the
     # per-leg names the #336 twelve-leg grid expanded (the strict-0 V
@@ -222,6 +223,13 @@ WRAPPER = (
     "the record simulated, not necessarily the current schematic: see "
     "measurements/characterization.md for per-record freshness."
 )
+
+# The historical DC experiment names its 0.9 V VOUT crossings. The two-load
+# staircase applies those numerical floors to a different node, TS_CMP.
+COMPARATOR_METRICS = {
+    "ts_cmp_trip_lower_c": "trip_temp_c",
+    "ts_cmp_hysteresis_lower_c": "hysteresis_c",
+}
 
 HYSTERESIS_WRAPPER = (
     " For a hysteresis record (sim/thermal/hysteresis/<id>/result.json) the "
@@ -592,34 +600,63 @@ def build_hysteresis_envelope(bench: str, rid: str) -> dict:
 
     Each corner contributes two measurements on the conservative edges the
     characterization rollup grades (`thermal_corner_edges`): the trip bracket's
-    lower edge as ``trip_temp_c`` and ``hysteresis_c.min`` as ``hysteresis_c``.
+    lower edge and the minimum interval. The metric names identify the measured node, TS_CMP.
     Pass/fail uses ``thermal_corner_fails`` from the same module, so the two
     cannot disagree. Bounds come from ``sim/<bench>/experiment.json`` and must
     equal the ratified ``RATIFIED[bench]`` bounds.
     """
     rec_dir = _hysteresis_dir(bench, rid)
-    rec_path = rec_dir / "result.json"
+    two_load = rid == _report.THERMAL_HYSTERESIS_RECORD
+    rec_path = rec_dir / (_report.THERMAL_REGRADE if two_load else "result.json")
     rec = json.loads(rec_path.read_text())
     tags = RATIFIED[bench]
-    exp = {m["name"]: m for m in json.loads((REPO_ROOT / "sim" / bench / "experiment.json").read_text())["measurements"]}
+    experiment = json.loads((REPO_ROOT / "sim" / bench / "experiment.json").read_text())
+    exp = {m["name"]: m for m in experiment["measurements"]}
+    if two_load:
+        try:
+            measured, unresolved = _report.thermal_resolved_cases(rec, experiment)
+        except (KeyError, TypeError, ValueError, IndexError) as exc:
+            raise WrapError(f"{bench} {rid}: {exc}") from exc
+        if not measured:
+            raise WrapError(f"{bench} {rid}: no resolved comparator brackets")
+        skipped = [{"id": f"{bench}:{cid}", "reason": why} for cid, why in unresolved.items()]
+        wrapper = ("TS_CMP crosses VIN/2 at the recorded comparator brackets. Each case reports the "
+                   "trip lower edge and minimum interval in degrees C. The load is part of the case ID. "
+                   "Unresolved crossings appear in coverage.skipped. Output recovery from a prepared "
+                   "shutdown is graded separately in the source record. These floors credit only the "
+                   "`thermal-comparator` clause; the full `thermal` row also depends on the nominal "
+                   "trip/reset/interval grade and stays a declared gap.")
+    else:
+        measured = rec["corners"]
+        skipped = []
+        wrapper = WRAPPER + HYSTERESIS_WRAPPER + (
+            " These floors credit only the `thermal-comparator` clause; the full `thermal` row "
+            "also depends on the nominal trip/reset/interval grade and stays a declared gap."
+        )
     for name, (row, bound) in tags.items():
         if _limits(exp[name]) != bound:
             raise WrapError(
                 f"{bench} {rid}: experiment.json carries limits {_limits(exp[name])} for {name} "
                 f"but the ratified '{row}' row requires {bound}"
             )
+    # Every staircase's floors (two-load or earlier) grade only the comparator clause. The full Thermal row
+    # also needs the nominal trip/reset/interval grade and the rated-load bracket,
+    # so this envelope must never credit it (Judge finding on PR #810).
+    comparator_row = "thermal-comparator"
     trip_min = tags["trip_temp_c"][1]["min"]
     hyst_min = tags["hysteresis_c"][1]["min"]
     snap = rec_dir / "netlist.spice"
 
     corners, checked = [], []
-    for cid, c in rec["corners"].items():
-        process, supply = cid.split("_")
+    for cid, c in measured.items():
+        process, supply, *_ = cid.split("_")
         supply_v = float(supply.rstrip("V"))
         trip_lo, h_min = _report.thermal_corner_edges(c)
+        edges = {"trip_temp_c": trip_lo, "hysteresis_c": h_min}
         ms = []
-        for name, value in (("trip_temp_c", trip_lo), ("hysteresis_c", h_min)):
-            lim = tags[name][1]
+        for name, source in COMPARATOR_METRICS.items():
+            value = edges[source]
+            lim = tags[source][1]
             ms.append({
                 "name": name, "value": value, "unit": "C", "limits": lim,
                 "status": "pass" if _margin(value, lim) >= 0 else "fail",
@@ -633,27 +670,28 @@ def build_hysteresis_envelope(bench: str, rid: str) -> dict:
             "measurements": ms, "diagnostics": [],
         })
     rollup = []
-    for name in tags:
+    for name, source in COMPARATOR_METRICS.items():
         pts = [(c["corner_id"], m) for c in corners for m in c["measurements"] if m["name"] == name]
         wc_id, wc = min(pts, key=lambda p: p[1]["margin"])
         rollup.append({
             "name": name, "unit": "C", "limits": wc["limits"],
             "status": "fail" if any(m["status"] == "fail" for _, m in pts) else "pass",
             "worst_case": {"corner_id": wc_id, "value": wc["value"], "margin": wc["margin"]},
-            "spec_row": tags[name][0],
+            "spec_row": comparator_row,
         })
     n_fail = sum(1 for c in corners if c["status"] == "fail")
     n_pass = len(corners) - n_fail
     complete = rec.get("complete") is True
-    skipped = [] if complete else [{"id": f"{bench}:hysteresis", "reason": "record is not complete"}]
-    status = "fail" if n_fail else ("pass" if complete else "pass_partial")
+    if not complete:
+        skipped.append({"id": f"{bench}:hysteresis", "reason": "record is not complete"})
+    status = "fail" if n_fail else ("pass_partial" if skipped else "pass")
     return _envelope(
         bench=bench, rid=rid, rec=rec, rec_path=rec_path, snap=snap,
         status=status, corners=corners, rollup=rollup, checked=checked,
         skipped=skipped, n_pass=n_pass, n_fail=n_fail,
-        wrapper=WRAPPER + HYSTERESIS_WRAPPER,
+        wrapper=wrapper,
         overall_pass=status == "pass",
-        matrix_is_subset=False,
+        matrix_is_subset=bool(two_load and skipped),
         remote={"backend": rec.get("backend"), "jobs": len(rec.get("jobs") or [])},
         measurements_declared=len(rollup),
         measurements_with_limits=len(rollup),
@@ -784,7 +822,13 @@ def build_envelope(bench: str, rid: str, *, hysteresis: bool | None = None) -> d
 
 
 def output_path(bench: str, rid: str) -> Path:
-    return OUT_DIR / f"item5-{bench}-{rid}.sim.json"
+    # Earlier comparator wraps used VOUT metric names and remain in the archive.
+    # Earlier "-ts-cmp" and unsuffixed thermal envelopes mis-scoped the floors and were never merged.
+    suffix = "-ts-cmp-comparator" if bench == _THERMAL_BENCH else ""
+    if bench == "current-limit":
+        # Preserve the original envelopes that tagged the whole spec row.
+        suffix = "-electrical"
+    return OUT_DIR / f"item5-{bench}-{rid}{suffix}.sim.json"
 
 
 def envelope_text(bench: str, rid: str, *, hysteresis: bool | None = None) -> str:

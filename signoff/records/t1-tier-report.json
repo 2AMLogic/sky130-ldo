@@ -344,9 +344,9 @@
           "reason": "check_failed"
         },
         {
-          "citation": "signoff/evidence/item5-current-limit-20261122-220637-f1d875fa.sim.json",
+          "citation": "signoff/evidence/item5-current-limit-20261122-220637-f1d875fa-electrical.sim.json",
           "rows": [
-            "current-limit",
+            "current-limit-electrical",
             "output"
           ],
           "status": "met",
@@ -369,12 +369,12 @@
           "reason": "check_failed"
         },
         {
-          "citation": "signoff/evidence/item5-thermal-20261105-202028-97cd9a9e-qual-15corner.sim.json",
+          "citation": "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp-comparator.sim.json",
           "rows": [
-            "thermal"
+            "thermal-comparator"
           ],
-          "status": "met",
-          "reason": null
+          "status": "unmet",
+          "reason": "partial_coverage"
         },
         {
           "citation": "signoff/evidence/item5-loop-gain-20261124-152314-4ddb44da.sim.json",
@@ -401,6 +401,7 @@
           "signoff/evidence/item5-iq-20261105-052332-05df7a01.sim.json",
           "signoff/evidence/item5-startup-20261117-221657-efb6bd6b.sim.json",
           "signoff/evidence/item5-enable-shutdown-20261124-042548-d0bee518.sim.json",
+          "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp-comparator.sim.json",
           "signoff/evidence/item5-loop-gain-20261124-152314-4ddb44da.sim.json"
         ],
         "failed_rows": [
@@ -411,10 +412,19 @@
           "load-transient",
           "psrr",
           "stability",
-          "startup"
+          "startup",
+          "thermal-comparator"
         ],
         "uncovered_rows": [],
         "declared_gaps": [
+          {
+            "id": "current-limit",
+            "gap": "Continuous-short survival at Vin,max requires a qualified assembly thermal envelope and recovery after fault removal. The electrical clamp record holds the short for 2 ms at imposed temperature."
+          },
+          {
+            "id": "thermal",
+            "gap": "The nominal trip/reset/interval grade still fails (172.34/159.22/13.125 C against 150/135/15 C), and rated-load turn-off at ff/2.97 V is unresolved (29 of 30 comparator cases). Restart after a heat-induced trip is also open. The comparator floors are credited to thermal-comparator only."
+          },
           {
             "id": "area",
             "gap": "layout measurement (GDS bounding box), not a netlist simulation; currently a FAILING spec row: 0.451931 mm2 against the ratified < 0.1 mm2 (a lower bound, since the four capacitors C_COMP, C_CL, C_SS and C_TS are not drawn), graded by layout/ldo-core/reports/20261023-170539-a8292e91 and rolled up in measurements/characterization.md; klt economy --budget-um2 can grade it, but no grader envelope kind exists for a layout-area verdict"
@@ -428,10 +438,9 @@
           "iq"
         ],
         "row_sources": {
-          "current-limit": "derived",
+          "current-limit-electrical": "derived",
           "line-regulation": "derived",
-          "output": "derived",
-          "thermal": "derived"
+          "output": "derived"
         }
       }
     },
@@ -495,7 +504,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:a3648d51ec71e36c3e4735f36e55c316b4774d93f673cc303f64319c1ac2c321",
+        "content_hash": "sha256:ae0b84497593b7602c39e5f55fe35c00ee27fd9d378fa1bb8e3b4b7834fc511f",
         "input_verified": null,
         "exit_status": 0,
         "attestation": {

@@ -112,7 +112,7 @@ of the claimant rather than of the tool.
 | 2 | **`met`** | `klt signoff --attest 2 --input` (issue #423) on `layout/ldo-core/reports/20260924-221912-a947aa8/ldo_core.gds` — the GDS items 4 and 11 cite: readable, non-empty top cell `ldo_core`, dbu on grid. **Disclosed:** no regeneration claim (the generator has since moved on and the layout flow needs raw xschem and mints new records, out of scope); items 3, 4 and 11 were re-pinned by issue #553 to the integrated-comparator layout regenerated 2026-11-12 (`layout/ldo-core/reports/20261112-110205-820ba8b3/ldo_core.gds`, `5e617187…`; DRC, LVS and ERC re-run on it, new `M_RC*` devices placed, no `M_TC*`/`M_TSHYS*`), so item 2's attestation, still bound to the older `3e7f504b…` GDS, is no longer aligned with them (re-minting it is not part of #553). The newest committed GDS (`1698311e…`, `20261022-232042-56dd87fe`) is deliberately not the alignment target: its LVS (`20261022-231941-56dd87fe/lvs.json`) is `mismatch`, so moving items 4/11 to it would regress them. Remaining divergence: item 7's PEX pin stays on the older `52307a20…` GDS (`20260825-123551-3b4e121`); its errored PEX envelope was not re-run. |
 | 3 | **`met`** | `klt drc` on that GDS, `status: clean`, `violation_count: 0`, pinned to the GDS's own sha256. **Read the coverage disclosure below before treating this as "DRC clean".** |
 | 4 | **`met`** | `klt lvs`, `status: match`, layout vs. the schematic-derived reference netlist. **Five disclosed warnings below.** Re-pointed by issue #127 at a klt 0.6.0 re-run whose `provenance.input.content_hash` is non-null, so the manifest now pins this citation directly instead of relying only on `signoff/artifact-pins.json`. |
-| 5 | `unmet` / `check_failed` | **Graded from evidence since issue #449.** `signoff/make_item5_envelope.py` wraps the eleven committed corner-matrix records into `klt sim`-shaped envelopes (`signoff/evidence/item5-<bench>-<record>.sim.json`) **without re-simulating** — the *wrap* route, not a `klt sim` re-run. Every value, limit and verdict is copied verbatim from the record; the ratified bound is checked against the record's own limit before anything is written, and each envelope is pinned to the netlist snapshot its record simulated (not necessarily the current schematic — `measurements/characterization.md` reports freshness). `spec_rows."5"` declares 14 rows. Failing rows, named by the grader: `dropout`, `enable-shutdown`, `iq`, `load-regulation`, `load-transient`, `psrr`, `stability`, `startup` (`startup` is measurement-driven, PR #652: the #336 twelve-leg ESR-grid record is the first startup evidence that measures ramp monotonicity, and all 540 legs fail the strict 0 V drawdown tolerance — the open decision-record question in `sim/README.md`, #309; the electrical conditions all pass; `enable-shutdown` fails on the November fleet record `20261124-042548-d0bee518` since issue #945 — 36/45 corners, the 9 failing corners carrying run-level solver diagnostics under the #171 gate while every bounded shutdown-Iq and leakage value stays inside its bound — which supersedes the August 45/45 PASS the rollup and this item had kept citing; `load-transient`, `psrr` and `stability` are likewise re-cited on their November records behind unchanged FAILs). Covered and passing: `current-limit` and `output` (both via the #647 current-limit envelope `20261122-220637-f1d875fa`, which supersedes the #177 record's solver-graded 41/45: leg 2's dc `vforce` sweep is now seeded with the bench's IC_SEED `.nodeset` card and leads the deck, and the full matrix is 45/45 PASS with zero #171 solver diagnostics while every graded value matches the superseded record to 4-5 significant digits — no ratified bound was touched), plus `line-regulation`, `thermal`. `iq` is declared `ratified: false` (DR-009 is `proposed`). Declared gaps: `area` (a layout measurement, not a netlist sim; a **failing** row at 0.4519 mm² against the ratified < 0.1 mm², and only a lower bound because the four capacitors C_COMP, C_CL, C_SS and C_TS are not drawn; graded by the layout record `20261023-170539-a8292e91`; `klt economy --budget-um2` can grade it, but no grader envelope kind exists for it) and `output-noise` (waived). The dropout record is a one-corner attribution run (`is_subset`), so its envelope could never be better than `pass_partial`. Input and Load are stimulus conditions, not graded rows. As each row-level issue lands a new record, re-mint its envelope (append-only: a new file, re-point the manifest and pin). Row-level design work: #314, #370, #375, #345, #381, #213. |
+| 5 | `unmet` / `check_failed` | **Graded from evidence since issue #449.** `signoff/make_item5_envelope.py` wraps the eleven committed corner-matrix records into `klt sim`-shaped envelopes (`signoff/evidence/item5-<bench>-<record>.sim.json`) **without re-simulating** — the *wrap* route, not a `klt sim` re-run. Every value, limit and verdict is copied verbatim from the record; the ratified bound is checked against the record's own limit before anything is written, and each envelope is pinned to the netlist snapshot its record simulated (not necessarily the current schematic — `measurements/characterization.md` reports freshness). `spec_rows."5"` declares 16 entries, including the electrical clamp clause and the full Current limit row. Failing rows, named by the grader: `thermal-comparator` (partial comparator coverage; the full `thermal` row is a declared gap), `dropout`, `enable-shutdown`, `iq`, `load-regulation`, `load-transient`, `psrr`, `stability`, `startup` (`startup` is measurement-driven, PR #652: the #336 twelve-leg ESR-grid record is the first startup evidence that measures ramp monotonicity, and all 540 legs fail the strict 0 V drawdown tolerance — the open decision-record question in `sim/README.md`, #309; the electrical conditions all pass; `enable-shutdown` fails on the November fleet record `20261124-042548-d0bee518` since issue #945 — 36/45 corners, the 9 failing corners carrying run-level solver diagnostics under the #171 gate while every bounded shutdown-Iq and leakage value stays inside its bound — which supersedes the August 45/45 PASS the rollup and this item had kept citing; `load-transient`, `psrr` and `stability` are likewise re-cited on their November records behind unchanged FAILs). Covered and passing: `current-limit-electrical` and `output` (both via the #647 current-limit envelope `20261122-220637-f1d875fa`, which supersedes the #177 record's solver-graded 41/45: leg 2's dc `vforce` sweep is now seeded with the bench's IC_SEED `.nodeset` card and leads the deck, and the full matrix is 45/45 PASS with zero #171 solver diagnostics while every graded value matches the superseded record to 4-5 significant digits — no ratified bound was touched), plus `line-regulation`. Thermal has partial comparator coverage at 29 of 30 load/corner pairs. The missing pair is rated load at ff/2.97 V. `iq` is declared `ratified: false` (DR-009 is `proposed`). Declared gaps: `current-limit` (continuous-short survival requires a qualified assembly and output recovery after fault removal), `area` (a layout measurement, not a netlist sim; a **failing** row at 0.4519 mm² against the ratified < 0.1 mm², and only a lower bound because the four capacitors C_COMP, C_CL, C_SS and C_TS are not drawn; graded by the layout record `20261023-170539-a8292e91`; `klt economy --budget-um2` can grade it, but no grader envelope kind exists for it) and `output-noise` (waived). The dropout record is a one-corner attribution run (`is_subset`), so its envelope could never be better than `pass_partial`. Input and Load are stimulus conditions, not graded rows. As each row-level issue lands a new record, re-mint its envelope (append-only: a new file, re-point the manifest and pin). Row-level design work: #314, #370, #375, #345, #381, #213. |
 | 6 | **`met`** | Cites a real `klt yield` report (`sim/mc-output-accuracy/klt-responses/20260927-093538-227be3e.yield.json`) over the n=200 Monte Carlo campaign: empirical yield **at least 98.1725 % at 95 % confidence** (100 % of 200 samples inside the ratified ±2 % Output window, so the interval is bounded only from below), Cpk 1.34664, sigma-to-spec 4.04σ, sample size `sufficient`, and a deterministic **negative control graded `detected`** — a seeded known-bad variant (feedback divider mis-ratioed +10 %) whose 0/40 in-window draws the same statistics reject with non-overlapping intervals. Issue #203 minted the report (the evidence *kind* the checklist names, which this repo had none of until then); issue #211 added the negative control the item's text also asks for. **The payload status is `reported`, not `pass` — read "Item 6 is `met` — what it says, and the one thing it does not" below before reading anything into this row.** |
 | 7 | `unmet` / `check_failed` | Cites the real `klt pex` run (`sim/pex-post-layout/klt-responses/20260825-125102-3b4e121.pex.json`), pinned to the same layout GDS items 3 and 4 were run on: `status: error`, **135 of 135 delta rows errored, 0 passed**. Item 7 accepts no other evidence kind, so nothing weaker could stand in. A newer `klt pex` record now exists that does *not* error — **and is deliberately still not cited**; see "Item 7 has a passing record that this manifest declines to cite" below. Tracked as issues #122 and #142. |
 | 8 | **`met`** | Cites `evidence/characterization.generic.json`, a generic envelope wrapping `measurements/characterization.md`. **This says the rollup exists and is current — not that its rows pass.** See below. |
@@ -212,6 +212,21 @@ capacitors are dropped from both sides of the compare** — `klt gen` at this
 repo's pinned commit has no capacitor generator (klayout-tools#1117), so they
 are neither drawn nor referenced. A match over a netlist that excludes the
 compensation and bypass capacitors is a match over the rest of the circuit.
+
+### Item 5 Thermal evidence
+
+The active December envelope reports the lower edges of the TS_CMP trip and cooling-interval brackets as `ts_cmp_trip_lower_c` and `ts_cmp_hysteresis_lower_c`. The manifest cites this file. [Active TS_CMP envelope](evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp-comparator.sim.json)
+
+That envelope tags the trip ≥125 °C and interval ≥0 °C floors as `thermal-comparator`, not `thermal`. The full `thermal` row also depends on the nominal trip/reset/interval grade (still FAIL) and on the rated-load bracket at ff/2.97 V, so it is a declared gap and can never read `met` from comparator floors alone. Two earlier December envelopes mis-scoped these floors and were never merged; they are not published. Their history stays in the PR revisions: commit `1dc5a22d` tagged the TS_CMP floors with the full `thermal` row, and commit `faa59739` additionally labeled them with the historical VOUT metric names `trip_temp_c` and `hysteresis_c`. Use this envelope for comparator evidence.
+
+**Why `thermal` and `current-limit` are declared gaps, not graded rows.** Both rows carry a failing or partial grade that this repo already computes, and neither sits in `failed_rows`. The signoff rollup (`klt signoff`) grades a row only from a `klt sim`-shaped envelope, and a declared gap is a prose entry with no grade field. A gap is still the right home for the two rows, for these reasons:
+
+- **`thermal`**: the nominal grade is FAIL (`measurements/build_characterization_report.py` `thermal_nominal_result`; trip/reset/interval 172.34/159.22/13.125 °C against 150/135/15 °C, DR-005). It is recorded as FAIL in the `thermal` gap text, in `measurements/characterization.md` (the `DR-005 nominal **FAIL**` rollup line) and in DR-008. The only envelope that could carry it as a graded field is a wrap of that nominal result, which no sim record produced, so minting one would present a rollup computation as simulation evidence. The comparator floors stay in `thermal-comparator`, which grades the 29 of 30 covered load/corner pairs and is not a stand-in for the row.
+- **`current-limit`**: the grade is PARTIAL. The electrical clamp clause is graded and passing as `current-limit-electrical`. Continuous-short survival needs a qualified assembly thermal envelope and recovery after fault removal, and neither exists as evidence, so the remainder has no value to grade.
+
+**Reader's rule until a graded form exists.** Do not read an empty `failed_rows` as "no failing item 5 row". Read `declared_gaps` together with it: any gap whose text opens with a FAIL or PARTIAL grade is a recorded failure. Once the other failing rows are fixed, `failed_rows` will name only `thermal-comparator`, whose measurements pass, so the gap text is then the only place the Thermal FAIL is recorded.
+
+Use the VOUT regrade for output turn-off and prepared-state recovery: [VOUT regrade](../sim/thermal/hysteresis/20261203-230838-a15b6033-vout-30case/result-regraded-024516.json)
 
 ### Item 6 is `met` — what it says, and the one thing it does not
 
@@ -555,16 +570,15 @@ generated by `measurements/build_characterization_report.py`, never
 hand-edited, byte-reproducible against an unchanged tree, and carries its own
 `--check` mode.
 
-Item 8 asks for that aggregation artifact to exist and be current. It does
-**not** ask for every row in it to pass, and this `met` verdict must not be
-read as if it did: the report currently reads **FAIL on 9 of the 13 rows that
-carry a graded verdict** — Dropout, Load regulation, Load transient, PSRR, Iq,
-Startup/soft-start, Enable/shutdown,
-Area (issue #236 first measured 0.4468 mm²; issue #318 re-measured the current
-routed core at 0.4508 mm², capacitors not drawn, against the ratified < 0.1 mm²) and
-Stability — and PASS on four (Output, Line regulation, Current limit, Thermal).
-Those FAILs are item 5's subject matter, and item 5 is `unmet` above. Nine `met`
-T1 rows out of eleven is not a claim about this block's performance.
+The report grades **10 FAIL, 2 PASS, 1 PARTIAL and 3 N/A**. Dropout,
+Load regulation, Load transient, PSRR, Iq, Startup/soft-start, Enable/shutdown,
+Thermal, Area and Stability fail. Output and Line regulation pass.
+Current limit is PARTIAL because its electrical clamp passed while
+continuous-short survival remains unqualified.
+
+Thermal grades DR-005 nominal FAIL, comparator bounds PARTIAL (29/30 resolved).
+At tt/3.30 V both loads miss the 150/135/15 °C trip/reset/interval targets.
+At ff/2.97 V the 36 Ω trip remains unresolved through 180 °C. [December regrade](../sim/thermal/hysteresis/20261203-230838-a15b6033-vout-30case/result-regraded-024516.json)
 
 `Output` moved FAIL → PASS with issue #164, and the move is a *bench* fix, not
 a result getting better: no ratified bound was touched and
@@ -592,9 +606,9 @@ superseded record's five FAILs were exactly the `*_125c_2.97v` column. See
 *currency* correction rather than a result getting worse or a bound moving: the
 rollup had not been regenerated since four November campaign records landed, so
 it still published the superseded August record's 45/45 PASS. The row now cites
-`sim/enable-shutdown/records/20261124-042548-d0bee518`, which fails 9 of 45
-corners on run-level solver diagnostics (the #171 gate) while every bounded
-shutdown-Iq and leakage value stays inside its bound. The same regeneration
+`sim/enable-shutdown/records/20261124-042548-d0bee518`, which records nine solver failures
+under the #171 gate across 45 corners on volare `c6d73a35`. The bounded
+shutdown-Iq and leakage measurements all met their limits. The same regeneration
 re-cites Load transient, PSRR and Stability on their November records behind
 unchanged FAILs (Load transient reads `STALE`, because that record ran on a DUT
 whose `XR_CZ` differs from the current schematic); see
@@ -963,6 +977,19 @@ no other rollup row was touched. Only item 8's pin moved
 `records/t1-tier-report.json` differs from the previous one in that
 `content_hash` alone: no item changed status or reason, so no per-item reading
 above needed to change.
+
+## Reproducing the #805 rollup
+
+Use xschem 3.4.7 with sky130A `f6eeac7d`. For the same Freshness cells,
+stage the four November netlist snapshots listed in the #945 note below
+and the November Current limit snapshot at the paths named by their
+artifact manifests. With access to the record store, run
+`python3 measurements/build_characterization_report.py --check`.
+At this tool version the clamp, Enable/shutdown, PSRR and Stability
+netlists match their snapshots. The Load transient snapshot used a
+different compensation resistor and grades STALE. Dropout also grades
+STALE with this xschem version. The source campaigns retain their
+original operating conditions and solver grades.
 
 ## Note from #945 (rollup regenerated on four November records, item 5 re-wrapped, item 8 re-pinned)
 
