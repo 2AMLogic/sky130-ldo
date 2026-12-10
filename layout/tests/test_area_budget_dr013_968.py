@@ -7,6 +7,7 @@ candidate's body (one straight `res_xhigh_po` at W=0.35 L=370, 2.24 x the
 DR-013 body in the executed model) and the plain yes/no on the Area row without a fold waiver.
 """
 import json
+import math
 import unittest
 from pathlib import Path
 
@@ -64,6 +65,25 @@ class Issue968Budget(unittest.TestCase):
                 b968.build()
         finally:
             b968.CAND_L_UM = old
+
+    def test_the_core_edge_is_the_fit_boundary_for_both_calculators(self):
+        at_edge = self.b["rectangle"]["width_um"] - dr.b4.SEG_OVERHEAD_UM
+        self.assertEqual(at_edge + dr.b4.SEG_OVERHEAD_UM, self.b["rectangle"]["width_um"])
+        over_edge = math.nextafter(at_edge, math.inf)
+        for calc in (dr, b968):
+            with self.subTest(calculator=calc.__name__):
+                old = calc.CAND_L_UM
+                try:
+                    calc.CAND_L_UM = at_edge
+                    b = calc.build()
+                    self.assertEqual(b["candidate"]["body_width_um"], b["rectangle"]["width_um"])
+                    self.assertEqual(b["rectangle"], self.b["rectangle"])
+                    self.assertEqual(b["candidate"]["strip_charged_um2"], self.b["candidate"]["strip_charged_um2"])
+                    calc.CAND_L_UM = over_edge
+                    with self.assertRaises(SystemExit):
+                        calc.build()
+                finally:
+                    calc.CAND_L_UM = old
 
     def test_an_existing_record_is_never_rewritten(self):
         import contextlib, io, sys, tempfile
