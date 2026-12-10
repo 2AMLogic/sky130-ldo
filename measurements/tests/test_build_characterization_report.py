@@ -495,6 +495,164 @@ class TestNetlistFreshnessSource(unittest.TestCase):
         )
 
 
+class TestNetlistFreshnessStoreHeldSnapshot(unittest.TestCase):
+    """Issue #984: since #436 a record's netlist snapshot is store-held, not
+    committed. `check_netlist_freshness` must compare against the bytes the
+    artifact store delivers for the record's manifest entry -- the same
+    manifest-verified fetch the record's JSON twin gets -- so a row's verdict
+    is the same on a clean checkout as on the host that minted the record,
+    and a fetch that fails is a diagnosed `unverified`, never a `fresh`."""
+
+    SLUG = "s"
+    SNAPSHOT = "snap/tb.spice"
+    BODY = ["M1 a b c d", ".ends"]
+    STORED = b"* header\nM1 a b c d\n.ends\n.end\n"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        root = Path(self._tmp.name)
+        for name in ("REPO_ROOT", "BUILD_DIR", "SIM_DIR", "ARTIFACT_MANIFEST_DIR"):
+            self.addCleanup(setattr, bcr, name, getattr(bcr, name))
+        bcr.REPO_ROOT, bcr.BUILD_DIR = root, root / "build"
+        bcr.SIM_DIR, bcr.ARTIFACT_MANIFEST_DIR = root / "sim", root / "manifests"
+        bcr.ARTIFACT_MANIFEST_DIR.mkdir()
+        (root / "tb.sch").write_text("schematic")
+        self.record = {
+            "record_id": "rec",
+            "experiment": {"provenance_source": "tb.sch"},
+            "links": {"netlist_snapshot": self.SNAPSHOT},
+        }
+
+    def _manifest(self, *names: str, slug: str = "s") -> None:
+        (bcr.ARTIFACT_MANIFEST_DIR / f"{slug}-rec.manifest.json").write_text(
+            json.dumps({"entries": [{"name": n, "sha256": "a" * 64} for n in names]})
+        )
+
+    def _no_fetch(self, manifest, name):
+        raise AssertionError("no store fetch is expected here")
+
+    def _check(self, body: list[str]) -> str:
+        netlister = SimpleNamespace(HarnessError=bcr._pdk_env.HarnessError)
+        netlister.netlist_with_xschem = lambda schematic, out_dir, pdk: out_dir / "tb.spice"
+        netlister.netlist_body = lambda _path: list(body)
+        with unittest.mock.patch.object(bcr.shutil, "which", return_value="/fake/xschem"):
+            return bcr.check_netlist_freshness(netlister, object(), self.SLUG, self.record)
+
+    def test_store_held_snapshot_is_fetched_and_a_verbatim_tail_match_is_fresh(self):
+        """Absent from the tree, listed in its store manifest: the verdict is
+        computed from the fetched bytes, not `unverified: ... not found`."""
+        self._manifest(self.SNAPSHOT)
+        fetched: list[tuple[Path, str]] = []
+
+        def fetch(manifest, name):
+            fetched.append((manifest, name))
+            return self.STORED
+
+        with unittest.mock.patch.object(bcr, "fetch_entry_bytes", fetch):
+            out = self._check(self.BODY)
+        self.assertEqual(
+            fetched, [(bcr.ARTIFACT_MANIFEST_DIR / "s-rec.manifest.json", self.SNAPSHOT)]
+        )
+        self.assertTrue(out.startswith("fresh"), out)
+
+    def test_store_held_snapshot_changed_netlist_is_stale(self):
+        self._manifest(self.SNAPSHOT)
+        with unittest.mock.patch.object(bcr, "fetch_entry_bytes", return_value=self.STORED):
+            out = self._check(["M1 a b c e", ".ends"])
+        self.assertTrue(out.startswith("STALE"), out)
+
+    def test_table_freshness_cell_comes_from_the_fetched_snapshot(self):
+        """End to end through the row builder: the table cell is `fresh`."""
+        slug = "mc-output-accuracy"
+        self._manifest(self.SNAPSHOT, slug=slug)
+        record = {**self.record, "overall_pass": False}
+        md = bcr.REPO_ROOT / "sim" / slug / "records" / "rec.md"
+        rows = [{"parameter": "Output", "draft_target": "t", "draft_stretch": "",
+                 "src": "", "note": ""}]
+        with (
+            unittest.mock.patch.object(bcr, "latest_sim_record", return_value=(record, md)),
+            unittest.mock.patch.object(bcr._pdk_env, "load_pin", return_value={}),
+            unittest.mock.patch.object(bcr._pdk_env, "resolve_pdk", return_value=object()),
+            unittest.mock.patch.object(
+                bcr._pdk_env, "netlist_with_xschem",
+                side_effect=lambda schematic, out_dir, pdk: out_dir / "tb.spice",
+            ),
+            unittest.mock.patch.object(bcr._pdk_env, "netlist_body", return_value=self.BODY),
+            unittest.mock.patch.object(bcr.shutil, "which", return_value="/fake/xschem"),
+            unittest.mock.patch.object(bcr, "fetch_entry_bytes", return_value=self.STORED),
+        ):
+            table, detail = bcr.build_spec_row_table(rows, False)
+        self.assertTrue(table[2].endswith("| fresh |"), table)
+        self.assertIn("Freshness: fresh (", detail[0])
+
+    def test_tree_snapshot_is_used_directly_without_a_store_fetch(self):
+        """A copy in the tree (pre-#436 records commit one) is read as before,
+        even when a manifest also lists it."""
+        (bcr.REPO_ROOT / self.SNAPSHOT).parent.mkdir()
+        (bcr.REPO_ROOT / self.SNAPSHOT).write_bytes(self.STORED)
+        self._manifest(self.SNAPSHOT)
+        with unittest.mock.patch.object(bcr, "fetch_entry_bytes", self._no_fetch):
+            out = self._check(self.BODY)
+        self.assertTrue(out.startswith("fresh"), out)
+
+    def test_fetch_failure_is_a_diagnosed_unverified_naming_the_record(self):
+        """No `klt`, a broker that times out, a nonzero `klt` exit (unreachable
+        store, digest mismatch): never a `fresh`, never a crash, and the row
+        says which record's snapshot it could not read."""
+        self._manifest(self.SNAPSHOT)
+        cases = [
+            ({"side_effect": FileNotFoundError("klt")}, "cannot run `klt artifact get`"),
+            (
+                {"side_effect": subprocess.TimeoutExpired(cmd="klt", timeout=120)},
+                "cannot run `klt artifact get`",
+            ),
+            (
+                {
+                    "return_value": subprocess.CompletedProcess(
+                        args=[], returncode=1, stdout=b"", stderr=b"error: sha256 mismatch"
+                    )
+                },
+                "failed (1): error: sha256 mismatch",
+            ),
+        ]
+        for run_kwargs, expected in cases:
+            with self.subTest(expected=expected), unittest.mock.patch.object(
+                bcr.subprocess, "run", **run_kwargs
+            ):
+                out = self._check(self.BODY)
+            self.assertTrue(
+                out.startswith("unverified: netlist snapshot not fetched from the artifact store"),
+                out,
+            )
+            for needle in ("`rec`", f"sim/{self.SLUG}", self.SNAPSHOT, expected):
+                self.assertIn(needle, out)
+
+    def test_fetched_snapshot_that_is_not_text_is_a_diagnosed_unverified(self):
+        self._manifest(self.SNAPSHOT)
+        with unittest.mock.patch.object(bcr, "fetch_entry_bytes", return_value=b"\xff\xfe\x00"):
+            out = self._check(self.BODY)
+        self.assertTrue(
+            out.startswith("unverified: netlist snapshot not fetched from the artifact store"),
+            out,
+        )
+        self.assertIn("`rec`", out)
+        self.assertIn("not UTF-8 text", out)
+
+    def test_snapshot_in_neither_tree_nor_any_manifest_is_not_found(self):
+        with unittest.mock.patch.object(bcr, "fetch_entry_bytes", self._no_fetch):
+            out = self._check(self.BODY)
+        self.assertEqual(out, f"unverified: netlist snapshot not found ({self.SNAPSHOT})")
+
+    def test_manifest_that_does_not_list_the_snapshot_is_not_found(self):
+        """The record's manifest exists (it holds the JSON twin) but names no
+        such snapshot: still `not found`, with no fetch attempted."""
+        self._manifest(f"sim/{self.SLUG}/records/rec.json")
+        with unittest.mock.patch.object(bcr, "fetch_entry_bytes", self._no_fetch):
+            out = self._check(self.BODY)
+        self.assertEqual(out, f"unverified: netlist snapshot not found ({self.SNAPSHOT})")
+
+
 class TestSimTallies(unittest.TestCase):
     def test_corner_tally(self):
         rec = {"corners": [{"pass": True}, {"pass": False}, {"pass": True}]}
