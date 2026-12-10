@@ -1,10 +1,9 @@
-"""Item 9's pins must mirror sim/pdk.json across inventory, envelope, README.
+"""Item 9's pins must mirror sim/pdk.json across inventory and envelope.
 
-Covers signoff/check-item9-pins.py (issue #780): every way the four sources
+Covers signoff/check-item9-pins.py (issue #780): every way the three sources
 (`sim/pdk.json`, `signoff/evidence/item9-inventory.json`,
-`signoff/evidence/item9-attestation.generic.json`, `signoff/README.md` row 9)
-can drift apart (exit 1, every mismatch named on stderr, remediation reading
-`KLT_VERSION` from `signoff/check.sh`), and the cases where the check must
+`signoff/evidence/item9-attestation.generic.json`) can drift apart (exit 1, every mismatch named on stderr, remediation
+reading `KLT_VERSION` from `signoff/check.sh`), and the cases where the check must
 fail loudly rather than pass silently (exit 2).
 
 `klt signoff --attest 9 --check` only compares the inventory with the
@@ -80,27 +79,15 @@ def _attestation(variant=VARIANT, commit=COMMIT, tools=None, passed=True, dup_pd
     return {"attestation": {"checks": checks}}
 
 
-def _readme(variant=VARIANT, commit=COMMIT, tools=None, prefix_len=8, ellipsis="…"):
-    tools = dict(TOOLS if tools is None else tools)
-    tool_text = ", ".join(f"{n} {v}" for n, v in sorted(tools.items()))
-    return (
-        "# Signoff\n\n| # | Status | Reading |\n|---|---|---|\n"
-        f"| 9 | **`met`** | `klt signoff --attest 9`: the PDK (`{variant}`, "
-        f"`{commit[:prefix_len]}{ellipsis}`) and tools ({tool_text}) are pinned. |\n"
-        "\nSome prose.\n"
-    )
-
-
 class RunMixin:
     """Materialize a temp repo root and run the check against it."""
 
-    def run_root(self, *, pdk=None, inventory=None, attestation=None, readme=None,
+    def run_root(self, *, pdk=None, inventory=None, attestation=None,
                  check_sh=None, omit=()):
         files = {
             "sim/pdk.json": _pdk() if pdk is None else pdk,
             "signoff/evidence/item9-inventory.json": _inventory() if inventory is None else inventory,
             "signoff/evidence/item9-attestation.generic.json": _attestation() if attestation is None else attestation,
-            "signoff/README.md": _readme() if readme is None else readme,
             "signoff/check.sh": CHECK_SH if check_sh is None else check_sh,
         }
         with tempfile.TemporaryDirectory() as d:
@@ -132,15 +119,9 @@ class TestAgreement(RunMixin, unittest.TestCase):
                 pdk=_pdk(variant="sky130B", commit=ALT_COMMIT, tools=tools),
                 inventory=_inventory(variant="sky130B", commit=ALT_COMMIT, tools=tools),
                 attestation=_attestation(variant="sky130B", commit=ALT_COMMIT, tools=tools),
-                readme=_readme(variant="sky130B", commit=ALT_COMMIT, tools=tools),
             ),
             0,
         )
-
-    def test_shortest_and_ascii_prefixes_pass(self):
-        self.assertEqual(self.run_root(readme=_readme(prefix_len=7)), 0)
-        self.assertEqual(self.run_root(readme=_readme(ellipsis="...")), 0)
-
 
 class TestPdkJsonDrift(RunMixin, unittest.TestCase):
     """sim/pdk.json moving without the item 9 envelope following (the #780 case)."""
@@ -151,7 +132,6 @@ class TestPdkJsonDrift(RunMixin, unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("pins.pdk", err)
         self.assertIn(ALT_COMMIT, err)
-        self.assertIn("cites no backticked hex prefix", err)
         # the envelope is stale against the authority too, independently of the
         # inventory comparison and the re-mint instructions
         mismatch_lines = [ln for ln in err.splitlines() if ln.startswith("  - ")]
@@ -165,7 +145,6 @@ class TestPdkJsonDrift(RunMixin, unittest.TestCase):
         code, err = self.run_root_stderr(pdk=_pdk(variant="sky130B"))
         self.assertEqual(code, 1)
         self.assertIn("pins.pdk", err)
-        self.assertIn("does not name the PDK variant", err)
 
     def test_tool_version_drift(self):
         code, err = self.run_root_stderr(
@@ -173,7 +152,7 @@ class TestPdkJsonDrift(RunMixin, unittest.TestCase):
         )
         self.assertEqual(code, 1)
         self.assertIn("pins.tools", err)
-        self.assertIn("'xschem 3.4.5'", err)
+        self.assertIn('"xschem": "3.4.5"', err)
 
     def test_tool_added_to_pdk_json(self):
         code, _ = self.run_root_stderr(
@@ -184,11 +163,10 @@ class TestPdkJsonDrift(RunMixin, unittest.TestCase):
 
 class TestInventoryRemint(RunMixin, unittest.TestCase):
     def test_inventory_updated_without_reminting_envelope(self):
-        """The exact #767/#777 shape: pdk.json+inventory+README moved, envelope stale."""
+        """The exact #767/#777 shape: pdk.json+inventory moved, envelope stale."""
         code, err = self.run_root_stderr(
             pdk=_pdk(commit=ALT_COMMIT),
             inventory=_inventory(commit=ALT_COMMIT),
-            readme=_readme(commit=ALT_COMMIT),
         )
         self.assertEqual(code, 1)
         self.assertIn("pin/pdk value", err)
@@ -199,69 +177,6 @@ class TestInventoryRemint(RunMixin, unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("pins.pdk is", err)
         self.assertIn("pin/pdk value", err)
-        self.assertNotIn("cites no backticked hex prefix", err)
-
-
-class TestReadmeDrift(RunMixin, unittest.TestCase):
-    def test_wrong_commit_prefix_alone_fails(self):
-        """Editing only the README row's commit prefix is drift, not a re-pin."""
-        wrong = (ALT_COMMIT)[:8]
-        readme = _readme().replace(COMMIT[:8], wrong)
-        code, err = self.run_root_stderr(readme=readme)
-        self.assertEqual(code, 1)
-        self.assertIn("cites no backticked hex prefix", err)
-
-    def test_variant_backticks_removed(self):
-        code, err = self.run_root_stderr(readme=_readme().replace(f"`{VARIANT}`", VARIANT))
-        self.assertEqual(code, 1)
-        self.assertIn("does not name the PDK variant", err)
-
-    def test_tool_version_edited(self):
-        code, err = self.run_root_stderr(readme=_readme().replace("xschem 3.4.4", "xschem 3.4.5"))
-        self.assertEqual(code, 1)
-        self.assertIn("does not declare the pinned tool", err)
-        self.assertIn("'xschem 3.4.4'", err)
-
-    def test_tool_name_or_version_variants_fail(self):
-        """Only a complete name+version token pair satisfies the declaration."""
-        for old, new in (
-            ("xschem 3.4.4", "xschem 3.4.4-rc1"),
-            ("xschem 3.4.4", "custom-xschem 3.4.4"),
-            ("xschem 3.4.4", "xschem 3.4.40"),
-            ("ngspice 42", "ngspice 42.1"),
-        ):
-            with self.subTest(new=new):
-                code, err = self.run_root_stderr(readme=_readme().replace(old, new))
-                self.assertEqual(code, 1, err)
-                self.assertIn("does not declare the pinned tool", err)
-
-    def test_extra_unpinned_tool_in_row_fails(self):
-        code, err = self.run_root_stderr(
-            readme=_readme().replace("xschem 3.4.4", "xschem 3.4.4, klayout 0.29")
-        )
-        self.assertEqual(code, 1)
-        self.assertIn("klayout 0.29", err)
-
-    def test_pin_text_outside_the_declaration_does_not_count(self):
-        """A stale declaration plus the right prefix in later prose is drift."""
-        readme = _readme().replace(COMMIT[:8], ALT_COMMIT[:8])
-        readme = readme.replace(
-            " are pinned. |", f" are pinned. Previous evidence: `{COMMIT[:8]}…`. |"
-        )
-        code, err = self.run_root_stderr(readme=readme)
-        self.assertEqual(code, 1)
-        self.assertIn("cites no backticked hex prefix", err)
-
-    def test_variant_only_in_prose_does_not_count(self):
-        readme = _readme(variant="sky130B").replace(
-            " are pinned. |", f" are pinned. Was `{VARIANT}`. |"
-        )
-        code, err = self.run_root_stderr(readme=readme)
-        self.assertEqual(code, 1)
-        self.assertIn("does not name the PDK variant", err)
-
-    def test_longer_prefix_of_same_commit_passes(self):
-        self.assertEqual(self.run_root(readme=_readme(prefix_len=40, ellipsis="")), 0)
 
 
 class TestAttestationShape(RunMixin, unittest.TestCase):
@@ -291,7 +206,6 @@ class TestMalformedInputs(RunMixin, unittest.TestCase):
             "sim/pdk.json",
             "signoff/evidence/item9-inventory.json",
             "signoff/evidence/item9-attestation.generic.json",
-            "signoff/README.md",
             "signoff/check.sh",
         ):
             with self.subTest(missing=rel):
@@ -367,20 +281,19 @@ class TestMalformedInputs(RunMixin, unittest.TestCase):
                 self.assertEqual(self.run_root(**kw), 2)
 
     def test_undecodable_text_inputs_fail_loudly(self):
-        """Invalid UTF-8 in README / check.sh is an input error, not a crash."""
+        """Invalid UTF-8 in check.sh is an input error, not a crash."""
         with tempfile.TemporaryDirectory() as d:
             for rel, content in (
                 ("sim/pdk.json", json.dumps(_pdk())),
                 ("signoff/evidence/item9-inventory.json", json.dumps(_inventory())),
                 ("signoff/evidence/item9-attestation.generic.json",
                  json.dumps(_attestation())),
-                ("signoff/README.md", _readme()),
                 ("signoff/check.sh", CHECK_SH),
             ):
                 path = Path(d) / rel
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content, encoding="utf-8")
-            for rel in ("signoff/README.md", "signoff/check.sh"):
+            for rel in ("signoff/check.sh",):
                 path = Path(d) / rel
                 good = path.read_bytes()
                 path.write_bytes(good + b"\xff\xfe\n")
@@ -390,10 +303,6 @@ class TestMalformedInputs(RunMixin, unittest.TestCase):
                             m.main(["check-item9-pins.py", "--root", d]), 2
                         )
                 path.write_bytes(good)
-
-    def test_readme_row_missing_or_duplicated(self):
-        self.assertEqual(self.run_root(readme="# no table at all\n"), 2)
-        self.assertEqual(self.run_root(readme=_readme() + _readme()), 2)
 
     def test_check_sh_without_klt_version(self):
         self.assertEqual(self.run_root(check_sh="# no pin here\n"), 2)
@@ -423,6 +332,18 @@ class TestCommittedTree(unittest.TestCase):
         with contextlib.redirect_stderr(err):
             code = m.main(["check-item9-pins.py"])
         self.assertEqual(code, 0, err.getvalue())
+
+    def test_readme_row_links_to_the_attested_envelope(self):
+        """Issue #972: item 9's row restates no pin, it links to the envelope."""
+        row = next(
+            ln
+            for ln in (ROOT / "signoff" / "README.md").read_text(encoding="utf-8").splitlines()
+            if ln.startswith("| 9 |")
+        )
+        self.assertIn("(evidence/item9-attestation.generic.json)", row)
+        self.assertTrue((ROOT / "signoff" / "evidence" / "item9-attestation.generic.json").is_file())
+        pdk = json.loads((ROOT / "sim" / "pdk.json").read_text(encoding="utf-8"))
+        self.assertNotIn(pdk["open_pdks_commit"][:7], row)
 
 
 if __name__ == "__main__":

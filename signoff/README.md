@@ -116,7 +116,7 @@ of the claimant rather than of the tool.
 | 6 | **`met`** | Cites a real `klt yield` report (`sim/mc-output-accuracy/klt-responses/20260927-093538-227be3e.yield.json`) over the n=200 Monte Carlo campaign: empirical yield **at least 98.1725 % at 95 % confidence** (100 % of 200 samples inside the ratified ±2 % Output window, so the interval is bounded only from below), Cpk 1.34664, sigma-to-spec 4.04σ, sample size `sufficient`, and a deterministic **negative control graded `detected`** — a seeded known-bad variant (feedback divider mis-ratioed +10 %) whose 0/40 in-window draws the same statistics reject with non-overlapping intervals. Issue #203 minted the report (the evidence *kind* the checklist names, which this repo had none of until then); issue #211 added the negative control the item's text also asks for. **The payload status is `reported`, not `pass` — read "Item 6 is `met` — what it says, and the one thing it does not" below before reading anything into this row.** |
 | 7 | `unmet` / `check_failed` | Cites the real `klt pex` run (`sim/pex-post-layout/klt-responses/20260825-125102-3b4e121.pex.json`), pinned to the same layout GDS items 3 and 4 were run on: `status: error`, **135 of 135 delta rows errored, 0 passed**. Item 7 accepts no other evidence kind, so nothing weaker could stand in. A newer `klt pex` record now exists that does *not* error — **and is deliberately still not cited**; see "Item 7 has a passing record that this manifest declines to cite" below. Tracked as issues #122 and #142. |
 | 8 | **`met`** | Cites `evidence/characterization.generic.json`, a generic envelope wrapping `measurements/characterization.md`. **This says the rollup exists and is current — not that its rows pass.** See below. |
-| 9 | **`met`** | `klt signoff --attest 9` (issue #423): all 20 tracked `sim/*/testbench/*.sch` exist, the PDK (`sky130A`, `f6eeac7…`) and tools (ngspice 42, xschem 3.4.7) are pinned. **Disclosed:** the declared cold start is the PDK-free harness unit suite (`sim/tests`), not the PDK-gated end-to-end smoke run (`ciel` is absent on the sweep worker). |
+| 9 | **`met`** | `klt signoff --attest 9` (issue #423): all 20 tracked `sim/*/testbench/*.sch` exist, the PDK and tool versions are pinned; the exact values are the attested pins in [`evidence/item9-attestation.generic.json`](evidence/item9-attestation.generic.json) (the envelope the block manifest cites), which `check-item9-pins.py` compares against `sim/pdk.json`. **Disclosed:** the declared cold start is the PDK-free harness unit suite (`sim/tests`), not the PDK-gated end-to-end smoke run (`ciel` is absent on the sweep worker). |
 | 10 | **`met`** | `klt signoff --attest 10` (issue #423): README, LICENSE, `docs/environment-setup.md`, `sim/README.md` and the CI workflow exist; `npm run lint` and the pin re-hash exit 0. |
 | 11 | **`met`** | Power delivery (structural). A compound citation, as `klt signoff` requires for this item. The first part is the `klt erc` supply-spec run `layout/ldo-core/reports/20261112-110312-820ba8b3/erc_supply.json`, on the layout record `LATEST` names: both supplies are one island each, both ties are checked, and four falsification controls fired. The second part is item 4's own LVS report, on the byte-identical GDS. **Read "Item 11 is `met` — what it says, and what it does not" below; one of its two ties rests on an asserted substrate region, and the antenna half is `clean_partial`.** Issue #112. |
 
@@ -748,18 +748,22 @@ a capability gap on the tool
 `sim/pdk.json` is the harness's authoritative declaration of the PDK
 (`variant`, `open_pdks_commit`) and toolchain (`tools`) every simulation
 record is pinned against. Item 9's evidence hardcodes the same values in
-three more places — the inventory's `pins`, the `{"check": "pin"}` entries
-of the attested envelope, and this document's item-9 row — and
-`klt signoff --attest 9 --check` only compares the inventory with the
-envelope: it never reads `sim/pdk.json`. Until issue #780 nothing compared
-the two sides, so a PDK re-pin could move `sim/pdk.json` and edit this
-document's row while the envelope kept attesting the old revision, with CI
+two more places — the inventory's `pins` and the `{"check": "pin"}` entries
+of the attested envelope — and `klt signoff --attest 9 --check` only compares
+the inventory with the envelope: it never reads `sim/pdk.json`. Until issue
+#780 nothing compared the two sides, so a PDK re-pin could move
+`sim/pdk.json` while the envelope kept attesting the old revision, with CI
 green the whole way. The tool-pin migrations (#639 `xschem`, #645 `ngspice`)
 touch the same `tools` object and would hit the identical blind spot.
 
+The item 9 row above restates no pin value; it links to the envelope
+([`evidence/item9-attestation.generic.json`](evidence/item9-attestation.generic.json))
+so there is no prose copy to keep in step (issue #972, reversing the README
+parity #780 added).
+
 `signoff/check-item9-pins.py`, in `npm run check:ci` and `check.sh` stage 1,
-now fails unless all four sources agree. When `sim/pdk.json`'s pin moves,
-the same branch must:
+fails unless the three machine-readable sources agree. When `sim/pdk.json`'s
+pin moves, the same branch must:
 
 1. update `pins` (and, if the host tooling disclosure moved, the cold-start
    `description`) in
@@ -772,8 +776,7 @@ the same branch must:
      -o signoff/evidence/item9-attestation.generic.json
    ```
 
-3. update item 9's row above to what the new run reported;
-4. re-pin `artifact-pins.json` and `block-manifest.json` for the re-minted
+3. re-pin `artifact-pins.json` and `block-manifest.json` for the re-minted
    envelope and regenerate the verdict of record with
    `bash signoff/check.sh --write`.
 

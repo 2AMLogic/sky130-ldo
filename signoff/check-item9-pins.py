@@ -4,14 +4,14 @@
 `sim/pdk.json` is the harness's authoritative declaration of the PDK
 (`variant`, `open_pdks_commit`) and toolchain (`tools`) every simulation
 record is pinned against. T1 item 9's evidence hardcodes the same values in
-three more places -- `signoff/evidence/item9-inventory.json` (`pins`), the
+two more places -- `signoff/evidence/item9-inventory.json` (`pins`) and the
 `{"check": "pin"}` entries of the `klt signoff --attest 9` envelope
-`signoff/evidence/item9-attestation.generic.json`, and item 9's row in
-`signoff/README.md` -- and `klt` never reads `sim/pdk.json`, so nothing in
-`klt signoff --attest 9 --check` notices when the two sides drift (issue
-#780: a PDK re-pin moved `sim/pdk.json` and edited the README row while the
+`signoff/evidence/item9-attestation.generic.json` -- and `klt` never reads
+`sim/pdk.json`, so nothing in `klt signoff --attest 9 --check` notices when
+the two sides drift (issue #780: a PDK re-pin moved `sim/pdk.json` while the
 envelope kept attesting the old revision, with `check:ci` green the whole
-way).
+way). Item 9's row in `signoff/README.md` deliberately restates no pin value:
+it links to the envelope (issue #972), so there is no prose copy to parity-check.
 
 This closes that loop the same way `check-t1-headline.py` closes the
 headline loop: compare the committed sources against each other and fail
@@ -22,7 +22,7 @@ duplicated here.
 Reads only committed files; no klt, no PDK, no network.
 
 Exit codes:
-  0  all four sources agree
+  0  all three sources agree
   1  pin drift -- every mismatch named on stderr, with the remediation
   2  missing, unreadable or malformed input -- never fails open
 """
@@ -40,19 +40,9 @@ ROOT = Path(__file__).resolve().parent.parent
 PDK_JSON = "sim/pdk.json"
 INVENTORY = "signoff/evidence/item9-inventory.json"
 ATTESTATION = "signoff/evidence/item9-attestation.generic.json"
-README = "signoff/README.md"
 CHECK_SH = "signoff/check.sh"
 
 KLT_VERSION_RE = re.compile(r'^KLT_VERSION="([^"]+)"', re.M)
-ITEM9_ROW_RE = re.compile(r"^\|\s*9\s*\|")
-# item 9's row declares its pins in one fixed phrase:
-#   the PDK (`<variant>`, `<hex prefix>…`) and tools (<name> <ver>, ...)
-# Both are parsed structurally -- never searched for anywhere in the row -- so
-# a pin mentioned in other prose ("Previous evidence ...") cannot satisfy them.
-ROW_PDK_RE = re.compile(
-    r"\bPDK \(`([^`]+)`,\s*`([0-9a-f]{7,64})(?:\.\.\.|…)?`\)"
-)
-ROW_TOOLS_RE = re.compile(r"\btools \(([^()]*)\)")
 # fullmatch, never `$`: `$` also matches before a trailing newline.
 COMMIT_RE = re.compile(r"[0-9a-f]{7,64}")
 
@@ -161,25 +151,6 @@ def attestation_pin_entries(doc, path: Path, role: str) -> list[dict]:
     return entries
 
 
-def item9_row(text: str, path: Path) -> str:
-    """Return the single `| 9 |` table row from signoff/README.md."""
-    rows = [
-        (n, ln) for n, ln in enumerate(text.splitlines(), 1) if ITEM9_ROW_RE.match(ln)
-    ]
-    if not rows:
-        raise InputError(
-            f"{path}: no '| 9 |' table row -- the row this check keeps honest "
-            "was removed or renumbered"
-        )
-    if len(rows) > 1:
-        raise InputError(
-            f"{path}: {len(rows)} '| 9 |' table rows (lines "
-            + ", ".join(str(n) for n, _ in rows)
-            + "); expected exactly one"
-        )
-    return rows[0][1]
-
-
 def parse_klt_version(check_sh_text: str, path: Path) -> str:
     m = KLT_VERSION_RE.search(check_sh_text)
     if m is None:
@@ -187,62 +158,6 @@ def parse_klt_version(check_sh_text: str, path: Path) -> str:
             f"{path}: no KLT_VERSION=\"...\" pin -- cannot print the re-mint command"
         )
     return m.group(1)
-
-
-def row_mismatches(row: str, variant: str, commit: str, tools: dict[str, str]) -> list[str]:
-    """Every way item 9's README row can disagree with the attested pins."""
-    bad = []
-    pdk_decls = ROW_PDK_RE.findall(row)
-    if len(pdk_decls) != 1:
-        bad.append(
-            f"{README}: item 9's row has {len(pdk_decls)} 'PDK (`variant`, "
-            "`hex…`)' declarations; expected exactly one"
-        )
-        decl_variant, prefix = None, None
-    else:
-        decl_variant, prefix = pdk_decls[0]
-    if decl_variant != variant:
-        bad.append(
-            f"{README}: item 9's row does not name the PDK variant in backticks "
-            f"(expected '`{variant}`' in its PDK declaration, found "
-            f"{decl_variant!r})"
-        )
-    if prefix is None or not commit.startswith(prefix):
-        bad.append(
-            f"{README}: item 9's row cites no backticked hex prefix of "
-            f"open_pdks_commit {commit} in its PDK declaration (found: "
-            f"{prefix if prefix else 'none'})"
-        )
-    tool_decls = ROW_TOOLS_RE.findall(row)
-    declared: dict[str, str] = {}
-    if len(tool_decls) != 1:
-        bad.append(
-            f"{README}: item 9's row has {len(tool_decls)} 'tools (name "
-            "version, ...)' declarations; expected exactly one"
-        )
-    else:
-        for item in tool_decls[0].split(","):
-            parts = item.split(None, 1)
-            if len(parts) == 2:
-                declared[parts[0]] = parts[1].strip()
-            else:
-                bad.append(
-                    f"{README}: item 9's row has a malformed tool entry "
-                    f"{item.strip()!r} (expected 'name version')"
-                )
-    for name in sorted(tools):
-        if declared.get(name) != tools[name]:
-            bad.append(
-                f"{README}: item 9's row does not declare the pinned tool "
-                f"'{name} {tools[name]}' (row declares "
-                f"{declared.get(name, 'no version')!r})"
-            )
-    for name in sorted(set(declared) - set(tools)):
-        bad.append(
-            f"{README}: item 9's row declares tool '{name} {declared[name]}' "
-            f"that {PDK_JSON} does not pin"
-        )
-    return bad
 
 
 def _dumps(value) -> str:
@@ -264,7 +179,6 @@ def main(argv: list[str] | None = None) -> int:
     pdk_path = root / PDK_JSON
     inv_path = root / INVENTORY
     att_path = root / ATTESTATION
-    readme_path = root / README
     check_sh_path = root / CHECK_SH
 
     # A check that cannot read its own inputs must never look like one that
@@ -276,7 +190,6 @@ def main(argv: list[str] | None = None) -> int:
         att_doc = _load_json(att_path)
         pdk_entries = attestation_pin_entries(att_doc, att_path, "pdk")
         tools_entries = attestation_pin_entries(att_doc, att_path, "tools")
-        row = item9_row(_read_text(readme_path), readme_path)
         klt_version = parse_klt_version(_read_text(check_sh_path), check_sh_path)
     except InputError as exc:
         print(f"check-item9-pins: {exc}", file=sys.stderr)
@@ -332,7 +245,6 @@ def main(argv: list[str] | None = None) -> int:
                     f"{_dumps(entry.get('value'))} but {PDK_JSON} declares "
                     f"{_dumps(auth_value)}"
                 )
-    mismatches.extend(row_mismatches(row, variant, commit, tools))
 
     if not mismatches:
         return 0
@@ -352,8 +264,7 @@ def main(argv: list[str] | None = None) -> int:
         f"         uvx --from klayout-tools=={klt_version} klt signoff --attest 9 \\\n"
         f"           --inventory {INVENTORY} \\\n"
         f"           -o {ATTESTATION}\n"
-        f"    3. update item 9's row in {README} to what the new run reported\n"
-        "    4. re-pin signoff/artifact-pins.json and signoff/block-manifest.json\n"
+        "    3. re-pin signoff/artifact-pins.json and signoff/block-manifest.json\n"
         "       for the re-minted envelope, then: bash signoff/check.sh --write",
         file=sys.stderr,
     )
