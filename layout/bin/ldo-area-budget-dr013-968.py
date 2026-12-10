@@ -69,16 +69,9 @@ def body_kohm(w: float, l: float) -> float:
 
 
 def build() -> dict:
-    base = b4.build()
-    H = base["rectangle"]["height_um"]
-    rect_w = base["rectangle"]["width_um"]
-    n4 = base["resistors"]["r_bias_n4_strip"]
-    body_w = CAND_L_UM + b4.SEG_OVERHEAD_UM
-    if body_w > rect_w:
-        raise SystemExit("candidate R_BIAS body wider than the core rectangle")
-    strip_h = n4["height_um"]
-    strip_um2 = n4["added_area_um2"]
-    rect_um2 = base["rectangle"]["with_rbias_n4_strip_um2"]
+    charge = dr013.straight_body_charge(CAND_L_UM)
+    base = charge["base"]
+    body_w, rect_w = charge["body_width_um"], charge["rectangle"]["width_um"]
     return {
         "schema_version": 1, "issue": 968, "decision_record": "DR-013",
         "method": "layout/bin/ldo-area-budget-dr013.py (issue #467) inputs and strip charge; only the candidate differs",
@@ -92,12 +85,12 @@ def build() -> dict:
                       "about 20 um^2 with its S/D areas and spacing (0.02 % of the rectangle), not in the #459 floorplan",
             "body_width_um": round(body_w, 2), "core_width_um": rect_w,
             "body_width_margin_um": round(rect_w - body_w, 2),
-            "strip_height_um": strip_h, "gap_um": b4.CORE_GAP_UM, "strip_charged_um2": strip_um2,
+            "strip_height_um": charge["strip_height_um"], "gap_um": charge["gap_um"],
+            "strip_charged_um2": charge["strip_charged_um2"],
             "strip_model": "upper bound: full-width strip at the #459 N=4 strip height (W=0.42 geometry; W=0.35 is no taller)",
             "fold_gates": "N/A: one segment, nothing to fold; #263 M1/M2/joint criteria compare folded vs unsplit",
         },
-        "rectangle": {"width_um": rect_w, "height_um": H, "area_um2": rect_um2,
-                      "area_mm2": base["rectangle"]["with_rbias_n4_strip_mm2"]},
+        "rectangle": charge["rectangle"],
         "scenarios": base["scenarios"],
         "baseline_459": {"record": "layout/area-study/20261028-study-459",
                          "r_bias_straight_floor_mm2": base["resistors"]["r_bias_straight"]["area_at_current_height_mm2"],

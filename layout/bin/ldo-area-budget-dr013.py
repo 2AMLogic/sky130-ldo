@@ -33,32 +33,45 @@ REPO = b4.REPO
 CAND_L_UM = 211.0  # res_xhigh_po W=0.42 L=211: ~1.22 Mohm, matches res_high_po L=1500 (sim/bias-retopo grid)
 
 
-def build() -> dict:
+def straight_body_charge(cand_l_um: float) -> dict:
+    """Price one straight `R_BIAS` body of length `cand_l_um` by the DR-013 method.
+
+    The one copy of the method for this script and the #968 calculator
+    (`ldo-area-budget-dr013-968.py`, #995), which each pass their own candidate
+    length; this script's `build()` is not a shared entry point, it checks only
+    the DR-013 candidate's width. Reads the #459 four-capacitor baseline and
+    refuses a body wider than the core rectangle. Upper bound: the candidate is
+    charged the same strip height + gap and the full rectangle width as the #459
+    N=4 strip (the real straight body is `body_width_um` wide, so the strip is
+    conservative). The #459 results are reused as they stand, so scenario
+    fractions retain the baseline precision. The baseline itself is returned
+    under `base` for the caller's other fields.
+    """
     base = b4.build()
-    H = base["rectangle"]["height_um"]
-    rect_w = base["rectangle"]["width_um"]
+    rect = base["rectangle"]
     n4 = base["resistors"]["r_bias_n4_strip"]
-    seg_w = CAND_L_UM + b4.SEG_OVERHEAD_UM
-    # Upper bound: charge the candidate the same strip height + gap and the full
-    # rectangle width as the #459 N=4 strip (the real straight body is
-    # seg_w wide, so the strip is conservative).
-    strip_h = n4["height_um"]
-    if seg_w > rect_w:
+    body_w = cand_l_um + b4.SEG_OVERHEAD_UM
+    if body_w > rect["width_um"]:
         raise SystemExit("candidate R_BIAS body wider than the core rectangle")
-    # Reuse the #459 results so scenario fractions retain the baseline precision.
-    strip_um2 = n4["added_area_um2"]
-    rect_um2 = base["rectangle"]["with_rbias_n4_strip_um2"]
-    scen = base["scenarios"]
+    return {"base": base, "body_width_um": body_w,
+            "strip_height_um": n4["height_um"], "gap_um": n4["gap_um"], "strip_charged_um2": n4["added_area_um2"],
+            "rectangle": {"width_um": rect["width_um"], "height_um": rect["height_um"],
+                          "area_um2": rect["with_rbias_n4_strip_um2"], "area_mm2": rect["with_rbias_n4_strip_mm2"]}}
+
+
+def build() -> dict:
+    charge = straight_body_charge(CAND_L_UM)
+    base = charge["base"]
     return {
         "schema_version": 1, "issue": 467, "decision_record": "DR-013",
         "limit_um2": b4.LIMIT_UM2, "limit_comparison": "area < limit (strict); target unchanged, read only",
         "candidate": {"r_bias": "res_xhigh_po W=0.42 L=%g (single straight body, no fold)" % CAND_L_UM,
-                      "body_width_um": seg_w, "strip_height_um": strip_h, "gap_um": b4.CORE_GAP_UM,
-                      "strip_charged_um2": strip_um2,
+                      "body_width_um": charge["body_width_um"], "strip_height_um": charge["strip_height_um"],
+                      "gap_um": charge["gap_um"], "strip_charged_um2": charge["strip_charged_um2"],
                       "strip_model": "upper bound: full-width strip at the #459 N=4 strip height",
                       "fold_gates": "N/A: one segment, nothing to fold; #263 M1/M2/joint criteria compare folded vs unsplit"},
-        "rectangle": {"width_um": rect_w, "height_um": H, "area_um2": rect_um2, "area_mm2": base["rectangle"]["with_rbias_n4_strip_mm2"]},
-        "scenarios": scen,
+        "rectangle": charge["rectangle"],
+        "scenarios": base["scenarios"],
         "baseline_459": {"record": "layout/area-study/20261028-study-459", "r_bias_straight_floor_mm2": base["resistors"]["r_bias_straight"]["area_at_current_height_mm2"],
                          "stacked_total_mm2": base["scenarios"]["caps_overlay_stacked_4fF_drawn"]["total_mm2"]},
         "sources": base["sources"],
