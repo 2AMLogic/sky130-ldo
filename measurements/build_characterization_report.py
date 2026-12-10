@@ -119,6 +119,7 @@ import argparse
 import difflib
 import json
 import math
+import os
 import re
 import shutil
 import subprocess  # noqa: F401 -- kept importable here; tests patch bcr.subprocess.run
@@ -441,7 +442,10 @@ def _netlist_snapshot_lines(slug: str, record_id: str, snapshot_rel: str) -> lis
     try:
         raw = fetch_entry_bytes(*ref)
     except StoreFetchError as exc:
-        raise RuntimeError(f"{snapshot_rel}: {exc}") from exc
+        # The fetch diagnostic embeds the manifest argument (even in a timeout).
+        # Keep the reason, but use repo-relative paths in the generated report.
+        detail = str(exc).replace(f"{REPO_ROOT}{os.sep}", "")
+        raise RuntimeError(f"{snapshot_rel}: {detail}") from exc
     try:
         return raw.decode("utf-8").splitlines()
     except UnicodeDecodeError as exc:

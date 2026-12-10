@@ -586,6 +586,41 @@ class TestNetlistFreshnessStoreHeldSnapshot(unittest.TestCase):
         self.assertTrue(table[2].endswith("| fresh |"), table)
         self.assertIn("Freshness: fresh (", detail[0])
 
+    def test_snapshot_fetch_failure_renders_same_freshness_in_two_checkouts(self):
+        slug = "mc-output-accuracy"
+        record = {**self.record, "overall_pass": False}
+        rows = [{"parameter": "Output", "draft_target": "t", "draft_stretch": "",
+                 "src": "", "note": ""}]
+        failure = subprocess.CompletedProcess(
+            args=[], returncode=1, stdout=b"", stderr=b"ConnectionRefusedError: connection refused"
+        )
+
+        def render(root: Path) -> str:
+            manifest_dir = root / "manifests" / "artifacts"
+            manifest_dir.mkdir(parents=True)
+            (root / "tb.sch").write_text("schematic")
+            md = root / "sim" / slug / "records" / "rec.md"
+            with (
+                unittest.mock.patch.multiple(
+                    bcr, REPO_ROOT=root, SIM_DIR=root / "sim", ARTIFACT_MANIFEST_DIR=manifest_dir
+                ),
+                unittest.mock.patch.object(bcr, "latest_sim_record", return_value=(record, md)),
+                unittest.mock.patch.object(bcr._pdk_env, "load_pin", return_value={}),
+                unittest.mock.patch.object(bcr._pdk_env, "resolve_pdk", return_value=object()),
+                unittest.mock.patch.object(bcr.subprocess, "run", return_value=failure),
+            ):
+                self._manifest(self.SNAPSHOT, slug=slug)
+                table, detail = bcr.build_spec_row_table(rows, False)
+            self.assertTrue(table[2].endswith("| unverified |"), table)
+            return detail[0].split("Freshness: ", 1)[1]
+
+        first = render(Path(self._tmp.name) / "checkout-a")
+        second = render(Path(self._tmp.name) / "checkout-b")
+        self.assertEqual(first, second)
+        self.assertNotIn(self._tmp.name, first)
+        for needle in ("`rec`", f"sim/{slug}", self.SNAPSHOT, "ConnectionRefusedError"):
+            self.assertIn(needle, first)
+
     def test_tree_snapshot_is_used_directly_without_a_store_fetch(self):
         """A copy in the tree (pre-#436 records commit one) is read as before,
         even when a manifest also lists it."""
