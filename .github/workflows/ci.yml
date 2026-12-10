@@ -63,45 +63,24 @@ jobs:
         # to end rather than tracking whatever uv release is newest.
         run: python3 -m pip install "uv==0.12.23"
 
-      - name: Verify the ratified spec table matches its lock (+ authorization diff on PR / merge group)
-        # Merge queue (#668; event/base plumbing pattern from
-        # sky130-comparator#332): on `merge_group` the checkout is the queue's
-        # trial-merge commit and the base arrives in the event payload. The
-        # event -> base selection lives in this shell (values through `env:`,
-        # never `${{ }}` interpolated into the command), and an event that
-        # requires a base but carries none FAILS rather than silently
-        # downgrading to the current-tree check. Tests:
-        # measurements/tests/test_check_spec_table.py (#618, merge-group cases).
+      - name: Verify spec-table amendments against the event base
+        # check:ci checks the current tree on every event. PR and queue merge
+        # commits also need the amendment audit against their payload's base.
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           MG_BASE: ${{ github.event.merge_group.base_sha }}
         run: |
-          BASE=""
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             BASE="$PR_BASE"
-          elif [ "$GITHUB_EVENT_NAME" = "merge_group" ]; then
+          else
             BASE="$MG_BASE"
           fi
-          case "$GITHUB_EVENT_NAME" in
-            pull_request|merge_group)
-              [ -n "$BASE" ] || {
-                echo "FAIL: $GITHUB_EVENT_NAME event carries no base sha: refusing to claim the spec table was verified" >&2
-                exit 1
-              } ;;
-          esac
-          if [ -n "$BASE" ]; then
-            # The checkout is GitHub's merge commit (PR) or trial merge
-            # (merge_group): the candidate being validated, compared against
-            # the merge-base with the event's base SHA (full history from
-            # fetch-depth: 0). Structural audit trail only; it is not
-            # operator ratification.
-            python3 spec/check_spec_table.py --check --base "$BASE"
-          else
-            # Push/schedule/manual: README's Parameter/Target/Stretch mirror
-            # and its ratified notes vs spec/spec-table-lock.json consistency
-            # (#618).
-            python3 spec/check_spec_table.py --check
+          if [ -z "$BASE" ]; then
+            echo "FAIL: $GITHUB_EVENT_NAME event carries no base sha: refusing to claim the spec table was verified" >&2
+            exit 1
           fi
+          python3 spec/check_spec_table.py --check --base "$BASE"
 
       - name: npm run check:ci
         run: npm run check:ci

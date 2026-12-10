@@ -14,6 +14,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -826,17 +827,16 @@ class NoteTests(Base):
 
 
 class CiWorkflowMergeGroupTests(unittest.TestCase):
-    """The ci.yml wiring that runs this gate on merge-queue commits (#668).
-
-    Stdlib-only, text-level assertions on .github/workflows/ci.yml (no YAML
-    dependency): the merge_group trigger is declared, the single spec-table
-    step selects the base per event through env values, and no `${{ }}`
-    context is interpolated directly into the gate's command line (an empty
-    interpolation would vanish before the gate could fail closed).
-    """
+    """The current-tree and PR/merge-queue authorization gates (#618, #668, #994)."""
 
     def setUp(self):
         self.text = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.command = "python3 spec/check_spec_table.py --check"
+        self.steps = self.text.split("\n      - ")
+        spec_steps = [step for step in self.steps if self.command in step]
+        self.assertEqual(len(spec_steps), 1)
+        self.step = spec_steps[0]
+        self.shell = self.step.split("run: |\n", 1)[1]
 
     def _merge_group_block(self) -> str:
         """Text of the merge_group trigger entry: from its `key:` line
@@ -865,22 +865,57 @@ class CiWorkflowMergeGroupTests(unittest.TestCase):
         self.assertNotIn("branches:", block)
 
     def test_spec_table_step_selects_base_from_env(self):
-        self.assertIn("PR_BASE: ${{ github.event.pull_request.base.sha }}", self.text)
-        self.assertIn("MG_BASE: ${{ github.event.merge_group.base_sha }}", self.text)
+        self.assertIn("PR_BASE: ${{ github.event.pull_request.base.sha }}", self.step)
+        self.assertIn("MG_BASE: ${{ github.event.merge_group.base_sha }}", self.step)
 
     def test_no_context_interpolated_into_gate_command(self):
         # the base reaches the gate through env, never `${{ }}` on the
         # command line — any spelling: bare, single- or double-quoted
-        self.assertNotRegex(self.text, r"--base\s*['\"]?\$\{\{")
+        self.assertNotIn("${{", self.shell)
 
-    def test_event_gated_spec_table_steps_gone(self):
-        # the two old steps ran the weaker current-tree check on merge_group
-        # (silent downgrade) and skipped the authorization diff (silent drop)
-        self.assertNotIn("github.event_name != 'pull_request'", self.text)
-        self.assertNotIn("if: github.event_name == 'pull_request'", self.text)
+    def test_only_pr_and_merge_group_run_standalone_check(self):
+        self.assertIn(
+            "        if: github.event_name == 'pull_request' || "
+            "github.event_name == 'merge_group'",
+            self.step.splitlines(),
+        )
+        self.assertEqual(self.step.count(self.command), 1)
+        npm_steps = [
+            step
+            for step in self.steps
+            if "        run: npm run check:ci" in step.splitlines()
+        ]
+        self.assertEqual(len(npm_steps), 1)
+        self.assertNotIn("\n        if:", npm_steps[0])
+        scripts = json.loads((REPO / "package.json").read_text())["scripts"]
+        self.assertEqual(scripts["check:ci"].split(" && ").count(self.command), 1)
 
-    def test_merge_group_empty_base_guard_present(self):
-        self.assertIn("refusing to claim the spec table was verified", self.text)
+    def test_authorization_requires_the_events_own_base(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        repo = Repo(Path(tmp.name))
+        checker = "spec/check_spec_table.py"
+        repo.write(checker, (REPO / checker).read_text())
+        repo.bootstrap()
+        sha = repo.git("rev-parse", "HEAD")
+        cases = [
+            (sha, 0, f"vs merge-base {sha[:12]}"),
+            ("", 1, "event carries no base sha"),
+        ]
+        for event, key in (("pull_request", "PR_BASE"), ("merge_group", "MG_BASE")):
+            env = dict(os.environ, GITHUB_EVENT_NAME=event, PR_BASE=sha, MG_BASE=sha)
+            for base, status, message in cases:
+                with self.subTest(event=event, base=base):
+                    env[key] = base
+                    result = subprocess.run(
+                        ["bash", "-ec", self.shell],
+                        cwd=repo.root,
+                        env=env,
+                        text=True,
+                        capture_output=True,
+                    )
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    self.assertIn(message, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":
