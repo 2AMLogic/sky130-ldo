@@ -22,8 +22,8 @@ on:
     types: [opened, synchronize, reopened]
     # No `labeled` (#707): every Loom label write on a PR used to re-run this
     # whole workflow against an unchanged tree. The one label that must start
-    # something -- `run-pdk-smoke` -- is served by pdk-smoke.yml's own
-    # `pull_request: labeled` trigger instead.
+    # something -- `run-pdk-smoke` -- is served by the `pull_request: labeled`
+    # trigger of pdk-smoke-on-demand.yml instead.
   merge_group:
     types: [checks_requested]
   schedule:
@@ -142,10 +142,10 @@ jobs:
     # could drop `pull_request: labeled` without losing the on-demand smoke
     # run. Unrelated label writes on a PR (loom:reviewing, loom:pr, ...)
     # no longer re-run this workflow against an unchanged tree, while adding
-    # the `run-pdk-smoke` label still starts smoke immediately via
-    # pdk-smoke.yml's own `pull_request: labeled` trigger. The gate below is
-    # the original smoke job's gate, unchanged: nightly, manual dispatch,
-    # and a PR (opened/synchronized/reopened) already carrying the
+    # the `run-pdk-smoke` label still starts smoke immediately via the
+    # `pull_request: labeled` trigger of pdk-smoke-on-demand.yml. The gate
+    # below is the original smoke job's gate, unchanged: nightly, manual
+    # dispatch, and a PR (opened/synchronized/reopened) already carrying the
     # `run-pdk-smoke` label.
     if: >-
       github.event_name == 'schedule' ||

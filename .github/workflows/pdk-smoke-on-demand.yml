@@ -1,0 +1,36 @@
+name: PDK smoke (on-demand label)
+
+# The label entry point of the PDK-gated harness smoke test: adding
+# `run-pdk-smoke` to an open PR runs smoke immediately on that PR's current
+# head. The job itself is pdk-smoke.yml, reached only through
+# `workflow_call` (#982).
+#
+# GitHub cannot filter `pull_request: labeled` by label name, so this
+# workflow runs for every label write on a PR, Loom's included, and a
+# job-level `if` that evaluates false still publishes a `skipped` check run
+# under the job's name. What a workflow can control is which name that
+# lands under. The gate therefore sits on a bare caller stub: skipped, it
+# publishes only `pdk-smoke` (skipped) -- the check run ci.yml's identical
+# stub already publishes on every PR event of a PR without the label --
+# while the smoke result is published as `pdk-smoke / <called job name>`,
+# and only when the job actually runs. An unrelated label write can thus
+# no longer supersede an earlier smoke result on the same head, which a
+# gate on the smoke job itself did (#982, PR #980).
+#
+# This job must stay a `uses:` stub with the id `pdk-smoke`: the shared id
+# is what makes both callers publish the smoke result under one context
+# name, and a job with steps of its own would publish real results under
+# the bare `pdk-smoke` name, where a later `skipped` run could supersede
+# them.
+#
+# Removing the label does not cancel a running smoke (`unlabeled` is not a
+# trigger).
+
+on:
+  pull_request:
+    types: [labeled]
+
+jobs:
+  pdk-smoke:
+    if: github.event.label.name == 'run-pdk-smoke'
+    uses: ./.github/workflows/pdk-smoke.yml
