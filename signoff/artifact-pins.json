@@ -286,8 +286,8 @@
       "envelope_field": "provenance.input.content_hash",
       "item": "9",
       "manifest_pinned": true,
-      "note": "klt signoff --attest 9 (issue #423). Inventory of every tracked sim/*/testbench schematic. Re-pinned by issue #767 (DR-015) after migrating the PDK pin from volare c6d73a35 to ciel f6eeac7. Re-pinned by issue #639, which moved the declared xschem pin 3.4.4 -> 3.4.7 in sim/pdk.json (source-built at the fleet pin in CI); pins.tools only.",
-      "sha256": "sha256:ba82071ef451eb40ee0712da34a855726e0db27e54c1b970912e22a177bae533"
+      "note": "klt signoff --attest 9 (issue #423). Inventory of every tracked sim/*/testbench schematic. Re-pinned by issue #767 (DR-015) after migrating the PDK pin from volare c6d73a35 to ciel f6eeac7. Re-pinned by issue #639, which moved the declared xschem pin 3.4.4 -> 3.4.7 in sim/pdk.json (source-built at the fleet pin in CI); pins.tools only. Re-pinned after moving declared ngspice 42 -> 45.2 in sim/pdk.json (Ubuntu 26.04 apt 45.2+ds-1); pins.tools only.",
+      "sha256": "sha256:bf300fe362a436dc6d190c714b5af199093e75cef83e9eaa23d81f49bd358ae4"
     },
     {
       "artifact": "signoff/evidence/item10-inventory.json",
