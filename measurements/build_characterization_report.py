@@ -16,7 +16,9 @@ Design rules (see the issue and `sim/README.md`'s own conventions):
   field) -- this script never recomputes a verdict from raw measurements.
 - **Freshness, not staleness-blindness.** For each `sim/` PVT/MC experiment
   cited, the script re-netlists the current testbench schematic via xschem
-  and checks it against the committed netlist snapshot verbatim. For the
+  and checks it against the committed netlist snapshot verbatim -- read from
+  the working tree when the tree has one, else fetched from the artifact
+  store against the record's manifest digest (issue #984). For the
   DRC/LVS/PEX layout records, it checks the schematic/layout commit each
   record itself cites against the current git history / `LATEST*` pointers,
   and the stored GDS against the input content hash each checker recorded
@@ -117,6 +119,7 @@ import argparse
 import difflib
 import json
 import math
+import os
 import re
 import shutil
 import subprocess  # noqa: F401 -- kept importable here; tests patch bcr.subprocess.run
@@ -379,11 +382,16 @@ def latest_sim_record(slug: str) -> tuple[dict, Path] | None:
     return None
 
 
-def _store_manifest_entry(slug: str, record_id: str) -> tuple[Path, str] | None:
-    """(manifest path, entry name) when `record_id`'s JSON twin is held in the
-    artifact store per `manifests/artifacts/<slug>-<id>.manifest.json`."""
+def _store_manifest_entry(
+    slug: str, record_id: str, name: str | None = None
+) -> tuple[Path, str] | None:
+    """(manifest path, entry name) when a record's artifact `name` is held in
+    the artifact store per `manifests/artifacts/<slug>-<id>.manifest.json`.
+    `name` defaults to `record_id`'s JSON twin; its netlist snapshot is looked
+    up the same way (issue #984)."""
     manifest = ARTIFACT_MANIFEST_DIR / f"{slug}-{record_id}.manifest.json"
-    name = f"sim/{slug}/records/{record_id}.json"
+    if name is None:
+        name = f"sim/{slug}/records/{record_id}.json"
     if any(e.get("name") == name for e in manifest_entries(manifest)):
         return manifest, name
     return None
@@ -409,6 +417,39 @@ def _fetch_store_record(slug: str, record_id: str) -> dict:
     if not isinstance(data, dict):
         raise RuntimeError(f"{where}: fetched twin is not a JSON object")
     return data
+
+
+def _netlist_snapshot_lines(slug: str, record_id: str, snapshot_rel: str) -> list[str] | None:
+    """The netlist snapshot a record cites, as lines -- or None when neither
+    the working tree nor the artifact store holds it (issue #984).
+
+    Since #436 a new record commits no snapshot: it is store-held, named only
+    by its `manifests/artifacts/<slug>-<id>.manifest.json` entry. Reading the
+    working tree alone made a row's Freshness verdict depend on which host
+    regenerated the report -- `fresh`/`STALE` on the minting host, whose
+    untracked copy was still on disk, `unverified` everywhere else. A copy in
+    the tree is still used directly (pre-#436 records commit one); otherwise
+    the bytes come through the same manifest-verified fetch as the record's
+    JSON twin (`_fetch_store_record`). Raises RuntimeError naming the
+    snapshot when the store cannot deliver it; never falls back to another.
+    """
+    snapshot_path = REPO_ROOT / snapshot_rel
+    if snapshot_path.is_file():
+        return snapshot_path.read_text().splitlines()
+    ref = _store_manifest_entry(slug, record_id, snapshot_rel)
+    if ref is None:
+        return None
+    try:
+        raw = fetch_entry_bytes(*ref)
+    except StoreFetchError as exc:
+        # The fetch diagnostic embeds the manifest argument (even in a timeout).
+        # Keep the reason, but use repo-relative paths in the generated report.
+        detail = str(exc).replace(f"{REPO_ROOT}{os.sep}", "")
+        raise RuntimeError(f"{snapshot_rel}: {detail}") from exc
+    try:
+        return raw.decode("utf-8").splitlines()
+    except UnicodeDecodeError as exc:
+        raise RuntimeError(f"{snapshot_rel}: fetched snapshot is not UTF-8 text: {exc}") from exc
 
 
 def sim_corner_tally(record: dict) -> str | None:
@@ -646,10 +687,16 @@ def check_netlist_freshness(module, pdk, slug: str, record: dict) -> str:
             "not a campaign record this checker recognizes"
         )
     schematic = REPO_ROOT / provenance_source
-    snapshot_path = REPO_ROOT / snapshot_rel
     if not schematic.is_file():
         return f"unverified: testbench schematic not found ({provenance_source})"
-    if not snapshot_path.is_file():
+    try:
+        snapshot_lines = _netlist_snapshot_lines(slug, record_id, snapshot_rel)
+    except RuntimeError as exc:
+        return (
+            "unverified: netlist snapshot not fetched from the artifact store "
+            f"(record `{record_id}` under sim/{slug}: {exc})"
+        )
+    if snapshot_lines is None:
         return f"unverified: netlist snapshot not found ({snapshot_rel})"
     if not shutil.which("xschem"):
         return "unverified: xschem not on PATH (skipping live re-netlist)"
@@ -670,7 +717,6 @@ def check_netlist_freshness(module, pdk, slug: str, record: dict) -> str:
     # (the schematic's last `.ends` is often followed by a blank line before
     # xschem's own `.end`), so stripping blanks here would silently misalign
     # the tail-match below by one line.
-    snapshot_lines = snapshot_path.read_text().splitlines()
     if snapshot_lines and snapshot_lines[-1].strip().lower() == ".end":
         snapshot_lines.pop()
 
