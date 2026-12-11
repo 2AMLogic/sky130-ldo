@@ -11,6 +11,18 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-10
 
+- **PR #998**: feat(signoff): run the characterization --check on the batch fleet
+- **PR #997**: refactor(area-study): share the DR-013 straight-body charge in one helper
+- **PR #996**: ci: run the standalone spec-table check only for PRs and merge groups
+- **PR #992**: ci(pdk-smoke): build ngspice 47 from the sha256-pinned release
+- **PR #990**: fix(ci): stop label writes from superseding a red pdk-smoke run
+- **PR #989**: fix(measurements): fetch store-held netlist snapshots for Freshness
+- **PR #987**: ci(pdk-smoke): install pinned klt for the characterization check
+- **Issue #995** (closed): Share the straight-body area budget method across the two DR-013 calculators
+- **Issue #994** (closed): Remove the duplicate spec-table check on push, schedule and manual CI
+- **Issue #984** (closed): characterization --check: five Freshness verdicts rest on untracked netlist snapshots and read "unverified" on a clean checkout
+- **Issue #982** (closed): ci(pdk-smoke): skipped runs from Loom label writes supersede a real red smoke result on the same head
+- **Issue #981** (closed): ci(pdk-smoke): characterization --check step fails, klt not installed in job
 - **PR #980**: fix(sim): update declared ngspice version in sim/pdk.json to 45.2
 - **PR #979**: refactor(signoff): link item 9 to attested pins, remove README pin parser
 - **PR #810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review

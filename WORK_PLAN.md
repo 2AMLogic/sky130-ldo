@@ -3,12 +3,12 @@
 The Loom Guide maintains this backlog snapshot from GitHub lifecycle labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-10T12:27:50Z (snapshot; compare against live labels)_
+_Generated: 2026-12-11T23:43:28Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#999**: chore(loom): resync installed Loom to v0.20.125 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -40,8 +40,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#981**: ci(pdk-smoke): characterization --check step fails, klt not installed in job
-- **#982**: ci(pdk-smoke): skipped runs from Loom label writes supersede a real red smoke result on the same head
+_None._
 
 ## PRs Awaiting Review
 
@@ -53,7 +52,7 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#999**: chore(loom): resync installed Loom to v0.20.125 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -66,12 +65,10 @@ Issues carrying `loom:curated`.
 - **#461**: T1 item 5 area: compact routed ldo_core under 0.1 mm² with capacitors drawn, re-mint records (part of #458) *(curated)*
 - **#550**: Re-run signoff-graded benches made stale by the integrated comparator (split from #548) *(curated)* *(held)*
 - **#629**: characterization.md Output row reads PASS on light-load-only evidence; record 20261115-133911-1caff9b9 is full-load evidence against that same window *(curated)*
-- **#645**: CI: nightly pdk-smoke red for 6+ nights — declared ngspice pin 42 vs resolved 45.2 (CI) / 47 (workers) *(curated)*
 - **#691**: Stability: screen a compensation candidate that closes the 10-300 uA band at both C_out endpoints and the 0.33 uF / 50 mA shortfall (follow-on to #370) *(curated)* *(held)*
 - **#786**: Verify the graded PSRR batch adapter and publish its 45-corner fleet record *(curated)* *(held)*
 - **#919**: Finish the 15-corner staircase of the re-centred thermal comparator (ratio 1.85, M_TSPR 11 um) *(curated)* *(held)*
-- **#981**: ci(pdk-smoke): characterization --check step fails, klt not installed in job *(curated)*
-- **#982**: ci(pdk-smoke): skipped runs from Loom label writes supersede a real red smoke result on the same head *(curated)*
+- **#986**: ci(pdk-smoke): characterization --check cannot run on a GitHub-hosted runner: the artifact broker admits tailnet peers only *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -85,15 +82,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 0 |
 | Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 7 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 0 |
-| Curated | 13 |
+| Approved PRs awaiting merge | 1 |
+| Curated | 11 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
