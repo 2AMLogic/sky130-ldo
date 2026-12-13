@@ -134,8 +134,8 @@ C {sky130_fd_pr/res_xhigh_po.sym} 0 -100 0 0 {name=R_BIAS W=0.35 L=370 model=res
 C {devices/lab_pin.sym} 0 -70 0 0 {name=p_rbias1 lab=VIN}
 C {devices/lab_pin.sym} 0 -130 0 0 {name=p_rbias2 lab=NB}
 C {devices/lab_pin.sym} -20 -100 0 0 {name=p_rbias3 lab=0}
-T {R_BIAS: res_high_po, W=0.42 L=1500 -- measured ~1.22Mohm (tt/27C screening
-deck, not sim/ evidence, see README) -> ~1-2uA reference current} 40 -100 0 0 0.2 0.2 {}
+T {R_BIAS: res_xhigh_po, W=0.35 L=370, one straight body (mult=1).
+Nominal resistance ~2.73Mohm (k2h resistor probe, issue #968).} 40 -100 0 0 0.2 0.2 {}
 
 C {sky130_fd_pr/nfet_g5v0d10v5.sym} 0 -400 0 0 {name=M_BIASN1
 L=1
@@ -180,7 +180,8 @@ C {devices/lab_pin.sym} 20 -730 0 0 {name=p_mbn2_d lab=BIASP}
 C {devices/lab_pin.sym} -20 -700 0 0 {name=p_mbn2_g lab=NB}
 C {devices/lab_pin.sym} 20 -670 0 0 {name=p_mbn2_s lab=BIAS_ENN}
 C {devices/lab_pin.sym} 20 -700 0 0 {name=p_mbn2_b lab=0}
-T {M_BIASN2: 1:1 NMOS mirror of M_BIASN1, sinks I_BIAS through M_BIASP1.
+T {M_BIASN2: 1:2 NMOS mirror (M_BIASN1:M_BIASN2), sinks twice the
+reference current through M_BIASP1.
 Source also returns through the shared M_ENN switch, not straight to 0:
 found by simulation that gating only M_BIASN1 let NB float up to VIN when
 EN=0 (no ground return to hold it down), which then drove M_BIASN2 ON hard
