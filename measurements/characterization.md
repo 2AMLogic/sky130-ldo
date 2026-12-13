@@ -68,7 +68,7 @@ DRC/LVS/post-layout PEX substantiate that the routed layout matches the schemati
 
 Post-layout PEX detail (record `20261117-233532-f4ac4ea6`): `klt sim` (schematic-side leg, standalone): status=fail, corners=45, passed=42, failed=3, errored=0; `klt pex` (schematic + extracted legs + delta): status=fail, passed=41, failed=94, errored=0, pin_count_mismatch=None. This paragraph is generated from the record's own `- Result:` lines and carries no hand-written triage beyond them — the per-record narrative (`klt` pin, per-corner root-cause attribution, upstream/repo-local issue cross-references) is hand-maintained in [`sim/pex-post-layout/README.md`](../sim/pex-post-layout/README.md) instead, so do not hand-edit it in here.
 
-DRC freshness detail (record `20261112-110205-820ba8b3`): STALE (record cites commit `a09aa83f`; the schematic has since moved to `34e49b92`).
+DRC freshness detail (record `20261112-110205-820ba8b3`): STALE (record cites commit `a09aa83f`; the schematic has since moved to `cf790e5e`).
 
 ## Limitations
 
