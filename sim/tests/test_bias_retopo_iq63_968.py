@@ -31,6 +31,7 @@ from _sim_script_loader import load_script
 
 SIM_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM_DIR / "bin"))
+from _bias_retopo import BASELINE  # noqa: E402
 
 iq = load_script("bias_retopo_iq63", SIM_DIR / "bin" / "bias-retopo-iq63.py", register=True)
 RATIO_A = SIM_DIR / "bias-retopo" / "20261104-ratio-a-492"
@@ -255,7 +256,7 @@ class Main(unittest.TestCase):
                  contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(iq.main(), 0)
             worktree = calls[0][6]
-            self.assertEqual(calls[0][3:], ["worktree", "add", "--detach", worktree, iq.BASELINE])
+            self.assertEqual(calls[0][3:], ["worktree", "add", "--detach", worktree, BASELINE])
             self.assertEqual(calls[-1][3:], ["worktree", "remove", "--force", worktree])
             self.assertEqual([c[3:] for c in calls[1:-1]], [
                 ["apply", "--check", iq.DESIGNS["dr013"]],

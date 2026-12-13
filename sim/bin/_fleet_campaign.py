@@ -107,17 +107,20 @@ def preamble(
     return pdk, pdk_root, {**os.environ, "PDK_ROOT": pdk_root}
 
 
-def netlist(tb: str, outdir: Path, pdk_root: str, patch: Path | None = None) -> str:
+def netlist(
+    tb: str, outdir: Path, pdk_root: str, patch: Path | None = None, *, repo: Path = REPO
+) -> str:
     """Netlist testbench `tb` and return its body (repo-relative, no `.end`).
 
-    `patch`, when given, is a candidate patch applied to the repo for netlisting
-    only and reverted afterwards (the production schematic is never left edited).
+    `repo` supplies the testbench and schematic. A candidate `patch` is applied
+    there for netlisting and reverted afterwards.
     The raw `klt netlist` output lands in `outdir` and is removed again before
     returning -- every caller deleted it immediately; only the body is used.
     """
-    raw = outdir / f"{tb}.raw.spice"
+    raw = outdir.resolve() / f"{tb}.raw.spice"
+    sim = repo / "sim"
     if patch is not None:
-        p = run(["git", "-C", str(REPO), "apply", str(patch)])
+        p = run(["git", "-C", str(repo), "apply", str(patch)])
         if p.returncode:
             sys.exit(f"cannot apply candidate patch: {p.stderr}")
     try:
@@ -127,27 +130,30 @@ def netlist(tb: str, outdir: Path, pdk_root: str, patch: Path | None = None) -> 
                 "netlist",
                 "--allow-unevaluated-expr",
                 "--rcfile",
-                str(SIM / "xschemrc"),
+                str(sim / "xschemrc"),
                 "--pdk",
                 "sky130A",
                 "--pdk-root",
-                pdk_root,
+                str(Path(pdk_root).expanduser().resolve()),
                 "-o",
                 str(raw),
                 str(
-                    SIM
+                    sim
                     / tb.replace("tb_", "").replace("_", "-")
                     / "testbench"
                     / f"{tb}.sch"
                 ),
-            ]
+            ],
+            cwd=repo,
         )
         if p.returncode:
             sys.exit(f"klt netlist failed: {p.stdout} {p.stderr}")
     finally:
         if patch is not None:
-            run(["git", "-C", str(REPO), "apply", "-R", str(patch)])
-    text = raw.read_text().replace(str(REPO) + os.sep, "")
+            reverted = run(["git", "-C", str(repo), "apply", "-R", str(patch)])
+            if reverted.returncode:
+                sys.exit(f"cannot revert candidate patch: {reverted.stderr}")
+    text = raw.read_text().replace(str(repo) + os.sep, "")
     raw.unlink()
     text, _ = eval_xschem_exprs(text)
     if "expr(" in text:

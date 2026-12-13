@@ -53,19 +53,16 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
-from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
+
+from _bias_retopo import DR013_PATCH, K2H_PATCH, git, historical_worktree
 
 REPO = Path(__file__).resolve().parent.parent.parent
 SIM = REPO / "sim"
-# The base of the k2h adoption PR, with both qualification patches present.
-BASELINE = "6ea8be6c3999a30a0cffddb2ff7053437dc6ae21"
 DESIGNS = {
     "record": None,
-    "dr013": "sim/bias-retopo/20261029-fullloop-467/candidate-R_BIAS.patch",
-    "k2h": "sim/bias-retopo/20261207-highvin-iq-968/candidate-k2h.patch",
+    "dr013": DR013_PATCH,
+    "k2h": K2H_PATCH,
 }
 DESIGN_LABEL = {
     "record": "pre-adoption schematic of record (`R_BIAS` res_high_po W=0.42 L=1500)",
@@ -289,24 +286,6 @@ def engine_summary(resp_dir: Path) -> str:
     return f"ngspice-{','.join(sorted(vers))} on the {','.join(sorted(hosts))}; worker PDK stamp {', '.join(sorted(stamps))}"
 
 
-def git(repo: Path, *args: str) -> None:
-    result = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
-    if result.returncode:
-        sys.exit(f"git {' '.join(args)} failed: {result.stderr.strip()}")
-
-
-@contextmanager
-def campaign_worktree() -> Iterator[Path]:
-    with tempfile.TemporaryDirectory(prefix="bias-retopo-iq63-") as tmp:
-        repo = Path(tmp) / "repo"
-        git(REPO, "worktree", "add", "--detach", str(repo), BASELINE)
-        try:
-            yield repo
-        finally:
-            # The temporary worktree can also contain the runner's scratch trees.
-            git(REPO, "worktree", "remove", "--force", str(repo))
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--record-id", required=True)
@@ -324,7 +303,7 @@ def main() -> int:
     if (out / "summary.json").exists() or list(out.glob("iq-*.console")):
         sys.exit(f"{out} already holds an Iq campaign; campaign records are append-only (pick a new --record-id)")
     legs: dict[str, dict] = {}
-    with campaign_worktree() as repo:
+    with historical_worktree(REPO) as repo:
         for patch in DESIGNS.values():
             if patch is not None:
                 git(repo, "apply", "--check", patch)
