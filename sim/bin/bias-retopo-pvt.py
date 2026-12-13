@@ -16,8 +16,8 @@ Translation (every step is stated in the record it writes):
             `ELG_DEN LG_DEN 0 VREF FB 1` added inside the LDO subckt (v(VREF) is
             the AC-1 injection, so v(LG_DEN) = 1 - v(fb)), and PM / GM / fc / DC gain
             are klt `transfer` metrics of v(fb)/v(lg_den). The VCVS draws no current.
-  * The default DR-013 patch and the #968 k2h patch use the pinned pre-adoption
-    schematic. Other patches apply to the current checkout for netlisting.
+  * The archived DR-013, #492 ratio-A and #968 k2h patches use the pinned
+    pre-adoption schematic. New candidate patches apply to the current checkout.
   * The record's title and `Design:` line name the circuit from the patch the
     netlister received -- no patch is the schematic of record, otherwise the
     patch path (repository-relative when it lives in the repo) -- and attach
@@ -50,7 +50,7 @@ REPO = Path(__file__).resolve().parent.parent.parent
 SIM = REPO / "sim"
 sys.path.insert(0, str(SIM / "bin"))
 import _fleet_campaign as fc  # noqa: E402
-from _bias_retopo import DR013_PATCH, K2H_PATCH, historical_worktree  # noqa: E402
+from _bias_retopo import DR013_PATCH, HISTORICAL_PATCHES, historical_worktree  # noqa: E402
 
 SUPPLIES = [2.97, 3.30, 3.63]
 PROCESS = fc.PROCESS
@@ -97,7 +97,7 @@ def main() -> int:
     patch = None
     if args.design == "dr013":
         patch = Path(args.patch).resolve() if args.patch else REPO / DR013_PATCH
-    historical_patch = {REPO / name: name for name in (DR013_PATCH, K2H_PATCH)}.get(patch)
+    historical_patch = {REPO / name: name for name in HISTORICAL_PATCHES}.get(patch)
     checkout = historical_worktree(REPO) if historical_patch else nullcontext(REPO)
     with checkout as repo:
         body = fc.netlist(

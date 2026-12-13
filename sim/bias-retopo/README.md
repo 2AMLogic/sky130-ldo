@@ -11,8 +11,9 @@ python3 sim/bin/bias-retopo-ledger.py --record-id replay-ledger
 python3 sim/bin/bias-retopo-iq63.py --record-id replay-iq63
 ```
 
-The PSRR and loop-gain drivers use the same historical checkout for the
-repository's DR-013 and k2h qualification patches.
+The PSRR and loop-gain drivers use the same historical checkout for the archived
+DR-013, ratio-A and k2h patches. The [#492 record](20261104-ratio-a-492/record.md)
+includes both ratio-A replay commands.
 
 ```sh
 python3 sim/bin/bias-retopo-pvt.py psrr --patch sim/bias-retopo/20261207-highvin-iq-968/candidate-k2h.patch --record-id replay-psrr-k2h
