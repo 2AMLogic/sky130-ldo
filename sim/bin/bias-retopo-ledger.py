@@ -13,8 +13,8 @@ one pin of each branch listed in `SENSE`. Every sense source and the deck's own
 touched, so `-i(vvin)` here is the Iq of the committed records up to the
 quantisation of that measurement.
 
-Designs (`--designs`, default all three):
-  * `record`  the schematic of record, no patch;
+Designs (`--designs`, default all three) use a pinned pre-adoption checkout:
+  * `record`  the pre-adoption schematic of record, no patch;
   * `dr013`   `sim/bias-retopo/20261029-fullloop-467/candidate-R_BIAS.patch`
               applied for netlisting only and reverted;
   * `k2h`     this issue's candidate, `K2H_PATCH`, applied the same way.
@@ -58,12 +58,11 @@ SIM = REPO / "sim"
 sys.path.insert(0, str(SIM / "bin"))
 import _fleet_campaign as fc  # noqa: E402
 from _batch_backend import spiceinit_lines  # noqa: E402
+from _bias_retopo import DR013_PATCH, K2H_PATCH, historical_worktree  # noqa: E402
 
-DR013_PATCH = SIM / "bias-retopo" / "20261029-fullloop-467" / "candidate-R_BIAS.patch"
-K2H_PATCH = SIM / "bias-retopo" / "20261207-highvin-iq-968" / "candidate-k2h.patch"
 DESIGNS = {"record": None, "dr013": DR013_PATCH, "k2h": K2H_PATCH}
 DESIGN_LABEL = {
-    "record": "schematic of record (`R_BIAS` res_high_po W=0.42 L=1500)",
+    "record": "pre-adoption schematic of record (`R_BIAS` res_high_po W=0.42 L=1500)",
     "dr013": "DR-013 candidate (`R_BIAS` res_xhigh_po W=0.42 L=211)",
     "k2h": "issue #968 candidate (`R_BIAS` res_xhigh_po W=0.35 L=370, `M_BIASN2` mult=2)",
 }
@@ -297,9 +296,9 @@ def render(record_id: str, designs: list[str], pts: list[tuple], rows: list[dict
         f"(`tran {TRAN}`, I_LOAD 0 then 50 mA, averaged over 199-200 ms, the Iq records' own window) with a 0 V source in series with one pin of each",
         "branch below (`sim/bin/bias-retopo-ledger.py`). `-i(vvin)` here is the committed records' Iq up to its ~0.1 uA quantisation. All currents in uA.",
         "",
-        "Designs (candidate patches applied for netlisting only, then reverted; the schematic of record is unchanged):",
+        "Designs (candidate patches applied to the pre-adoption schematic for netlisting only):",
     ]
-    head += [f"- `{d}`: {DESIGN_LABEL[d]}" + ("." if DESIGNS[d] is None else f", `{Path(DESIGNS[d]).relative_to(REPO)}`.") for d in designs]
+    head += [f"- `{d}`: {DESIGN_LABEL[d]}" + ("." if DESIGNS[d] is None else f", `{DESIGNS[d]}`.") for d in designs]
     head += [
         "",
         "Points: the issue's four (ff/125C/3.30V, fs/125C/3.63V, ll/125C/3.30V, ll/27C/3.63V)"
@@ -427,10 +426,16 @@ def main() -> int:
     pdk, pdk_root, env = fc.preamble(args.workers, out)
     (out / "requests").mkdir(parents=True)
 
+    bodies = []
+    with historical_worktree(REPO) as repo:
+        for d in designs:
+            patch = repo / DESIGNS[d] if DESIGNS[d] else None
+            body = fc.netlist("tb_iq", out / "requests", pdk_root, patch=patch, repo=repo)
+            sensed_body, _ = insert_sense(body)
+            bodies.append((d, sensed_body))
+
     jobs = []  # (key, meta, request path)
-    for d in designs:
-        patch = None if DESIGNS[d] is None else Path(DESIGNS[d]).resolve()
-        body, _ = insert_sense(fc.netlist("tb_iq", out / "requests", pdk_root, patch=patch))
+    for d, body in bodies:
         for v in unique([v for _, _, v in pts]):
             at_v = [(p, t) for p, t, vv in pts if vv == v]
             for load in LOADS:

@@ -31,6 +31,7 @@ from _sim_script_loader import load_script
 
 SIM_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM_DIR / "bin"))
+from _bias_retopo import BASELINE  # noqa: E402
 
 iq = load_script("bias_retopo_iq63", SIM_DIR / "bin" / "bias-retopo-iq63.py", register=True)
 RATIO_A = SIM_DIR / "bias-retopo" / "20261104-ratio-a-492"
@@ -171,13 +172,12 @@ class RunLeg(unittest.TestCase):
                 (run / rel).write_text("x")
             console = f"experiment      : iq\nscratch run dir : {run}\n[  1/45] tt_27c_2.97v        PASS  iq_no_load_ua=12.0, iq_full_load_ua=25.0, vout_no_load_v=1.8, vout_full_load_v=1.8\noverall  : PASS\n"
             done = subprocess.CompletedProcess([], 2, console, "a warning")
-            with mock.patch.object(iq.subprocess, "run", return_value=done) as run_mock, \
-                 mock.patch.object(iq, "REPO", root):
-                text, got = iq.run_leg("record", [], root, "45")
+            with mock.patch.object(iq.subprocess, "run", return_value=done) as run_mock:
+                text, got = iq.run_leg(root, "record", [], root, "45")
             self.assertEqual(text, console + "\n--- stderr ---\na warning")
             self.assertEqual(got, run)
             self.assertEqual(run_mock.call_args.args[0][-1:], ["--no-write"])
-            self.assertEqual(run_mock.call_args.args[0][1], str(SIM_DIR / "bin" / "corner-run.py"))
+            self.assertEqual(run_mock.call_args.args[0][1], str(root / "sim" / "bin" / "corner-run.py"))
             self.assertEqual(run_mock.call_args.kwargs["cwd"], root)
             self.assertTrue((root / "iq-record-45.console").exists())
             self.assertEqual(sorted(str(p.relative_to(root)) for p in (root / "responses").rglob("*") if p.is_file()), [
@@ -191,14 +191,14 @@ class RunLeg(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td, \
              mock.patch.object(iq.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", "PDK mismatch")):
             with self.assertRaises(SystemExit) as cm:
-                iq.run_leg("record", [], Path(td), "45")
+                iq.run_leg(Path(td), "record", [], Path(td), "45")
         self.assertIn("corner-run exited 1 (harness error)", str(cm.exception))
 
     def test_a_console_without_a_run_dir_is_refused(self):
         with tempfile.TemporaryDirectory() as td, \
              mock.patch.object(iq.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "nothing", "")):
             with self.assertRaises(SystemExit):
-                iq.run_leg("record", [], Path(td), "45")
+                iq.run_leg(Path(td), "record", [], Path(td), "45")
 
 
 class EngineSummary(unittest.TestCase):
@@ -236,16 +236,17 @@ class Main(unittest.TestCase):
 
             def fake_run(cmd, **kw):
                 calls.append(cmd)
-                if cmd[3] == "apply" and "-R" not in cmd:
+                if cmd[3] == "apply" and "--check" not in cmd and "-R" not in cmd:
                     applied.add(cmd[-1])
-                elif cmd[3] == "apply":
+                elif cmd[3] == "apply" and "-R" in cmd:
                     applied.discard(cmd[-1])
                 return subprocess.CompletedProcess(cmd, 0, "", "")
 
-            def fake_leg(design, extra, out_dir, tag):
+            def fake_leg(repo, design, extra, out_dir, tag):
+                self.assertNotEqual(repo, root)
                 self.assertEqual(extra[-len(iq.LEG_ARGS):], iq.LEG_ARGS)
                 self.assertEqual(tag, "63")
-                self.assertEqual(applied, set() if design == "record" else {str(iq.DESIGNS[design].resolve())})
+                self.assertEqual(applied, set() if design == "record" else {iq.DESIGNS[design]})
                 shift = {"record": 0.0, "dr013": 0.0, "k2h": -2.5}[design]
                 return self.console_for("record" if design == "record" else "dr013", shift), root
 
@@ -254,12 +255,18 @@ class Main(unittest.TestCase):
                  mock.patch.object(sys, "argv", ["x", "--record-id", "r", "--out-root", "sim/bias-retopo"]), \
                  contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(iq.main(), 0)
-            gits = [c for c in calls if c[0] == "git"]
-            # the record leg is only checked clean; each patched leg: apply, run, revert, then the clean check
-            self.assertEqual([(c[3], "-R" in c) for c in gits],
-                             [("status", False)] + [("apply", False), ("apply", True), ("status", False)] * 2)
-            self.assertEqual(gits[1][-1].split("/")[-1], "candidate-R_BIAS.patch")
-            self.assertEqual(gits[4][-1].split("/")[-1], "candidate-k2h.patch")
+            worktree = calls[0][6]
+            self.assertEqual(calls[0][3:], ["worktree", "add", "--detach", worktree, BASELINE])
+            self.assertEqual(calls[-1][3:], ["worktree", "remove", "--force", worktree])
+            self.assertEqual([c[3:] for c in calls[1:-1]], [
+                ["apply", "--check", iq.DESIGNS["dr013"]],
+                ["apply", "--check", iq.DESIGNS["k2h"]],
+                ["apply", iq.DESIGNS["dr013"]],
+                ["apply", "-R", iq.DESIGNS["dr013"]],
+                ["apply", iq.DESIGNS["k2h"]],
+                ["apply", "-R", iq.DESIGNS["k2h"]],
+            ])
+            self.assertTrue(all(c[2] == worktree for c in calls[1:-1]))
             self.assertEqual(applied, set())
             summary = json.loads((out / "summary.json").read_text())
             self.assertTrue(summary["pass_condition_met"])
@@ -275,7 +282,7 @@ class Main(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             ok = subprocess.CompletedProcess([], 0, "", "")
-            legs = lambda d, e, o, tag: (self.console_for("record" if d == "record" else "dr013", 0.0), root)
+            legs = lambda repo, d, e, o, tag: (self.console_for("record" if d == "record" else "dr013", 0.0), root)
             with mock.patch.object(iq, "REPO", root), \
                  mock.patch.object(iq.subprocess, "run", return_value=ok), \
                  mock.patch.object(iq, "run_leg", side_effect=legs), \
@@ -289,7 +296,7 @@ class Main(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             ok = subprocess.CompletedProcess([], 0, "", "")
-            short = lambda d, e, o, tag: (self.console_for("record" if d == "record" else "dr013", 0.0).splitlines()[0] + "\n", root)
+            short = lambda repo, d, e, o, tag: (self.console_for("record" if d == "record" else "dr013", 0.0).splitlines()[0] + "\n", root)
             with mock.patch.object(iq, "REPO", root), \
                  mock.patch.object(iq.subprocess, "run", return_value=ok), \
                  mock.patch.object(iq, "run_leg", side_effect=short), \
@@ -308,6 +315,25 @@ class Main(unittest.TestCase):
                 with self.assertRaises(SystemExit) as cm:
                     iq.main()
         self.assertIn("append-only", str(cm.exception))
+
+    def test_a_failed_apply_is_never_reversed(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+
+            def fake_run(cmd, **kwargs):
+                if cmd[3:] == ["apply", iq.DESIGNS["k2h"]]:
+                    return subprocess.CompletedProcess(cmd, 1, "", "patch does not apply")
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            with mock.patch.object(iq, "REPO", root), \
+                 mock.patch.object(iq.subprocess, "run", side_effect=fake_run) as run_mock, \
+                 mock.patch.object(iq, "run_leg") as run_leg, \
+                 mock.patch.object(sys, "argv", ["x", "--record-id", "r", "--designs", "k2h,record,dr013"]):
+                with self.assertRaisesRegex(SystemExit, "patch does not apply"):
+                    iq.main()
+            run_leg.assert_not_called()
+            self.assertFalse(any("-R" in call.args[0] for call in run_mock.call_args_list))
+            self.assertEqual(run_mock.call_args.args[0][3:6], ["worktree", "remove", "--force"])
 
 
 if __name__ == "__main__":

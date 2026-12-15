@@ -8,8 +8,8 @@ measured circuit as the DR-013 `R_BIAS` resistor;
 were hand-corrected for exactly that. The title and `Design:` line now name the
 circuit from the patch the netlister received.
 
-Pure python and offline: the replays stub `fc.netlist` and `fc.submit_all`, so
-nothing is netlisted, nothing is submitted, and no PDK or `klt` is needed.
+The report tests replay archived responses offline. When xschem, klt and
+sky130A are available, the ratio-A deck test also runs the real netlister.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -36,8 +37,9 @@ pvt = load_script(
     "bias_retopo_pvt", SIM_DIR / "bin" / "bias-retopo-pvt.py", register=True
 )
 RECORDS = SIM_DIR / "bias-retopo"
-# Both tracked candidate patches, by the repository-relative path a report names.
+# Tracked candidate patches, by the repository-relative path a report names.
 DR013 = "sim/bias-retopo/20261029-fullloop-467/candidate-R_BIAS.patch"
+K2H = "sim/bias-retopo/20261207-highvin-iq-968/candidate-k2h.patch"
 RATIO_A = "sim/bias-retopo/20261104-ratio-a-492/candidate-ratio-a.patch"
 # The default candidate's resistor geometry, and the study it belongs to: what
 # the old header attached to every run, whatever patch was netlisted.
@@ -134,7 +136,7 @@ class ReplayAgainstTheCommittedRecords(unittest.TestCase):
     `fc.netlist` records the patch it is handed and returns a token body;
     `fc.submit_all` answers every request with responses synthesized from the
     committed `summary.json`. The replay runs with `REPO` pointed at a temporary
-    copy of the two tracked patch locations, so `--patch` takes the same
+    copy of the tracked patch locations, so `--patch` takes the same
     repository-relative form the ratio-a study used.
     """
 
@@ -149,11 +151,11 @@ class ReplayAgainstTheCommittedRecords(unittest.TestCase):
         "HESR VESRS 0 VESRSENSE 0.01\n.ends\n"
     )
 
-    def replay(self, rid, kind, *extra, default=None):
+    def replay(self, rid, kind, *extra, historical=False):
         """Run `main()` for committed record `rid` in bench `kind`.
 
         `extra` is the rest of the command line (`--patch ...`, `--design ...`);
-        `default` re-points the driver's default patch at its temporary copy.
+        `historical` expects the netlister to use the pinned checkout.
         Returns `(the patch the netlister received, the temporary repo, the
         committed record dir, the replayed record dir)`.
         """
@@ -163,8 +165,8 @@ class ReplayAgainstTheCommittedRecords(unittest.TestCase):
             rows_of.setdefault(r["key"], []).append(r)
         netlisted = []
 
-        def netlist(tb, outdir, pdk_root, patch=None):
-            netlisted.append(patch)
+        def netlist(tb, outdir, pdk_root, patch=None, *, repo):
+            netlisted.append((repo, patch))
             return self.BODY
 
         def submit_all(jobs, out, env, workers, errors):
@@ -196,7 +198,8 @@ class ReplayAgainstTheCommittedRecords(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         repo = Path(tmp.name).resolve()
-        for rel in (DR013, RATIO_A):
+        baseline = repo / "pre-adoption"
+        for rel in (DR013, K2H, RATIO_A):
             (repo / rel).parent.mkdir(parents=True)
             (repo / rel).write_bytes((REPO / rel).read_bytes())
         cwd = Path.cwd()
@@ -207,9 +210,10 @@ class ReplayAgainstTheCommittedRecords(unittest.TestCase):
             mock.patch.object(fc, "netlist", netlist),
             mock.patch.object(fc, "submit_all", submit_all),
             mock.patch.object(pvt, "REPO", repo),
+            mock.patch.object(
+                pvt, "historical_worktree", return_value=contextlib.nullcontext(baseline)
+            ),
         ]
-        if default:
-            overrides.append(mock.patch.object(pvt, "PATCH", repo / default))
         overrides.append(
             mock.patch.object(
                 sys, "argv", ["bias-retopo-pvt.py", kind, "--record-id", rid, *extra]
@@ -222,8 +226,10 @@ class ReplayAgainstTheCommittedRecords(unittest.TestCase):
             rc = pvt.main()
         self.assertEqual(rc, 0)
         self.assertEqual(len(netlisted), 1)
+        netlist_repo, netlist_patch = netlisted[0]
+        self.assertEqual(netlist_repo, baseline if historical else repo)
         out = repo / "sim" / "bias-retopo" / rid
-        return netlisted[0], repo, RECORDS / rid, out
+        return netlist_patch, repo, RECORDS / rid, out
 
     def assert_only_the_identification_changed(self, out, rec):
         """`summary.json` is byte-identical to the committed one, and so is the
@@ -245,8 +251,10 @@ class ReplayAgainstTheCommittedRecords(unittest.TestCase):
     def test_the_ratio_a_patch_is_named_not_the_default_candidate(self):
         for rid, kind in self.RATIO_A_RUNS.items():
             with self.subTest(record=rid):
-                patch, repo, rec, out = self.replay(rid, kind, "--patch", RATIO_A)
-                self.assertEqual(patch, repo / RATIO_A)
+                patch, repo, rec, out = self.replay(
+                    rid, kind, "--patch", RATIO_A, historical=True
+                )
+                self.assertEqual(patch, repo / "pre-adoption" / RATIO_A)
                 g = self.assert_only_the_identification_changed(out, rec)
                 self.assertEqual(
                     g[0], f"# {BENCH[kind][1]} PVT grid, `{RATIO_A}`: {rid}"
@@ -259,21 +267,23 @@ class ReplayAgainstTheCommittedRecords(unittest.TestCase):
                     self.assertNotIn(stale, "\n".join(g))
 
     def test_patch_override_does_not_carry_over_to_the_next_replay(self):
+        # A new patch with the archived basename still targets the current design.
+        custom = "candidate-ratio-a.patch"
         patch, repo, _, _ = self.replay(
-            "20261104-psrr-ratio-a-492", "psrr", "--patch", RATIO_A
+            "20261104-psrr-ratio-a-492", "psrr", "--patch", custom
         )
-        self.assertEqual(patch, repo / RATIO_A)
+        self.assertEqual(patch, repo / custom)
         self.doCleanups()
         self.assertFalse(repo.exists())
 
-        patch, _, _, _ = self.replay("20261101-psrr-pvt-467", "psrr")
-        self.assertEqual(patch, REPO / DR013)
+        patch, repo, _, _ = self.replay("20261101-psrr-pvt-467", "psrr", historical=True)
+        self.assertEqual(patch, repo / "pre-adoption" / DR013)
 
     def test_the_default_candidate_is_named_by_its_patch(self):
         for rid, kind in self.DR013_RUNS.items():
             with self.subTest(record=rid):
-                patch, repo, rec, out = self.replay(rid, kind, default=DR013)
-                self.assertEqual(patch, repo / DR013)
+                patch, repo, rec, out = self.replay(rid, kind, historical=True)
+                self.assertEqual(patch, repo / "pre-adoption" / DR013)
                 g = self.assert_only_the_identification_changed(out, rec)
                 self.assertEqual(g[0], f"# {BENCH[kind][1]} PVT grid, `{DR013}`: {rid}")
                 self.assertTrue(
@@ -281,6 +291,15 @@ class ReplayAgainstTheCommittedRecords(unittest.TestCase):
                 )
                 for stale in DR013_RESISTOR + ("dr013",):
                     self.assertNotIn(stale, "\n".join(g))
+
+    def test_the_k2h_reproduction_uses_the_historical_patch_in_both_modes(self):
+        for kind in BENCH:
+            with self.subTest(kind=kind):
+                rid = f"20261207-{kind}-k2h-968"
+                patch, repo, rec, out = self.replay(rid, kind, "--patch", K2H, historical=True)
+                self.assertEqual(patch, repo / "pre-adoption" / K2H)
+                self.assertEqual((out / "summary.json").read_bytes(), (rec / "summary.json").read_bytes())
+                self.assertIn(f"Design: `{K2H}`", (out / "record.md").read_text())
 
     def test_an_unpatched_run_is_the_schematic_of_record_even_with_a_patch(self):
         rid, kind = self.RECORD_RUN
@@ -305,13 +324,57 @@ class ReplayAgainstTheCommittedRecords(unittest.TestCase):
     def test_the_attribution_sentence_carries_no_issue_or_decision_record(self):
         for rid, kind in self.RATIO_A_RUNS.items():
             with self.subTest(record=rid):
-                _patch, _repo, rec, out = self.replay(rid, kind, "--patch", RATIO_A)
+                _patch, _repo, rec, out = self.replay(
+                    rid, kind, "--patch", RATIO_A, historical=True
+                )
                 committed = (rec / "record.md").read_text().splitlines()
                 g = (out / "record.md").read_text().splitlines()
                 self.assertEqual(
                     g[2],
                     "Executed through " + committed[2].split("Executed through ", 1)[1],
                 )
+
+
+class RatioADecks(unittest.TestCase):
+    def test_documented_replays_netlist_the_ratio_a_devices(self):
+        pdk_root = Path(os.environ.get("PDK_ROOT") or Path.home() / ".ciel")
+        if os.environ.get("KLT_NETLIST_BACKEND") == "batch":
+            self.skipTest("requires local netlisting")
+        if not (
+            shutil.which("klt")
+            and shutil.which("xschem")
+            and (pdk_root / "sky130A/libs.tech/xschem/xschemrc").is_file()
+        ):
+            self.skipTest("requires klt, xschem and the sky130A PDK")
+
+        with tempfile.TemporaryDirectory(dir=RECORDS) as tmp:
+            for kind, expected in (("psrr", 2), ("loop", 18)):
+                with self.subTest(kind=kind):
+                    record = Path(tmp) / kind
+                    argv = [
+                        "bias-retopo-pvt.py", kind,
+                        "--patch", str(REPO / RATIO_A),
+                        "--record-id", str(record.relative_to(RECORDS)),
+                        "--corners", "tt:27:3.30",
+                    ]
+                    with (
+                        mock.patch.object(sys, "argv", argv),
+                        mock.patch.object(fc, "submit_all", return_value=()),
+                    ):
+                        self.assertEqual(pvt.main(), 0)
+                    decks = list((record / "requests").glob("*.spice"))
+                    self.assertEqual(len(decks), expected)
+                    for deck in decks:
+                        body = deck.read_text().replace("\n+", " ")
+                        self.assertRegex(
+                            body,
+                            r"(?m)^XR_BIAS .* sky130_fd_pr__res_high_po W=0\.42 L=750 mult=1(?: |$)",
+                            deck.name,
+                        )
+                        self.assertRegex(
+                            body, r"(?m)^XM_BIASN2 .* W=2 .* mult=1(?: |$)",
+                            deck.name,
+                        )
 
 
 class PsrrGrading(unittest.TestCase):

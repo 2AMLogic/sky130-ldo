@@ -4,15 +4,16 @@
 Runs the `sim/iq` experiment on the batch fleet through the corner runner, once
 per design, in one campaign so the three legs share one engine and one PDK pin:
 
-  * `record`  the schematic of record, no patch;
+  * `record`  the pre-adoption schematic of record, no patch;
   * `dr013`   `sim/bias-retopo/20261029-fullloop-467/candidate-R_BIAS.patch`;
   * `k2h`     `sim/bias-retopo/20261207-highvin-iq-968/candidate-k2h.patch`.
 
 Each leg is `python3 sim/bin/corner-run.py sim/iq --backend batch --no-write
 --process tt,ss,ff,sf,fs,ll,hh` over the 7-process x 3-temperature x 3-supply
 matrix (63 points, 6 klt sim requests of 21 corners), exactly as #492's two legs
-did in one: a candidate patch is applied to the schematic for netlisting only and
-reverted in a `finally`, and `--no-write` keeps candidate numbers out of
+did in one. All legs run in a temporary Git worktree of the pinned pre-adoption
+revision. Each candidate patch is applied and reverted there, and
+`--no-write` keeps candidate numbers out of
 `sim/iq/records/` (a record there would label them the design of record's). The
 runner's own grading (`iq_no_load_ua` / `iq_full_load_ua`, `< 30 uA` strict, vout
 1.764-1.836 V) is parsed from its console, so the figures here are the harness's,
@@ -54,14 +55,17 @@ import subprocess
 import sys
 from pathlib import Path
 
+from _bias_retopo import DR013_PATCH, K2H_PATCH, git, historical_worktree
+
 REPO = Path(__file__).resolve().parent.parent.parent
 SIM = REPO / "sim"
-SCHEMATIC = "design/ldo_3v3in_1v8out.sch"
-DR013_PATCH = SIM / "bias-retopo" / "20261029-fullloop-467" / "candidate-R_BIAS.patch"
-K2H_PATCH = SIM / "bias-retopo" / "20261207-highvin-iq-968" / "candidate-k2h.patch"
-DESIGNS = {"record": None, "dr013": DR013_PATCH, "k2h": K2H_PATCH}
+DESIGNS = {
+    "record": None,
+    "dr013": DR013_PATCH,
+    "k2h": K2H_PATCH,
+}
 DESIGN_LABEL = {
-    "record": "schematic of record (`R_BIAS` res_high_po W=0.42 L=1500)",
+    "record": "pre-adoption schematic of record (`R_BIAS` res_high_po W=0.42 L=1500)",
     "dr013": "DR-013 candidate (`R_BIAS` res_xhigh_po W=0.42 L=211)",
     "k2h": "issue #968 candidate (`R_BIAS` res_xhigh_po W=0.35 L=370, `M_BIASN2` mult=2)",
 }
@@ -101,12 +105,12 @@ def _engine_scratch(directory: str, names: list[str]) -> list[str]:
     return [n for n in names if Path(directory, n).is_file() and Path(n).suffix and not n.endswith(KEEP)]
 
 
-def run_leg(design: str, extra: list[str], out: Path, tag: str) -> tuple[str, Path]:
+def run_leg(repo: Path, design: str, extra: list[str], out: Path, tag: str) -> tuple[str, Path]:
     """Run one corner-runner leg and archive its klt trees; returns the console
     text and the scratch run dir. Exit 2 (a graded FAIL) is a completed run."""
-    cmd = [sys.executable, str(SIM / "bin" / "corner-run.py"), "sim/iq", "--backend", "batch",
+    cmd = [sys.executable, str(repo / "sim" / "bin" / "corner-run.py"), "sim/iq", "--backend", "batch",
            "--timeout", str(LEG_TIMEOUT_S), "--no-write", *extra]
-    p = subprocess.run(cmd, capture_output=True, text=True, cwd=REPO)
+    p = subprocess.run(cmd, capture_output=True, text=True, cwd=repo)
     console = p.stdout + ("\n--- stderr ---\n" + p.stderr if p.stderr.strip() else "")
     (out / f"iq-{design}-{tag}.console").write_text(console)
     if p.returncode not in (0, 2):
@@ -298,26 +302,24 @@ def main() -> int:
     # The record directory may already hold the candidate patch; campaign output may not.
     if (out / "summary.json").exists() or list(out.glob("iq-*.console")):
         sys.exit(f"{out} already holds an Iq campaign; campaign records are append-only (pick a new --record-id)")
-    out.mkdir(parents=True, exist_ok=True)
     legs: dict[str, dict] = {}
-    for d in designs:
-        patch = None if DESIGNS[d] is None else Path(DESIGNS[d]).resolve()
-        try:
+    with historical_worktree(REPO) as repo:
+        for patch in DESIGNS.values():
             if patch is not None:
-                p = subprocess.run(["git", "-C", str(REPO), "apply", str(patch)], capture_output=True, text=True)
-                if p.returncode:
-                    sys.exit(f"cannot apply {patch.name}: {p.stderr}")
-            console, _ = run_leg(d, LEG_ARGS, out, "63")
-        finally:
+                git(repo, "apply", "--check", patch)
+        out.mkdir(parents=True, exist_ok=True)
+        for d in designs:
+            patch = DESIGNS[d]
             if patch is not None:
-                subprocess.run(["git", "-C", str(REPO), "apply", "-R", str(patch)], capture_output=True, text=True)
-        dirty = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "--", SCHEMATIC],
-                               capture_output=True, text=True).stdout.strip()
-        if dirty:
-            sys.exit(f"{SCHEMATIC} is modified after reverting {patch.name}: {dirty!r}")
-        legs[d] = parse_console(console)
-        if len(legs[d]) != 63:
-            sys.exit(f"{d}: {len(legs[d])} graded corners, expected 63")
+                git(repo, "apply", patch)
+            try:
+                console, _ = run_leg(repo, d, LEG_ARGS, out, "63")
+            finally:
+                if patch is not None:
+                    git(repo, "apply", "-R", patch)
+            legs[d] = parse_console(console)
+            if len(legs[d]) != 63:
+                sys.exit(f"{d}: {len(legs[d])} graded corners, expected 63")
     committed = {d: parse_committed(paths) for d, paths in COMMITTED.items()}
     engines = {d: engine_summary(out / "responses" / f"iq{d}63-klt-out") for d in designs}
     ok, _ = verdict(legs, committed)

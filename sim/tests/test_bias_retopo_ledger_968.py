@@ -202,13 +202,21 @@ class Main(unittest.TestCase):
     def test_dry_run_writes_one_request_per_design_supply_load_and_submits_nothing(self):
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "record"
+            baseline = Path(td) / "pre-adoption"
             with mock.patch.object(fc, "preamble", return_value=(PDK, "/pdk", {})), \
-                 mock.patch.object(fc, "netlist", return_value=BODY), \
+                 mock.patch.object(fc, "netlist", return_value=BODY) as netlist, \
+                 mock.patch.object(led, "historical_worktree", return_value=contextlib.nullcontext(baseline)) as checkout, \
                  mock.patch.object(led, "REPO", Path(td)), \
                  mock.patch.object(sys, "argv", ["bias-retopo-ledger.py", "--record-id", "record",
                                                  "--out-root", ".", "--dry-run"]), \
                  mock.patch.object(fc, "submit_all") as submit, contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(led.main(), 0)
+            checkout.assert_called_once_with(Path(td))
+            netlist.assert_has_calls([
+                mock.call("tb_iq", out / "requests", "/pdk", patch=None, repo=baseline),
+                mock.call("tb_iq", out / "requests", "/pdk", patch=baseline / led.DR013_PATCH, repo=baseline),
+                mock.call("tb_iq", out / "requests", "/pdk", patch=baseline / led.K2H_PATCH, repo=baseline),
+            ])
             submit.assert_not_called()
             reqs = sorted((out / "requests").glob("*.json"))
             self.assertEqual(len(reqs), 3 * 3 * 2)
