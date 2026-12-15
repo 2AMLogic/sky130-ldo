@@ -202,28 +202,53 @@ def check_lvs_geometry_freshness(lvs_dir: Path) -> str:
     """Is the LVS record about the routed GDS that exists now? (issue #287)
 
     Content-based and toolchain-free, modelled on `check_area_freshness`: (1)
-    the GDS stored in the LVS record dir hashes to the `environment.layout_sha256`
-    its `lvs.json` recorded, and (2) the CURRENT routed GDS in the
-    `layout/ldo-core/reports/LATEST` record hashes to the same value. Identity
-    is bytes, never timestamps, directory names or pointer identity. Every
-    missing input gives a diagnosed `unverified`/`STALE` result.
+    the layout input stored in the LVS record dir hashes to the
+    `environment.layout_sha256` its `lvs.json` recorded, and (2) the CURRENT
+    routed GDS in the `layout/ldo-core/reports/LATEST` record is the one that
+    input was read from. Identity is bytes, never timestamps, directory
+    names or pointer identity. Every missing input gives a diagnosed
+    `unverified`/`STALE` result.
+
+    Two request shapes (issue #461). A GDS-direct compare cites the GDS
+    itself, so (1) and (2) compare the stored GDS to the recorded hash and
+    to the current GDS. A pre-extracted-netlist compare (``layout.netlist``,
+    which the stacked MiM capacitors need) hashes the extracted netlist, so
+    (1) checks that netlist against the recorded hash and (2) checks the
+    GDS copy stored beside it -- the bytes the netlist was extracted from --
+    against the current GDS, with ``layout-record-id.txt`` naming the
+    layout record it came from.
     """
     path = lvs_dir / "lvs.json"
     try:
-        env = json.loads(path.read_text()).get("environment") or {}
+        lvs = json.loads(path.read_text())
+        env = lvs.get("environment") or {}
         recorded = env.get("layout_sha256")
+        role = str(((lvs.get("provenance") or {}).get("input") or {}).get("role") or "")
     except (OSError, ValueError, AttributeError):
         return "unverified: LVS record has no readable lvs.json"
     if not isinstance(recorded, str) or not recorded:
         return "unverified: LVS record carries no environment.layout_sha256"
     cited_path = lvs_dir / "ldo_core.gds"
-    if not cited_path.is_file():
-        return "STALE (the GDS cited by the LVS record no longer exists)"
-    try:
-        if _sha256_of(cited_path) != recorded:
-            return "STALE (the GDS stored with the LVS record no longer hashes to its recorded layout_sha256)"
-    except OSError:
-        return "unverified: the GDS stored with the LVS record is unreadable"
+    if role == "netlist":
+        netlist = lvs_dir / "ldo_core.extract.spice"
+        if not netlist.is_file():
+            return "STALE (the extracted netlist cited by the LVS record no longer exists)"
+        try:
+            if _sha256_of(netlist) != recorded:
+                return (
+                    "STALE (the extracted netlist stored with the LVS record no longer "
+                    "hashes to its recorded layout_sha256)"
+                )
+        except OSError:
+            return "unverified: the extracted netlist stored with the LVS record is unreadable"
+    else:
+        try:
+            if _sha256_of(cited_path) != recorded:
+                return "STALE (the GDS stored with the LVS record no longer hashes to its recorded layout_sha256)"
+        except OSError:
+            return "STALE (the GDS cited by the LVS record no longer exists)" if not cited_path.is_file() else (
+                "unverified: the GDS stored with the LVS record is unreadable"
+            )
     latest = layout_record("LATEST")
     if latest is None:
         return "unverified: layout/ldo-core/reports/LATEST pointer is missing"
@@ -232,10 +257,26 @@ def check_lvs_geometry_freshness(lvs_dir: Path) -> str:
     if not current.is_file():
         return f"unverified: no routed GDS in the current `LATEST` record `{latest_id}`"
     try:
-        same = _sha256_of(current) == recorded
+        current_sha = _sha256_of(current)
+        if role == "netlist":
+            same = cited_path.is_file() and _sha256_of(cited_path) == current_sha
+            if same:
+                try:
+                    named = (lvs_dir / "layout-record-id.txt").read_text().strip()
+                except OSError:
+                    named = ""
+                same = named == latest_id
+        else:
+            same = current_sha == recorded
     except OSError:
         return f"unverified: routed GDS in the current `LATEST` record `{latest_id}` is unreadable"
     if same:
+        if role == "netlist":
+            return (
+                f"fresh (the GDS copy in the LVS record is byte-identical to the routed GDS in "
+                f"the current `LATEST` record `{latest_id}`, the layout record it names; the "
+                f"extracted netlist has the LVS-recorded sha256)"
+            )
         return f"fresh (the routed GDS in the current `LATEST` record `{latest_id}` has the LVS-recorded sha256)"
     return (
         f"STALE (the routed GDS in the current `LATEST` record `{latest_id}` differs from "

@@ -31,8 +31,9 @@
 # also mutates the committed spec four ways and records that the mutation
 # DOES fire:
 #
-#   C1  substrate_tie's asserted well box moved into the poly-resistor
-#       field, where no tap is drawn        -> expect erc.missing_tie
+#   C1  substrate_tie's asserted well box moved onto the straight bias
+#       resistor laid over the rails, where no tap is drawn
+#                                            -> expect erc.missing_tie
 #   C2  nwell_tie's tap required to reach `0` instead of `VIN`
 #                                            -> expect erc.missing_tie
 #   C3  a supply net name no layer carries   -> expect erc.unconnected_net
@@ -145,7 +146,9 @@ def tie(spec, name):
 
 
 c1 = copy.deepcopy(base)
-tie(c1, "substrate_tie")["well_boxes"] = [[1000.0, -0.5, 1100.0, 80.5]]
+# Over the straight bias resistor above the rails (y 164.0..166.6 um on the
+# #461 floorplan): poly-resistor field, no substrate-bodied device, no tap.
+tie(c1, "substrate_tie")["well_boxes"] = [[100.0, 163.0, 200.0, 167.5]]
 
 c2 = copy.deepcopy(base)
 tie(c2, "nwell_tie")["net"] = "0"

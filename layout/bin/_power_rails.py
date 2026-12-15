@@ -103,6 +103,18 @@ POWER_RAIL_MAX_W_FRACTION_OF_ROW = 1.0
 #: band 0 does not use.
 RAIL_BAND_LEVELS: list[tuple[int, int]] = [(1, 2), (2, 3)]
 
+#: Sense-tail level per rail band (issue #461). A tail reaches only the
+#: feedback divider and the bias resistor, which draw microamps, so one
+#: level carries it -- and the level is chosen so the met3 above the device
+#: row stays free for the MiM capacitor overlay everywhere except the
+#: pass-device rail column (``layout/cap-rail-demo/README.md``'s metal
+#: assignment, drawn in the core by #461): band 0's tail is met1 only, so
+#: band 1's non-pass risers can cross it on met2; band 1's tail is met2
+#: only, so it never shares met3 with a capacitor plate. Each tail is
+#: widened (:func:`power_rail_tail_width_um`) so its ohms per micron are no
+#: worse than the two-level tail it replaced.
+RAIL_TAIL_LEVELS: list[tuple[int, ...]] = [(1,), (2,)]
+
 #: GDS purpose-0 layer of each conductor level, index-aligned with the
 #: parasitics deck's own `metals` tuple (0=li1, 1=met1, 2=met2, 3=met3).
 METAL_LEVEL_LAYERS: list[tuple[int, int]] = [(67, 20), (68, 20), (69, 20), (70, 20)]
@@ -238,6 +250,10 @@ def power_pad_strap_width_um(
     by_block: dict[str, list[float]] = {}
     for net in power_nets:
         for terminal in nets.get(net, []):
+            # A capacitor plate's via landing extends a rail tail but has no
+            # li1 pad to strap (issue #461).
+            if terminal.get("land_only"):
+                continue
             by_block.setdefault(terminal["block"], []).append(terminal["x_um"])
     pitch = math.inf
     for xs in by_block.values():
@@ -300,6 +316,35 @@ def power_rail_width_um(
         "ir_drop_v": r_drawn_ohm * current_a,
         "width_clamped": drawn_w_um < required_w_um - 1e-9,
     }
+
+
+def power_rail_tail_width_um(
+    levels: tuple[int, ...],
+    tail_levels: tuple[int, ...],
+    rho_ohm_sq: list[float | None],
+    min_w_um: dict[int, float],
+) -> float:
+    """Width of a rail's single-level sense tail.
+
+    The two-level tail this replaces was drawn at the widest minimum width
+    of its two levels (:func:`plan_power_rails`' pre-#461 rule). Carrying the
+    same sense current on one level at the same ohms-per-micron needs
+    ``W1 = W2 * rho1 / rho2`` with ``rho2`` the parallel sheet resistance of
+    the two levels; the result is floored at the tail level's own minimum
+    width plus the DBU margin and rounded up to the 0.005 um grid, so the
+    drawn tail is never more resistive than the one it replaced.
+    """
+    if len(tail_levels) != 1:
+        raise GenError("a sense tail is drawn on exactly one level")
+    two_level_w = max(TRUNK_W_UM, *(min_w_um.get(level, 0.0) + 0.02 for level in levels))
+    two_level_rho = parallel_sheet_rho(rho_ohm_sq, levels)
+    level = tail_levels[0]
+    if level >= len(rho_ohm_sq) or rho_ohm_sq[level] is None:
+        raise GenError(f"parasitics deck declares no sheet rho for metal level {level}")
+    rho1 = rho_ohm_sq[level]
+    assert rho1 is not None
+    width = max(two_level_w * rho1 / two_level_rho, min_w_um.get(level, 0.0) + 0.02)
+    return math.ceil(width / 0.005 - 1e-9) * 0.005
 
 
 def plan_power_rails(
@@ -369,6 +414,7 @@ def plan_power_rails(
         hot_x0 = min(t["x_um"] for t in carrying)
         hot_x1 = max(t["x_um"] for t in carrying)
         levels = RAIL_BAND_LEVELS[index]
+        tail_levels = RAIL_TAIL_LEVELS[index]
         sizing = power_rail_width_um(
             span_um=hot_x1 - hot_x0,
             current_a=spec.full_load_a,
@@ -378,17 +424,15 @@ def plan_power_rails(
             min_w_um=TRUNK_W_UM,
         )
         width = sizing["width_um"]
-        # The tail must satisfy the widest minimum-width rule of either level
-        # it is drawn on, plus a DBU-scale margin so a rule stated at exactly
-        # the drawn width cannot fail on rounding.
-        tail_w = max(
-            TRUNK_W_UM,
-            *(min_w_um.get(level, 0.0) + 0.02 for level in levels),
-        )
+        # The sense tail is one level (RAIL_TAIL_LEVELS), widened so its
+        # resistance per micron is no worse than the two-level tail it
+        # replaced; see power_rail_tail_width_um.
+        tail_w = power_rail_tail_width_um(levels, tail_levels, rho_ohm_sq, min_w_um)
         rails[net] = {
             "net": net,
             "band": index,
             "levels": list(levels),
+            "tail_levels": list(tail_levels),
             "pass_device": pass_device,
             "terminal_count": len(terminals),
             "carrying_terminal_count": len(carrying),

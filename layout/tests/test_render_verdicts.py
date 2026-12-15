@@ -120,6 +120,37 @@ class LvsVerdictTests(unittest.TestCase):
                 )
 
 
+class LvsToleranceScopeTests(unittest.TestCase):
+    """Issue #461: the compare's 0.1 % parameter tolerance is for the
+    grid-sized MiM capacitors only; a tolerated parameter anywhere else
+    must be surfaced as a failure of the record."""
+
+    def _entry(self, klass):
+        return {"category": "device.parameter_tolerated", "severity": "warning",
+                "device": {"layout": "$1", "reference": "R_1", "class": klass}}
+
+    def test_tolerated_capacitor_values_are_in_scope(self):
+        report = {"mismatches": [self._entry("sky130_fd_pr__model__cap_mim"),
+                                 self._entry("SKY130_FD_PR__MODEL__CAP_MIM_M4")]}
+        self.assertEqual(lvs.tolerated_outside_capacitors(report), [])
+
+    def test_tolerated_resistor_or_mos_value_is_out_of_scope(self):
+        for klass in ("res_xhigh_po", "nfet", None):
+            with self.subTest(klass=klass):
+                report = {"mismatches": [self._entry("sky130_fd_pr__model__cap_mim"), self._entry(klass)]}
+                stray = lvs.tolerated_outside_capacitors(report)
+                self.assertEqual(len(stray), 1)
+                self.assertEqual(stray[0]["device"]["class"], klass)
+
+    def test_a_per_class_entry_is_read_too(self):
+        report = {"mismatches": [{"category": "device.geometry_not_compared", "device": None, "class": "nfet"}]}
+        self.assertEqual(lvs._device_class(report["mismatches"][0]), "nfet")
+
+    def test_other_categories_are_never_flagged(self):
+        report = {"mismatches": [{"category": "device.bulk_reconciled", "class": "res_xhigh_po"}]}
+        self.assertEqual(lvs.tolerated_outside_capacitors(report), [])
+
+
 class AreaVerdictTests(unittest.TestCase):
     """The area renderer copies `verdict` verbatim; its own logic is the klt
     bbox cross-check. `_gds_area.verdict_for` is covered by test_gds_area."""
@@ -206,6 +237,44 @@ class AreaCoverageTests(unittest.TestCase):
         (self.reports / "V1" / "lvs.json").write_text(
             json.dumps({"status": "match", "environment": {"layout_sha256": "sha256:" + self.SHA}}))
         self.assertEqual(self.cov()["lvs"]["freshness"], "fresh")
+
+    def test_lvs_freshness_is_read_from_the_extracted_layout_record(self):
+        # Since #461 the LVS compare reads the pre-extracted netlist, so the
+        # envelope hashes the netlist, not the GDS; the record names the
+        # layout record whose GDS it extracted instead.
+        lvs_json = {"status": "match", "environment": {"layout_sha256": "c" * 64}}
+        (self.reports / "V1" / "lvs.json").write_text(json.dumps(lvs_json))
+        (self.reports / "V1" / "layout-record-id.txt").write_text("L1\n")
+        cov = self.cov()
+        self.assertEqual(cov["lvs"]["freshness"], "fresh")
+        self.assertEqual(cov["lvs"]["layout_record"], "L1")
+        self.assertEqual(cov["lvs"]["compared_artifact"], "extracted_netlist")
+        self.assertIn("extracted these exact GDS bytes (layout record `L1`)", area.coverage_markdown(cov))
+        (self.reports / "V1" / "layout-record-id.txt").write_text("L0\n")
+        cov = self.cov()
+        self.assertEqual(cov["lvs"]["freshness"], "STALE")
+        self.assertIn("layout record `L0`, not the measured", area.coverage_markdown(cov))
+
+    def test_drawn_capacitors_are_listed_and_complete_the_footprint(self):
+        fp = json.loads((self.layout_dir / "floorplan.json").read_text())
+        fp.update({
+            "undrawn_elements": [],
+            "cap_count": 2,
+            "capacitors": {"blocks": [
+                {"name": "C_A", "rows": 1, "cols": 1, "unit_side_um": 15.625,
+                 "planned_total_f": 1.0003e-12, "target_f": 1e-12},
+                {"name": "C_B", "rows": 1, "cols": 1, "unit_side_um": 15.625,
+                 "planned_total_f": 2.0006e-12, "target_f": 2e-12},
+            ]},
+        })
+        (self.layout_dir / "floorplan.json").write_text(json.dumps(fp))
+        c = self.cov()
+        self.assertEqual([b["name"] for b in c["capacitors"]["drawn"]], ["C_A", "C_B"])
+        self.assertIn("footprint includes the 2 schematic capacitor(s) (C_A, C_B) as a MiM overlay", c["statement"])
+        md = area.coverage_markdown(c)
+        self.assertIn("Capacitors drawn as a MiM overlay", md)
+        self.assertIn("`C_A` 1x1 x 15.625 um, 1.000300e-12 / 1.000000e-12 F", md)
+        self.assertNotIn("Not drawn:", md)
 
     def test_missing_official_run_is_not_clean(self):
         c = self.cov()
