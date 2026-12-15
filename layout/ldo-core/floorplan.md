@@ -56,7 +56,7 @@ names at that date) -- its `floorplan.json` and its own
   MiM elements), 4/4 pins, against a reference translated from the same
   netlist (`reports/20261215-204244-e1483423/`).
 - **ERC (T1 item 11)**: met; `VIN` and `0` are one island each
-  (`reports/20261215-204247-e1483423/`).
+  (`reports/20261215-211016-593dd3e0/`).
 
 ## Two-deck DRC gate (issue #260)
 

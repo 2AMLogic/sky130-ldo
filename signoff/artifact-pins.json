@@ -309,11 +309,11 @@
     },
     {
       "artifact": "layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.gds",
-      "cited_envelope": "layout/ldo-core/reports/20261215-204247-e1483423/erc_supply.json",
+      "cited_envelope": "layout/ldo-core/reports/20261215-211016-593dd3e0/erc_supply.json",
       "envelope_field": "provenance.input.content_hash",
       "item": "11",
       "manifest_pinned": true,
-      "note": "Item 11 is a compound citation (klt signoff grades it from a `klt erc` supply-spec run PLUS the LVS report item 4 grades). This pin covers the ERC half: record 20261215-204247-e1483423's `klt erc` read the compact-core GDS (issue #461). Also the manifest's own pin on that part.",
+      "note": "Item 11 is a compound citation (klt signoff grades it from a `klt erc` supply-spec run PLUS the LVS report item 4 grades). This pin covers the ERC half: record 20261215-211016-593dd3e0's `klt erc` read the compact-core GDS (issue #461). Also the manifest's own pin on that part.",
       "sha256": "sha256:17a62621c095ebb70c78a8b8e9a1fa830d0efb11f75ff8e8b6f6c4ed0c3a4ba9"
     },
     {

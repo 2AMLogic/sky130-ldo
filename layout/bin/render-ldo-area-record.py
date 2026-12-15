@@ -112,6 +112,17 @@ def _rel(path: Path, root: Path) -> str:
         return str(path)
 
 
+def _sha_of(path: Path) -> str | None:
+    try:
+        return ga.sha256_file(path)
+    except OSError:
+        return None
+
+
+def _norm(h: object) -> str:
+    return str(h or "").removeprefix("sha256:")
+
+
 def coverage_disclosure(
     layout_dir: Path, gds_sha: str, cell: str, reports: Path = REPORTS,
     cap_demo_reports: Path = CAP_DEMO_REPORTS, root: Path = REPO_ROOT,
@@ -124,8 +135,23 @@ def coverage_disclosure(
     """
     cov: dict = {}
 
-    fp = _read_json(layout_dir / "floorplan.json")
-    if fp is None:
+    # Everything below is read from the layout record directory, so it only
+    # describes the measured bytes when those bytes ARE that record's routed
+    # `ldo_core.gds`. `--gds` pointed at another stream in the directory (the
+    # placed-only one, which has no capacitors) must not inherit the record's
+    # inventory, DRC or LVS coverage.
+    bound = _sha_of(layout_dir / "ldo_core.gds") == gds_sha
+    unbound = {
+        "status": "unavailable",
+        "detail": "the measured GDS is not this layout record's routed ldo_core.gds; "
+                  "no record in the directory covers these bytes",
+    }
+
+    fp = _read_json(layout_dir / "floorplan.json") if bound else None
+    if not bound:
+        cov["inventory"] = dict(unbound)
+        cov["undrawn_elements"] = None
+    elif fp is None:
         cov["inventory"] = {"status": "unavailable", "detail": "no readable floorplan.json beside the measured GDS"}
         cov["undrawn_elements"] = None
     else:
@@ -161,8 +187,16 @@ def coverage_disclosure(
             ],
         }
 
-    if not (layout_dir / "mr-drc.run.json").is_file():
+    run = _read_json(layout_dir / "mr-drc.run.json")
+    if not bound:
+        cov["official_drc"] = {"state": "unavailable", "detail": unbound["detail"]}
+    elif run is None:
         cov["official_drc"] = {"state": "not run", "detail": "no official-deck run in the measured layout record"}
+    elif _norm(run.get("input_sha256")) != gds_sha:
+        cov["official_drc"] = {
+            "state": "unavailable",
+            "detail": "mr-drc.run.json does not record these GDS bytes as the official deck's input",
+        }
     else:
         off = official_result(layout_dir, cell)
         cov["official_drc"] = {
@@ -178,37 +212,47 @@ def coverage_disclosure(
         lvs_id = (reports / "LATEST-LVS").read_text().strip() or None
     except OSError:
         pass
-    if lvs_id is None:
+    if not bound:
+        cov["lvs"] = {"freshness": "unavailable", "detail": unbound["detail"]}
+    elif lvs_id is None:
         cov["lvs"] = {"freshness": "unavailable", "detail": "no LATEST-LVS pointer"}
     else:
         lvs_json = _read_json(reports / lvs_id / "lvs.json")
         if lvs_json is None:
             cov["lvs"] = {"record": lvs_id, "freshness": "unavailable", "detail": "LATEST-LVS record has no readable lvs.json"}
         else:
-            # Since issue #461 the compare reads the record's pre-extracted
-            # netlist (`layout.netlist`), so the envelope's own
-            # `layout_sha256` is the netlist's, not the GDS's. The LVS record
-            # names the layout record whose GDS it extracted in
-            # layout-record-id.txt; that is what freshness is read from.
-            compared = str((lvs_json.get("environment") or {}).get("layout_sha256") or "")
-            compared = compared.removeprefix("sha256:")
+            # The recorded input role selects the digest (issue #461): a
+            # pre-extracted-netlist compare hashes the netlist, so the GDS
+            # the netlist came from is named by its extraction envelope
+            # (`extract.json`), and that envelope must in turn describe the
+            # very netlist the LVS compared. A GDS-direct compare hashes
+            # the GDS itself. A directory name never establishes coverage.
+            lvs_dir = reports / lvs_id
+            compared = _norm((lvs_json.get("environment") or {}).get("layout_sha256"))
+            role = str(((lvs_json.get("provenance") or {}).get("input") or {}).get("role") or "")
             lvs_layout_id = None
             try:
-                lvs_layout_id = (reports / lvs_id / "layout-record-id.txt").read_text().strip() or None
+                lvs_layout_id = (lvs_dir / "layout-record-id.txt").read_text().strip() or None
             except OSError:
                 pass
-            if lvs_layout_id is not None:
-                fresh = lvs_layout_id == layout_dir.name
-                detail = (
-                    f"LATEST-LVS extracted the GDS of layout record `{lvs_layout_id}`, the measured one"
-                    if fresh else
-                    f"LATEST-LVS extracted the GDS of layout record `{lvs_layout_id}`, not the measured "
-                    f"layout record `{layout_dir.name}`; its verdict does not cover the measured layout"
-                )
+            if role == "netlist":
+                ext = _read_json(lvs_dir / "extract.json")
+                ext_gds = _norm((((ext or {}).get("provenance") or {}).get("input") or {}).get("content_hash"))
+                ext_net = _norm((ext or {}).get("netlist_sha256"))
+                net_file = _sha_of(lvs_dir / "ldo_core.extract.spice")
+                if ext is None:
+                    fresh, detail = False, "LATEST-LVS has no readable extraction envelope (extract.json); its netlist cannot be tied to the measured GDS"
+                elif not ext_gds or not ext_net:
+                    fresh, detail = False, "LATEST-LVS extraction envelope records no input GDS digest or netlist digest"
+                elif ext_gds != gds_sha:
+                    fresh, detail = False, "LATEST-LVS extracted a different GDS; its verdict does not cover the measured layout"
+                elif not compared or ext_net != compared or net_file != compared:
+                    fresh, detail = False, "LATEST-LVS compared a netlist that is not the one extracted from the measured GDS"
+                else:
+                    fresh, detail = True, "LATEST-LVS compared the netlist extracted from these exact GDS bytes"
             else:
-                # A GDS-direct compare (records minted before issue #461)
-                # hashes the GDS itself.
-                fresh = compared == gds_sha
+                # A GDS-direct compare (records minted before issue #461).
+                fresh = bool(compared) and compared == gds_sha
                 detail = (
                     "LATEST-LVS checked these exact GDS bytes" if fresh else
                     "LATEST-LVS checked a different GDS; its verdict does not cover the measured layout"
@@ -216,9 +260,9 @@ def coverage_disclosure(
             cov["lvs"] = {
                 "record": lvs_id,
                 "status": lvs_json.get("status"),
-                "layout_record": lvs_layout_id or layout_dir.name,
+                "layout_record": lvs_layout_id,
                 "compared_sha256": compared or None,
-                "compared_artifact": "extracted_netlist" if lvs_layout_id is not None else "gds",
+                "compared_artifact": "extracted_netlist" if role == "netlist" else "gds",
                 "freshness": "fresh" if fresh else "STALE",
                 "detail": detail,
             }
@@ -299,8 +343,8 @@ def coverage_markdown(cov: dict) -> str:
     lvs = cov.get("lvs") or {}
     if lvs.get("freshness") == "fresh":
         lines.append(
-            f"- LVS: `LATEST-LVS` record `{lvs.get('record')}` (status `{lvs.get('status')}`) extracted these "
-            f"exact GDS bytes (layout record `{lvs.get('layout_record')}`)"
+            f"- LVS: `LATEST-LVS` record `{lvs.get('record')}` (status `{lvs.get('status')}`) covers these "
+            f"exact GDS bytes ({lvs.get('detail')})"
         )
     elif lvs.get("freshness") == "STALE":
         lines.append(

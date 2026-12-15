@@ -118,7 +118,7 @@ of the claimant rather than of the tool.
 | 8 | **`met`** | Cites `evidence/characterization.generic.json`, a generic envelope wrapping `measurements/characterization.md`. **This says the rollup exists and is current — not that its rows pass.** See below. |
 | 9 | **`met`** | `klt signoff --attest 9` (issue #423): all 20 tracked `sim/*/testbench/*.sch` exist, the PDK and tool versions are pinned; the exact values are the attested pins in [`evidence/item9-attestation.generic.json`](evidence/item9-attestation.generic.json) (the envelope the block manifest cites), which `check-item9-pins.py` compares against `sim/pdk.json`. **Disclosed:** the declared cold start is the PDK-free harness unit suite (`sim/tests`), not the PDK-gated end-to-end smoke run (`ciel` is absent on the sweep worker). |
 | 10 | **`met`** | `klt signoff --attest 10` (issue #423): README, LICENSE, `docs/environment-setup.md`, `sim/README.md` and the CI workflow exist; `npm run lint` and the pin re-hash exit 0. |
-| 11 | **`met`** | Power delivery (structural). A compound citation, as `klt signoff` requires for this item. The first part is the `klt erc` supply-spec run `layout/ldo-core/reports/20261215-204247-e1483423/erc_supply.json`, on the layout record `LATEST` names: both supplies are one island each, both ties are checked, and four falsification controls fired. The second part is item 4's own LVS report, extracted from the byte-identical GDS. **Read "Item 11 is `met` — what it says, and what it does not" below; one of its two ties rests on an asserted substrate region, and the antenna half is `clean_partial`.** Issue #112. |
+| 11 | **`met`** | Power delivery (structural). A compound citation, as `klt signoff` requires for this item. The first part is the `klt erc` supply-spec run `layout/ldo-core/reports/20261215-211016-593dd3e0/erc_supply.json`, on the layout record `LATEST` names: both supplies are one island each, both ties are checked, and four falsification controls fired. The second part is item 4's own LVS report, extracted from the byte-identical GDS. **Read "Item 11 is `met` — what it says, and what it does not" below; one of its two ties rests on an asserted substrate region, and the antenna half is `clean_partial`.** Issue #112. |
 
 ### Item 3 is `met`, and the coverage its "clean" was measured inside
 
@@ -652,7 +652,7 @@ when issue #112's `klt erc` supply spec landed. The manifest entry is a
 **list** of two citations, the compound shape `klt signoff` grades this item
 from:
 
-1. `layout/ldo-core/reports/20261215-204247-e1483423/erc_supply.json`. This is
+1. `layout/ldo-core/reports/20261215-211016-593dd3e0/erc_supply.json`. This is
    the `klt erc` run of `layout/ldo-core/erc-supply-spec.json` against layout
    record `20261215-204213-e1483423` (issue #461). `erc_status` is `clean`.
    `VIN` and `0` are both declared `kind: supply` and each resolves to exactly
@@ -1176,7 +1176,7 @@ What moved, and what each move rests on:
   `parameter_tolerance` covers the grid-sized plate values only (the record
   fails on a tolerated parameter anywhere else), and a perturbed-C_COMP
   negative control mismatches.
-- **ERC** (`20261215-204247-e1483423`, item 11 MET, antenna `clean_partial` as before): the supply
+- **ERC** (`20261215-211016-593dd3e0`, item 11 MET, antenna `clean_partial` as before): the supply
   spec declares met4/met5 with via3/via4, the compact floorplan's substrate box
   (`[105.5, 0.0, 211.0, 80.5]`, re-derived from the GDS on every run), and the
   MiM top plates as device bodies — without the carve-out, a via3 on the capm

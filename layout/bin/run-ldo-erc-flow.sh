@@ -157,7 +157,11 @@ c3 = copy.deepcopy(base)
 c3["nets"].append({"name": "VDDA", "kind": "supply"})
 
 c4 = copy.deepcopy(base)
-c4.pop("devices", None)
+# Drop only the poly-resistor body definition: that is what lets the
+# ground-to-VOUT short through the resistor bank be seen. The MiM carve-outs
+# stay, otherwise a via3 on a capacitor plate reads as a met3-met4 connection
+# through the dielectric and shorts every capacitor for the wrong reason.
+c4["devices"] = [d for d in base.get("devices", []) if d.get("name") != "poly_res"]
 c4["nets"].append({"name": "VOUT", "kind": "supply"})
 
 for name, spec in (("C1", c1), ("C2", c2), ("C3", c3), ("C4", c4)):

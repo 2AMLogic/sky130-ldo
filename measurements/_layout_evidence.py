@@ -214,9 +214,12 @@ def check_lvs_geometry_freshness(lvs_dir: Path) -> str:
     to the current GDS. A pre-extracted-netlist compare (``layout.netlist``,
     which the stacked MiM capacitors need) hashes the extracted netlist, so
     (1) checks that netlist against the recorded hash and (2) checks the
-    GDS copy stored beside it -- the bytes the netlist was extracted from --
-    against the current GDS, with ``layout-record-id.txt`` naming the
-    layout record it came from.
+    GDS the extraction envelope (``extract.json``) says the netlist was
+    extracted from (``provenance.input.content_hash``, which must also match
+    the GDS copy stored beside it) against the current GDS, and the
+    envelope's ``netlist_sha256`` against the compared netlist's recorded
+    hash, with ``layout-record-id.txt`` naming the layout record it came
+    from. A missing or mismatching envelope is never ``fresh``.
     """
     path = lvs_dir / "lvs.json"
     try:
@@ -241,6 +244,31 @@ def check_lvs_geometry_freshness(lvs_dir: Path) -> str:
                 )
         except OSError:
             return "unverified: the extracted netlist stored with the LVS record is unreadable"
+        # The extraction envelope is what ties the netlist to a GDS: comparing
+        # two GDS copies to each other proves nothing about which bytes were
+        # extracted. It must name the GDS (input content hash) and the netlist
+        # (netlist_sha256) that the LVS compared.
+        try:
+            ext = json.loads((lvs_dir / "extract.json").read_text())
+            if not isinstance(ext, dict):
+                raise ValueError("not an object")
+        except (OSError, ValueError):
+            return "unverified: the LVS record has no readable extract.json envelope tying its netlist to a GDS"
+        ext_in = (ext.get("provenance") or {}).get("input")
+        ext_gds = normalize_sha256(ext_in.get("content_hash")) if isinstance(ext_in, dict) else None
+        ext_net = normalize_sha256(ext.get("netlist_sha256"))
+        if ext_gds is None or ext_net is None:
+            return "unverified: extract.json records no input GDS digest or no netlist_sha256"
+        if ext_net != normalize_sha256(recorded):
+            return "STALE (extract.json describes a different netlist than the one the LVS compared)"
+        try:
+            gds_copy = _sha256_of(cited_path)
+        except OSError:
+            return "STALE (the GDS cited by the LVS record no longer exists)" if not cited_path.is_file() else (
+                "unverified: the GDS stored with the LVS record is unreadable"
+            )
+        if gds_copy != ext_gds:
+            return "STALE (the GDS stored with the LVS record is not the one extract.json says was extracted)"
     else:
         try:
             if _sha256_of(cited_path) != recorded:
@@ -259,7 +287,7 @@ def check_lvs_geometry_freshness(lvs_dir: Path) -> str:
     try:
         current_sha = _sha256_of(current)
         if role == "netlist":
-            same = cited_path.is_file() and _sha256_of(cited_path) == current_sha
+            same = ext_gds == current_sha
             if same:
                 try:
                     named = (lvs_dir / "layout-record-id.txt").read_text().strip()
@@ -273,9 +301,9 @@ def check_lvs_geometry_freshness(lvs_dir: Path) -> str:
     if same:
         if role == "netlist":
             return (
-                f"fresh (the GDS copy in the LVS record is byte-identical to the routed GDS in "
-                f"the current `LATEST` record `{latest_id}`, the layout record it names; the "
-                f"extracted netlist has the LVS-recorded sha256)"
+                f"fresh (the extraction envelope names the routed GDS in the current `LATEST` "
+                f"record `{latest_id}`, the layout record it names; the extracted netlist has "
+                f"the LVS-recorded sha256)"
             )
         return f"fresh (the routed GDS in the current `LATEST` record `{latest_id}` has the LVS-recorded sha256)"
     return (

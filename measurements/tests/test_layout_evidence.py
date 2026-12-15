@@ -288,6 +288,8 @@ class TestLvsGeometryFreshnessNetlistShape(unittest.TestCase):
         (self.lvs / "ldo_core.gds").write_bytes(self.GDS)
         (self.lvs / "ldo_core.extract.spice").write_bytes(self.NETLIST)
         (self.lvs / "layout-record-id.txt").write_text("20260101-000001-drc\n")
+        self.gds_sha = __import__("hashlib").sha256(self.GDS).hexdigest()
+        self.write_extract(self.gds_sha, self.net_sha)
         (self.lvs / "lvs.json").write_text(json.dumps({
             "layout": "ldo_core.extract.spice",
             "environment": {"layout_sha256": self.net_sha},
@@ -297,6 +299,39 @@ class TestLvsGeometryFreshnessNetlistShape(unittest.TestCase):
         layout.mkdir()
         (layout / "ldo_core.gds").write_bytes(self.GDS)
         (self.reports / "LATEST").write_text("20260101-000001-drc\n")
+
+    def write_extract(self, gds_sha, net_sha):
+        (self.lvs / "extract.json").write_text(json.dumps({
+            "netlist_sha256": net_sha,
+            "provenance": {"input": {"content_hash": "sha256:" + gds_sha, "role": "layout"}},
+        }))
+
+    def test_stale_extraction_is_not_fresh_when_both_gds_copies_are_swapped(self):
+        # Both GDS copies and the layout-record-id now agree with each other
+        # (a placed-only stream), but the extraction envelope still says the
+        # netlist came from the original bytes.
+        other = b"placed-only-stream"
+        (self.lvs / "ldo_core.gds").write_bytes(other)
+        (self.reports / "20260101-000001-drc" / "ldo_core.gds").write_bytes(other)
+        out = le.check_lvs_geometry_freshness(self.lvs)
+        self.assertTrue(out.startswith("STALE"), out)
+
+    def test_missing_extraction_envelope_is_unverified(self):
+        (self.lvs / "extract.json").unlink()
+        out = le.check_lvs_geometry_freshness(self.lvs)
+        self.assertTrue(out.startswith("unverified"), out)
+
+    def test_envelope_without_digests_is_unverified(self):
+        (self.lvs / "extract.json").write_text(json.dumps({"provenance": {}}))
+        self.assertTrue(le.check_lvs_geometry_freshness(self.lvs).startswith("unverified"))
+
+    def test_envelope_for_another_netlist_is_stale(self):
+        self.write_extract(self.gds_sha, "f" * 64)
+        self.assertTrue(le.check_lvs_geometry_freshness(self.lvs).startswith("STALE"))
+
+    def test_envelope_naming_other_gds_than_the_stored_copy_is_stale(self):
+        self.write_extract("e" * 64, self.net_sha)
+        self.assertTrue(le.check_lvs_geometry_freshness(self.lvs).startswith("STALE"))
 
     def test_fresh_when_the_gds_copy_matches_the_current_layout(self):
         out = le.check_lvs_geometry_freshness(self.lvs)

@@ -288,7 +288,7 @@ def main() -> int:
         "connectivity question -- does each well/asserted region hold a tap "
         "that reaches its declared net. It says nothing about tap DENSITY, "
         "and this block draws exactly one substrate tap and one n-well tap "
-        "across a 2.4 mm span. Latch-up/body-bias robustness is a "
+        "across a 0.44 mm span. Latch-up/body-bias robustness is a "
         "layout-quality question for DRC and the floorplan, outside what "
         "this item can see."
     )
