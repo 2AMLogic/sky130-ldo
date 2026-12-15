@@ -78,22 +78,40 @@ class TestCommittedTreeIsClean(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("pinned artifact(s) match their citations", proc.stdout)
 
-    def test_the_premise_holds_item_11_is_compound_with_two_equal_hashes(self):
-        """Guard the fixture the mutation test depends on.
+    def test_the_premise_holds_item_11_is_compound_with_two_parts(self):
+        """Guard the fixture the mutation tests depend on.
 
-        If item 11 ever stops being a two-part citation whose halves share one
-        content_hash, the mutation below stops exercising the pooled-hash bug
-        and this test says so instead of silently passing.
+        Item 11 is a two-part citation, and each half must rest on its own
+        pin, keyed by the file it cites. Before issue #461 both halves
+        carried one content_hash (both read the same GDS) -- the pooled-hash
+        shape #222 exploited. Since #461 the LVS half compares a pre-extracted
+        netlist, so its hash is the netlist's and the ERC half's is the GDS's:
+        two different hashes over two different files. Either way the
+        mutations below delete or re-point one half's pin and must see the
+        check fail, so the fixture is pinned as "two parts, two files, one
+        ERC and one LVS", and the two halves are tied to one layout revision
+        structurally: the hash the ERC half pins is the sha256 of the GDS
+        copy the LVS half's record carries, and that record names the layout
+        record it copied it from.
         """
+        import hashlib
+
         entry = _manifest()["evidence"][COMPOUND_ITEM]
         self.assertIsInstance(entry, list)
         self.assertEqual(len(entry), 2)
-        self.assertEqual(
-            len({part["content_hash"] for part in entry}),
-            1,
-            "item 11's two halves no longer share one content_hash -- the "
-            "pooled-hash mutation below no longer reproduces #222",
+        self.assertEqual(len({part["file"] for part in entry}), 2)
+        lvs_part = next(p for p in entry if p["file"].endswith(LVS_HALF_SUFFIX))
+        erc_part = next(p for p in entry if not p["file"].endswith(LVS_HALF_SUFFIX))
+        lvs_dir = (REPO_ROOT / lvs_part["file"]).parent
+        gds_copy = lvs_dir / "ldo_core.gds"
+        self.assertTrue(
+            gds_copy.is_file(),
+            f"the LVS half's record must carry the GDS its netlist was extracted from ({gds_copy})",
         )
+        gds_sha = "sha256:" + hashlib.sha256(gds_copy.read_bytes()).hexdigest()
+        self.assertEqual(erc_part["content_hash"], gds_sha)
+        layout_record = (lvs_dir / "layout-record-id.txt").read_text().strip()
+        self.assertTrue((gds_copy.parent.parent / layout_record / "ldo_core.gds").is_file())
 
 
 class TestCompoundCitationCorrelation(unittest.TestCase):

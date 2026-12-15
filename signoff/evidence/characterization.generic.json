@@ -2,12 +2,12 @@
   "kind": "generic",
   "provenance": {
     "input": {
-      "content_hash": "sha256:8813348869333437e66de42864ad6f4b955de2065aecc6554ff03e91bb4e34a8",
+      "content_hash": "sha256:ae442b121e8855b3612dfbeab852432e2099bfa8eb7798066c96b10bb948f0cb",
       "role": "source"
     }
   },
   "schema_version": 1,
   "source": "measurements/characterization.md",
   "status": "pass",
-  "summary": "Item 8 is met. The pinned report cites the four superseding November campaigns for Load transient, PSRR, Stability and Enable/shutdown. All four fail. Nine of 45 Enable/shutdown corners tripped the solver-diagnostic gate on the volare PDK. All bounded shutdown current and leakage measurements met their limits. The report grades 10 FAIL, 2 PASS, 1 PARTIAL and 3 N/A. Thermal grades DR-005 nominal FAIL, comparator bounds PARTIAL (29/30 resolved). Current limit is PARTIAL. Its electrical clamp passed the 2 ms test at imposed junction temperature. Continuous-short survival across assemblies remains unqualified."
+  "summary": "Item 8 is met. The pinned report cites the four superseding November campaigns for Load transient, PSRR, Stability and Enable/shutdown. All four fail. Nine of 45 Enable/shutdown corners tripped the solver-diagnostic gate on the volare PDK. All bounded shutdown current and leakage measurements met their limits. The report grades 9 FAIL, 3 PASS, 1 PARTIAL and 3 N/A. Area passes: the compact core measures 0.084136 mm2 against the ratified < 0.1 mm2 with all four capacitors drawn. Thermal grades DR-005 nominal FAIL, comparator bounds PARTIAL (29/30 resolved). Current limit is PARTIAL. Its electrical clamp passed the 2 ms test at imposed junction temperature. Continuous-short survival across assemblies remains unqualified."
 }
