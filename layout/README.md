@@ -125,6 +125,8 @@ layout/
     render-record.py          # renders + verdict-checks a record's record.md
     run-ldo-layout-flow.sh    # LDO-core driver: xschem netlist -> gen -> gen-compose -> route -> drc -> report
     gen-ldo-blocks.py         # netlist-driven klt gen + placement + gen-compose + the channel router
+    _resistor_bank.py        # folded-resistor bank + straight-strip planner (issue #461; pure, unit-tested)
+    _ldo_caps.py             # stacked-MiM capacitor overlay: sizing, placement, connections, drawing (issue #461)
     render-ldo-record.py      # renders + verdict-checks an ldo-core record's record.md
     run-ldo-lvs-flow.sh       # issue #17: LDO-core LVS driver: xschem netlist -> reference -> extract -> lvs -> report
     gen-ldo-reference-netlist.py  # translates the schematic's xschem netlist into an LVS reference
@@ -144,17 +146,22 @@ layout/
   cap-rail-demo/              # issue #254 demonstrator: README.md + reports/<record-id>/ (NOT the core)
   ldo-core/                   # the real LDO layout (see "Extending to the LDO core")
     floorplan.md               # device-to-block mapping, placement + routing rationale
+                             # (compact floorplan: resistor bank, bias strip, MiM overlay)
     erc-supply-spec.json       # issue #112: the T1 item 11 `klt erc` supply spec (heavily commented)
     reports/
       LATEST                    # newest gen/compose/route/drc record, PASS or FAIL (#260:
                                 # curated + official sky130A_mr.drc, see ldo-core/floorplan.md)
       LATEST-LVS                 # newest LVS record
       LATEST-ERC                 # newest ERC supply record
+      LATEST-AREA                # newest core-area record (see "Core-area record")
       <record-id>/             # xschem_out/, gen.<device>.json/<device>.gds per device,
-                                # compose.*.json, floorplan.json, ldo_core.placed.gds,
+                                # compose.*.json, floorplan.json (placement, resistor bank,
+                                # capacitor overlay, routed nets), ldo_core.placed.gds,
                                 # ldo_core.gds, drc.json, report.md, record.md
-      <lvs-record-id>/         # xschem_out/, reference.spice, extract.json,
+      <lvs-record-id>/         # xschem_out/, reference.spice (+ reference.neg-cap.spice),
+                                # ldo_core.gds (copy), layout-record-id.txt, extract.json,
                                 # ldo_core.extract.spice, lvs.request.json, lvs.json,
+                                # lvs-neg-cap.request.json, lvs-neg-cap.json,
                                 # report.md, record.md (see "LVS" below)
       <erc-record-id>/         # erc_supply.json, erc_control_C[1-4].json,
                                 # erc-supply-spec.json, layout-record-id.txt,
@@ -282,12 +289,18 @@ flow first ran on its own pin (`cb79a84f`) because the DRC/LVS pin then
 descends from it. The ERC records up to `20261112-110312-820ba8b3` carry
 `klt 0.6.0+gcb79a84fe3e4`; later ones carry the main pin's build.
 
-## Extending to the LDO core (issues #15/#33)
+## Extending to the LDO core (issues #15/#33/#461)
 
 `ldo-core/` is the real block layout for `design/ldo_3v3in_1v8out.sch`: one
-`klt gen` block per active schematic device, placed via `klt gen-compose`'s
-`placement.strategy: "explicit"`, wired net-for-net, DRC-clean and
-LVS-matched. It is separate from `trivial-cell/` above (that stays tool-flow
+`klt gen` block per active schematic device (a folded resistor is one block),
+placed via `klt gen-compose`'s `placement.strategy: "explicit"`, wired
+net-for-net, covered by a stacked-MiM overlay that draws the schematic's four
+capacitors, DRC-clean and LVS-matched. Since issue #461 it is the compact
+floorplan: 443.36 um x 189.77 um = **0.084136 mm^2**, inside the ratified
+`< 0.1 mm^2` Area row with every capacitor drawn (was 2453.88 um x 184.17 um
+= 0.4519 mm^2 with no capacitor). `ldo-core/floorplan.md` is the authority
+on the resistor bank, the straight bias strip, the overlay and the metal
+assignment; this section records what changed in the flow to get there. It is separate from `trivial-cell/` above (that stays tool-flow
 proof only).
 
 ```bash
@@ -335,7 +348,7 @@ Read the newest `ldo-core/reports/<lvs-record-id>/record.md` (also pointed to
 by `ldo-core/reports/LATEST-LVS`) for the actual evidence. **As of issue #33
 this reports `status: match`** — every schematic net, device and port paired.
 
-Three request-level hooks make that compare well-posed, each disclosed as its
+Four request-level hooks make that compare well-posed, each disclosed as its
 own `warning` in `lvs.json` so a match reached through them is never
 indistinguishable from one reached without (see `run-ldo-lvs-flow.sh`'s
 header):
@@ -347,7 +360,20 @@ header):
   four ports, since every routed net is labelled with its schematic name;
 - `reference.device_bulk` supplies the bulk net for the third terminal
   `klt extract` gives a drawn poly resistor and a schematic netlist has no
-  node for.
+  node for (every resistor class the reference holds);
+- `options.parameter_tolerance` (0.1 %) covers the MiM capacitors only: their
+  plates are sized on the 0.005 um grid, so the drawn value reproduces the
+  schematic value to within 0.032 %, never exactly. The record's renderer
+  scopes the tolerance -- a `device.parameter_tolerated` entry on any other
+  class fails the record -- and a perturbed-C_COMP negative control must
+  mismatch in the same record.
+
+Since issue #461 the compare reads `layout.netlist`, the record's own `klt
+extract` output, rather than the GDS (`layout.file`): the pinned klt's
+GDS-direct path mis-combines the two stacked MiM classes
+(klayout-tools#3019, kept as evidence by the cap-rail demonstrator). The GDS
+the netlist was extracted from is the layout record's own copy, named in the
+LVS record's `layout-record-id.txt` and byte-identical to it.
 
 **The first run (issue #17) reported `mismatch`**, against the then-committed
 placed-but-unrouted skeleton: a device table that had gone stale against the
@@ -361,12 +387,14 @@ re-transcribing the table.
 - It **does** certify that every drawn MOS/resistor device and every drawn
   net corresponds 1:1 with the schematic's, including both body nets (the
   layout draws a real n-well tie and a real substrate tie).
-- It **does not** cover the schematic's four capacitors: the core flow
-  does not integrate them, so they are drawn on neither side. (This once
-  read "`klt gen` has no capacitor generator"; that tool gap closed with
-  klayout-tools#1117's `cap_array`. The remaining gap is full-core
-  integration -- see `ldo-core/floorplan.md`'s "Known gap".) The compensation network is exactly what the loop's stability
-  depends on most, so this is a real coverage gap, not a formality.
+- It **does** cover the schematic's four capacitors (issue #461): each is
+  drawn as a stacked-MiM overlay, stated in the reference as one element per
+  MiM class at half the schematic value, and compared by `C` to within
+  0.032 %. A folded resistor's segments are folded back into the
+  reference's one element by `options.combine_devices`, the same way the
+  pass device's parallel units are. (Before #461 the capacitors were on
+  neither side -- a disclosed gap that closed with the overlay, not with
+  `klt gen cap_array`, which draws single-level units.)
 - It **does not** distinguish device voltage flavor: `klt lvs` compares
   `klt extract`'s generic `nfet`/`pfet` classes, which the drawn `hvi`
   (75/20) marker does not split (re-measured at the current pin — see
@@ -513,6 +541,18 @@ Three things about this repo's spec are worth knowing before reading it:
   `layout/bin/check-erc-supply-spec.py` re-derives the box from the GDS
   before every run and fails if the committed one has gone stale or loose,
   so a floorplan change cannot leave the assertion standing unexamined.
+- **The device bodies are declared, capacitors included (issue #461).** The
+  spec's `devices[]` carves the poly-resistor marker (`66/13`) out of the
+  poly conductor, and since #461 the MiM top plates (`capm` `89/44` on met3,
+  `capm2` `97/44` on met4) out of the plates under them: `klt erc` has no
+  device recognition, and a via3 on the capm plate would otherwise read as a
+  met3-met4 connection *through* the dielectric -- every capacitor shorted.
+  That is klayout-tools#2183's MiM case (a device body on declared roles
+  reads as a wire), cross-confirmed rather than re-filed; `devices[]` is the
+  remedy it landed. The stackup declares met4/met5 with via3/via4 for the
+  same reason the overlay draws them. Without the carve-out the first compact-core run merged
+  `VIN` with two comparator gate nets and reported an antenna ratio of 113 on
+  li1 (limit 75); with it, the run reads 19 gate nets as before.
 - **Every run records four falsification controls.** Each item-11 check
   passes by reporting *nothing*, so the flow also mutates the committed spec
   four ways and records that each mutation does fire the rule the clean
@@ -527,7 +567,7 @@ Three things about this repo's spec are worth knowing before reading it:
 `erc.missing_tie` asks a connectivity question — does each well (or asserted
 substrate region) hold a tap that reaches its declared net. It says nothing
 about tap **density**, and this block draws exactly one n-well tap and one
-substrate tap across a 2.4 mm span. Latch-up and body-bias robustness are
+substrate tap across the 0.44 mm core (a 2.4 mm span before #461). Latch-up and body-bias robustness are
 layout-quality questions for DRC and the floorplan, outside what this item
 can see.
 
@@ -601,8 +641,44 @@ edited. `measurements/build_characterization_report.py` reads the record's
 current `LATEST` record no longer hashes to the recorded value -- re-run the
 layout flow, then mint a new area record. The first record
 (`20261008-161046-f4fbb86`) is a **FAIL**: 2430.17 µm × 183.86 µm = 0.4468 mm²,
-cross-checked against `klt stats`. The target is unchanged; compaction is a
-separate task. Tests: `layout/tests/test_gds_area.py`.
+cross-checked against `klt stats`. The target is unchanged. Since issue #461
+the newest record (`reports/LATEST-AREA`) is a **PASS**: 443.360 µm × 189.770
+µm = **0.084136 mm²**, 0.84× the limit, with every schematic capacitor drawn
+(the record's coverage block lists the four overlay blocks with their planned
+values); every earlier FAIL record stays in place. Tests:
+`layout/tests/test_gds_area.py`.
+
+## Compact core: resistor bank, bias strip and MiM overlay (issue #461)
+
+The single-row floorplan was as wide as its longest poly body. Issue #461
+replaced it with the #459 area study's plan, drawn against the DR-013 bias
+schematic (`R_BIAS` = one 370 um `res_xhigh_po` body, `M_BIASN2` at `mult=2`;
+adopted into the schematic of record by #1001):
+
+- `_resistor_bank.py` moves the feedback and compensation resistors into a
+  bank column left of the unchanged MOS row. `R_FB_A/B/C` are drawn as
+  `res_array num=2 rows=2` -- two 90 um series segments each, the fold the
+  #263 record found EQUIVALENT -- joined by li1 straps; `R_CZ` stays one body.
+  A resistor with no qualified fold that does not fit the row is an error,
+  never an improvised fold. `R_BIAS` is laid as one straight strip above the
+  rails, its `VIN` end descending onto the VIN band and its `NB` end dropping
+  on met1 down the core's left edge.
+- `_ldo_caps.py` draws `C_COMP`, `C_SS`, `C_CL` and `C_TS` as stacked-MiM
+  arrays over the routed core (the #254 demonstrator's structure and sizing
+  arithmetic, unchanged) and connects every plate to a real conductor of its
+  net -- via stacks onto a rail tail, met2 columns landing on the signal
+  trunks. Every overlay met2/via1 shape is checked against the core's before
+  it is drawn.
+- The two rail sense tails became single-level and the non-pass VIN risers
+  moved to met2, so met3 outside the pass-device rail column belongs to the
+  capacitor plates alone (`_power_rails.py`'s `RAIL_TAIL_LEVELS`).
+
+The result: 0.4519 mm² -> **0.084136 mm²** with all four capacitors drawn,
+DRC-clean under both decks, LVS-matched against the whole schematic, ERC
+item 11 still met. `layout/ldo-core/floorplan.md` carries the floorplan, the
+metal assignment and what the overlay does not claim (coupling, antenna on
+met3+, electrical requalification). Tests: `layout/tests/test_resistor_bank.py`,
+`layout/tests/test_ldo_caps.py` (both standard library only).
 
 ## ERC supply-spec checker tests (issue #249)
 
