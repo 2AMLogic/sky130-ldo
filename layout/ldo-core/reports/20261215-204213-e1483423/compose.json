@@ -1,0 +1,1182 @@
+{
+  "schema_version": 1,
+  "generator": "gen-compose",
+  "cell_name": "ldo_core",
+  "gds_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.placed.gds",
+  "pdk": {
+    "name": "sky130A",
+    "variant": "sky130A",
+    "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+  },
+  "dbu_um": 0.001,
+  "bbox_um": {
+    "x0": 0.5,
+    "y0": 0.0,
+    "x1": 442.86,
+    "y1": 166.60982558139534
+  },
+  "ports": [],
+  "blocks": [
+    {
+      "id": "M_BIASN1",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_BIASN1",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_BIASN1.gds",
+      "source_digest": "sha256:bd30d60eba1abf26295da631fb83fdfd23022feac6167cf9a82a3e3601b5e438",
+      "offset_um": {
+        "x": 114.53,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 114.38,
+        "y0": 0.0,
+        "x1": 116.52,
+        "y1": 5.420000000000001
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_ENN",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_ENN",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_ENN.gds",
+      "source_digest": "sha256:2acbbc1b4f2c542f9e9e46350a27dc333a261c7a851bcccd6e9efc40a7aa4089",
+      "offset_um": {
+        "x": 118.67,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 118.52,
+        "y0": 0.0,
+        "x1": 120.16,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_BIASN2",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_BIASN2",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_BIASN2.gds",
+      "source_digest": "sha256:a3326e0ef7bd549b4d507f3bbb9f978824e40bec3523957ac72c789b9d2a3235",
+      "offset_um": {
+        "x": 122.31,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 122.16,
+        "y0": 0.0,
+        "x1": 124.3,
+        "y1": 9.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_ENN2",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_ENN2",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_ENN2.gds",
+      "source_digest": "sha256:85ec480a022f7807e32552967bd9f69d793511a3ba5649c3f1364f6813f032fb",
+      "offset_um": {
+        "x": 126.45,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 126.3,
+        "y0": 0.0,
+        "x1": 127.94,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_MIR1",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_MIR1",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_MIR1.gds",
+      "source_digest": "sha256:da03655feedcf01c235e861287797ff851a11450d77fe10272ac2ea6ab0c7c52",
+      "offset_um": {
+        "x": 130.09,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 129.94,
+        "y0": 0.0,
+        "x1": 135.08,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_MIR2",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_MIR2",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_MIR2.gds",
+      "source_digest": "sha256:68dc175fe1aa81d058ee7ee3c6e3733151ae947334ccfc846799d3a3c0b6f5ca",
+      "offset_um": {
+        "x": 137.23000000000002,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 137.08,
+        "y0": 0.0,
+        "x1": 142.22000000000003,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_MIR3",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_MIR3",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_MIR3.gds",
+      "source_digest": "sha256:6bb10bc3fa0e3db519ae3aefa914e50d4b8bd8247ad01810ee5205e1d5419ee5",
+      "offset_um": {
+        "x": 144.37000000000003,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 144.22000000000003,
+        "y0": 0.0,
+        "x1": 149.36000000000004,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_MIR4",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_MIR4",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_MIR4.gds",
+      "source_digest": "sha256:c5e6cb02cf0f7bd30fef6f97840fec008490868fdf3f3623604d7af5dab8175c",
+      "offset_um": {
+        "x": 151.51000000000005,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 151.36000000000004,
+        "y0": 0.0,
+        "x1": 156.50000000000006,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_CLN1",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_CLN1",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_CLN1.gds",
+      "source_digest": "sha256:37a8f60bde70ab4e8a6e1e243ffec80b93cce3d4b6c34ad9e39e8aea7c945e50",
+      "offset_um": {
+        "x": 158.65000000000006,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 158.50000000000006,
+        "y0": 0.0,
+        "x1": 160.64000000000007,
+        "y1": 21.419999999999998
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_CLN2",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_CLN2",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_CLN2.gds",
+      "source_digest": "sha256:37875234bf448ff4351bbab4d0257d1b10f7f9e04cb6d129e1bd03b1f4a60d15",
+      "offset_um": {
+        "x": 162.79000000000008,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 162.64000000000007,
+        "y0": 0.0,
+        "x1": 164.7800000000001,
+        "y1": 3.02
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_INVN",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_INVN",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_INVN.gds",
+      "source_digest": "sha256:3916878d845a5dc43232beedb984b534dc84099ee22f6388fa505bd76e0ba288",
+      "offset_um": {
+        "x": 166.9300000000001,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 166.7800000000001,
+        "y0": 0.0,
+        "x1": 168.4200000000001,
+        "y1": 2.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_SSDIS",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_SSDIS",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_SSDIS.gds",
+      "source_digest": "sha256:c04afaea38acbdf8a8b523a90e43caecfacdad9e116262ca44ed034d28408ba9",
+      "offset_um": {
+        "x": 170.5700000000001,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 170.4200000000001,
+        "y0": 0.0,
+        "x1": 172.06000000000012,
+        "y1": 3.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_TSD1",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_TSD1",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_TSD1.gds",
+      "source_digest": "sha256:7072434e474910c442ec157bebc7d79607e0de005a70f8ce9c342751651d0b07",
+      "offset_um": {
+        "x": 174.21000000000012,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 174.06000000000012,
+        "y0": 0.0,
+        "x1": 179.20000000000013,
+        "y1": 81.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_TSD2",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_TSD2",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_TSD2.gds",
+      "source_digest": "sha256:b9137b1ecdab0089f52598df372968fe18194f2c1dd8dfbe3b1983245b8e5237",
+      "offset_um": {
+        "x": 181.35000000000014,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 181.20000000000013,
+        "y0": 0.0,
+        "x1": 186.34000000000015,
+        "y1": 81.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_TSR1",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_TSR1",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_TSR1.gds",
+      "source_digest": "sha256:0b719cd48f3bf5c93a8633ca7d47f7c9ba921ad15e51fe8ae07e82649f699ca1",
+      "offset_um": {
+        "x": 188.49000000000015,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 188.34000000000015,
+        "y0": 0.0,
+        "x1": 191.48000000000016,
+        "y1": 1.8399999999999999
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_RCTAIL",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_RCTAIL",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_RCTAIL.gds",
+      "source_digest": "sha256:c18311ae7301645be224946507adc920061b5dfa1a91784d9f1d6e9f6acd24f2",
+      "offset_um": {
+        "x": 193.63000000000017,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 193.48000000000016,
+        "y0": 0.0,
+        "x1": 195.62000000000018,
+        "y1": 2.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_RCN1",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_RCN1",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_RCN1.gds",
+      "source_digest": "sha256:6463aaedcbecd9c3f12eeff5d210d549d6ee0cd90dcadb2b7c6b6b00057bbfe5",
+      "offset_um": {
+        "x": 197.77000000000018,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 197.62000000000018,
+        "y0": 0.0,
+        "x1": 200.7600000000002,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_RCN2",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_RCN2",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_RCN2.gds",
+      "source_digest": "sha256:8968ea0991d0456a8d43b41806cd249a397a18cc5ac7b79ede879ea7515ebf43",
+      "offset_um": {
+        "x": 202.9100000000002,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 202.7600000000002,
+        "y0": 0.0,
+        "x1": 205.9000000000002,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_RCOS",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_RCOS",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_RCOS.gds",
+      "source_digest": "sha256:682f48d9e0d1819855157446fb68b2a195f076feb8ad1c39fe1cf9abcf3da1c1",
+      "offset_um": {
+        "x": 208.0500000000002,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 207.9000000000002,
+        "y0": 0.0,
+        "x1": 211.04000000000022,
+        "y1": 1.92
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_BIASP1",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_BIASP1",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_BIASP1.gds",
+      "source_digest": "sha256:c177a5e86e1b627e48a23219d36652a4827a9733780c569493c1f72418b37f63",
+      "offset_um": {
+        "x": 225.19000000000023,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 225.04000000000022,
+        "y0": 0.0,
+        "x1": 227.18000000000023,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_ENP2",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_ENP2",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_ENP2.gds",
+      "source_digest": "sha256:f8578d4488ecf7618f2b07391d8f7b3eae4a1f98c4363c1c4155a00796951b92",
+      "offset_um": {
+        "x": 229.33000000000024,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 229.18000000000023,
+        "y0": 0.0,
+        "x1": 230.82000000000025,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_ENP",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_ENP",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_ENP.gds",
+      "source_digest": "sha256:071293801c58c26293b642da0963b139fcf4dda957a52cc83817ce96fc0d2aa9",
+      "offset_um": {
+        "x": 232.97000000000025,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 232.82000000000025,
+        "y0": 0.0,
+        "x1": 234.46000000000026,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_ENP5",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_ENP5",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_ENP5.gds",
+      "source_digest": "sha256:3726f42b9077ceaed5a53eb692f1191c230bb4b2899c63625aaef42e36b6ec32",
+      "offset_um": {
+        "x": 236.61000000000027,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 236.46000000000026,
+        "y0": 0.0,
+        "x1": 238.10000000000028,
+        "y1": 3.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_ENP3",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_ENP3",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_ENP3.gds",
+      "source_digest": "sha256:d44ea11c6fb5d265b5e1841ef3d404591dff48ddabb2c41552a508ea39982ab9",
+      "offset_um": {
+        "x": 240.25000000000028,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 240.10000000000028,
+        "y0": 0.0,
+        "x1": 241.7400000000003,
+        "y1": 3.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_ENP4",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_ENP4",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_ENP4.gds",
+      "source_digest": "sha256:f725a3a7ce898c8a882cd8bb762a038af45df64b5eea8d02189cf5f4ec0db326",
+      "offset_um": {
+        "x": 243.8900000000003,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 243.7400000000003,
+        "y0": 0.0,
+        "x1": 245.3800000000003,
+        "y1": 3.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_TAIL",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_TAIL",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_TAIL.gds",
+      "source_digest": "sha256:79c2814997f1c6b203d293358be8e4f987d8d0e2a950ac1644ee110362deea60",
+      "offset_um": {
+        "x": 247.5300000000003,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 247.3800000000003,
+        "y0": 0.0,
+        "x1": 250.52000000000032,
+        "y1": 41.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_IN1",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_IN1",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_IN1.gds",
+      "source_digest": "sha256:b0064f62224a1ac77d22ac87d11647794182528e0ad3ca48c1925babcad2308f",
+      "offset_um": {
+        "x": 252.67000000000033,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 252.52000000000032,
+        "y0": 0.0,
+        "x1": 255.66000000000034,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_IN2",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_IN2",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_IN2.gds",
+      "source_digest": "sha256:96beb74e051c1ed5e92a74fcc854d5275fc5c3cc19ed76e941cad85a8e1a28df",
+      "offset_um": {
+        "x": 257.8100000000003,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 257.6600000000003,
+        "y0": 0.0,
+        "x1": 260.8000000000003,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_MIRP1",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_MIRP1",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_MIRP1.gds",
+      "source_digest": "sha256:3af80436a5bbc045b862b722ae99f85dd2c9ff1d8b9165bb7691ce3f64eab987",
+      "offset_um": {
+        "x": 262.9500000000003,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 262.8000000000003,
+        "y0": 0.0,
+        "x1": 267.9400000000003,
+        "y1": 21.419999999999998
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_MIRP2",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_MIRP2",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_MIRP2.gds",
+      "source_digest": "sha256:a4e3eced8a15a4bef7c4582b2444fac9db36fa56f531b2fd59b1060841701378",
+      "offset_um": {
+        "x": 270.09000000000026,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 269.9400000000003,
+        "y0": 0.0,
+        "x1": 275.08000000000027,
+        "y1": 21.419999999999998
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_IN2S",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_IN2S",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_IN2S.gds",
+      "source_digest": "sha256:775c1998af34de3b19a1675cdbb00e2f5f936ec140c95cc32f760a1439fc359a",
+      "offset_um": {
+        "x": 277.23000000000025,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 277.08000000000027,
+        "y0": 0.0,
+        "x1": 280.22000000000025,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_SENSE",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_SENSE",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_SENSE.gds",
+      "source_digest": "sha256:d9ea3cc5cf7e88844e511aacd62c8e88ad1a6339739c9dec9589b9f14951cdfd",
+      "offset_um": {
+        "x": 282.37000000000023,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 282.22000000000025,
+        "y0": 0.0,
+        "x1": 283.86000000000024,
+        "y1": 2.26
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_CLP",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_CLP",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_CLP.gds",
+      "source_digest": "sha256:6238e850fad008e7964470001b5b4b8f166d26f911534b3110a40fc23b59bbe5",
+      "offset_um": {
+        "x": 286.0100000000002,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 285.86000000000024,
+        "y0": 0.0,
+        "x1": 288.0000000000002,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_CLIM",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_CLIM",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_CLIM.gds",
+      "source_digest": "sha256:a9671c13791438681ff88953b94fc7caac699748df8049e150ceabd51e6c6dfc",
+      "offset_um": {
+        "x": 290.1500000000002,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 290.0000000000002,
+        "y0": 0.0,
+        "x1": 291.6400000000002,
+        "y1": 21.419999999999998
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_INVP",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_INVP",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_INVP.gds",
+      "source_digest": "sha256:5097f00ef21247c5e9256cd4f90b94d185848349c38422c7fd2c4cfdcb195538",
+      "offset_um": {
+        "x": 293.7900000000002,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 293.6400000000002,
+        "y0": 0.0,
+        "x1": 295.2800000000002,
+        "y1": 3.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_SSCHG",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_SSCHG",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_SSCHG.gds",
+      "source_digest": "sha256:21a00d3cef3799e4d5ff57759125faa89a55d345890b3443a73ab66ccaa8257f",
+      "offset_um": {
+        "x": 297.4300000000002,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 297.2800000000002,
+        "y0": 0.0,
+        "x1": 306.4200000000002,
+        "y1": 2.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_TSPS",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_TSPS",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_TSPS.gds",
+      "source_digest": "sha256:e789ceb6424bdaad37d8a0c6138763d4d3ed6b9489bb8761e8f6b100d152de67",
+      "offset_um": {
+        "x": 308.57000000000016,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 308.4200000000002,
+        "y0": 0.0,
+        "x1": 310.5600000000002,
+        "y1": 2.67
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_TSPR",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_TSPR",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_TSPR.gds",
+      "source_digest": "sha256:2f76a28df3fb5a7bee363b6e15d4b27dbb633e598a0d887a91b3974ece195a2b",
+      "offset_um": {
+        "x": 312.71000000000015,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 312.5600000000002,
+        "y0": 0.0,
+        "x1": 314.70000000000016,
+        "y1": 8.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_TSHUT",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_TSHUT",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_TSHUT.gds",
+      "source_digest": "sha256:1a2325acd52215e23303e222bcbb4ed35a10e0ef6b47f64886d2c65b159267f5",
+      "offset_um": {
+        "x": 316.85000000000014,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 316.70000000000016,
+        "y0": 0.0,
+        "x1": 318.34000000000015,
+        "y1": 21.419999999999998
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_RCD1",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_RCD1",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_RCD1.gds",
+      "source_digest": "sha256:f0ef3635d5af8c786d1cc914e2d46f87d112de2e0b8712fc6c0cc188546a3e0f",
+      "offset_um": {
+        "x": 320.4900000000001,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 320.34000000000015,
+        "y0": 0.0,
+        "x1": 323.48000000000013,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_RCD2",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_RCD2",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_RCD2.gds",
+      "source_digest": "sha256:9edfa56605996ede5e29b4b179ce366111da191b166d5294a8b8b35c4fb68470",
+      "offset_um": {
+        "x": 325.6300000000001,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 325.48000000000013,
+        "y0": 0.0,
+        "x1": 328.6200000000001,
+        "y1": 11.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_RCC1",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_RCC1",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_RCC1.gds",
+      "source_digest": "sha256:ba063d8db00af9429d967cdd9971509d6e6141fbcd4d8438d13835c831724a01",
+      "offset_um": {
+        "x": 330.7700000000001,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 330.6200000000001,
+        "y0": 0.0,
+        "x1": 333.7600000000001,
+        "y1": 18.419999999999998
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_RCC2",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_RCC2",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_RCC2.gds",
+      "source_digest": "sha256:a6dace555cf7c7e5d4f1576cafc08f500b0eecb327b83fef262180bf423cf85e",
+      "offset_um": {
+        "x": 335.9100000000001,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 335.7600000000001,
+        "y0": 0.0,
+        "x1": 338.9000000000001,
+        "y1": 18.419999999999998
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_RCEA",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_RCEA",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_RCEA.gds",
+      "source_digest": "sha256:ff7ac6905d42f2d6cd04d17c00cad18429e542cda3c3f4ac9d4efe51a3660a3e",
+      "offset_um": {
+        "x": 341.05000000000007,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 340.9000000000001,
+        "y0": 0.0,
+        "x1": 342.5400000000001,
+        "y1": 3.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_RCEB",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_RCEB",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_RCEB.gds",
+      "source_digest": "sha256:cce9de36603e0491c4aa70037d1899ef52aeda0ba99b12e7bdcacce9e979de5a",
+      "offset_um": {
+        "x": 344.69000000000005,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 344.5400000000001,
+        "y0": 0.0,
+        "x1": 346.18000000000006,
+        "y1": 3.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_RCOP",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_RCOP",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_RCOP.gds",
+      "source_digest": "sha256:07c68761334abda4295f470da55e22880ff35c595c975b57fd533ebb01194d48",
+      "offset_um": {
+        "x": 348.33000000000004,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 348.18000000000006,
+        "y0": 0.0,
+        "x1": 350.32000000000005,
+        "y1": 3.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_RCEO",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_RCEO",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_RCEO.gds",
+      "source_digest": "sha256:3464513c29782c7b97e7a68d75e435d9b0280300238b23de92ae41746e053b35",
+      "offset_um": {
+        "x": 352.47,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 352.32000000000005,
+        "y0": 0.0,
+        "x1": 353.96000000000004,
+        "y1": 3.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "M_PASS",
+      "source": "generator_report",
+      "generator": "mos_array",
+      "cell_name": "M_PASS",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/M_PASS.gds",
+      "source_digest": "sha256:2cfc7519e892e4a4820cdd466c8a152ec3cce3b2accae4be1427fe3a3a004671",
+      "offset_um": {
+        "x": 356.11,
+        "y": 0.15
+      },
+      "bbox_um": {
+        "x0": 355.96000000000004,
+        "y0": 0.0,
+        "x1": 442.86,
+        "y1": 101.42
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "R_CZ",
+      "source": "generator_report",
+      "generator": "res_array",
+      "cell_name": "R_CZ",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/R_CZ.gds",
+      "source_digest": "sha256:a8248a4a696f5babe2c6130c45d7e7d0ffd7da9625e2806f08a1cd35df3a2fa4",
+      "offset_um": {
+        "x": 3.25,
+        "y": 1.09
+      },
+      "bbox_um": {
+        "x0": 3.0,
+        "y0": 0.0,
+        "x1": 56.28,
+        "y1": 2.6
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "R_FB_B",
+      "source": "generator_report",
+      "generator": "res_array",
+      "cell_name": "R_FB_B",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/R_FB_B.gds",
+      "source_digest": "sha256:f91e9eb81773700d76fed464b0e892c6d9a9eb19c3097cc8e2411d51783493ca",
+      "offset_um": {
+        "x": 94.03,
+        "y": 4.69
+      },
+      "bbox_um": {
+        "x0": 3.0,
+        "y0": 3.6000000000000005,
+        "x1": 94.28,
+        "y1": 8.8
+      },
+      "orientation": "mirror_x",
+      "abuts": []
+    },
+    {
+      "id": "R_FB_C",
+      "source": "generator_report",
+      "generator": "res_array",
+      "cell_name": "R_FB_C",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/R_FB_C.gds",
+      "source_digest": "sha256:c4dcedce957f73282935e5fd87649133274b154d28d3dd42739d0c39488a0092",
+      "offset_um": {
+        "x": 3.25,
+        "y": 10.89
+      },
+      "bbox_um": {
+        "x0": 3.0,
+        "y0": 9.8,
+        "x1": 94.28,
+        "y1": 15.0
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "R_FB_A",
+      "source": "generator_report",
+      "generator": "res_array",
+      "cell_name": "R_FB_A",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/R_FB_A.gds",
+      "source_digest": "sha256:0f0aa7930de63b7ce13a1969d05713e549299e884e5b4f43067a221e24622704",
+      "offset_um": {
+        "x": 94.03,
+        "y": 20.11
+      },
+      "bbox_um": {
+        "x0": 3.0,
+        "y0": 16.0,
+        "x1": 94.28,
+        "y1": 21.2
+      },
+      "orientation": "rotate_180",
+      "abuts": []
+    },
+    {
+      "id": "R_BIAS",
+      "source": "generator_report",
+      "generator": "res_array",
+      "cell_name": "R_BIAS",
+      "source_path": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/R_BIAS.gds",
+      "source_digest": "sha256:e8746e6a735cf258a953484606c527aae45c4a9863b2f41529bf90c29fd04634",
+      "offset_um": {
+        "x": 371.53000000000003,
+        "y": 165.13482558139535
+      },
+      "bbox_um": {
+        "x0": 0.5,
+        "y0": 164.00982558139535,
+        "x1": 371.78000000000003,
+        "y1": 166.60982558139534
+      },
+      "orientation": "mirror_x",
+      "abuts": []
+    }
+  ],
+  "nets": [],
+  "pins": [],
+  "unrouted_nets": [],
+  "drc_hints": {
+    "min_spacing_um": null,
+    "matched_groups": [
+      {
+        "matched_group_id": "mos_array:1x1:array",
+        "blocks": [
+          "M_BIASN1",
+          "M_ENN",
+          "M_BIASN2",
+          "M_ENN2",
+          "M_MIR1",
+          "M_MIR2",
+          "M_MIR3",
+          "M_MIR4",
+          "M_CLN1",
+          "M_CLN2",
+          "M_INVN",
+          "M_SSDIS",
+          "M_TSD1",
+          "M_TSD2",
+          "M_TSR1",
+          "M_RCTAIL",
+          "M_RCN1",
+          "M_RCN2",
+          "M_RCOS",
+          "M_BIASP1",
+          "M_ENP2",
+          "M_ENP",
+          "M_ENP5",
+          "M_ENP3",
+          "M_ENP4",
+          "M_TAIL",
+          "M_IN1",
+          "M_IN2",
+          "M_MIRP1",
+          "M_MIRP2",
+          "M_IN2S",
+          "M_SENSE",
+          "M_CLP",
+          "M_CLIM",
+          "M_INVP",
+          "M_SSCHG",
+          "M_TSPS",
+          "M_TSPR",
+          "M_TSHUT",
+          "M_RCD1",
+          "M_RCD2",
+          "M_RCC1",
+          "M_RCC2",
+          "M_RCEA",
+          "M_RCEB",
+          "M_RCOP",
+          "M_RCEO"
+        ],
+        "placement_symmetric": null
+      },
+      {
+        "matched_group_id": "mos_array:1x50:array",
+        "blocks": [
+          "M_PASS"
+        ],
+        "placement_symmetric": null
+      },
+      {
+        "matched_group_id": "res_array:1",
+        "blocks": [
+          "R_CZ",
+          "R_BIAS"
+        ],
+        "placement_symmetric": null
+      },
+      {
+        "matched_group_id": "res_array:2",
+        "blocks": [
+          "R_FB_B",
+          "R_FB_C",
+          "R_FB_A"
+        ],
+        "placement_symmetric": null
+      }
+    ],
+    "notes": []
+  },
+  "warnings": [],
+  "provenance": {
+    "klt_version": "0.7.1.dev2457+gdc136150a49e",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.volare"
+      ]
+    },
+    "deck": null,
+    "input": null
+  }
+}
