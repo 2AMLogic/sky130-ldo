@@ -245,6 +245,7 @@ class TestLvsGeometryFreshness(unittest.TestCase):
         self.assertTrue(out.startswith("unverified"), out)
         self.assertFalse(le.check_pex_layout_freshness(self.cite).startswith("fresh"))
 
+
     def test_missing_current_gds_unverified(self):
         (self.reports / "20260101-000001-drc" / "ldo_core.gds").unlink()
         self.assertTrue(le.check_lvs_geometry_freshness(self.lvs).startswith("unverified"))
@@ -259,6 +260,71 @@ class TestLvsGeometryFreshness(unittest.TestCase):
         text = "head\n" + bcr.LAYOUT_SECTION_HEADING + "\n| LVS | STALE |\n"
         self.assertTrue(out.startswith("STALE"))
         self.assertIn("| LVS | STALE |", bcr.normalize_sim_freshness(text))
+
+
+class TestLvsGeometryFreshnessNetlistShape(unittest.TestCase):
+    """Issue #461: a compare that reads a pre-extracted netlist hashes the
+    netlist, not the GDS; freshness then rests on the GDS copy stored beside
+    the netlist and the layout record it names."""
+
+    GDS = b"gds-bytes-A"
+    NETLIST = b".subckt x\n"
+
+    def setUp(self):
+        import hashlib
+
+        self.net_sha = hashlib.sha256(self.NETLIST).hexdigest()
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(root, ignore_errors=True))
+        self.reports = root / "layout" / "ldo-core" / "reports"
+        self.reports.mkdir(parents=True)
+        self._orig = (le.LAYOUT_DIR, le.current_schematic_sha)
+        self.addCleanup(lambda: (setattr(le, "LAYOUT_DIR", self._orig[0]),
+                                 setattr(le, "current_schematic_sha", self._orig[1])))
+        le.LAYOUT_DIR = root / "layout"
+        le.current_schematic_sha = lambda: "aaa1111"
+        self.lvs = self.reports / "20260101-000000-lvs"
+        self.lvs.mkdir()
+        (self.lvs / "ldo_core.gds").write_bytes(self.GDS)
+        (self.lvs / "ldo_core.extract.spice").write_bytes(self.NETLIST)
+        (self.lvs / "layout-record-id.txt").write_text("20260101-000001-drc\n")
+        (self.lvs / "lvs.json").write_text(json.dumps({
+            "layout": "ldo_core.extract.spice",
+            "environment": {"layout_sha256": self.net_sha},
+            "provenance": {"input": {"content_hash": self.net_sha, "role": "netlist"}},
+        }))
+        layout = self.reports / "20260101-000001-drc"
+        layout.mkdir()
+        (layout / "ldo_core.gds").write_bytes(self.GDS)
+        (self.reports / "LATEST").write_text("20260101-000001-drc\n")
+
+    def test_fresh_when_the_gds_copy_matches_the_current_layout(self):
+        out = le.check_lvs_geometry_freshness(self.lvs)
+        self.assertTrue(out.startswith("fresh"), out)
+        self.assertIn("extracted netlist has the LVS-recorded sha256", out)
+
+    def test_tampered_netlist_is_stale(self):
+        (self.lvs / "ldo_core.extract.spice").write_bytes(b".subckt y\n")
+        self.assertTrue(le.check_lvs_geometry_freshness(self.lvs).startswith("STALE"))
+
+    def test_missing_netlist_is_stale(self):
+        (self.lvs / "ldo_core.extract.spice").unlink()
+        self.assertTrue(le.check_lvs_geometry_freshness(self.lvs).startswith("STALE"))
+
+    def test_rerouted_current_gds_is_stale(self):
+        (self.reports / "20260101-000001-drc" / "ldo_core.gds").write_bytes(b"rerouted")
+        self.assertTrue(le.check_lvs_geometry_freshness(self.lvs).startswith("STALE"))
+
+    def test_gds_copy_named_for_another_layout_record_is_stale(self):
+        (self.lvs / "layout-record-id.txt").write_text("20250101-000000-old\n")
+        self.assertTrue(le.check_lvs_geometry_freshness(self.lvs).startswith("STALE"))
+
+    def test_identical_gds_in_a_new_layout_record_stays_stale_until_re_run(self):
+        newer = self.reports / "20260202-000000-new"
+        newer.mkdir()
+        (newer / "ldo_core.gds").write_bytes(self.GDS)
+        (self.reports / "LATEST").write_text("20260202-000000-new\n")
+        self.assertTrue(le.check_lvs_geometry_freshness(self.lvs).startswith("STALE"))
 
 
 class TestAreaRow(unittest.TestCase):
