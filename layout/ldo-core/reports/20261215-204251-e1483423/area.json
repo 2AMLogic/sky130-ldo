@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "record_id": "20261215-204251-e1483423",
+  "issue": 236,
+  "spec_row": "Area",
+  "target": "< 0.1 mm^2 total core area, pass FET included, excluding pads and sealring",
+  "layout_record": "20261215-204213-e1483423",
+  "layout_record_was_latest": true,
+  "gds": {
+    "path": "layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.gds",
+    "sha256": "17a62621c095ebb70c78a8b8e9a1fa830d0efb11f75ff8e8b6f6c4ed0c3a4ba9",
+    "bytes": 1732624
+  },
+  "cell": "ldo_core",
+  "convention": "Top-cell flattened bounding rectangle over all layers/datatypes (hierarchy, SREF/AREF transforms and path widths included; TEXT and NODE excluded); area = width x height in um^2 converted to mm^2 from the stream's own UNITS record; PASS iff area < 0.1 mm^2 (strict).",
+  "dbu_um": "0.001",
+  "bbox_dbu": [
+    500,
+    -23160,
+    443860,
+    166610
+  ],
+  "bbox_um": [
+    "0.500",
+    "-23.160",
+    "443.860",
+    "166.610"
+  ],
+  "width_um": "443.360",
+  "height_um": "189.770",
+  "area_um2": "84136.427200",
+  "area_mm2": "0.0841364272",
+  "limit_mm2": "0.1",
+  "comparison": "area_mm2 < limit_mm2 (strict; exactly the limit FAILS)",
+  "verdict": "PASS",
+  "crosscheck": {
+    "tool": "klt 0.7.1.dev2457+gdc136150a49e",
+    "command": "klt stats <gds> --format json",
+    "bbox_width_um": "443.36",
+    "bbox_height_um": "189.77",
+    "status": "agrees",
+    "tolerance_um": "0.002"
+  },
+  "coverage": {
+    "inventory": {
+      "source": "layout/ldo-core/reports/20261215-204213-e1483423/floorplan.json",
+      "mos_count": 48,
+      "res_count": 5,
+      "block_count": 53,
+      "widest_mos": {
+        "name": "M_PASS",
+        "w_total_um": 5000.0,
+        "units": 50,
+        "unit_w_um": 100.0,
+        "l_um": 0.5
+      }
+    },
+    "undrawn_elements": [],
+    "capacitors": {
+      "schematic_count": 4,
+      "drawn": [
+        {
+          "name": "C_COMP",
+          "rows": 5,
+          "cols": 9,
+          "unit_side_um": 28.68,
+          "planned_total_f": 1.5001934400000002e-10,
+          "target_f": 1.5e-10
+        },
+        {
+          "name": "C_SS",
+          "rows": 2,
+          "cols": 2,
+          "unit_side_um": 24.81,
+          "planned_total_f": 9.9994224e-12,
+          "target_f": 1e-11
+        },
+        {
+          "name": "C_CL",
+          "rows": 1,
+          "cols": 1,
+          "unit_side_um": 15.625,
+          "planned_total_f": 1.0003125e-12,
+          "target_f": 1e-12
+        },
+        {
+          "name": "C_TS",
+          "rows": 1,
+          "cols": 1,
+          "unit_side_um": 15.625,
+          "planned_total_f": 1.0003125e-12,
+          "target_f": 1e-12
+        }
+      ]
+    },
+    "official_drc": {
+      "record": "layout/ldo-core/reports/20261215-204213-e1483423/record.md",
+      "state": "clean",
+      "detail": "0 markers across 244 declared rule categories",
+      "total": 0,
+      "rule_counts": {}
+    },
+    "lvs": {
+      "record": "20261215-204244-e1483423",
+      "status": "match",
+      "layout_record": "20261215-204213-e1483423",
+      "compared_sha256": "f5b2ce872494e879b39e36d3de348a4c14dd08fd7db265d782fe6a23a8d912a7",
+      "compared_artifact": "extracted_netlist",
+      "freshness": "fresh",
+      "detail": "LATEST-LVS extracted the GDS of layout record `20261215-204213-e1483423`, the measured one"
+    },
+    "capacitor_demonstrator": {
+      "record": "layout/cap-rail-demo/reports/20261123-201859-6f2a9f2e/record.md",
+      "scope": "standalone MiM-capacitor + supply-rail overlay; no MOS device, resistor or signal route drawn",
+      "certifies_core": false
+    },
+    "statement": "floorplan.json lists no undrawn schematic elements: the footprint includes the 4 schematic capacitor(s) (C_COMP, C_SS, C_CL, C_TS) as a MiM overlay. Electrical requalification with the overlay's parasitics is not part of an area record."
+  },
+  "provenance": {
+    "git_sha": "e14834230d82006b2a18d1f703a75ac872f62b3a",
+    "tool": "layout/bin/render-ldo-area-record.py"
+  }
+}

@@ -22,6 +22,7 @@ from pathlib import Path
 
 from _official_drc import official_result, overall_pass
 from _layout_record_common import _load, provenance
+import _gds_area as ga
 
 #: `klt gen`'s `voltage_flavor` name -> the sky130 marker layer it draws, for
 #: rendering only (issue #142). Transcribed from the curated sky130 deck's own
@@ -135,6 +136,9 @@ def main() -> int:
     sha, branch, dirty = prov.sha, prov.branch, prov.dirty
     klt_version, pdk_info = prov.klt_version, prov.pdk_info
 
+    capacitors = (floorplan.get("capacitors") or {}).get("blocks") or []
+    cap_count = floorplan.get("cap_count") or 0
+    devices_drawn = (floorplan.get("mos_count") or 0) + (floorplan.get("res_count") or 0)
     checks = [
         (
             "Curated-deck DRC (`klt drc --deck sky130`) on the routed ldo-core "
@@ -148,8 +152,15 @@ def main() -> int:
         ),
         (
             "Every schematic MOS/resistor device has exactly one placed "
-            f"`klt gen` block ({floorplan.get('device_count')} devices)",
-            len(compose.get("blocks", [])) == floorplan.get("device_count"),
+            f"`klt gen` block ({devices_drawn} devices; a folded resistor is "
+            "one block)",
+            len(compose.get("blocks", [])) == devices_drawn
+            and not floorplan.get("undrawn_elements"),
+        ),
+        (
+            "Every schematic capacitor is drawn as a stacked-MiM overlay block "
+            f"({cap_count} capacitors)",
+            cap_count > 0 and len(capacitors) == cap_count,
         ),
         (
             "Every schematic net the drawn devices touch is routed "
@@ -159,9 +170,10 @@ def main() -> int:
         ),
     ]
     all_pass = all(ok for _, ok in checks)
-    assert all_pass == overall_pass(
-        drc.get("status"), off, checks[2][1], checks[3][1]
+    assert all_pass == (
+        overall_pass(drc.get("status"), off, checks[2][1], checks[4][1]) and checks[3][1]
     )
+    routed_bbox = ga.measure_file(out_dir / f"{args.cell_name}.gds", args.cell_name)
 
     lines: list[str] = []
     a = lines.append
@@ -169,12 +181,14 @@ def main() -> int:
     a("")
     a(
         "Placed and routed layout for the sky130 LDO's core regulation loop "
-        "(issues #15/#33), generated from `design/ldo_3v3in_1v8out.sch`'s own "
-        "headless xschem netlist: one `klt gen` block per active schematic "
-        "device, placed by `klt gen-compose` and wired net-for-net by "
-        "`layout/bin/gen-ldo-blocks.py`'s channel router. LVS against the "
-        "schematic is its own driver and its own record -- see "
-        "`layout/bin/run-ldo-lvs-flow.sh` and `reports/LATEST-LVS`."
+        "(issues #15/#33, compacted with every capacitor drawn by #461), "
+        "generated from `design/ldo_3v3in_1v8out.sch`'s own headless xschem "
+        "netlist: one `klt gen` block per active schematic device, placed by "
+        "`klt gen-compose` and wired net-for-net by "
+        "`layout/bin/gen-ldo-blocks.py`'s channel router, with the schematic's "
+        "capacitors as a stacked-MiM overlay. LVS against the schematic is its "
+        "own driver and its own record -- see `layout/bin/run-ldo-lvs-flow.sh` "
+        "and `reports/LATEST-LVS`."
     )
     a("")
     a("## Overall verdict: " + ("PASS" if all_pass else "FAIL"))
@@ -194,9 +208,12 @@ def main() -> int:
         "2. `layout/bin/gen-ldo-blocks.py` runs `klt gen mos_array` / "
         f"`klt gen res_array` once per schematic device "
         f"({floorplan.get('mos_count')} MOS + {floorplan.get('res_count')} "
-        "resistor blocks), computes an explicit single-row placement (see "
+        "resistor blocks), places the MOS row beside the folded resistor "
+        "bank, lays the straight bias resistor over the rails (see "
         "`layout/ldo-core/floorplan.md`), runs `klt gen-compose` to place "
-        "them, then draws the inter-block routing and the two body ties."
+        "them, draws the inter-block routing and the two body ties, and "
+        "draws the schematic's capacitors as a stacked-MiM overlay whose "
+        "plates connect to the routed nets (`_ldo_caps.py`, issue #461)."
     )
     a(f"3. `klt drc {args.cell_name}.gds --deck sky130` (curated deck)")
     a(
@@ -213,27 +230,37 @@ def main() -> int:
     a(f"- Block count: {len(compose.get('blocks', []))}")
     a(f"- Placed bbox (um), before routing: {bbox}")
     a(
-        f"- Device row: {floorplan.get('row_width_um', 0):.2f}um x "
-        f"{floorplan.get('row_height_um', 0):.2f}um"
+        f"- MOS row: x {floorplan.get('row_x0_um', 0):.2f} to "
+        f"{floorplan.get('row_width_um', 0):.2f} um "
+        f"({floorplan.get('row_width_um', 0) - floorplan.get('row_x0_um', 0):.2f} um), "
+        f"{floorplan.get('row_height_um', 0):.2f} um tall"
     )
     a(
-        f"- Routing channel: {routing.get('net_count')} met1 trunks on a "
+        f"- Routing channel: {routing.get('signal_net_count')} met1 trunks on a "
         f"{routing.get('track_pitch_um')}um pitch below the row, "
         f"{routing.get('terminal_count')} terminals landed"
     )
-    a("")
-    a("### Function groups (x extent within the row)")
-    a("")
     a(
-        "Blocks are ordered resistors -> every NMOS -> every PMOS, and inside "
-        "each of those spans by function group, so a group that has both "
-        "flavors (e.g. the error amplifier) occupies two x ranges rather than "
-        "one contiguous block. The flavor split is load-bearing: the PMOS "
-        "bodies are tied through one n-well drawn across the whole PMOS span, "
-        "and `klt extract` decides a device's flavor by n-well containment."
+        f"- Routed bounding rectangle (stdlib `_gds_area`, the area record's "
+        f"convention): {routed_bbox.width_um} um x {routed_bbox.height_um} um = "
+        f"**{routed_bbox.area_mm2} mm^2** ({routed_bbox.verdict} against "
+        "< 0.1 mm^2; `reports/LATEST-AREA` is the area record of record)"
     )
     a("")
-    a("| Group | Blocks | x0 (um) | x1 (um) | height (um) |")
+    a("### Function groups (x extent)")
+    a("")
+    a(
+        "The MOS row is ordered every NMOS -> every PMOS, inside each span by "
+        "function group, so a group that has both flavors (e.g. the error "
+        "amplifier) occupies two x ranges rather than one contiguous block. "
+        "The flavor split is load-bearing: the PMOS bodies are tied through "
+        "one n-well drawn across the whole PMOS span, and `klt extract` "
+        "decides a device's flavor by n-well containment. The resistor "
+        "groups' x extents are the bank column left of the row and the "
+        "straight strip above the rails."
+    )
+    a("")
+    a("| Group | Blocks | x0 (um) | x1 (um) | top y (um) |")
     a("| --- | --- | --- | --- | --- |")
     for group in floorplan.get("groups", []):
         a(
@@ -264,6 +291,41 @@ def main() -> int:
         )
     else:
         a("(none)")
+    a("")
+    a("### Resistors: folded bank and straight strip (issue #461)")
+    a("")
+    bank = floorplan.get("resistor_bank") or {}
+    folded = [d for d in floorplan.get("devices", []) if d.get("kind") == "res"]
+    if folded:
+        a("| Resistor | Schematic L (um) | Segments | Segment L (um) | Placement |")
+        a("| --- | --- | --- | --- | --- |")
+        for d in folded:
+            box = d["placed_bbox_um"]
+            where = (
+                f"bank block, x {box['x0']:.2f}..{box['x1']:.2f}, y {box['y0']:.2f}..{box['y1']:.2f}"
+                if d["id"] in (bank.get("order") or [])
+                else f"straight strip, x {box['x0']:.2f}..{box['x1']:.2f}, y {box['y0']:.2f}..{box['y1']:.2f}"
+            )
+            a(
+                f"| `{d['name']}` | {d['length_um']:g} | {d.get('segments', 1)} | "
+                f"{(d.get('segment_length_um') or d['length_um']):g} | {where} |"
+            )
+        a("")
+        a(
+            "A folded resistor's segment lengths sum to the schematic `L` exactly "
+            "and each keeps the schematic `W`; the segment count is the one the "
+            "folded-resistor qualification record (`layout/folded-res-qual/pvt-reports/`"
+            "`20261017-031511-76e0ba72`) found EQUIVALENT. The series joints are "
+            "li1 straps; a chain end whose straight drop would cross a block "
+            "below it jogs into a lane beside the bank. `R_BIAS` is one straight "
+            "body (DR-013) laid above the rails, its load-current end "
+            "descending onto the VIN band and its other end dropping on met1 "
+            "down the core's left edge. The li1 resistance of the lane drops "
+            "and the coupling of the overlay above the bank are not measured "
+            "by this record."
+        )
+    else:
+        a("(no resistor drawn)")
     a("")
     a("### Voltage-domain marking")
     a("")
@@ -364,26 +426,70 @@ def main() -> int:
             f"rules_skipped={len(coverage.get('rules_skipped', []) or [])}."
         )
         a("")
-    a("## Known gap: the schematic's capacitors are not drawn")
+    a("## Capacitors: stacked-MiM overlay (issue #461)")
     a("")
-    undrawn = floorplan.get("undrawn_elements", [])
-    a(
-        f"{len(undrawn)} schematic element(s) have no corresponding `klt gen` "
-        "generator at this repo's pinned `klt` commit -- there is no "
-        "capacitor/MiM family member alongside `mos_array`/`res_array`, "
-        "filed generically per `CLAUDE.md`'s friction protocol as "
-        "https://github.com/2AMLogic/klayout-tools/issues/1117:"
-    )
-    a("")
-    for element in undrawn:
-        a(f"- `{element.split()[0]}`")
-    a("")
-    a(
-        "`layout/bin/gen-ldo-reference-netlist.py` drops the same elements "
-        "from the LVS reference, so the compare stays symmetric -- their "
-        "absence is a disclosed coverage gap in both directions, not a "
-        "silent one."
-    )
+    cap_plan = floorplan.get("capacitors") or {}
+    if capacitors:
+        a(
+            "Every schematic capacitor is drawn as a parallel array of stacked "
+            "sky130 MiM units (`cap_mim_m3_1` under `cap_mim_m3_2`, the #254 "
+            "demonstrator's structure), sized so the deck's extraction law "
+            "reproduces the schematic value, and connected: the outer plates "
+            "through via stacks onto a rail tail or a met2 column, the inner "
+            "plate through a met2 column onto the net's met1 trunk. met3 is "
+            "used outside a plate only in the pass-device rail column."
+        )
+        a("")
+        a("| Capacitor | Nets (outer / inner) | Array | Unit (um) | Planned (F) | Schematic (F) | Error | Block (um) |")
+        a("| --- | --- | --- | --- | --- | --- | --- | --- |")
+        for b in capacitors:
+            a(
+                f"| `{b['name']}` | {b['plates']['outer']} / {b['plates']['inner']} | "
+                f"{b['rows']}x{b['cols']} | {b['unit_side_um']} | {b['planned_total_f']:.6e} | "
+                f"{b['target_f']:.6e} | {100 * b['planned_rel_error']:+.4f}% | "
+                f"x {b['x0_um']:.2f}..{b['x1_um']:.2f}, y {b['y0_um']:.2f}..{b['y1_um']:.2f} |"
+            )
+        a("")
+        zone = cap_plan.get("met3_rail_zone") or {}
+        a(
+            f"- Overlay blocks: {len(capacitors)}, {cap_plan.get('total_block_um2', 0):.0f} um^2 "
+            f"(MiM footprint {cap_plan.get('total_mim_footprint_um2', 0):.0f} um^2); "
+            f"largest sizing error {100 * (cap_plan.get('max_abs_rel_error') or 0):.4f}% "
+            "(grid rounding)."
+        )
+        a(
+            f"- met3 keep-out (pass-device rail column): x {zone.get('x0_um')}..{zone.get('x1_um')}, "
+            f"y {zone.get('y0_um')}..{zone.get('y1_um')} um."
+        )
+        a(
+            "- Plate landings (x um): "
+            + "; ".join(
+                f"{net} -> {', '.join(f'{x:.2f}' for x in xs)}" for net, xs in sorted((cap_plan.get("landings") or {}).items())
+            )
+        )
+        rail_taps = [
+            (b["name"], len(b["outer_taps"]), b["cols"] - 1)
+            for b in capacitors
+            if b["plates"]["outer"] in ("VOUT",)
+        ]
+        for name, used, gaps in rail_taps:
+            a(
+                f"- `{name}` contacts the VOUT tail at {used} of its {gaps} column gaps"
+                " (a gap whose met2 pad would touch a VIN sense riser under the "
+                "plate is skipped)."
+            )
+        a("")
+        a(
+            "Not established by this record: coupling between the plates and "
+            "the routing under them (the extractor models adjacent levels "
+            "only), the antenna behaviour of the large plates, and any "
+            "electrical effect of the overlay -- the loop is not requalified "
+            "here. The LVS record compares each capacitor's value to the "
+            "schematic's within 0.1 %."
+        )
+    else:
+        undrawn = floorplan.get("undrawn_elements", [])
+        a(f"{len(undrawn)} schematic element(s) are not drawn: {', '.join(e.split()[0] for e in undrawn)}")
     a("")
     a("## Provenance")
     a("")

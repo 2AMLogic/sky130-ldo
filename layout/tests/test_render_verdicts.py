@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import hashlib
 import json
 import shutil
 import subprocess
@@ -120,6 +121,37 @@ class LvsVerdictTests(unittest.TestCase):
                 )
 
 
+class LvsToleranceScopeTests(unittest.TestCase):
+    """Issue #461: the compare's 0.1 % parameter tolerance is for the
+    grid-sized MiM capacitors only; a tolerated parameter anywhere else
+    must be surfaced as a failure of the record."""
+
+    def _entry(self, klass):
+        return {"category": "device.parameter_tolerated", "severity": "warning",
+                "device": {"layout": "$1", "reference": "R_1", "class": klass}}
+
+    def test_tolerated_capacitor_values_are_in_scope(self):
+        report = {"mismatches": [self._entry("sky130_fd_pr__model__cap_mim"),
+                                 self._entry("SKY130_FD_PR__MODEL__CAP_MIM_M4")]}
+        self.assertEqual(lvs.tolerated_outside_capacitors(report), [])
+
+    def test_tolerated_resistor_or_mos_value_is_out_of_scope(self):
+        for klass in ("res_xhigh_po", "nfet", None):
+            with self.subTest(klass=klass):
+                report = {"mismatches": [self._entry("sky130_fd_pr__model__cap_mim"), self._entry(klass)]}
+                stray = lvs.tolerated_outside_capacitors(report)
+                self.assertEqual(len(stray), 1)
+                self.assertEqual(stray[0]["device"]["class"], klass)
+
+    def test_a_per_class_entry_is_read_too(self):
+        report = {"mismatches": [{"category": "device.geometry_not_compared", "device": None, "class": "nfet"}]}
+        self.assertEqual(lvs._device_class(report["mismatches"][0]), "nfet")
+
+    def test_other_categories_are_never_flagged(self):
+        report = {"mismatches": [{"category": "device.bulk_reconciled", "class": "res_xhigh_po"}]}
+        self.assertEqual(lvs.tolerated_outside_capacitors(report), [])
+
+
 class AreaVerdictTests(unittest.TestCase):
     """The area renderer copies `verdict` verbatim; its own logic is the klt
     bbox cross-check. `_gds_area.verdict_for` is covered by test_gds_area."""
@@ -158,7 +190,8 @@ class AreaCoverageTests(unittest.TestCase):
     layout record, LVS freshness against the measured bytes, and the
     standalone capacitor demonstrator cited separately."""
 
-    SHA = "a" * 64
+    GDS = b"routed-gds"
+    SHA = hashlib.sha256(GDS).hexdigest()
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -169,6 +202,8 @@ class AreaCoverageTests(unittest.TestCase):
         self.demo = self.tmp / "demo"
         (self.demo / "D1").mkdir(parents=True)
         (self.demo / "LATEST").write_text("D1\n")
+        (self.layout_dir / "ldo_core.gds").write_bytes(self.GDS)
+        (self.layout_dir / "ldo_core.placed.gds").write_bytes(b"placed-only-gds")
         (self.layout_dir / "floorplan.json").write_text(json.dumps({
             "mos_count": 2, "res_count": 1, "block_count": 3,
             "undrawn_elements": ["C_A X Y 1p m=1", "C_B X 0 2p m=1"],
@@ -207,11 +242,97 @@ class AreaCoverageTests(unittest.TestCase):
             json.dumps({"status": "match", "environment": {"layout_sha256": "sha256:" + self.SHA}}))
         self.assertEqual(self.cov()["lvs"]["freshness"], "fresh")
 
+    NET = b".subckt ldo_core\n"
+
+    def netlist_lvs(self, ext_gds=None, ext_net=None, extract=True, net_bytes=None, dir_id="L1"):
+        """A pre-extracted-netlist LVS record (issue #461)."""
+        net_sha = hashlib.sha256(self.NET).hexdigest()
+        v = self.reports / "V1"
+        (v / "lvs.json").write_text(json.dumps({
+            "status": "match", "environment": {"layout_sha256": net_sha},
+            "provenance": {"input": {"content_hash": "sha256:" + net_sha, "role": "netlist"}},
+        }))
+        (v / "ldo_core.extract.spice").write_bytes(self.NET if net_bytes is None else net_bytes)
+        (v / "layout-record-id.txt").write_text(dir_id + "\n")
+        if extract:
+            (v / "extract.json").write_text(json.dumps({
+                "netlist_sha256": ext_net or net_sha,
+                "provenance": {"input": {"content_hash": "sha256:" + (ext_gds or self.SHA), "role": "layout"}},
+            }))
+
+    def test_netlist_lvs_is_fresh_when_the_envelope_names_the_measured_gds(self):
+        self.netlist_lvs()
+        cov = self.cov()
+        self.assertEqual(cov["lvs"]["freshness"], "fresh")
+        self.assertEqual(cov["lvs"]["compared_artifact"], "extracted_netlist")
+        self.assertIn("covers these exact GDS bytes", area.coverage_markdown(cov))
+
+    def test_netlist_lvs_is_stale_when_the_envelope_names_other_bytes(self):
+        self.netlist_lvs(ext_gds="c" * 64)
+        self.assertEqual(self.cov()["lvs"]["freshness"], "STALE")
+
+    def test_netlist_lvs_directory_name_alone_never_establishes_coverage(self):
+        self.netlist_lvs(ext_gds="c" * 64, dir_id="L1")  # names the measured record, bytes differ
+        self.assertEqual(self.cov()["lvs"]["freshness"], "STALE")
+
+    def test_netlist_lvs_without_an_envelope_is_stale(self):
+        self.netlist_lvs(extract=False)
+        self.assertEqual(self.cov()["lvs"]["freshness"], "STALE")
+
+    def test_netlist_lvs_of_a_swapped_netlist_is_stale(self):
+        self.netlist_lvs(net_bytes=b".subckt other\n")
+        self.assertEqual(self.cov()["lvs"]["freshness"], "STALE")
+        self.netlist_lvs(ext_net="d" * 64)
+        self.assertEqual(self.cov()["lvs"]["freshness"], "STALE")
+
+    def test_placed_only_gds_inherits_no_record_coverage(self):
+        # The record's own files are all fresh for the routed stream; the
+        # placed-only stream in the same directory has none of them.
+        self.netlist_lvs()
+        (self.layout_dir / "mr-drc.run.json").write_text(json.dumps(
+            {"deck_present": True, "klayout_found": True, "exit_code": 0, "input_sha256": self.SHA}))
+        placed = hashlib.sha256(b"placed-only-gds").hexdigest()
+        c = area.coverage_disclosure(
+            self.layout_dir, placed, "ldo_core", reports=self.reports,
+            cap_demo_reports=self.demo, root=self.tmp,
+        )
+        self.assertEqual(c["inventory"]["status"], "unavailable")
+        self.assertIsNone(c["undrawn_elements"])
+        self.assertEqual(c["official_drc"]["state"], "unavailable")
+        self.assertEqual(c["lvs"]["freshness"], "unavailable")
+        self.assertIn("could not be read", c["statement"])
+
+    def test_official_deck_run_of_other_bytes_is_not_this_layouts(self):
+        (self.layout_dir / "mr-drc.run.json").write_text(json.dumps(
+            {"deck_present": True, "klayout_found": True, "exit_code": 0, "input_sha256": "e" * 64}))
+        self.assertEqual(self.cov()["official_drc"]["state"], "unavailable")
+
+    def test_drawn_capacitors_are_listed_and_complete_the_footprint(self):
+        fp = json.loads((self.layout_dir / "floorplan.json").read_text())
+        fp.update({
+            "undrawn_elements": [],
+            "cap_count": 2,
+            "capacitors": {"blocks": [
+                {"name": "C_A", "rows": 1, "cols": 1, "unit_side_um": 15.625,
+                 "planned_total_f": 1.0003e-12, "target_f": 1e-12},
+                {"name": "C_B", "rows": 1, "cols": 1, "unit_side_um": 15.625,
+                 "planned_total_f": 2.0006e-12, "target_f": 2e-12},
+            ]},
+        })
+        (self.layout_dir / "floorplan.json").write_text(json.dumps(fp))
+        c = self.cov()
+        self.assertEqual([b["name"] for b in c["capacitors"]["drawn"]], ["C_A", "C_B"])
+        self.assertIn("footprint includes the 2 schematic capacitor(s) (C_A, C_B) as a MiM overlay", c["statement"])
+        md = area.coverage_markdown(c)
+        self.assertIn("Capacitors drawn as a MiM overlay", md)
+        self.assertIn("`C_A` 1x1 x 15.625 um, 1.000300e-12 / 1.000000e-12 F", md)
+        self.assertNotIn("Not drawn:", md)
+
     def test_missing_official_run_is_not_clean(self):
         c = self.cov()
         self.assertEqual(c["official_drc"]["state"], "not run")
         (self.layout_dir / "mr-drc.run.json").write_text(json.dumps(
-            {"deck_present": True, "klayout_found": True, "exit_code": 0}))
+            {"deck_present": True, "klayout_found": True, "exit_code": 0, "input_sha256": self.SHA}))
         self.assertEqual(self.cov()["official_drc"]["state"], "error")  # no lyrdb: fail closed
 
     def test_demonstrator_cited_separately_and_not_as_core_evidence(self):

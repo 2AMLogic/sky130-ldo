@@ -109,16 +109,16 @@ of the claimant rather than of the tool.
 | # | Status | Reading |
 |---|---|---|
 | 1 | **`met`** | `klt signoff --attest 1 --inventory signoff/evidence/item1-inventory.json` (issue #423) checks the LDO and thermal-comparator schematics and symbols. The DR-013 k2h adoption ran `klt netlist --check --ignore-comments` with xschem 3.4.7 and the pinned sky130A PDK against `design/ldo_3v3in_1v8out.spice`. The review update verified that the schematic differs only in two drawing annotations and carried forward that netlist check. `check.sh` re-hashes the sources, netlist and inventory and carries the committed `local_only` check result. |
-| 2 | **`met`** | `klt signoff --attest 2 --input` (issue #423) on `layout/ldo-core/reports/20260924-221912-a947aa8/ldo_core.gds` — the GDS items 4 and 11 cite: readable, non-empty top cell `ldo_core`, dbu on grid. **Disclosed:** no regeneration claim (the generator has since moved on and the layout flow needs raw xschem and mints new records, out of scope); items 3, 4 and 11 were re-pinned by issue #553 to the integrated-comparator layout regenerated 2026-11-12 (`layout/ldo-core/reports/20261112-110205-820ba8b3/ldo_core.gds`, `5e617187…`; DRC, LVS and ERC re-run on it, new `M_RC*` devices placed, no `M_TC*`/`M_TSHYS*`), so item 2's attestation, still bound to the older `3e7f504b…` GDS, is no longer aligned with them (re-minting it is not part of #553). The newest committed GDS (`1698311e…`, `20261022-232042-56dd87fe`) is deliberately not the alignment target: its LVS (`20261022-231941-56dd87fe/lvs.json`) is `mismatch`, so moving items 4/11 to it would regress them. Remaining divergence: item 7's PEX pin stays on the older `52307a20…` GDS (`20260825-123551-3b4e121`); its errored PEX envelope was not re-run. |
+| 2 | **`met`** | `klt signoff --attest 2 --input` (issue #423), re-minted by issue #461 on `layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.gds` (`17a62621…`) — the compact-core GDS items 3, 4 and 11 cite: readable, non-empty top cell `ldo_core`, dbu on grid. **Disclosed:** the attestation says the stream is readable, nothing about how it was generated; the regeneration claim is the layout record's (`layout/ldo-core/reports/20261215-204213-e1483423/record.md`, minted from the schematic's own netlist by `layout/bin/run-ldo-layout-flow.sh`). Items 2, 3, 4 and 11 are aligned again (the #553 divergence is closed). Remaining divergence: item 7's PEX pin stays on the older `52307a20…` GDS (`20260825-123551-3b4e121`); its errored PEX envelope was not re-run, and the post-layout leg has not been re-cut on the compact core. |
 | 3 | **`met`** | `klt drc` on that GDS, `status: clean`, `violation_count: 0`, pinned to the GDS's own sha256. **Read the coverage disclosure below before treating this as "DRC clean".** |
-| 4 | **`met`** | `klt lvs`, `status: match`, layout vs. the schematic-derived reference netlist. **Five disclosed warnings below.** Re-pointed by issue #127 at a klt 0.6.0 re-run whose `provenance.input.content_hash` is non-null, so the manifest now pins this citation directly instead of relying only on `signoff/artifact-pins.json`. |
-| 5 | `unmet` / `check_failed` | **Graded from evidence since issue #449.** `signoff/make_item5_envelope.py` wraps the eleven committed corner-matrix records into `klt sim`-shaped envelopes (`signoff/evidence/item5-<bench>-<record>.sim.json`) **without re-simulating** — the *wrap* route, not a `klt sim` re-run. Every value, limit and verdict is copied verbatim from the record; the ratified bound is checked against the record's own limit before anything is written, and each envelope is pinned to the netlist snapshot its record simulated (not necessarily the current schematic — `measurements/characterization.md` reports freshness). `spec_rows."5"` declares 16 entries, including the electrical clamp clause and the full Current limit row. Failing rows, named by the grader: `thermal-comparator` (partial comparator coverage; the full `thermal` row is a declared gap), `dropout`, `enable-shutdown`, `iq`, `load-regulation`, `load-transient`, `psrr`, `stability`, `startup` (`startup` is measurement-driven, PR #652: the #336 twelve-leg ESR-grid record is the first startup evidence that measures ramp monotonicity, and all 540 legs fail the strict 0 V drawdown tolerance — the open decision-record question in `sim/README.md`, #309; the electrical conditions all pass; `enable-shutdown` fails on the November fleet record `20261124-042548-d0bee518` since issue #945 — 36/45 corners, the 9 failing corners carrying run-level solver diagnostics under the #171 gate while every bounded shutdown-Iq and leakage value stays inside its bound — which supersedes the August 45/45 PASS the rollup and this item had kept citing; `load-transient`, `psrr` and `stability` are likewise re-cited on their November records behind unchanged FAILs). Covered and passing: `current-limit-electrical` and `output` (both via the #647 current-limit envelope `20261122-220637-f1d875fa`, which supersedes the #177 record's solver-graded 41/45: leg 2's dc `vforce` sweep is now seeded with the bench's IC_SEED `.nodeset` card and leads the deck, and the full matrix is 45/45 PASS with zero #171 solver diagnostics while every graded value matches the superseded record to 4-5 significant digits — no ratified bound was touched), plus `line-regulation`. Thermal has partial comparator coverage at 29 of 30 load/corner pairs. The missing pair is rated load at ff/2.97 V. `iq` is declared `ratified: false` (DR-009 is `proposed`). Declared gaps: `current-limit` (continuous-short survival requires a qualified assembly and output recovery after fault removal), `area` (a layout measurement, not a netlist sim; a **failing** row at 0.4519 mm² against the ratified < 0.1 mm², and only a lower bound because the four capacitors C_COMP, C_CL, C_SS and C_TS are not drawn; graded by the layout record `20261023-170539-a8292e91`; `klt economy --budget-um2` can grade it, but no grader envelope kind exists for it) and `output-noise` (waived). The dropout record is a one-corner attribution run (`is_subset`), so its envelope could never be better than `pass_partial`. Input and Load are stimulus conditions, not graded rows. As each row-level issue lands a new record, re-mint its envelope (append-only: a new file, re-point the manifest and pin). Row-level design work: #314, #370, #375, #345, #381, #213. |
+| 4 | **`met`** | `klt lvs`, `status: match`, the layout's extracted netlist vs. the schematic-derived reference netlist. **Twelve disclosed warnings below.** Re-pinned by issue #461 to the compact-core record (every capacitor drawn and compared). Re-pointed by issue #127 at a klt 0.6.0 re-run whose `provenance.input.content_hash` is non-null, so the manifest now pins this citation directly instead of relying only on `signoff/artifact-pins.json`. |
+| 5 | `unmet` / `check_failed` | **Graded from evidence since issue #449.** `signoff/make_item5_envelope.py` wraps the eleven committed corner-matrix records into `klt sim`-shaped envelopes (`signoff/evidence/item5-<bench>-<record>.sim.json`) **without re-simulating** — the *wrap* route, not a `klt sim` re-run. Every value, limit and verdict is copied verbatim from the record; the ratified bound is checked against the record's own limit before anything is written, and each envelope is pinned to the netlist snapshot its record simulated (not necessarily the current schematic — `measurements/characterization.md` reports freshness). `spec_rows."5"` declares 16 entries, including the electrical clamp clause and the full Current limit row. Failing rows, named by the grader: `thermal-comparator` (partial comparator coverage; the full `thermal` row is a declared gap), `dropout`, `enable-shutdown`, `iq`, `load-regulation`, `load-transient`, `psrr`, `stability`, `startup` (`startup` is measurement-driven, PR #652: the #336 twelve-leg ESR-grid record is the first startup evidence that measures ramp monotonicity, and all 540 legs fail the strict 0 V drawdown tolerance — the open decision-record question in `sim/README.md`, #309; the electrical conditions all pass; `enable-shutdown` fails on the November fleet record `20261124-042548-d0bee518` since issue #945 — 36/45 corners, the 9 failing corners carrying run-level solver diagnostics under the #171 gate while every bounded shutdown-Iq and leakage value stays inside its bound — which supersedes the August 45/45 PASS the rollup and this item had kept citing; `load-transient`, `psrr` and `stability` are likewise re-cited on their November records behind unchanged FAILs). Covered and passing: `current-limit-electrical` and `output` (both via the #647 current-limit envelope `20261122-220637-f1d875fa`, which supersedes the #177 record's solver-graded 41/45: leg 2's dc `vforce` sweep is now seeded with the bench's IC_SEED `.nodeset` card and leads the deck, and the full matrix is 45/45 PASS with zero #171 solver diagnostics while every graded value matches the superseded record to 4-5 significant digits — no ratified bound was touched), plus `line-regulation`. Thermal has partial comparator coverage at 29 of 30 load/corner pairs. The missing pair is rated load at ff/2.97 V. `iq` is declared `ratified: false` (DR-009 is `proposed`). Declared gaps: `current-limit` (continuous-short survival requires a qualified assembly and output recovery after fault removal), `area` (a layout measurement, not a netlist sim; a **passing** row since issue #461 at 0.084136 mm² against the ratified < 0.1 mm² with all four capacitors C_COMP, C_CL, C_SS and C_TS drawn; graded by the layout record `20261215-204251-e1483423` and rolled up in `measurements/characterization.md`; `klt economy --budget-um2` can grade it, but no grader envelope kind exists for it) and `output-noise` (waived). The dropout record is a one-corner attribution run (`is_subset`), so its envelope could never be better than `pass_partial`. Input and Load are stimulus conditions, not graded rows. As each row-level issue lands a new record, re-mint its envelope (append-only: a new file, re-point the manifest and pin). Row-level design work: #314, #370, #375, #345, #381, #213. |
 | 6 | **`met`** | Cites a real `klt yield` report (`sim/mc-output-accuracy/klt-responses/20260927-093538-227be3e.yield.json`) over the n=200 Monte Carlo campaign: empirical yield **at least 98.1725 % at 95 % confidence** (100 % of 200 samples inside the ratified ±2 % Output window, so the interval is bounded only from below), Cpk 1.34664, sigma-to-spec 4.04σ, sample size `sufficient`, and a deterministic **negative control graded `detected`** — a seeded known-bad variant (feedback divider mis-ratioed +10 %) whose 0/40 in-window draws the same statistics reject with non-overlapping intervals. Issue #203 minted the report (the evidence *kind* the checklist names, which this repo had none of until then); issue #211 added the negative control the item's text also asks for. **The payload status is `reported`, not `pass` — read "Item 6 is `met` — what it says, and the one thing it does not" below before reading anything into this row.** |
 | 7 | `unmet` / `check_failed` | Cites the real `klt pex` run (`sim/pex-post-layout/klt-responses/20260825-125102-3b4e121.pex.json`), pinned to the same layout GDS items 3 and 4 were run on: `status: error`, **135 of 135 delta rows errored, 0 passed**. Item 7 accepts no other evidence kind, so nothing weaker could stand in. A newer `klt pex` record now exists that does *not* error — **and is deliberately still not cited**; see "Item 7 has a passing record that this manifest declines to cite" below. Tracked as issues #122 and #142. |
 | 8 | **`met`** | Cites `evidence/characterization.generic.json`, a generic envelope wrapping `measurements/characterization.md`. **This says the rollup exists and is current — not that its rows pass.** See below. |
 | 9 | **`met`** | `klt signoff --attest 9` (issue #423): all 20 tracked `sim/*/testbench/*.sch` exist, the PDK and tool versions are pinned; the exact values are the attested pins in [`evidence/item9-attestation.generic.json`](evidence/item9-attestation.generic.json) (the envelope the block manifest cites), which `check-item9-pins.py` compares against `sim/pdk.json`. **Disclosed:** the declared cold start is the PDK-free harness unit suite (`sim/tests`), not the PDK-gated end-to-end smoke run (`ciel` is absent on the sweep worker). |
 | 10 | **`met`** | `klt signoff --attest 10` (issue #423): README, LICENSE, `docs/environment-setup.md`, `sim/README.md` and the CI workflow exist; `npm run lint` and the pin re-hash exit 0. |
-| 11 | **`met`** | Power delivery (structural). A compound citation, as `klt signoff` requires for this item. The first part is the `klt erc` supply-spec run `layout/ldo-core/reports/20261112-110312-820ba8b3/erc_supply.json`, on the layout record `LATEST` names: both supplies are one island each, both ties are checked, and four falsification controls fired. The second part is item 4's own LVS report, on the byte-identical GDS. **Read "Item 11 is `met` — what it says, and what it does not" below; one of its two ties rests on an asserted substrate region, and the antenna half is `clean_partial`.** Issue #112. |
+| 11 | **`met`** | Power delivery (structural). A compound citation, as `klt signoff` requires for this item. The first part is the `klt erc` supply-spec run `layout/ldo-core/reports/20261215-211016-593dd3e0/erc_supply.json`, on the layout record `LATEST` names: both supplies are one island each, both ties are checked, and four falsification controls fired. The second part is item 4's own LVS report, extracted from the byte-identical GDS. **Read "Item 11 is `met` — what it says, and what it does not" below; one of its two ties rests on an asserted substrate region, and the antenna half is `clean_partial`.** Issue #112. |
 
 ### Item 3 is `met`, and the coverage its "clean" was measured inside
 
@@ -128,33 +128,36 @@ enumerated **in the claim**, and is explicit that this is claimant-enforced:
 not evidence that the gaps were disclosed. Quoted verbatim from the cited
 envelope's own `coverage` block:
 
-- Cited envelope (issue #564): [`20261112-125900-820ba8b3/drc.json`](../layout/ldo-core/reports/20261112-125900-820ba8b3/drc.json)
-  — `status: clean`, `violation_count: 0`, a DRC-only record run with
-  `klt drc` from the repo root on the already-pinned GDS
-  `20261112-110205-820ba8b3/ldo_core.gds` (`5e617187…`, the one items 4 and 11
-  also cite). It records that GDS repo-relative (`file.path`, `scope: repo`), so
-  the grader re-hashes it itself and item 3 reads `input_verified: true` on any
-  checkout. It supersedes `20261112-110205-820ba8b3/drc.json` (same verdict and
-  GDS, but an absolute worktree path in `file`, so `input_verified: null`),
-  which stays in place as an append-only record, as do the older
+- Cited envelope (issue #461): [`20261215-204213-e1483423/drc.json`](../layout/ldo-core/reports/20261215-204213-e1483423/drc.json)
+  — `status: clean`, `violation_count: 0`, the compact-core layout record's own
+  `klt drc` run from the repo root on `layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.gds`
+  (`17a62621…`, the one items 2, 4 and 11 also cite). It records that GDS
+  repo-relative (`file.path`, `scope: repo`), so the grader re-hashes it itself
+  and item 3 reads `input_verified: true` on any checkout. It supersedes the
+  #553-era envelopes (`20261112-125900-820ba8b3`, `20261112-110205-820ba8b3`),
+  which stay in place as append-only records, as do the older
   `20260924-221821-a947aa8` and `20260825-123551-3b4e121` envelopes.
-- `layers_checked` — eighteen layers: `64/20` (nwell), `65/20` (diff), `65/44`
-  (tap), `66/20` (poly), `66/44` (licon1), `67/20` (li1), `67/44` (mcon),
-  `68/20` (met1), `68/44` (via), `69/20` (met2), `69/44` (via2), `70/20`
-  (met3), `75/20` (hvi), `79/20` (urpm), `86/20` (rpm), `93/44`, `94/20`
-  (psdm), `95/20`.
+- `layers_checked` — twenty-three layers: `64/20` (nwell), `65/20` (diff),
+  `65/44` (tap), `66/20` (poly), `66/44` (licon1), `67/20` (li1), `67/44`
+  (mcon), `68/20` (met1), `68/44` (via), `69/20` (met2), `69/44` (via2),
+  `70/20` (met3), `70/44` (via3), `71/20` (met4), `71/44` (via4), `72/20`
+  (met5), `75/20` (hvi), `79/20` (urpm), `89/44` (capm), `93/44` (nsdm),
+  `94/20` (psdm), `95/20` (npc), `97/44` (capm2). `86/20` (rpm) left the list
+  with #461's schematic: every resistor is `res_xhigh_po` now, so the stream
+  draws no rpm geometry.
 - `layers_in_stream_without_rules` — three layers are drawn in this stream that
   the deck has no rule for: `66/13` (poly.res marker), `68/5` (met1.pin) and
   `69/5` (met2.pin). `marker_blind_layers_in_stream` is empty. A "clean"
   verdict says nothing about these three.
-- `rules_skipped` — **68 rules the deck carries but this run did not
-  evaluate**: the `capm`/`capm2` MIM capacitor rules, the `met4`/`met5` rules,
-  `via3.*`/`via4.*` space/width/angle/ongrid, the `.angle.1`/`.ongrid.1`
-  checks for layers this stream does not draw (`dnwell`, `hvntm`, `hvtp`,
-  `hvtr`, `lvtn`, `mf`, `ncm`, `nsm`, `pad`, `pwbm`, `pwde`, `pwell_rs`,
-  `tunm`, `uhvi`, `vhvi`, `vpp`) and `areaid_re.ongrid.1`. The block routes on
-  met1/met2 (with met3 present), so none of these gates it, but they were not
-  evaluated and are not claimed.
+- `rules_skipped` — **36 rules the deck carries but this run did not
+  evaluate** (`no_applicable_geometry`): the `.angle.1`/`.ongrid.1` checks for
+  layers this stream does not draw (`dnwell`, `hvntm`, `hvtp`, `hvtr`, `lvtn`,
+  `mf`, `ncm`, `nsm`, `pad`, `pwbm`, `pwde`, `pwell_rs`, `rpm`, `tunm`, `uhvi`,
+  `vhvi`, `vpp`), `rpm.width.1` and `areaid_re.ongrid.1`. Since #461 the
+  `capm`/`capm2` MIM capacitor rules and the `met4`/`met5`/`via3`/`via4`
+  rules are **exercised** (the MiM overlay draws them) and pass; the official
+  PDK deck additionally checks the two-adjacent-edge enclosures and `capm.2b`
+  this curated deck lists under `unmodeled_rules`.
 - `deck_scope` — `cap2m`, `capm`, `ct`, `difftap`, `li`, `licon`, `m1`, `m2`,
   `m3`, `m4`, `m5`, `npc`, `nsdm`, `nwell`, `poly`, `psdm`, `rpm`, `urpm`,
   `via`, `via2`, `via3`, `via4`, `x`: the DRM chapters this deck transcribes.
@@ -164,29 +167,48 @@ envelope's own `coverage` block:
 
 ### Item 4 is `met`, and what that compare did and did not ask
 
-`status: match`, 27/27 nets, 51/51 devices, 4/4 pins, engine `klayout`
-0.30.13, layout vs. `reference.spice` (mechanically translated from the
-schematic's own xschem netlist by `layout/bin/gen-ldo-reference-netlist.py`,
-so both sides descend from the one schematic). Cited record:
-[`20261112-110237-820ba8b3`](../layout/ldo-core/reports/20261112-110237-820ba8b3/record.md)
-(issue #553, the record `layout/ldo-core/reports/LATEST-LVS` names), run on the
-same GDS as items 3 and 11 (`sha256:5e617187…`), so the three items' hashes now
-agree. It carries a real `provenance.input.content_hash`, so
-`signoff/block-manifest.json` pins item 4 directly. It replaces the earlier
-`20260924-221912-a947aa8` record (and the klt 0.2.0 `20260825-123628-3b4e121`
-record before it), which stay in place as append-only history. Item 4 requires
-warnings-only mismatches to be listed with the claim; there are five, all
+`status: match`, 27/27 nets, 59/59 devices, 4/4 pins, engine `klayout`
+0.30.14, the layout's `klt extract` netlist vs. `reference.spice` (mechanically
+translated from the schematic's own xschem netlist by
+`layout/bin/gen-ldo-reference-netlist.py`, so both sides descend from the one
+schematic). Cited record:
+[`20261215-204244-e1483423`](../layout/ldo-core/reports/20261215-204244-e1483423/record.md)
+(issue #461, the record `layout/ldo-core/reports/LATEST-LVS` names), extracted
+from the same GDS as items 2, 3 and 11 (`layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.gds`,
+`sha256:17a62621…`, the record its `layout-record-id.txt` names). Since #461
+the compare reads the pre-extracted netlist (`layout.netlist`), because the
+pinned klt's GDS-direct path mis-combines the two stacked MiM classes
+(klayout-tools#3019); so the envelope's `provenance.input.content_hash` — and
+the manifest's pin — is the extracted netlist's hash (`f5b2ce87…`), and the GDS
+is pinned on disk by `signoff/artifact-pins.json` against the layout record's
+copy. The 59 devices are the 48 MOS, the 5 resistors (each folded chain folded
+back into one element by `options.combine_devices`) and the 8 MiM elements
+(the four capacitors, one element per MiM class). It replaces the earlier
+`20261112-110237-820ba8b3` record (and the #127 and klt 0.2.0 records before
+it), which stay in place as append-only history. Item 4 requires warnings-only
+mismatches to be listed with the claim; there are twelve, all
 `severity: warning`:
 
-- Two `device.bulk_reconciled` — the request added a `W` (bulk) terminal to the
-  reference classes `RES_HIGH_PO` (1 instance) and `RES_XHIGH_PO` (3
-  instances) and tied it to reference net `0`. **That terminal's connectivity
-  was asserted by the request, not read from the reference netlist**, so the
-  resistor-body dimension of this compare is not independently verified.
-- Two `device.geometry_not_compared` — `res_high_po` and `res_xhigh_po` are
-  resistor classes whose `A`/`L`/`P`/`W` parameters KLayout declares
-  *secondary*, so they took no part in the compare: **resistor geometry is not
-  verified by this LVS**, and could differ between the two sides by any amount.
+- One `device.bulk_reconciled` — the request added a `W` (bulk) terminal to the
+  reference class `RES_XHIGH_PO` (5 instances) and tied it to reference net `0`.
+  **That terminal's connectivity was asserted by the request, not read from
+  the reference netlist**, so the resistor-body dimension of this compare is
+  not independently verified.
+- Three `device.geometry_not_compared` — `res_xhigh_po` and the two MiM classes
+  `sky130_fd_pr__model__cap_mim` / `_mim_m4` are device classes whose
+  `A`/`P` (and `L`/`W` for the resistor) parameters KLayout declares
+  *secondary*, so they took no part in the compare: **geometry is not verified
+  by this LVS beyond the compared `R` and `C`**, and could differ between the
+  two sides by any amount.
+- Eight `device.parameter_tolerated` — the capacitors' `C` differs from the
+  schematic value by 0.0058 % to 0.0312 %, inside the request's
+  `options.parameter_tolerance` of 0.1 %. The plates are sized on the 0.005 µm
+  grid, so their drawn value reproduces the schematic value to within 0.04 %,
+  never exactly. **The tolerance is a single number for the whole compare**, so
+  the record's renderer scopes it: a `device.parameter_tolerated` entry on any
+  non-capacitor class fails the record, and none is present — every other
+  class compared exactly. A negative control (C_COMP perturbed by 2 %, 20× the
+  tolerance) reports `mismatch` in the same record.
 - One `topology` — the `pnp` device class has no counterpart on the other side,
   and no devices of that class were extracted either; not a real topology
   mismatch.
@@ -207,11 +229,14 @@ this klt-0.6.0 record now answers, both weakly:
   verify, so the field reports the (trivial) all-clear rather than being
   silent about the question.
 
-And one scope limit that is not a tooling artifact: **the schematic's four MiM
-capacitors are dropped from both sides of the compare** — `klt gen` at this
-repo's pinned commit has no capacitor generator (klayout-tools#1117), so they
-are neither drawn nor referenced. A match over a netlist that excludes the
-compensation and bypass capacitors is a match over the rest of the circuit.
+The scope limit the #553 record carried — the schematic's four MiM capacitors
+dropped from both sides — is closed: since #461 they are drawn (stacked-MiM
+overlay) and stated in the reference as one element per MiM class at half the
+schematic value, so the compare covers the whole schematic. What the compare
+still does not ask is the overlay's electrical effect: plate-to-routing
+coupling and the loop's behaviour with the real parasitics are not measured
+by any record on the compact core (the post-layout leg is item 7's, and it
+has not been re-cut on this layout).
 
 ### Item 5 Thermal evidence
 
@@ -570,9 +595,11 @@ generated by `measurements/build_characterization_report.py`, never
 hand-edited, byte-reproducible against an unchanged tree, and carries its own
 `--check` mode.
 
-The report grades **10 FAIL, 2 PASS, 1 PARTIAL and 3 N/A**. Dropout,
+The report grades **9 FAIL, 3 PASS, 1 PARTIAL and 3 N/A**. Dropout,
 Load regulation, Load transient, PSRR, Iq, Startup/soft-start, Enable/shutdown,
-Thermal, Area and Stability fail. Output and Line regulation pass.
+Thermal and Stability fail. Output, Line regulation and Area pass (Area moved
+FAIL → PASS with issue #461: the compact core measures 0.084136 mm² with every
+capacitor drawn; the ratified row is unchanged).
 Current limit is PARTIAL because its electrical clamp passed while
 continuous-short survival remains unqualified.
 
@@ -625,18 +652,20 @@ when issue #112's `klt erc` supply spec landed. The manifest entry is a
 **list** of two citations, the compound shape `klt signoff` grades this item
 from:
 
-1. `layout/ldo-core/reports/20261112-110312-820ba8b3/erc_supply.json`. This is
+1. `layout/ldo-core/reports/20261215-211016-593dd3e0/erc_supply.json`. This is
    the `klt erc` run of `layout/ldo-core/erc-supply-spec.json` against layout
-   record `20261112-110205-820ba8b3` (issue #553). `erc_status` is `clean`.
+   record `20261215-204213-e1483423` (issue #461). `erc_status` is `clean`.
    `VIN` and `0` are both declared `kind: supply` and each resolves to exactly
    one electrical island. Both `ties[]` are checked, none skipped as
    degenerate. The record's four falsification controls each fire the rule
    the clean verdict claims the absence of (`record.md` there).
-2. `layout/ldo-core/reports/20261112-110237-820ba8b3/lvs.json`, item 4's own
+2. `layout/ldo-core/reports/20261215-204244-e1483423/lvs.json`, item 4's own
    report, `status: match`, with `VIN` and `0` both paired in
    `net_correspondence` against the schematic-derived reference.
 
-Both parts are pinned to one GDS hash (`sha256:5e617187…`): the ERC run and
+The ERC part is pinned to the GDS hash (`sha256:17a62621…`); the LVS part is
+pinned to the extracted netlist's hash (`sha256:f5b2ce87…`) and names the
+same layout record, whose GDS copy it carries byte-identical: the ERC run and
 the LVS compare are provably about the same layout revision.
 `input_verified: true` — the grader re-hashed that GDS itself, which works
 from any checkout because `run-ldo-erc-flow.sh` records repo-relative paths.
@@ -651,13 +680,28 @@ What it does **not** say:
   off its tap and gets `erc.missing_tie`. It is still the caller's word about
   where the substrate is.
 - **Connectivity, not robustness.** The block draws exactly one substrate tap
-  and one n-well tap across ~2.4 mm. Item 11 asks whether each region's tap
+  and one n-well tap across ~0.44 mm (the compact core; ~2.4 mm before #461). Item 11 asks whether each region's tap
   reaches its net. It asks nothing about tap density or latch-up.
 - **The antenna half is `clean_partial`**, not `clean`. Declaring met3 (which
   #154's VIN rail is drawn on) adds 18 gate × met3 pairs that `klt` has no
-  sky130 limit for, so they are skipped as `missing_antenna_limit`. Item 11
-  does not grade antenna (klayout-tools#1994). The grader carries the
+  sky130 limit for, so they are skipped as `missing_antenna_limit`; since #461
+  the met4/met5 pairs join them (the MiM overlay draws those levels, and a
+  supply's outer plate is strapped to them, so they had to be declared).
+  Item 11 does not grade antenna (klayout-tools#1994). The grader carries the
   skip list in the citation's `coverage_qualification` rather than hiding it.
+  The large plates sit on exactly the levels whose limits are skipped, so the
+  antenna question for the nets they join is the part this run does not answer.
+- **The MiM capacitors are carved out as device bodies.** `klt erc` traces
+  conductors with no device recognition (klayout-tools#2183), and a MiM unit's
+  via array sits on the capm top plate above the dielectric: with via3 declared
+  met3↔met4, the first #461 run read every capacitor as a short between its
+  plates (the gate net `CL_CMP,TS_CMP,VIN` carried VIN's whole metal area and
+  an antenna ratio of 113 on li1 against a limit of 75). The spec's `devices[]`
+  now declares `89/44` (capm) on the met3 role and `97/44` (capm2) on met4,
+  which subtracts each top plate's footprint from the bottom plate under it —
+  exactly the area the dielectric separates — and the plates read as separate
+  terminals. `provenance.devices` in the cited envelope records all three
+  carve-outs (`poly_res`, `mim_cap_m3`, `mim_cap_m4`).
 - **Not IR-drop or EM.** `klt power` stays outside this item by design; see
   the current-density note in `layout/README.md`.
 - **`power_connectivity` in the LVS part is still `"unchecked"`** (see item 4
@@ -825,14 +869,15 @@ The manifest pin is the weaker of the two checks, though, and it did not
 replace the stronger one. `klt signoff` grades a manifest pin against the
 *cited envelope's own* claim about its input and never opens the artifact
 (items 6 and 11 excepted, which the grader re-hashes itself), so **all
-thirteen artifacts behind all six citations are also pinned in
+fourteen artifacts behind all six citations are also pinned in
 `signoff/artifact-pins.json` and re-hashed on disk by `check.sh`**:
 
 | Item | Artifact re-hashed by CI | Hash claim cross-checked against |
 |---|---|---|
-| 3 | `…/20261112-110205-820ba8b3/ldo_core.gds` | envelope `provenance.input.content_hash` + manifest pin |
-| 4 | `…/20261112-110237-820ba8b3/ldo_core.gds` | envelope `environment.layout_sha256` + manifest pin |
-| 4 | `…/20261112-110237-820ba8b3/reference.spice` | envelope `environment.reference_sha256` |
+| 3 | `…/20261215-204213-e1483423/ldo_core.gds` | envelope `provenance.input.content_hash` + manifest pin |
+| 4 | `…/20261215-204244-e1483423/ldo_core.extract.spice` | envelope `environment.layout_sha256` + manifest pin (since #461 the compare hashes the extracted netlist) |
+| 4 | `…/20261215-204244-e1483423/ldo_core.gds` | on-disk only: the layout record's GDS copy, byte-identical to the one items 2, 3 and 11 pin |
+| 4 | `…/20261215-204244-e1483423/reference.spice` | envelope `environment.reference_sha256` |
 | 6 | `…/klt-responses/20260927-093538-227be3e.samples.json` | the samples document the cited `klt yield` report names + manifest pin (no envelope claim to cross-check — a yield report makes none) |
 | 6 | `sim/mc-output-accuracy/klt-responses/20260925-131502-808cece.json` | derived sample-set document `provenance.nominal.sha256` |
 | 6 | `sim/mc-output-accuracy/netlist-snapshots/20260925-131502-808cece.spice` | campaign envelope `provenance.input.content_hash` (== `environment.netlist_sha256`) |
@@ -841,8 +886,8 @@ thirteen artifacts behind all six citations are also pinned in
 | 7 | `…/20260825-123551-3b4e121/ldo_core.gds` | envelope `provenance.input.content_hash` + manifest pin |
 | 7 | `sim/pex-post-layout/netlist-snapshots/20260825-125102-3b4e121.pex.extract.spice` | envelope `extraction.netlist_sha256` |
 | 8 | `measurements/characterization.md` | envelope `provenance.input.content_hash` + manifest pin |
-| 11 | `…/20261112-110205-820ba8b3/ldo_core.gds` | ERC envelope `provenance.input.content_hash` + manifest pin (part 1) |
-| 11 | `…/20261112-110237-820ba8b3/ldo_core.gds` | LVS envelope `environment.layout_sha256` + manifest pin (part 2) |
+| 11 | `…/20261215-204213-e1483423/ldo_core.gds` | ERC envelope `provenance.input.content_hash` + manifest pin (part 1) |
+| 11 | `…/20261215-204244-e1483423/ldo_core.extract.spice` | LVS envelope `environment.layout_sha256` + manifest pin (part 2) |
 
 Neither half is redundant: the manifest pin is what the *grader* (and the
 fleet roll-up that consumes this manifest) can verify without this repo's
@@ -878,9 +923,9 @@ In dependency order, not effort order:
    FAIL (see the item-5 row above). That is a design program (issues #115–#121),
    not a manifest problem, and no citation here can shortcut it. The envelope
    conversion (issue #449) is done, so the grader now names the failing rows;
-   `area` stays a declared gap (a failing row: 0.4519 mm² against < 0.1 mm², a
-   lower bound with four capacitors undrawn, per the layout record
-   `20261023-170539-a8292e91`) until a layout-area envelope kind exists;
+   `area` stays a declared gap (a **passing** row since #461: 0.084136 mm²
+   against < 0.1 mm² with every capacitor drawn, per the layout record
+   `20261215-204251-e1483423`) until a layout-area envelope kind exists;
    `klt economy --budget-um2` can grade it meanwhile.
 2. **Item 7** no longer needs the `klt pex` leg to stop erroring (issue #142
    did that), nor the request to declare limits (issue #154 did that), nor the
@@ -1103,3 +1148,54 @@ Only item 8's pin moved (`artifact-pins.json`, `block-manifest.json`,
 `content_hash` alone, so no item changed status or reason and no per-item
 reading above needed to change. No ratified bound, spec row, DR or sim record
 changed.
+
+## Note from #461 (compact core with every capacitor drawn: items 2, 3, 4 and 11 re-pinned, Area PASS, item 8 re-pinned)
+
+Issue #461 replaced the single-row floorplan with the compact one the #459 area
+study budgeted: the MOS row keeps its placement, the feedback and compensation
+resistors move into a folded bank column at its left, `R_BIAS` (one straight
+body, DR-013) is laid across the core above the rails, and the schematic's four
+MiM capacitors are drawn as a stacked-MiM overlay whose plates connect to the
+routed nets. The routed core measures 443.360 µm × 189.770 µm = **0.084136 mm²**
+against the ratified `< 0.1 mm²` (strict), cross-checked against `klt stats`
+(area record `20261215-204251-e1483423`). Every earlier layout record stays in place as
+append-only history.
+
+What moved, and what each move rests on:
+
+- **Layout/DRC** (`20261215-204213-e1483423`, PASS): clean under the curated `klt drc` deck and
+  the PDK's own `sky130A_mr.drc`. Twenty-three layers are checked now (was
+  eighteen): the overlay puts met4, met5, via3, via4, capm and capm2 in scope,
+  and `rpm` left with the schematic (every resistor is `res_xhigh_po`).
+- **LVS** (`20261215-204244-e1483423`, MATCH): 27/27 nets, 59/59 devices, 4/4 pins. The compare
+  reads the record's pre-extracted netlist (`layout.netlist`), because the
+  pinned klt's GDS-direct path mis-combines the two stacked MiM classes
+  (klayout-tools#3019). The envelope's input hash is therefore the extracted
+  netlist's, and the manifest's item-4 and item-11-LVS pins follow it; the GDS
+  is pinned on disk against the layout record's copy. A 0.1 %
+  `parameter_tolerance` covers the grid-sized plate values only (the record
+  fails on a tolerated parameter anywhere else), and a perturbed-C_COMP
+  negative control mismatches.
+- **ERC** (`20261215-211016-593dd3e0`, item 11 MET, antenna `clean_partial` as before): the supply
+  spec declares met4/met5 with via3/via4, the compact floorplan's substrate box
+  (`[105.5, 0.0, 211.0, 80.5]`, re-derived from the GDS on every run), and the
+  MiM top plates as device bodies — without the carve-out, a via3 on the capm
+  plate reads as a met3–met4 connection through the dielectric and shorts
+  every capacitor. All four falsification controls fire.
+- **Item 2** is re-attested on the same GDS, so items 2, 3, 4 and 11 are
+  aligned again (the #553 divergence is closed).
+- **Item 8 / the rollup**: Area moves FAIL → PASS; the rollup is now
+  9 FAIL / 3 PASS / 1 PARTIAL / 3 N/A. Regenerated on the declared toolchain
+  (xschem 3.4.7, sky130A `f6eeac7d`) with a plain `--check --offline` passing.
+  The same new hash is carried by `artifact-pins.json`, `block-manifest.json`
+  and `evidence/characterization.generic.json`.
+- **Item 5**: the `area` row stays a declared gap (no grader envelope kind
+  exists for a layout-area verdict) but its text now records the PASS. No other
+  row, and no `sim/` record, changed.
+
+The verdict of record is unchanged at T1 9/11 (`tier: null`); items 5 and 7
+stay `unmet` for the reasons above. Not done here, and not claimed: the
+post-layout (item 7) leg has not been re-cut on the compact core, and no record
+measures the overlay's coupling or the loop's behaviour with the real
+parasitics — that electrical requalification is separate work. No ratified
+bound, spec row, DR or sim record changed.

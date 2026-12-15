@@ -19,12 +19,13 @@ implementation); a disagreement is recorded, not hidden.
 Every record also carries a `coverage` disclosure (issue #318), read from the
 measured layout record's own files rather than restated: the drawn MOS /
 resistor inventory and pass-device width (`floorplan.json`), the schematic
-elements that are NOT drawn (the capacitors), the official-deck DRC result for
-that exact layout record (fail-closed reader `_official_drc.py`), whether the
-`LATEST-LVS` record checked these exact GDS bytes, and the standalone
-capacitor/rail demonstrator cited separately. A footprint measured without the
-capacitors is not evidence that a complete, capacitor-inclusive core meets the
-Area row, and the record says so.
+elements that are NOT drawn (none since the #461 capacitor overlay; the
+capacitors are listed with their planned values when drawn), the official-deck
+DRC result for that exact layout record (fail-closed reader
+`_official_drc.py`), whether the `LATEST-LVS` record extracted these exact
+GDS bytes, and the standalone capacitor/rail demonstrator cited separately. A
+footprint measured without the capacitors is not evidence that a complete,
+capacitor-inclusive core meets the Area row, and the record says so.
 
 Standard library only. Usage:
     python3 layout/bin/render-ldo-area-record.py [--gds PATH] [--klt klt]
@@ -111,6 +112,17 @@ def _rel(path: Path, root: Path) -> str:
         return str(path)
 
 
+def _sha_of(path: Path) -> str | None:
+    try:
+        return ga.sha256_file(path)
+    except OSError:
+        return None
+
+
+def _norm(h: object) -> str:
+    return str(h or "").removeprefix("sha256:")
+
+
 def coverage_disclosure(
     layout_dir: Path, gds_sha: str, cell: str, reports: Path = REPORTS,
     cap_demo_reports: Path = CAP_DEMO_REPORTS, root: Path = REPO_ROOT,
@@ -123,8 +135,23 @@ def coverage_disclosure(
     """
     cov: dict = {}
 
-    fp = _read_json(layout_dir / "floorplan.json")
-    if fp is None:
+    # Everything below is read from the layout record directory, so it only
+    # describes the measured bytes when those bytes ARE that record's routed
+    # `ldo_core.gds`. `--gds` pointed at another stream in the directory (the
+    # placed-only one, which has no capacitors) must not inherit the record's
+    # inventory, DRC or LVS coverage.
+    bound = _sha_of(layout_dir / "ldo_core.gds") == gds_sha
+    unbound = {
+        "status": "unavailable",
+        "detail": "the measured GDS is not this layout record's routed ldo_core.gds; "
+                  "no record in the directory covers these bytes",
+    }
+
+    fp = _read_json(layout_dir / "floorplan.json") if bound else None
+    if not bound:
+        cov["inventory"] = dict(unbound)
+        cov["undrawn_elements"] = None
+    elif fp is None:
         cov["inventory"] = {"status": "unavailable", "detail": "no readable floorplan.json beside the measured GDS"}
         cov["undrawn_elements"] = None
     else:
@@ -144,9 +171,32 @@ def coverage_disclosure(
             },
         }
         cov["undrawn_elements"] = [str(e).split()[0] for e in fp.get("undrawn_elements") or []]
+        caps = (fp.get("capacitors") or {}).get("blocks") or []
+        cov["capacitors"] = {
+            "schematic_count": fp.get("cap_count"),
+            "drawn": [
+                {
+                    "name": b.get("name"),
+                    "rows": b.get("rows"),
+                    "cols": b.get("cols"),
+                    "unit_side_um": b.get("unit_side_um"),
+                    "planned_total_f": b.get("planned_total_f"),
+                    "target_f": b.get("target_f"),
+                }
+                for b in caps
+            ],
+        }
 
-    if not (layout_dir / "mr-drc.run.json").is_file():
+    run = _read_json(layout_dir / "mr-drc.run.json")
+    if not bound:
+        cov["official_drc"] = {"state": "unavailable", "detail": unbound["detail"]}
+    elif run is None:
         cov["official_drc"] = {"state": "not run", "detail": "no official-deck run in the measured layout record"}
+    elif _norm(run.get("input_sha256")) != gds_sha:
+        cov["official_drc"] = {
+            "state": "unavailable",
+            "detail": "mr-drc.run.json does not record these GDS bytes as the official deck's input",
+        }
     else:
         off = official_result(layout_dir, cell)
         cov["official_drc"] = {
@@ -162,25 +212,59 @@ def coverage_disclosure(
         lvs_id = (reports / "LATEST-LVS").read_text().strip() or None
     except OSError:
         pass
-    if lvs_id is None:
+    if not bound:
+        cov["lvs"] = {"freshness": "unavailable", "detail": unbound["detail"]}
+    elif lvs_id is None:
         cov["lvs"] = {"freshness": "unavailable", "detail": "no LATEST-LVS pointer"}
     else:
         lvs_json = _read_json(reports / lvs_id / "lvs.json")
         if lvs_json is None:
             cov["lvs"] = {"record": lvs_id, "freshness": "unavailable", "detail": "LATEST-LVS record has no readable lvs.json"}
         else:
-            checked = str((lvs_json.get("environment") or {}).get("layout_sha256") or "")
-            checked = checked.removeprefix("sha256:")
-            fresh = checked == gds_sha
+            # The recorded input role selects the digest (issue #461): a
+            # pre-extracted-netlist compare hashes the netlist, so the GDS
+            # the netlist came from is named by its extraction envelope
+            # (`extract.json`), and that envelope must in turn describe the
+            # very netlist the LVS compared. A GDS-direct compare hashes
+            # the GDS itself. A directory name never establishes coverage.
+            lvs_dir = reports / lvs_id
+            compared = _norm((lvs_json.get("environment") or {}).get("layout_sha256"))
+            role = str(((lvs_json.get("provenance") or {}).get("input") or {}).get("role") or "")
+            lvs_layout_id = None
+            try:
+                lvs_layout_id = (lvs_dir / "layout-record-id.txt").read_text().strip() or None
+            except OSError:
+                pass
+            if role == "netlist":
+                ext = _read_json(lvs_dir / "extract.json")
+                ext_gds = _norm((((ext or {}).get("provenance") or {}).get("input") or {}).get("content_hash"))
+                ext_net = _norm((ext or {}).get("netlist_sha256"))
+                net_file = _sha_of(lvs_dir / "ldo_core.extract.spice")
+                if ext is None:
+                    fresh, detail = False, "LATEST-LVS has no readable extraction envelope (extract.json); its netlist cannot be tied to the measured GDS"
+                elif not ext_gds or not ext_net:
+                    fresh, detail = False, "LATEST-LVS extraction envelope records no input GDS digest or netlist digest"
+                elif ext_gds != gds_sha:
+                    fresh, detail = False, "LATEST-LVS extracted a different GDS; its verdict does not cover the measured layout"
+                elif not compared or ext_net != compared or net_file != compared:
+                    fresh, detail = False, "LATEST-LVS compared a netlist that is not the one extracted from the measured GDS"
+                else:
+                    fresh, detail = True, "LATEST-LVS compared the netlist extracted from these exact GDS bytes"
+            else:
+                # A GDS-direct compare (records minted before issue #461).
+                fresh = bool(compared) and compared == gds_sha
+                detail = (
+                    "LATEST-LVS checked these exact GDS bytes" if fresh else
+                    "LATEST-LVS checked a different GDS; its verdict does not cover the measured layout"
+                )
             cov["lvs"] = {
                 "record": lvs_id,
                 "status": lvs_json.get("status"),
-                "checked_layout_sha256": checked or None,
+                "layout_record": lvs_layout_id,
+                "compared_sha256": compared or None,
+                "compared_artifact": "extracted_netlist" if role == "netlist" else "gds",
                 "freshness": "fresh" if fresh else "STALE",
-                "detail": (
-                    "LATEST-LVS checked these exact GDS bytes" if fresh else
-                    "LATEST-LVS checked a different GDS; its verdict does not cover the measured layout"
-                ),
+                "detail": detail,
             }
 
     demo_id = None
@@ -198,11 +282,18 @@ def coverage_disclosure(
         }
 
     undrawn = cov.get("undrawn_elements")
+    caps = (cov.get("capacitors") or {}).get("drawn") or []
     if undrawn:
         cov["statement"] = (
             f"The measured footprint omits {len(undrawn)} schematic element(s) that are not drawn in this "
             f"layout ({', '.join(undrawn)}). It is not evidence that a complete, capacitor-inclusive core "
             f"meets the Area row."
+        )
+    elif undrawn == [] and caps:
+        cov["statement"] = (
+            f"floorplan.json lists no undrawn schematic elements: the footprint includes the "
+            f"{len(caps)} schematic capacitor(s) ({', '.join(c['name'] for c in caps)}) as a MiM overlay. "
+            "Electrical requalification with the overlay's parasitics is not part of an area record."
         )
     elif undrawn == []:
         cov["statement"] = "floorplan.json lists no undrawn schematic elements."
@@ -230,6 +321,15 @@ def coverage_markdown(cov: dict) -> str:
     undrawn = cov.get("undrawn_elements")
     if undrawn:
         lines.append(f"- Not drawn: {', '.join(f'`{e}`' for e in undrawn)} -- absent from both the layout and the LVS reference")
+    caps = (cov.get("capacitors") or {}).get("drawn") or []
+    if caps:
+        lines.append(
+            "- Capacitors drawn as a MiM overlay (unit side um, planned / schematic value): "
+            + "; ".join(
+                f"`{c['name']}` {c['rows']}x{c['cols']} x {c['unit_side_um']} um, "
+                f"{c['planned_total_f']:.6e} / {c['target_f']:.6e} F" for c in caps
+            )
+        )
     off = cov.get("official_drc") or {}
     if off.get("state") == "violations":
         lines.append(
@@ -242,12 +342,15 @@ def coverage_markdown(cov: dict) -> str:
         lines.append(f"- Official-deck DRC for this layout record: {off.get('state', 'unavailable')} -- {off.get('detail')}")
     lvs = cov.get("lvs") or {}
     if lvs.get("freshness") == "fresh":
-        lines.append(f"- LVS: `LATEST-LVS` record `{lvs.get('record')}` (status `{lvs.get('status')}`) checked these exact GDS bytes")
+        lines.append(
+            f"- LVS: `LATEST-LVS` record `{lvs.get('record')}` (status `{lvs.get('status')}`) covers these "
+            f"exact GDS bytes ({lvs.get('detail')})"
+        )
     elif lvs.get("freshness") == "STALE":
         lines.append(
-            f"- LVS: **STALE** -- `LATEST-LVS` record `{lvs.get('record')}` (status `{lvs.get('status')}`) checked "
-            f"layout sha256 `{lvs.get('checked_layout_sha256')}`, not the measured GDS. No LVS result covers this layout; "
-            f"its earlier verdict must not be read as current coverage."
+            f"- LVS: **STALE** -- `LATEST-LVS` record `{lvs.get('record')}` (status `{lvs.get('status')}`): "
+            f"{lvs.get('detail')}. No LVS result covers this layout; its earlier verdict must not be read "
+            f"as current coverage."
         )
     else:
         lines.append(f"- LVS: unavailable -- {lvs.get('detail')}")

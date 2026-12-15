@@ -11,21 +11,38 @@
 # pinned sky130A PDK resolvable (same pin as sim/pdk.json), and a landed
 # ldo-core layout record (layout/ldo-core/reports/LATEST).
 #
-# Three request-level hooks make the compare well-posed; each is disclosed
+# Four request-level hooks make the compare well-posed; each is disclosed
 # in lvs.json's own mismatches[] as a `warning`, so a `match` reached
 # through them is never indistinguishable from one reached without:
 #
 #   * options.combine_devices -- folds the layout's parallel unit devices
 #     (a wide device is drawn as N strapped units, see gen-ldo-blocks.py)
 #     back into the single W_total-wide device the reference states, and
-#     folds series strings identically on both sides.
+#     folds series strings identically on both sides: a folded resistor's
+#     N segments become the reference's one element.
 #   * layout.declared_pins -- every routed net is labelled with its
 #     schematic name, so without this every one of them would promote to a
 #     top-level pin; the block's actual interface is the schematic's four
 #     ports.
 #   * reference.device_bulk -- `klt extract` gives a drawn poly resistor a
 #     third (bulk) terminal that a schematic netlist has no node for; this
-#     names the reference-side net it carries.
+#     names the reference-side net it carries, for every resistor class the
+#     reference actually holds.
+#   * options.parameter_tolerance 0.001 -- the MiM capacitors (#461) are
+#     sized on the 0.005 um grid, so their drawn value reproduces the
+#     schematic value to within 0.04 %, never exactly. The tolerance is
+#     scoped by the renderer, not by klt: a `device.parameter_tolerated`
+#     entry on any non-capacitor class fails the record.
+#
+# The compare reads `layout.netlist` -- the record's own `klt extract`
+# output -- rather than the GDS (`layout.file`), because the pinned klt's
+# GDS-direct path mis-combines the two stacked MiM classes
+# (klayout-tools#3019; the cap-rail demonstrator keeps that mismatch as
+# evidence). The GDS the netlist was extracted from is the layout record's
+# own copy, named in layout-record-id.txt.
+#
+# One negative control proves the capacitor compare is live: a reference
+# with C_COMP's value perturbed by 2 % (20x the tolerance) must mismatch.
 #
 # As of issue #33 this reports `status: match`. Issue #17's first run
 # reported `mismatch` against the then-committed placed-but-unrouted
@@ -91,25 +108,48 @@ echo "run-ldo-lvs-flow.sh: schematic netlist MISSING count = $MISSING_COUNT"
   -o "$OUT_DIR/$CELL.extract.spice" --format json > "$OUT_DIR/extract.json"
 
 # --- 4. LVS: extracted layout vs. schematic-derived reference --------------
-cat > "$OUT_DIR/lvs.request.json" <<EOF
-{
-  "schema": "klt.lvs.request/1",
-  "engine": "klayout",
-  "layout": {
-    "file": "$CELL.gds",
-    "deck": "sky130",
-    "top": "$CELL",
-    "declared_pins": ["VOUT", "VREF", "EN", "VIN"]
-  },
-  "reference": {
-    "netlist": "reference.spice",
-    "top": "$CELL",
-    "device_bulk": { "res_high_po": "0", "res_xhigh_po": "0" }
-  },
-  "options": { "combine_devices": true }
+# The bulk map names every resistor class the reference holds (the DR-013
+# bias moved R_BIAS to res_xhigh_po; klt refuses a class the reference lacks).
+python3 - "$OUT_DIR" "$CELL" <<'PYEOF'
+import json, re, sys
+out_dir, cell = sys.argv[1], sys.argv[2]
+reference = open(f"{out_dir}/reference.spice").read()
+classes = sorted(set(re.findall(r"\bres_(?:high|xhigh)_po\b", reference)))
+if not classes:
+    raise SystemExit("run-ldo-lvs-flow.sh: the reference holds no resistor class")
+request = {
+    "schema": "klt.lvs.request/1",
+    "engine": "klayout",
+    "layout": {
+        "netlist": f"{cell}.extract.spice",
+        "deck": "sky130",
+        "top": cell,
+        "declared_pins": ["VOUT", "VREF", "EN", "VIN"],
+    },
+    "reference": {
+        "netlist": "reference.spice",
+        "top": cell,
+        "device_bulk": {name: "0" for name in classes},
+    },
+    "options": {"combine_devices": True, "parameter_tolerance": 0.001},
 }
-EOF
+json.dump(request, open(f"{out_dir}/lvs.request.json", "w"), indent=2)
+# Negative control: C_COMP 2 % high on both MiM classes (20x the tolerance).
+perturbed = re.sub(
+    r"^(C_COMP_M[34] VOUT EA_CZ )([0-9.eE+-]+)",
+    lambda m: f"{m.group(1)}{float(m.group(2)) * 1.02:.6e}",
+    reference,
+    flags=re.M,
+)
+if perturbed == reference:
+    raise SystemExit("run-ldo-lvs-flow.sh: the negative control did not perturb C_COMP")
+open(f"{out_dir}/reference.neg-cap.spice", "w").write(perturbed)
+control = json.loads(json.dumps(request))
+control["reference"]["netlist"] = "reference.neg-cap.spice"
+json.dump(control, open(f"{out_dir}/lvs-neg-cap.request.json", "w"), indent=2)
+PYEOF
 "$KLT" lvs "$OUT_DIR/lvs.request.json" --format json > "$OUT_DIR/lvs.json" || true
+"$KLT" lvs "$OUT_DIR/lvs-neg-cap.request.json" --format json > "$OUT_DIR/lvs-neg-cap.json" || true
 
 # --- 5. Combined human-readable report --------------------------------------
 "$KLT" report "$OUT_DIR/lvs.json" --format github-summary > "$OUT_DIR/report.md"

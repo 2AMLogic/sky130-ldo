@@ -31,8 +31,9 @@
 # also mutates the committed spec four ways and records that the mutation
 # DOES fire:
 #
-#   C1  substrate_tie's asserted well box moved into the poly-resistor
-#       field, where no tap is drawn        -> expect erc.missing_tie
+#   C1  substrate_tie's asserted well box moved onto the straight bias
+#       resistor laid over the rails, where no tap is drawn
+#                                            -> expect erc.missing_tie
 #   C2  nwell_tie's tap required to reach `0` instead of `VIN`
 #                                            -> expect erc.missing_tie
 #   C3  a supply net name no layer carries   -> expect erc.unconnected_net
@@ -145,7 +146,9 @@ def tie(spec, name):
 
 
 c1 = copy.deepcopy(base)
-tie(c1, "substrate_tie")["well_boxes"] = [[1000.0, -0.5, 1100.0, 80.5]]
+# Over the straight bias resistor above the rails (y 164.0..166.6 um on the
+# #461 floorplan): poly-resistor field, no substrate-bodied device, no tap.
+tie(c1, "substrate_tie")["well_boxes"] = [[100.0, 163.0, 200.0, 167.5]]
 
 c2 = copy.deepcopy(base)
 tie(c2, "nwell_tie")["net"] = "0"
@@ -154,7 +157,11 @@ c3 = copy.deepcopy(base)
 c3["nets"].append({"name": "VDDA", "kind": "supply"})
 
 c4 = copy.deepcopy(base)
-c4.pop("devices", None)
+# Drop only the poly-resistor body definition: that is what lets the
+# ground-to-VOUT short through the resistor bank be seen. The MiM carve-outs
+# stay, otherwise a via3 on a capacitor plate reads as a met3-met4 connection
+# through the dielectric and shorts every capacitor for the wrong reason.
+c4["devices"] = [d for d in base.get("devices", []) if d.get("name") != "poly_res"]
 c4["nets"].append({"name": "VOUT", "kind": "supply"})
 
 for name, spec in (("C1", c1), ("C2", c2), ("C3", c3), ("C4", c4)):

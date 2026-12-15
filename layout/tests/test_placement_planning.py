@@ -1,7 +1,8 @@
 """PDK-free unit tests for `gen-ldo-blocks.py`'s pure planners (issue #265).
 
-Covers `plan_units`, `mos_voltage_flavor`, `order_devices`, `plan_placement`
-and `assign_tracks`. A regression in any of them (an off-by-one unit count,
+Covers `plan_units`, `mos_voltage_flavor`, `order_devices`, `plan_mos_row`
+and `assign_tracks`; the resistor bank and the capacitor overlay have their
+own planners under test (`test_resistor_bank.py`, `test_ldo_caps.py`). A regression in any of them (an off-by-one unit count,
 colliding tracks, a wrong voltage flavor, overlapping blocks) is DRC/LVS-silent
 until a full `klt` + PDK run, so it is pinned here with plain `python3`.
 
@@ -119,12 +120,13 @@ def _reports(devices, width=10.0, height=20.0):
 
 
 class OrderAndPlacementTest(unittest.TestCase):
-    def test_order_is_res_then_nmos_then_pmos(self) -> None:
+    def test_order_is_nmos_then_pmos_and_resistors_leave_the_row(self) -> None:
         ordered = GEN.order_devices(_synthetic_devices())
         kinds = []
         for d in ordered:
             kinds.append("res" if d["kind"] == "res" else d["flavor"])
-        self.assertEqual(kinds, ["res", "nfet", "nfet", "pfet", "pfet"])
+        # resistors go to the bank column / the strip, never the MOS row (#461)
+        self.assertEqual(kinds, ["nfet", "nfet", "pfet", "pfet"])
 
     def test_order_is_deterministic_under_input_permutation(self) -> None:
         devices = _synthetic_devices()
@@ -141,7 +143,7 @@ class OrderAndPlacementTest(unittest.TestCase):
 
     def test_placement_has_no_overlap_and_honours_gaps(self) -> None:
         devices = GEN.order_devices(_synthetic_devices())
-        plan = GEN.plan_placement(devices, _reports(devices))
+        plan = GEN.plan_mos_row(devices, _reports(devices), 0.0)
         self.assertEqual(plan["order"], [d["id"] for d in devices])
         boxes = [plan["placed_bboxes_um"][b] for b in plan["order"]]
         for left, right in zip(boxes, boxes[1:]):
@@ -153,13 +155,13 @@ class OrderAndPlacementTest(unittest.TestCase):
     def test_placement_is_deterministic(self) -> None:
         a_devs = GEN.order_devices(_synthetic_devices())
         b_devs = GEN.order_devices(_synthetic_devices())
-        a = GEN.plan_placement(a_devs, _reports(a_devs))
-        b = GEN.plan_placement(b_devs, _reports(b_devs))
+        a = GEN.plan_mos_row(a_devs, _reports(a_devs), 0.0)
+        b = GEN.plan_mos_row(b_devs, _reports(b_devs), 0.0)
         self.assertEqual(a, b)
 
     def test_tap_slots_and_well_span(self) -> None:
         devices = GEN.order_devices(_synthetic_devices())
-        plan = GEN.plan_placement(devices, _reports(devices))
+        plan = GEN.plan_mos_row(devices, _reports(devices), 0.0)
         boxes = plan["placed_bboxes_um"]
         first_n = next(d for d in devices if d["flavor"] == "nfet" and d["kind"] == "mos")
         first_p = next(d for d in devices if d["flavor"] == "pfet")
@@ -172,14 +174,14 @@ class OrderAndPlacementTest(unittest.TestCase):
     def test_negative_control_no_pmos_span_raises(self) -> None:
         devices = [d for d in GEN.order_devices(_synthetic_devices()) if d["flavor"] != "pfet"]
         with self.assertRaises(GEN.GenError):
-            GEN.plan_placement(devices, _reports(devices))
+            GEN.plan_mos_row(devices, _reports(devices), 0.0)
 
     def test_negative_control_missing_report_raises(self) -> None:
         devices = GEN.order_devices(_synthetic_devices())
         reports = _reports(devices)
         del reports[devices[0]["id"]]
         with self.assertRaises(KeyError):
-            GEN.plan_placement(devices, reports)
+            GEN.plan_mos_row(devices, reports, 0.0)
 
 
 def _term(x):

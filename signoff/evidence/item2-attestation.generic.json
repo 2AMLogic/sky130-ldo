@@ -4,7 +4,7 @@
   "status": "pass",
   "t1_item": 2,
   "summary": "T1 item 2 (Layout): 3/3 attestation checks passed (klt signoff --attest)",
-  "source": "layout/ldo-core/reports/20260924-221912-a947aa8/ldo_core.gds",
+  "source": "layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.gds",
   "attestation": {
     "producer": "klt signoff --attest",
     "hash_algorithm": "sha256-raw-bytes",
@@ -15,7 +15,7 @@
         "check": "stream_readable",
         "role": "layout",
         "passed": true,
-        "content_hash": "sha256:3e7f504b56ea85cdd733ecf456650b6f08c72540ec4a6ad38b73f3a0369beb9a"
+        "content_hash": "sha256:17a62621c095ebb70c78a8b8e9a1fa830d0efb11f75ff8e8b6f6c4ed0c3a4ba9"
       },
       {
         "check": "top_cell_non_empty",
@@ -35,15 +35,15 @@
   },
   "provenance": {
     "klt_version": "0.9.0",
-    "klayout_version": "0.30.12",
+    "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {
       "path": {
-        "path": "layout/ldo-core/reports/20260924-221912-a947aa8/ldo_core.gds",
+        "path": "layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.gds",
         "scope": "repo"
       },
-      "content_hash": "sha256:3e7f504b56ea85cdd733ecf456650b6f08c72540ec4a6ad38b73f3a0369beb9a"
+      "content_hash": "sha256:17a62621c095ebb70c78a8b8e9a1fa830d0efb11f75ff8e8b6f6c4ed0c3a4ba9"
     }
   }
 }

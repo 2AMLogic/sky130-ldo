@@ -140,7 +140,7 @@ fi
 # ---------------------------------------------------------------------------
 if [[ "$WRITE" -eq 0 ]]; then
   EV="signoff/evidence"
-  GDS_ITEM2="layout/ldo-core/reports/20260924-221912-a947aa8/ldo_core.gds"
+  GDS_ITEM2="layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.gds"
   for n in 1 9 10; do
     "${KLT[@]}" signoff --attest "$n" --inventory "$EV/item${n}-inventory.json" \
       --check "$EV/item${n}-attestation.generic.json" >/dev/null \

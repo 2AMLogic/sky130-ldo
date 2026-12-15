@@ -1,0 +1,429 @@
+* extracted by klt extract --deck sky130
+
+* cell ldo_core
+* pin EN
+* pin VIN
+* pin VOUT
+* pin VREF
+.SUBCKT ldo_core EN VIN VOUT VREF
+* device instance $1 r0 *1 189.91,0.36 nfet
+M$1 TS_REF TS_REF AMP_ENN 0 nfet L=2U W=0.42U AS=0.1764P AD=0.1764P PS=1.68U
++ PD=1.68U
+* device instance $2 r0 *1 209.47,0.4 nfet
+M$2 TS_CMP NB AMP_ENN 0 nfet L=2U W=0.5U AS=0.21P AD=0.21P PS=1.84U PD=1.84U
+* device instance $3 r0 *1 167.6,0.65 nfet
+M$3 ENB EN 0 0 nfet L=0.5U W=1U AS=0.42P AD=0.42P PS=2.84U PD=2.84U
+* device instance $4 r0 *1 194.55,0.65 nfet
+M$4 RC_TAIL NB AMP_ENN 0 nfet L=1U W=1U AS=0.42P AD=0.42P PS=2.84U PD=2.84U
+* device instance $5 r0 *1 163.71,0.95 nfet
+M$5 CL_CMP CL_SNS AMP_ENN 0 nfet L=1U W=1.6U AS=0.672P AD=0.672P PS=4.04U
++ PD=4.04U
+* device instance $6 r0 *1 171.24,1.15 nfet
+M$6 SS ENB 0 0 nfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $7 r0 *1 115.45,2.15 nfet
+M$7 NB NB BIAS_ENN 0 nfet L=1U W=4U AS=1.68P AD=1.68P PS=8.84U PD=8.84U
+* device instance $8 r0 *1 123.23,4.15 nfet
+M$8 BIASP NB BIAS_ENN 0 nfet L=1U W=8U AS=3.36P AD=3.36P PS=16.84U PD=16.84U
+* device instance $9 r0 *1 119.34,5.15 nfet
+M$9 BIAS_ENN EN 0 0 nfet L=0.5U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $10 r0 *1 127.12,5.15 nfet
+M$10 AMP_ENN EN 0 0 nfet L=0.5U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $11 r0 *1 132.51,5.15 nfet
+M$11 EA_D1 EA_D1 AMP_ENN 0 nfet L=4U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $12 r0 *1 139.65,5.15 nfet
+M$12 EA_OUT EA_D1 AMP_ENN 0 nfet L=4U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $13 r0 *1 146.79,5.15 nfet
+M$13 EA_D2 EA_D2 AMP_ENN 0 nfet L=4U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $14 r0 *1 153.93,5.15 nfet
+M$14 PB EA_D2 AMP_ENN 0 nfet L=4U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $15 r0 *1 199.19,5.15 nfet
+M$15 RC_A TS_SNS RC_TAIL 0 nfet L=2U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $16 r0 *1 204.33,5.15 nfet
+M$16 RC_B TS_REF RC_TAIL 0 nfet L=2U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $17 r0 *1 159.57,10.15 nfet
+M$17 CL_SNS CL_SNS AMP_ENN 0 nfet L=1U W=20U AS=8.4P AD=8.4P PS=40.84U PD=40.84U
+* device instance $18 r0 *1 176.63,40.15 nfet
+M$18 TS_SNS TS_SNS TS_MID 0 nfet L=4U W=80U AS=33.6P AD=33.6P PS=160.84U
++ PD=160.84U
+* device instance $19 r0 *1 183.77,40.15 nfet
+M$19 TS_MID TS_MID AMP_ENN 0 nfet L=4U W=80U AS=33.6P AD=33.6P PS=160.84U
++ PD=160.84U
+* device instance $20 r0 *1 226.11,5.15 pfet
+M$20 BIASP BIASP VIN VIN pfet L=1U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $21 r0 *1 230,5.15 pfet
+M$21 BIASP EN VIN VIN pfet L=0.5U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $22 r0 *1 233.64,5.15 pfet
+M$22 EA_OUT EN VIN VIN pfet L=0.5U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $23 r0 *1 237.28,1.15 pfet
+M$23 PB EN VIN VIN pfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $24 r0 *1 240.92,1.15 pfet
+M$24 CL_CMP EN VIN VIN pfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $25 r0 *1 244.56,1.15 pfet
+M$25 TS_CMP EN VIN VIN pfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $26 r0 *1 248.95,20.15 pfet
+M$26 EA_TAIL BIASP VIN VIN pfet L=2U W=40U AS=16.8P AD=16.8P PS=80.84U PD=80.84U
+* device instance $27 r0 *1 254.09,5.15 pfet
+M$27 EA_D1 FB EA_TAIL VIN pfet L=2U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $28 r0 *1 259.23,5.15 pfet
+M$28 EA_D2 VREF EA_TAIL VIN pfet L=2U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $29 r0 *1 265.37,10.15 pfet
+M$29 PB PB VIN VIN pfet L=4U W=20U AS=8.4P AD=8.4P PS=40.84U PD=40.84U
+* device instance $30 r0 *1 272.51,10.15 pfet
+M$30 EA_OUT PB VIN VIN pfet L=4U W=20U AS=8.4P AD=8.4P PS=40.84U PD=40.84U
+* device instance $31 r0 *1 278.65,5.15 pfet
+M$31 EA_D2 SS EA_TAIL VIN pfet L=2U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $32 r0 *1 283.04,0.57 pfet
+M$32 CL_SNS EA_OUT VIN VIN pfet L=0.5U W=0.84U AS=0.3528P AD=0.3528P PS=2.52U
++ PD=2.52U
+* device instance $33 r0 *1 286.93,5.15 pfet
+M$33 CL_CMP BIASP VIN VIN pfet L=1U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $34 r0 *1 290.82,10.15 pfet
+M$34 EA_OUT CL_CMP VIN VIN pfet L=0.5U W=20U AS=8.4P AD=8.4P PS=40.84U PD=40.84U
+* device instance $35 r0 *1 294.46,1.15 pfet
+M$35 ENB EN VIN VIN pfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $36 r0 *1 301.85,0.65 pfet
+M$36 SS BIASP VIN VIN pfet L=8U W=1U AS=0.42P AD=0.42P PS=2.84U PD=2.84U
+* device instance $37 r0 *1 309.49,0.775 pfet
+M$37 TS_SNS BIASP VIN VIN pfet L=1U W=1.25U AS=0.525P AD=0.525P PS=3.34U
++ PD=3.34U
+* device instance $38 r0 *1 313.63,3.65 pfet
+M$38 TS_REF BIASP VIN VIN pfet L=1U W=7U AS=2.94P AD=2.94P PS=14.84U PD=14.84U
+* device instance $39 r0 *1 317.52,10.15 pfet
+M$39 EA_OUT TS_CMP VIN VIN pfet L=0.5U W=20U AS=8.4P AD=8.4P PS=40.84U PD=40.84U
+* device instance $40 r0 *1 321.91,5.15 pfet
+M$40 RC_A RC_A VIN VIN pfet L=2U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $41 r0 *1 327.05,5.15 pfet
+M$41 RC_B RC_B VIN VIN pfet L=2U W=10U AS=4.2P AD=4.2P PS=20.84U PD=20.84U
+* device instance $42 r0 *1 332.19,8.65 pfet
+M$42 RC_A RC_B VIN VIN pfet L=2U W=17U AS=7.14P AD=7.14P PS=34.84U PD=34.84U
+* device instance $43 r0 *1 337.33,8.65 pfet
+M$43 RC_B RC_A VIN VIN pfet L=2U W=17U AS=7.14P AD=7.14P PS=34.84U PD=34.84U
+* device instance $44 r0 *1 341.72,1.15 pfet
+M$44 RC_A EN VIN VIN pfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $45 r0 *1 345.36,1.15 pfet
+M$45 RC_B EN VIN VIN pfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $46 r0 *1 349.25,1.15 pfet
+M$46 TS_CMP RC_A VIN VIN pfet L=1U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $47 r0 *1 353.14,1.15 pfet
+M$47 TS_CMP EN VIN VIN pfet L=0.5U W=2U AS=0.84P AD=0.84P PS=4.84U PD=4.84U
+* device instance $48 r0 *1 356.78,50.15 pfet
+M$48 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $49 r0 *1 358.52,50.15 pfet
+M$49 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $50 r0 *1 360.26,50.15 pfet
+M$50 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $51 r0 *1 362,50.15 pfet
+M$51 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $52 r0 *1 363.74,50.15 pfet
+M$52 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $53 r0 *1 365.48,50.15 pfet
+M$53 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $54 r0 *1 367.22,50.15 pfet
+M$54 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $55 r0 *1 368.96,50.15 pfet
+M$55 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $56 r0 *1 370.7,50.15 pfet
+M$56 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $57 r0 *1 372.44,50.15 pfet
+M$57 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $58 r0 *1 374.18,50.15 pfet
+M$58 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $59 r0 *1 375.92,50.15 pfet
+M$59 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $60 r0 *1 377.66,50.15 pfet
+M$60 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $61 r0 *1 379.4,50.15 pfet
+M$61 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $62 r0 *1 381.14,50.15 pfet
+M$62 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $63 r0 *1 382.88,50.15 pfet
+M$63 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $64 r0 *1 384.62,50.15 pfet
+M$64 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $65 r0 *1 386.36,50.15 pfet
+M$65 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $66 r0 *1 388.1,50.15 pfet
+M$66 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $67 r0 *1 389.84,50.15 pfet
+M$67 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $68 r0 *1 391.58,50.15 pfet
+M$68 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $69 r0 *1 393.32,50.15 pfet
+M$69 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $70 r0 *1 395.06,50.15 pfet
+M$70 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $71 r0 *1 396.8,50.15 pfet
+M$71 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $72 r0 *1 398.54,50.15 pfet
+M$72 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $73 r0 *1 400.28,50.15 pfet
+M$73 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $74 r0 *1 402.02,50.15 pfet
+M$74 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $75 r0 *1 403.76,50.15 pfet
+M$75 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $76 r0 *1 405.5,50.15 pfet
+M$76 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $77 r0 *1 407.24,50.15 pfet
+M$77 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $78 r0 *1 408.98,50.15 pfet
+M$78 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $79 r0 *1 410.72,50.15 pfet
+M$79 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $80 r0 *1 412.46,50.15 pfet
+M$80 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $81 r0 *1 414.2,50.15 pfet
+M$81 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $82 r0 *1 415.94,50.15 pfet
+M$82 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $83 r0 *1 417.68,50.15 pfet
+M$83 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $84 r0 *1 419.42,50.15 pfet
+M$84 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $85 r0 *1 421.16,50.15 pfet
+M$85 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $86 r0 *1 422.9,50.15 pfet
+M$86 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $87 r0 *1 424.64,50.15 pfet
+M$87 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $88 r0 *1 426.38,50.15 pfet
+M$88 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $89 r0 *1 428.12,50.15 pfet
+M$89 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $90 r0 *1 429.86,50.15 pfet
+M$90 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $91 r0 *1 431.6,50.15 pfet
+M$91 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $92 r0 *1 433.34,50.15 pfet
+M$92 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $93 r0 *1 435.08,50.15 pfet
+M$93 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $94 r0 *1 436.82,50.15 pfet
+M$94 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $95 r0 *1 438.56,50.15 pfet
+M$95 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $96 r0 *1 440.3,50.15 pfet
+M$96 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $97 r0 *1 442.04,50.15 pfet
+M$97 VOUT EA_OUT VIN VIN pfet L=0.5U W=100U AS=42P AD=42P PS=200.84U PD=200.84U
+* device instance $98 r0 *1 82.96,-7.31 sky130_fd_pr__model__cap_mim
+C$98 VOUT EA_CZ 1.6668816e-12
+* device instance $99 r0 *1 112.84,-7.31 sky130_fd_pr__model__cap_mim
+C$99 VOUT EA_CZ 1.6668816e-12
+* device instance $100 r0 *1 142.72,-7.31 sky130_fd_pr__model__cap_mim
+C$100 VOUT EA_CZ 1.6668816e-12
+* device instance $101 r0 *1 172.6,-7.31 sky130_fd_pr__model__cap_mim
+C$101 VOUT EA_CZ 1.6668816e-12
+* device instance $102 r0 *1 202.48,-7.31 sky130_fd_pr__model__cap_mim
+C$102 VOUT EA_CZ 1.6668816e-12
+* device instance $103 r0 *1 232.36,-7.31 sky130_fd_pr__model__cap_mim
+C$103 VOUT EA_CZ 1.6668816e-12
+* device instance $104 r0 *1 262.24,-7.31 sky130_fd_pr__model__cap_mim
+C$104 VOUT EA_CZ 1.6668816e-12
+* device instance $105 r0 *1 292.12,-7.31 sky130_fd_pr__model__cap_mim
+C$105 VOUT EA_CZ 1.6668816e-12
+* device instance $106 r0 *1 322,-7.31 sky130_fd_pr__model__cap_mim
+C$106 VOUT EA_CZ 1.6668816e-12
+* device instance $107 r0 *1 82.96,22.57 sky130_fd_pr__model__cap_mim
+C$107 VOUT EA_CZ 1.6668816e-12
+* device instance $108 r0 *1 112.84,22.57 sky130_fd_pr__model__cap_mim
+C$108 VOUT EA_CZ 1.6668816e-12
+* device instance $109 r0 *1 142.72,22.57 sky130_fd_pr__model__cap_mim
+C$109 VOUT EA_CZ 1.6668816e-12
+* device instance $110 r0 *1 172.6,22.57 sky130_fd_pr__model__cap_mim
+C$110 VOUT EA_CZ 1.6668816e-12
+* device instance $111 r0 *1 202.48,22.57 sky130_fd_pr__model__cap_mim
+C$111 VOUT EA_CZ 1.6668816e-12
+* device instance $112 r0 *1 232.36,22.57 sky130_fd_pr__model__cap_mim
+C$112 VOUT EA_CZ 1.6668816e-12
+* device instance $113 r0 *1 262.24,22.57 sky130_fd_pr__model__cap_mim
+C$113 VOUT EA_CZ 1.6668816e-12
+* device instance $114 r0 *1 292.12,22.57 sky130_fd_pr__model__cap_mim
+C$114 VOUT EA_CZ 1.6668816e-12
+* device instance $115 r0 *1 322,22.57 sky130_fd_pr__model__cap_mim
+C$115 VOUT EA_CZ 1.6668816e-12
+* device instance $116 r0 *1 82.96,52.45 sky130_fd_pr__model__cap_mim
+C$116 VOUT EA_CZ 1.6668816e-12
+* device instance $117 r0 *1 112.84,52.45 sky130_fd_pr__model__cap_mim
+C$117 VOUT EA_CZ 1.6668816e-12
+* device instance $118 r0 *1 142.72,52.45 sky130_fd_pr__model__cap_mim
+C$118 VOUT EA_CZ 1.6668816e-12
+* device instance $119 r0 *1 172.6,52.45 sky130_fd_pr__model__cap_mim
+C$119 VOUT EA_CZ 1.6668816e-12
+* device instance $120 r0 *1 202.48,52.45 sky130_fd_pr__model__cap_mim
+C$120 VOUT EA_CZ 1.6668816e-12
+* device instance $121 r0 *1 232.36,52.45 sky130_fd_pr__model__cap_mim
+C$121 VOUT EA_CZ 1.6668816e-12
+* device instance $122 r0 *1 262.24,52.45 sky130_fd_pr__model__cap_mim
+C$122 VOUT EA_CZ 1.6668816e-12
+* device instance $123 r0 *1 292.12,52.45 sky130_fd_pr__model__cap_mim
+C$123 VOUT EA_CZ 1.6668816e-12
+* device instance $124 r0 *1 322,52.45 sky130_fd_pr__model__cap_mim
+C$124 VOUT EA_CZ 1.6668816e-12
+* device instance $125 r0 *1 82.96,82.33 sky130_fd_pr__model__cap_mim
+C$125 VOUT EA_CZ 1.6668816e-12
+* device instance $126 r0 *1 112.84,82.33 sky130_fd_pr__model__cap_mim
+C$126 VOUT EA_CZ 1.6668816e-12
+* device instance $127 r0 *1 142.72,82.33 sky130_fd_pr__model__cap_mim
+C$127 VOUT EA_CZ 1.6668816e-12
+* device instance $128 r0 *1 172.6,82.33 sky130_fd_pr__model__cap_mim
+C$128 VOUT EA_CZ 1.6668816e-12
+* device instance $129 r0 *1 202.48,82.33 sky130_fd_pr__model__cap_mim
+C$129 VOUT EA_CZ 1.6668816e-12
+* device instance $130 r0 *1 232.36,82.33 sky130_fd_pr__model__cap_mim
+C$130 VOUT EA_CZ 1.6668816e-12
+* device instance $131 r0 *1 262.24,82.33 sky130_fd_pr__model__cap_mim
+C$131 VOUT EA_CZ 1.6668816e-12
+* device instance $132 r0 *1 292.12,82.33 sky130_fd_pr__model__cap_mim
+C$132 VOUT EA_CZ 1.6668816e-12
+* device instance $133 r0 *1 322,82.33 sky130_fd_pr__model__cap_mim
+C$133 VOUT EA_CZ 1.6668816e-12
+* device instance $134 r0 *1 82.96,112.21 sky130_fd_pr__model__cap_mim
+C$134 VOUT EA_CZ 1.6668816e-12
+* device instance $135 r0 *1 112.84,112.21 sky130_fd_pr__model__cap_mim
+C$135 VOUT EA_CZ 1.6668816e-12
+* device instance $136 r0 *1 142.72,112.21 sky130_fd_pr__model__cap_mim
+C$136 VOUT EA_CZ 1.6668816e-12
+* device instance $137 r0 *1 172.6,112.21 sky130_fd_pr__model__cap_mim
+C$137 VOUT EA_CZ 1.6668816e-12
+* device instance $138 r0 *1 202.48,112.21 sky130_fd_pr__model__cap_mim
+C$138 VOUT EA_CZ 1.6668816e-12
+* device instance $139 r0 *1 232.36,112.21 sky130_fd_pr__model__cap_mim
+C$139 VOUT EA_CZ 1.6668816e-12
+* device instance $140 r0 *1 262.24,112.21 sky130_fd_pr__model__cap_mim
+C$140 VOUT EA_CZ 1.6668816e-12
+* device instance $141 r0 *1 292.12,112.21 sky130_fd_pr__model__cap_mim
+C$141 VOUT EA_CZ 1.6668816e-12
+* device instance $142 r0 *1 322,112.21 sky130_fd_pr__model__cap_mim
+C$142 VOUT EA_CZ 1.6668816e-12
+* device instance $143 r0 *1 17.305,35.105 sky130_fd_pr__model__cap_mim
+C$143 0 SS 1.2499278e-12
+* device instance $144 r0 *1 43.315,35.105 sky130_fd_pr__model__cap_mim
+C$144 0 SS 1.2499278e-12
+* device instance $145 r0 *1 17.305,61.115 sky130_fd_pr__model__cap_mim
+C$145 0 SS 1.2499278e-12
+* device instance $146 r0 *1 43.315,61.115 sky130_fd_pr__model__cap_mim
+C$146 0 SS 1.2499278e-12
+* device instance $147 r0 *1 12.712,146.087 sky130_fd_pr__model__cap_mim
+C$147 VIN CL_CMP 5.0015625e-13
+* device instance $148 r0 *1 38.737,146.087 sky130_fd_pr__model__cap_mim
+C$148 VIN TS_CMP 5.0015625e-13
+* device instance $149 r0 *1 82.96,-7.31 sky130_fd_pr__model__cap_mim_m4
+C$149 EA_CZ VOUT 1.6668816e-12
+* device instance $150 r0 *1 112.84,-7.31 sky130_fd_pr__model__cap_mim_m4
+C$150 EA_CZ VOUT 1.6668816e-12
+* device instance $151 r0 *1 142.72,-7.31 sky130_fd_pr__model__cap_mim_m4
+C$151 EA_CZ VOUT 1.6668816e-12
+* device instance $152 r0 *1 172.6,-7.31 sky130_fd_pr__model__cap_mim_m4
+C$152 EA_CZ VOUT 1.6668816e-12
+* device instance $153 r0 *1 202.48,-7.31 sky130_fd_pr__model__cap_mim_m4
+C$153 EA_CZ VOUT 1.6668816e-12
+* device instance $154 r0 *1 232.36,-7.31 sky130_fd_pr__model__cap_mim_m4
+C$154 EA_CZ VOUT 1.6668816e-12
+* device instance $155 r0 *1 262.24,-7.31 sky130_fd_pr__model__cap_mim_m4
+C$155 EA_CZ VOUT 1.6668816e-12
+* device instance $156 r0 *1 292.12,-7.31 sky130_fd_pr__model__cap_mim_m4
+C$156 EA_CZ VOUT 1.6668816e-12
+* device instance $157 r0 *1 322,-7.31 sky130_fd_pr__model__cap_mim_m4
+C$157 EA_CZ VOUT 1.6668816e-12
+* device instance $158 r0 *1 82.96,22.57 sky130_fd_pr__model__cap_mim_m4
+C$158 EA_CZ VOUT 1.6668816e-12
+* device instance $159 r0 *1 112.84,22.57 sky130_fd_pr__model__cap_mim_m4
+C$159 EA_CZ VOUT 1.6668816e-12
+* device instance $160 r0 *1 142.72,22.57 sky130_fd_pr__model__cap_mim_m4
+C$160 EA_CZ VOUT 1.6668816e-12
+* device instance $161 r0 *1 172.6,22.57 sky130_fd_pr__model__cap_mim_m4
+C$161 EA_CZ VOUT 1.6668816e-12
+* device instance $162 r0 *1 202.48,22.57 sky130_fd_pr__model__cap_mim_m4
+C$162 EA_CZ VOUT 1.6668816e-12
+* device instance $163 r0 *1 232.36,22.57 sky130_fd_pr__model__cap_mim_m4
+C$163 EA_CZ VOUT 1.6668816e-12
+* device instance $164 r0 *1 262.24,22.57 sky130_fd_pr__model__cap_mim_m4
+C$164 EA_CZ VOUT 1.6668816e-12
+* device instance $165 r0 *1 292.12,22.57 sky130_fd_pr__model__cap_mim_m4
+C$165 EA_CZ VOUT 1.6668816e-12
+* device instance $166 r0 *1 322,22.57 sky130_fd_pr__model__cap_mim_m4
+C$166 EA_CZ VOUT 1.6668816e-12
+* device instance $167 r0 *1 82.96,52.45 sky130_fd_pr__model__cap_mim_m4
+C$167 EA_CZ VOUT 1.6668816e-12
+* device instance $168 r0 *1 112.84,52.45 sky130_fd_pr__model__cap_mim_m4
+C$168 EA_CZ VOUT 1.6668816e-12
+* device instance $169 r0 *1 142.72,52.45 sky130_fd_pr__model__cap_mim_m4
+C$169 EA_CZ VOUT 1.6668816e-12
+* device instance $170 r0 *1 172.6,52.45 sky130_fd_pr__model__cap_mim_m4
+C$170 EA_CZ VOUT 1.6668816e-12
+* device instance $171 r0 *1 202.48,52.45 sky130_fd_pr__model__cap_mim_m4
+C$171 EA_CZ VOUT 1.6668816e-12
+* device instance $172 r0 *1 232.36,52.45 sky130_fd_pr__model__cap_mim_m4
+C$172 EA_CZ VOUT 1.6668816e-12
+* device instance $173 r0 *1 262.24,52.45 sky130_fd_pr__model__cap_mim_m4
+C$173 EA_CZ VOUT 1.6668816e-12
+* device instance $174 r0 *1 292.12,52.45 sky130_fd_pr__model__cap_mim_m4
+C$174 EA_CZ VOUT 1.6668816e-12
+* device instance $175 r0 *1 322,52.45 sky130_fd_pr__model__cap_mim_m4
+C$175 EA_CZ VOUT 1.6668816e-12
+* device instance $176 r0 *1 82.96,82.33 sky130_fd_pr__model__cap_mim_m4
+C$176 EA_CZ VOUT 1.6668816e-12
+* device instance $177 r0 *1 112.84,82.33 sky130_fd_pr__model__cap_mim_m4
+C$177 EA_CZ VOUT 1.6668816e-12
+* device instance $178 r0 *1 142.72,82.33 sky130_fd_pr__model__cap_mim_m4
+C$178 EA_CZ VOUT 1.6668816e-12
+* device instance $179 r0 *1 172.6,82.33 sky130_fd_pr__model__cap_mim_m4
+C$179 EA_CZ VOUT 1.6668816e-12
+* device instance $180 r0 *1 202.48,82.33 sky130_fd_pr__model__cap_mim_m4
+C$180 EA_CZ VOUT 1.6668816e-12
+* device instance $181 r0 *1 232.36,82.33 sky130_fd_pr__model__cap_mim_m4
+C$181 EA_CZ VOUT 1.6668816e-12
+* device instance $182 r0 *1 262.24,82.33 sky130_fd_pr__model__cap_mim_m4
+C$182 EA_CZ VOUT 1.6668816e-12
+* device instance $183 r0 *1 292.12,82.33 sky130_fd_pr__model__cap_mim_m4
+C$183 EA_CZ VOUT 1.6668816e-12
+* device instance $184 r0 *1 322,82.33 sky130_fd_pr__model__cap_mim_m4
+C$184 EA_CZ VOUT 1.6668816e-12
+* device instance $185 r0 *1 82.96,112.21 sky130_fd_pr__model__cap_mim_m4
+C$185 EA_CZ VOUT 1.6668816e-12
+* device instance $186 r0 *1 112.84,112.21 sky130_fd_pr__model__cap_mim_m4
+C$186 EA_CZ VOUT 1.6668816e-12
+* device instance $187 r0 *1 142.72,112.21 sky130_fd_pr__model__cap_mim_m4
+C$187 EA_CZ VOUT 1.6668816e-12
+* device instance $188 r0 *1 172.6,112.21 sky130_fd_pr__model__cap_mim_m4
+C$188 EA_CZ VOUT 1.6668816e-12
+* device instance $189 r0 *1 202.48,112.21 sky130_fd_pr__model__cap_mim_m4
+C$189 EA_CZ VOUT 1.6668816e-12
+* device instance $190 r0 *1 232.36,112.21 sky130_fd_pr__model__cap_mim_m4
+C$190 EA_CZ VOUT 1.6668816e-12
+* device instance $191 r0 *1 262.24,112.21 sky130_fd_pr__model__cap_mim_m4
+C$191 EA_CZ VOUT 1.6668816e-12
+* device instance $192 r0 *1 292.12,112.21 sky130_fd_pr__model__cap_mim_m4
+C$192 EA_CZ VOUT 1.6668816e-12
+* device instance $193 r0 *1 322,112.21 sky130_fd_pr__model__cap_mim_m4
+C$193 EA_CZ VOUT 1.6668816e-12
+* device instance $194 r0 *1 17.305,35.105 sky130_fd_pr__model__cap_mim_m4
+C$194 SS 0 1.2499278e-12
+* device instance $195 r0 *1 43.315,35.105 sky130_fd_pr__model__cap_mim_m4
+C$195 SS 0 1.2499278e-12
+* device instance $196 r0 *1 17.305,61.115 sky130_fd_pr__model__cap_mim_m4
+C$196 SS 0 1.2499278e-12
+* device instance $197 r0 *1 43.315,61.115 sky130_fd_pr__model__cap_mim_m4
+C$197 SS 0 1.2499278e-12
+* device instance $198 r0 *1 12.712,146.087 sky130_fd_pr__model__cap_mim_m4
+C$198 CL_CMP VIN 5.0015625e-13
+* device instance $199 r0 *1 38.737,146.087 sky130_fd_pr__model__cap_mim_m4
+C$199 TS_CMP VIN 5.0015625e-13
+* device instance $200 r0 *1 186.14,165.31 res_xhigh_po
+X$200 NB VIN 0 res_xhigh_po r=2114285.71429 L=370U W=0.35U
+* device instance $201 r0 *1 48.64,17.3 res_xhigh_po
+X$201 \$29 FB 0 res_xhigh_po r=428571.428571 L=90U W=0.42U
+* device instance $202 r0 *1 29.64,1.3 res_xhigh_po
+X$202 EA_CZ EA_OUT 0 res_xhigh_po r=247619.047619 L=52U W=0.42U
+* device instance $203 r0 *1 48.64,13.7 res_xhigh_po
+X$203 0 \$28 0 res_xhigh_po r=428571.428571 L=90U W=0.42U
+* device instance $204 r0 *1 48.64,11.1 res_xhigh_po
+X$204 N_FBB \$28 0 res_xhigh_po r=428571.428571 L=90U W=0.42U
+* device instance $205 r0 *1 48.64,19.9 res_xhigh_po
+X$205 \$29 VOUT 0 res_xhigh_po r=428571.428571 L=90U W=0.42U
+* device instance $206 r0 *1 48.64,7.5 res_xhigh_po
+X$206 \$27 N_FBB 0 res_xhigh_po r=428571.428571 L=90U W=0.42U
+* device instance $207 r0 *1 48.64,4.9 res_xhigh_po
+X$207 \$27 FB 0 res_xhigh_po r=428571.428571 L=90U W=0.42U
+.ENDS ldo_core
