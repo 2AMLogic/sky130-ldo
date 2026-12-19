@@ -9,6 +9,29 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-12-19
+
+- **Issue #899** (closed): Track upstream link checker diagnostic for the optional Loom AGENTS.md guide
+- **Issue #665** (closed): WORK_PLAN.md has no section for loom:changes-requested PRs — #648 is now invisible in the snapshot
+
+### 2026-12-16
+
+- **PR #1006**: Bump Repo Skills 0.27.3 -> 0.29.20
+- **PR #1005**: chore(loom): resync installed Loom to v0.20.144
+- **PR #1003**: chore(loom): resync installed Loom to v0.20.136
+
+### 2026-12-15
+
+- **PR #1004**: feat(layout): compact LDO core with resistor bank and MiM overlay
+- **PR #1002**: feat(design): adopt qualified k2h bias in LDO schematic
+- **Issue #458** (closed): Track T1 item 5 area closure for the routed core under 0.1 mm² with all four capacitors
+- **Issue #461** (closed): T1 item 5 area: compact routed ldo_core under 0.1 mm² with capacitors drawn, re-mint records (part of #458)
+- **Issue #1001** (closed): DR-013: review and adopt the qualified k2h bias in the schematic of record
+
+### 2026-12-13
+
+- **PR #999**: chore(loom): resync installed Loom to v0.20.125
+
 ### 2026-12-10
 
 - **PR #998**: feat(signoff): run the characterization --check on the batch fleet
@@ -23,6 +46,7 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 - **Issue #984** (closed): characterization --check: five Freshness verdicts rest on untracked netlist snapshots and read "unverified" on a clean checkout
 - **Issue #982** (closed): ci(pdk-smoke): skipped runs from Loom label writes supersede a real red smoke result on the same head
 - **Issue #981** (closed): ci(pdk-smoke): characterization --check step fails, klt not installed in job
+- **Issue #645** (closed): CI: pin ngspice 47 for pdk-smoke and the simulation evidence baseline
 - **PR #980**: fix(sim): update declared ngspice version in sim/pdk.json to 45.2
 - **PR #979**: refactor(signoff): link item 9 to attested pins, remove README pin parser
 - **PR #810**: docs(spec): append DR-008 restart-evidence reconciliation for the fresh ratification review
@@ -531,106 +555,4 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 ### 2026-10-21
 
 - **PR #431**: Bump Repo Skills 0.24.3 -> 0.24.7
-
-### 2026-10-19
-
-- **PR #427**: docs(spec): DR-009 stays proposed; point to fresh-ratification path
-- **PR #425**: docs(spec): DR-008 stays proposed; point to fresh-ratification path
-
-### 2026-10-17
-
-- **PR #418**: layout(folded-res-qual): n=4000 matrix, sigma-ratio SE reporting, BLOCKED batch record
-- **PR #414**: refactor(cap-study): remove caller-less helpers from _cap_study.py
-- **Issue #413** (closed): Remove dead helpers from layout/cap-study/_cap_study.py (~55 LOC, zero callers)
-- **PR #420**: layout: use fail-closed parse_lyrdb in cap-rail and folded-res record scripts
-- **Issue #419** (closed): Consolidate private .lyrdb readers onto fail-closed parse_lyrdb (~25 LOC)
-- **PR #415**: layout: complete folded-resistor PVT/mismatch record; R_FB qualified to N=6, R_BIAS none
-- **PR #412**: refactor(sim): reuse line-regulation endpoint helpers in load-regulation adapter
-- **Issue #411** (closed): Dedupe endpoint_source_lines/endpoint_body and two-point parse_deck across sim/bin batch adapters
-- **Issue #263** (closed): Qualify folded resistor electrical equivalence across process, temperature and mismatch
-- **PR #409**: refactor(sim): share netlist gate and source replacement across batch adapters
-- **Issue #408** (closed): Consolidate duplicated helpers across the sim batch endpoint adapters
-- **PR #407**: layout: record 2026-10-17 folded-res PVT attempt; MC shards returned no report (#263)
-
-### 2026-10-16
-
-- **PR #272**: layout: #263 resume attempts, raw deterministic reports, MC still blocked
-- **PR #275**: layout: fix via.1a_b, m2.5, via2.5, nwell.9 official-DRC families (#267)
-- **PR #395**: Bump Repo Skills 0.24.1 -> 0.24.3
-- **PR #399**: study: cap-study probe finds one settled state at ff/27C/2.97V/50mA
-- **Issue #398** (closed): study: re-run ff/27C/2.97V/50mA op point; settled state differs between cap-study records
-- **PR #397**: study: complete capacitor op-point and C(V) grids on the batch fleet
-- **PR #396**: sim: bounded retry for batch fleet-cap refusal in corner-run
-- **Issue #341** (closed): Area: complete the #319 capacitor study's operating-point and varactor C(V) grids once the batch runner matches the client
-
-### 2026-10-15
-
-- **PR #393**: sim: extend startup to a 12-leg C_out x load x ESR cold-enable grid
-- **PR #392**: study: partial capacitor-study record, 105/126 op points on batch fleet
-- **PR #387**: Bump Repo Skills 0.19.5 -> 0.24.1
-
-### 2026-10-14
-
-- **PR #386**: sim(iq): batch adapter for the iq endpoints (Part of #213; matrix blocked on fleet runner)
-
-### 2026-10-11
-
-- **PR #383**: sim: opt-in batch adapter for load-regulation cold-start endpoints (#381)
-- **PR #380**: Sim: bounded batch adapter for line-regulation cold-start endpoints (#379)
-- **PR #378**: sim: grade settled tail extrema alongside regulation endpoint averages (#377)
-- **PR #376**: sim: admit dropout-vs-load cold-start crossing to the klt batch backend
-- **PR #373**: sim: require in-window pre-step output for every load-transient COUT/ESR leg
-- **PR #371**: sim: gate line-regulation endpoints on Output window; strict slope maxima (#369)
-- **PR #361**: sim(#357): screen physical low-headroom amplifier + re-referenced clamp dropout candidate
-- **PR #368**: Load regulation: gate settled endpoints on the Output window (#364)
-- **PR #367**: sim: zero-load phase-dip mechanism and bounded light-load lever screen (#365)
-- **Issue #379** (closed): Sim: qualify a bounded batch adapter for the line-regulation cold-start endpoints
-- **Issue #377** (closed): Regulation: grade settled tail extrema alongside endpoint averages
-- **Issue #374** (closed): Dropout: qualify a bounded fleet adapter for the existing cold-start ramp
-- **Issue #372** (closed): Load transient: require an in-window pre-step output for every COUT/ESR leg
-- **Issue #369** (closed): Line regulation: gate all settled endpoints and enforce strict slope bounds
-- **Issue #357** (closed): Dropout: screen a physical low-headroom amplifier and re-referenced clamp candidate
-- **Issue #364** (closed): Load regulation: gate settled endpoints on the ratified output window
-- **Issue #365** (closed): Stability: isolate the zero-load phase dip and screen a bounded light-load lever
-- **PR #363**: Stability: diagnose missing phase crossings before interpreting gain margin (#360)
-- **PR #362**: sim: batch preflight accepts only a completed usable smoke response
-- **PR #358**: sim: shared batch-runner preflight probe (#356)
-- **PR #355**: sim: shared _probe_common helper for ngspice diagnostic probes
-- **PR #354**: test(layout): PDK-free unit coverage for cap-study orchestrator (#351)
-- **PR #352**: sim: load-adaptive compensation prototype screening (REVISE) (#349)
-- **PR #350**: sim: dropout screening - isolated pass bench + combined ideal-tail/no-clamps probe (#339)
-- **PR #348**: docs: finding for #347 (pinned lint handoff), no enforcement change
-- **PR #346**: feat(sim): klt batch path for the load-transient COUT/ESR window grid
-- **PR #344**: sim: 0 mA phase-margin mitigation screen with Iq accounting (#324)
-- **PR #343**: sim/loop-gain: 18-leg boundary grid incl. exact-zero ESR (#338)
-- **PR #342**: Area: compare capacitor implementations for the 162 pF budget (study, outcome c) (#319)
-- **PR #340**: sim+design: dropout attribution study at tt/27C/3.30V/50mA (#323)
-- **PR #337**: sim: explicit bound inclusivity in corner-run grader (#335)
-- **Issue #360** (closed): Stability: diagnose missing phase crossings before interpreting gain margin
-- **Issue #359** (closed): Batch preflight: reject incomplete or errored smoke responses
-- **Issue #356** (closed): Sim: one shared batch-runner preflight probe for the issues blocked on the fleet runner
-- **Issue #353** (closed): Sim: share the ngspice diagnostic-probe scaffolding in one helper module
-- **Issue #351** (closed): Tests: add PDK-free unit coverage for the cap-study orchestrator (run-cap-study.py)
-- **Issue #349** (closed): Stability: prototype load-adaptive compensation and measure sense-path loading
-- **Issue #339** (closed): Dropout: screen isolated pass capability and combined amplifier/clamp interventions
-- **Issue #347** (closed): Auditor: require pinned Python lint before handing diagnostic scripts to Judge
-- **Issue #326** (closed): Load transient: run the COUT/ESR window grid campaign over the 45-point PVT matrix (Phase B of #313)
-- **Issue #324** (closed): Stability: evaluate 0 mA phase-margin mitigations against the Iq budget and report numbers for the DR-007 decision
-- **Issue #338** (closed): Stability: extend loop-gain coverage to zero ESR and all boundary load combinations
-- **Issue #319** (closed): Area: compare capacitor implementations (MiM, vpp, MOS-cap) for the 162 pF compensation/soft-start budget
-- **Issue #323** (closed): Dropout @ 50 mA: establish a current-schematic baseline and attribute the limiting mechanism
-- **Issue #335** (closed): Simulation grading: represent strict ratified inequalities explicitly
-
-- **PR #333**: docs: archive design/README.md investigation log, fix stale Freshness (#332)
-- **PR #331**: layout: refresh current-core area evidence and reconcile floorplan docs (#318)
-- **PR #330**: sim: PSRR C_eff x ESR sweep via klt sim analysis_steps (Part of #314; fleet run blocked)
-- **PR #329**: spec: defer row status counts to generated report; guard against reintroduction (#325)
-- **PR #328**: sim(pex): retain measured swx_nrds diagnosis + xschem 3.4.4 fixture regression (#277)
-- **PR #322**: sim: load-transient COUT/ESR window grid, conservative aggregation, coverage disclosure (Phase A of #313)
-- **PR #321**: sim: PSRR C_eff x ESR reduced-sweep tooling + selection tests (Phase 1 of #314)
-- **Issue #332** (closed): Simplify design/README.md: move ~3000-line investigation log out, fix stale 'entirely DRAFT' Freshness claim
-- **Issue #325** (closed): spec: stop hand-copying corner counts into target-spec status prose; lint against reintroduction
-- **Issue #318** (closed): layout: refresh current-core area evidence and reconcile stale floorplan documentation
-- **Issue #313** (closed): Load transient: qualify the ratified capacitor and ESR window
-- **Issue #277** (closed): sim: post-layout PEX schematic-side corners fail with 'Undefined parameter [swx_nrds]'; no PEX evidence for #267 geometry
 
