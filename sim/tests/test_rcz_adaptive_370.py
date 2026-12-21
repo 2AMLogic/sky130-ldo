@@ -100,9 +100,10 @@ class Requests(unittest.TestCase):
             [("analysis", "measurements"), ("analysis_steps",), ("analysis_steps",)],
             strict=True,
         ):
-            req = json.loads(path.read_text())
+            raw = path.read_bytes()
+            req = json.loads(raw)
             self.assertEqual(list(req)[4:], ["options", "batch", *tail])
-            self.assertEqual(path.read_text(), json.dumps(req, indent=2) + "\n")
+            self.assertEqual(raw, (json.dumps(req, indent=2) + "\n").encode())
 
     def test_no_family_forwards_an_option_the_writer_does_not_read(self):
         """`req_tran` used to pass `cout_literal=True` to a writer that never

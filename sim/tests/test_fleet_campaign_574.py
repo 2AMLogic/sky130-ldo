@@ -282,15 +282,17 @@ class WriteRequest(unittest.TestCase):
             sorted(p.name for p in rp.parent.iterdir()),
             ["base__0.33u_10m_1mA.json", "base__0.33u_10m_1mA.spice"],
         )
-        self.assertEqual(deck.read_text(), fc.deck("R1 a b 1k\n", 2.97))
-        self.assertEqual(json.loads(rp.read_text())["netlist"], str(deck.resolve()))
+        self.assertEqual(deck.read_bytes(), fc.deck("R1 a b 1k\n", 2.97).encode())
+        self.assertEqual(json.loads(rp.read_bytes())["netlist"], str(deck.resolve()))
 
     def test_request_file_is_two_space_indented_json_with_one_final_newline(self):
         rp = self.write(key="k", analysis={"kind": "op"}, meas=[])
+        netlist = json.dumps(str(rp.with_suffix(".spice").resolve()))
         self.assertEqual(
-            rp.read_text(),
-            "{\n"
-            f'  "netlist": "{rp.with_suffix(".spice").resolve()}",\n'
+            rp.read_bytes(),
+            (
+                "{\n"
+                f'  "netlist": {netlist},\n'
             '  "engine": "ngspice",\n'
             '  "models": {\n'
             '    "pdk": "sky130A",\n'
@@ -315,7 +317,8 @@ class WriteRequest(unittest.TestCase):
             '  "batch": {\n'
             '    "capacity_wait_s": 10800\n'
             "  }\n"
-            "}\n",
+                "}\n"
+            ).encode(),
         )
 
     def test_each_caller_keeps_its_own_request_form_and_key_order(self):
@@ -436,20 +439,25 @@ class GoldenRequestTrees(unittest.TestCase):
             self.assertEqual(mod.main(), 0)
 
     def assert_rebuilt_byte_for_byte(self, gold: Path, out: Path):
-        def text(p: Path, reqs: str) -> str:
-            return p.read_text().replace(reqs, "<requests>")
+        def raw(p: Path, reqs: Path) -> bytes:
+            """The file's bytes; in a JSON request only the encoded `netlist`
+            value is normalized, so every other byte is compared as written."""
+            data = p.read_bytes()
+            if p.suffix == ".json":
+                enc = json.dumps(str(reqs)).encode()[1:-1]
+                self.assertEqual(data.count(enc), 1, p.name)
+                data = data.replace(enc, b"<requests>")
+            return data
 
-        gold_reqs = str(
-            Path(json.loads(next(gold.glob("*.json")).read_text())["netlist"]).parent
-        )
-        new_reqs = str((out / "requests").resolve())
+        gold_reqs = Path(json.loads(next(gold.glob("*.json")).read_bytes())["netlist"]).parent
+        new_reqs = (out / "requests").resolve()
         names = sorted(p.name for p in gold.iterdir())
         self.assertEqual(names, sorted(p.name for p in (out / "requests").iterdir()))
         for name in names:
             with self.subTest(file=name):
                 self.assertEqual(
-                    text(out / "requests" / name, new_reqs),
-                    text(gold / name, gold_reqs),
+                    raw(out / "requests" / name, new_reqs),
+                    raw(gold / name, gold_reqs),
                 )
 
     def test_bias_pvt_requests(self):

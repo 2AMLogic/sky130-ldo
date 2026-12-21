@@ -52,13 +52,13 @@ class Grid(unittest.TestCase):
                     for key, path in jobs:
                         # The shared writer's paired, two-space-indented form (#1016).
                         self.assertEqual(path, out / "requests" / f"{key}.json")
-                        text = path.read_text()
-                        req = json.loads(text)
+                        raw = path.read_bytes()
+                        req = json.loads(raw)
                         self.assertEqual(
                             Path(req["netlist"]),
                             (out / "requests" / f"{key}.spice").resolve(),
                         )
-                        self.assertEqual(text, json.dumps(req, indent=2) + "\n")
+                        self.assertEqual(raw, (json.dumps(req, indent=2) + "\n").encode())
                         self.assertEqual(
                             req["corners"], {"process": procs, "temperature_c": temps}
                         )
