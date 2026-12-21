@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from _sim_script_loader import load_script
 
@@ -15,6 +18,14 @@ ra = load_script(
 BODY = (
     "XR_CZ EA_CZ EA_OUT 0 sky130_fd_pr__res_xhigh_po W=0.42 L=52 mult=1 m=1\n"
     "XR_FB_A VOUT FB 0 sky130_fd_pr__res_xhigh_po W=0.42 L=180 mult=1 m=1\n"
+    ".ends\n"
+)
+# The loop-gain bench cards every request family rewrites before persisting.
+BENCH = (
+    "XR_CZ EA_CZ EA_OUT 0 sky130_fd_pr__res_xhigh_po W=0.42 L=52 mult=1 m=1\n"
+    "COUT VOUT VESR 0.33u m=1\n"
+    "HESR VESRS 0 VESRSENSE 0.01\n"
+    "RLOAD VOUT 0 1800 m=1\n"
     ".ends\n"
 )
 
@@ -38,6 +49,67 @@ class Edits(unittest.TestCase):
         self.assertIn("L=832", "\n".join(ra.probe_lines("rcz16")))
         self.assertIn("L=780", "\n".join(ra.probe_lines("candA")))
         self.assertNotIn("L=780", "\n".join(ra.probe_lines("baseline")))
+
+
+class Requests(unittest.TestCase):
+    """The three request families persist through the shared campaign writer
+    (`fc.write_request`, issue #1016) and hand `main()` a `(key, request path)`
+    job; each keeps the request form its committed record holds."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.out = Path(tmp.name).resolve()
+        (self.out / "requests").mkdir()
+        self.pdk = {"variant": "sky130A", "ngspice_lib": "model"}
+
+    def families(self):
+        return [
+            ra.req_ac(
+                BENCH, "baseline", ra.AC_LEGS[-1], [("tt", 27.0)], self.out, self.pdk
+            ),
+            ra.req_op(BENCH, "candA", self.out, self.pdk),
+            ra.req_tran(BENCH, "baseline", "r0to1mA", self.out, self.pdk),
+        ]
+
+    def test_every_family_persists_through_the_shared_writer(self):
+        with mock.patch.object(ra.fc, "write_request", wraps=ra.fc.write_request) as w:
+            jobs = self.families()
+        self.assertEqual(
+            [k for k, _ in jobs],
+            ["ac__baseline__4.7u_10m_300uA", "op__candA", "tran__baseline__r0to1mA"],
+        )
+        self.assertEqual([c.args[1] for c in w.call_args_list], [k for k, _ in jobs])
+        self.assertEqual(
+            [c.args[3:5] for c in w.call_args_list], [(ra.VSUP, self.pdk)] * 3
+        )
+        for key, path in jobs:
+            self.assertEqual(path, self.out / "requests" / f"{key}.json")
+            deck = path.with_suffix(".spice")
+            self.assertEqual(
+                Path(json.loads(path.read_text())["netlist"]), deck.resolve()
+            )
+            self.assertIn(f".param vsup={ra.VSUP}\n", deck.read_text())
+
+    def test_ac_keeps_the_shape_form_and_the_others_the_multi_step_form(self):
+        """AC pairs `analysis` with `measurements` through `shape=`, after
+        `options` / `batch` -- not the single-analysis form, which puts them
+        before; op and tran carry `analysis_steps`."""
+        for (_key, path), tail in zip(
+            self.families(),
+            [("analysis", "measurements"), ("analysis_steps",), ("analysis_steps",)],
+            strict=True,
+        ):
+            req = json.loads(path.read_text())
+            self.assertEqual(list(req)[4:], ["options", "batch", *tail])
+            self.assertEqual(path.read_text(), json.dumps(req, indent=2) + "\n")
+
+    def test_no_family_forwards_an_option_the_writer_does_not_read(self):
+        """`req_tran` used to pass `cout_literal=True` to a writer that never
+        read it; each family now forwards exactly its `shape`."""
+        with mock.patch.object(ra.fc, "write_request", return_value=Path("x")) as w:
+            self.families()
+        self.assertEqual([sorted(c.kwargs) for c in w.call_args_list], [["shape"]] * 3)
 
 
 class Grading(unittest.TestCase):

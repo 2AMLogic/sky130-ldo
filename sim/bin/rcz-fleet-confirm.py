@@ -95,21 +95,15 @@ def main() -> int:
             b = fc.sub_line(b, "COUT", f"COUT VOUT VESR {cv} m=1")
             b = fc.sub_line(b, "HESR", f"HESR VESRS 0 VESRSENSE {esr:g}")
             b = fc.sub_line(b, "RLOAD", f"RLOAD VOUT 0 {rl} m=1")
-            net = out / "requests" / f"{key}.spice"
-            net.write_text(fc.deck(b, VSUP))
-            rp = out / "requests" / f"{key}.json"
-            rp.write_text(
-                json.dumps(
-                    fc.base_request(
-                        net.resolve(),
-                        pdk,
-                        [CORNER],
-                        {"kind": "ac", "args": "dec 30 1e-2 1e9"},
-                        meas,
-                    ),
-                    indent=2,
-                )
-                + "\n"
+            rp = fc.write_request(
+                out,
+                key,
+                b,
+                VSUP,
+                pdk,
+                [CORNER],
+                analysis={"kind": "ac", "args": "dec 30 1e-2 1e9"},
+                meas=meas,
             )
             jobs.append((key, {"design": dn, "leg": label}, rp))
 

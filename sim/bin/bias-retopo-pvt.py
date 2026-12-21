@@ -116,23 +116,15 @@ def main() -> int:
         for v, cs in by_v.items():
             for load, r in PSRR_LOADS.items():
                 key = f"psrr-{load}-v{v:.2f}"
-                net = out / "requests" / f"{key}.spice"
-                net.write_text(
-                    fc.deck(fc.sub_line(body, "RLOAD", f"RLOAD VOUT 0 {r} m=1"), v)
-                )
-                rp = out / "requests" / f"{key}.json"
-                rp.write_text(
-                    json.dumps(
-                        fc.base_request(
-                            net.resolve(),
-                            pdk,
-                            cs,
-                            {"kind": "ac", "args": "lin 3 1e3 1e5"},
-                            meas,
-                        ),
-                        indent=2,
-                    )
-                    + "\n"
+                rp = fc.write_request(
+                    out,
+                    key,
+                    fc.sub_line(body, "RLOAD", f"RLOAD VOUT 0 {r} m=1"),
+                    v,
+                    pdk,
+                    cs,
+                    analysis={"kind": "ac", "args": "lin 3 1e3 1e5"},
+                    meas=meas,
                 )
                 jobs.append((key, {"vsup": v, "load": load}, rp))
     else:
@@ -146,21 +138,15 @@ def main() -> int:
                         b = fc.sub_line(body, "COUT", f"COUT VOUT VESR {cv} m=1")
                         b = fc.sub_line(b, "HESR", f"HESR VESRS 0 VESRSENSE {ev:g}")
                         b = fc.sub_line(b, "RLOAD", f"RLOAD VOUT 0 {lr} m=1")
-                        net = out / "requests" / f"{key}.spice"
-                        net.write_text(fc.deck(b, v))
-                        rp = out / "requests" / f"{key}.json"
-                        rp.write_text(
-                            json.dumps(
-                                fc.base_request(
-                                    net.resolve(),
-                                    pdk,
-                                    cs,
-                                    {"kind": "ac", "args": "dec 30 1e-2 1e9"},
-                                    meas,
-                                ),
-                                indent=2,
-                            )
-                            + "\n"
+                        rp = fc.write_request(
+                            out,
+                            key,
+                            b,
+                            v,
+                            pdk,
+                            cs,
+                            analysis={"kind": "ac", "args": "dec 30 1e-2 1e9"},
+                            meas=meas,
                         )
                         jobs.append(
                             (key, {"vsup": v, "cout": cn, "esr": en, "load": ln_}, rp)

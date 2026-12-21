@@ -18,6 +18,15 @@ nothing is submitted; #586 pinned that for the bias grid against its committed
 `requests/` as a test). The drivers keep their own script paths, CLIs, grids,
 grading and record rendering.
 
+The request persistence -- the paired `requests/<key>.spice` deck and
+`<key>.json` request every case is written as -- is likewise the one copy,
+`write_request()` (#1016): it had been re-written in each driver, including the
+`rcz-shelf-691.py` screen (#691), with argument orders that had already drifted.
+Its golden check is the committed `requests/` tree of a record each driver
+minted: `sim/tests/test_fleet_campaign_574.py` replays every driver offline
+against the netlist body embedded in its own decks and rebuilds each tree
+byte-for-byte.
+
 Row shaping deliberately stays with each caller: the records' `summary.json`
 formats differ (three flatten measurements into the row, one nests them under
 `"measurements"`; the bias grid drops `key`, which its committed rows never
@@ -243,6 +252,37 @@ def base_request(
     if shape is not None:
         req.update(shape)
     return req
+
+
+def write_request(
+    out: Path,
+    key: str,
+    body: str,
+    vsup: float,
+    pdk: dict,
+    corners: list[tuple[str, float]],
+    **req_kw,
+) -> Path:
+    """Persist one case as the paired `requests/<key>.spice` deck and
+    `requests/<key>.json` request under `out`, and return the request's path
+    for the caller's job tuple.
+
+    The file naming and the JSON serialization (two-space indent, one final
+    newline, the resolved absolute deck path as `netlist`) are part of the
+    records' reproducibility, so they live here once (issue #1016: five
+    hand-written copies of this sequence had spread across the drivers).
+    `req_kw` are `base_request`'s own request arguments, forwarded as the
+    caller passes them: the single `analysis` + `meas` pair and an explicit
+    `shape` build equal requests in a different key order, and the committed
+    records hold both.
+    """
+    net = out / "requests" / f"{key}.spice"
+    net.write_text(deck(body, vsup))
+    rp = out / "requests" / f"{key}.json"
+    rp.write_text(
+        json.dumps(base_request(net.resolve(), pdk, corners, **req_kw), indent=2) + "\n"
+    )
+    return rp
 
 
 def submit(key: str, req_path: Path, out: Path, env: dict) -> dict:

@@ -83,15 +83,6 @@ def op_key(stage, design):
     return f"{stage}__{design}__op"
 
 
-def write_request(out, pdk, key, body, corners, shape):
-    net = out / "requests" / f"{key}.spice"
-    net.write_text(fc.deck(body, adaptive.VSUP))
-    req = fc.base_request(net.resolve(), pdk, corners, shape=shape)
-    path = net.with_suffix(".json")
-    path.write_text(json.dumps(req, indent=2) + "\n")
-    return key, path
-
-
 def ac_requests(out, pdk, body, stage, design):
     probed = fc.insert_loop_gain_probe(variant(body, design))
     shape = {
@@ -103,16 +94,11 @@ def ac_requests(out, pdk, body, stage, design):
         b = fc.sub_line(probed, "COUT", f"COUT VOUT VESR {cap} m=1")
         b = fc.sub_line(b, "HESR", f"HESR VESRS 0 VESRSENSE {ESRS[esr]:g}")
         b = fc.sub_line(b, "RLOAD", f"RLOAD VOUT 0 {LOADS[load]} m=1")
-        jobs.append(
-            write_request(
-                out,
-                pdk,
-                key_for(stage, design, cap, esr, load),
-                b,
-                CORNERS[stage],
-                shape,
-            )
+        key = key_for(stage, design, cap, esr, load)
+        path = fc.write_request(
+            out, key, b, adaptive.VSUP, pdk, CORNERS[stage], shape=shape
         )
+        jobs.append((key, path))
     return jobs
 
 
@@ -136,16 +122,11 @@ def op_requests(out, pdk, body, stage, design):
         "RLOAD",
         "RLOAD VOUT 0 1800 m=1",
     )
-    return [
-        write_request(
-            out,
-            pdk,
-            op_key(stage, design),
-            b,
-            CORNERS[stage],
-            {"analysis_steps": steps},
-        )
-    ]
+    key = op_key(stage, design)
+    path = fc.write_request(
+        out, key, b, adaptive.VSUP, pdk, CORNERS[stage], shape={"analysis_steps": steps}
+    )
+    return [(key, path)]
 
 
 def survivor_requests(out, pdk, body, design):
@@ -164,16 +145,17 @@ def survivor_requests(out, pdk, body, design):
         }
         for load, value in (("0mA", 0), ("50mA", 0.05))
     ]
-    jobs = [
-        write_request(
-            out,
-            pdk,
-            f"iq__{design}",
-            fc.sub_line(b, "RLOAD", "ILOAD VOUT 0 DC 0"),
-            adaptive.OP_CORNERS,
-            {"analysis_steps": steps},
-        )
-    ]
+    key = f"iq__{design}"
+    path = fc.write_request(
+        out,
+        key,
+        fc.sub_line(b, "RLOAD", "ILOAD VOUT 0 DC 0"),
+        adaptive.VSUP,
+        pdk,
+        adaptive.OP_CORNERS,
+        shape={"analysis_steps": steps},
+    )
+    jobs = [(key, path)]
     for case in ("r1to50mA", "f50to1mA"):
         lo, hi, rising = adaptive.TRAN_CASES[case]
         start, end = (lo, hi) if rising else (hi, lo)
@@ -194,16 +176,17 @@ def survivor_requests(out, pdk, body, design):
             }
             for cap, _ in adaptive.CAPS
         ]
-        jobs.append(
-            write_request(
-                out,
-                pdk,
-                f"{case}__{design}",
-                tran,
-                adaptive.OP_CORNERS,
-                {"analysis_steps": steps},
-            )
+        key = f"{case}__{design}"
+        path = fc.write_request(
+            out,
+            key,
+            tran,
+            adaptive.VSUP,
+            pdk,
+            adaptive.OP_CORNERS,
+            shape={"analysis_steps": steps},
         )
+        jobs.append((key, path))
     return jobs
 
 
