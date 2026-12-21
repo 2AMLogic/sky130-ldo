@@ -1,10 +1,12 @@
 """Tests for the shared batch-fleet campaign core, sim/bin/_fleet_campaign.py
-(issue #574). Pure python: nothing is netlisted, nothing is submitted."""
+(issues #574 / #1016). Pure python: nothing is netlisted, nothing is submitted."""
 
 from __future__ import annotations
 
 import contextlib
 import io
+import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -12,8 +14,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from _sim_script_loader import load_script
+
 SIM_DIR = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SIM_DIR / "bin"))
+BIN = SIM_DIR / "bin"
+sys.path.insert(0, str(BIN))
 import _fleet_campaign as fc  # noqa: E402
 
 PDK = {"variant": "sky130A", "ngspice_lib": "libs.tech/combined/sky130.lib.spice"}
@@ -236,6 +241,282 @@ class Request(unittest.TestCase):
             )
         self.assertIn("'ll'", str(cm.exception))
         self.assertIn("not in the ordering", str(cm.exception))
+
+
+class WriteRequest(unittest.TestCase):
+    """`write_request()` is the one persistence routine behind the campaign
+    drivers' paired `requests/<key>.spice` + `<key>.json` (issue #1016): it had
+    five hand-written copies, drifted in argument order, one carrying an option
+    it never read. The request bytes are reproducibility evidence, so the
+    serialization is pinned exactly."""
+
+    ANALYSIS = {"kind": "ac", "args": "dec 30 1e-2 1e9"}
+    MEAS = [
+        {
+            "name": "pm",
+            "unit": "deg",
+            "transfer": {
+                "num": "v(xldo.fb)",
+                "den": "v(xldo.lg_den)",
+                "metric": "phase_margin_deg",
+            },
+        }
+    ]
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.out = Path(tmp.name).resolve() / "record"
+        (self.out / "requests").mkdir(parents=True)
+
+    def write(self, key="base__0.33u_10m_1mA", body="R1 a b 1k\n", vsup=3.3, **req_kw):
+        return fc.write_request(
+            self.out, key, body, vsup, PDK, [("tt", 27.0)], **req_kw
+        )
+
+    def test_persists_the_paired_deck_and_request_and_returns_the_request_path(self):
+        rp = self.write(vsup=2.97, analysis=self.ANALYSIS, meas=self.MEAS)
+        deck = rp.with_suffix(".spice")
+        self.assertEqual(rp, self.out / "requests" / "base__0.33u_10m_1mA.json")
+        self.assertEqual(
+            sorted(p.name for p in rp.parent.iterdir()),
+            ["base__0.33u_10m_1mA.json", "base__0.33u_10m_1mA.spice"],
+        )
+        self.assertEqual(deck.read_bytes(), fc.deck("R1 a b 1k\n", 2.97).encode())
+        self.assertEqual(json.loads(rp.read_bytes())["netlist"], str(deck.resolve()))
+
+    def test_request_file_is_two_space_indented_json_with_one_final_newline(self):
+        rp = self.write(key="k", analysis={"kind": "op"}, meas=[])
+        netlist = json.dumps(str(rp.with_suffix(".spice").resolve()))
+        self.assertEqual(
+            rp.read_bytes(),
+            (
+                "{\n"
+                f'  "netlist": {netlist},\n'
+            '  "engine": "ngspice",\n'
+            '  "models": {\n'
+            '    "pdk": "sky130A",\n'
+            '    "lib": "libs.tech/combined/sky130.lib.spice"\n'
+            "  },\n"
+            '  "corners": {\n'
+            '    "process": [\n'
+            '      "tt"\n'
+            "    ],\n"
+            '    "temperature_c": [\n'
+            "      27.0\n"
+            "    ]\n"
+            "  },\n"
+            '  "analysis": {\n'
+            '    "kind": "op"\n'
+            "  },\n"
+            '  "measurements": [],\n'
+            '  "options": {\n'
+            '    "timeout_s": 300,\n'
+            '    "keep_artifacts": true\n'
+            "  },\n"
+            '  "batch": {\n'
+            '    "capacity_wait_s": 10800\n'
+            "  }\n"
+                "}\n"
+            ).encode(),
+        )
+
+    def test_each_caller_keeps_its_own_request_form_and_key_order(self):
+        """The single-analysis form and the explicit `shape=` form build equal
+        dictionaries in a different key order, and the committed records hold
+        both: the writer forwards whichever one the caller passes."""
+        inline = self.write(key="k", analysis=self.ANALYSIS, meas=self.MEAS).read_text()
+        shaped = self.write(
+            key="k", shape={"analysis": self.ANALYSIS, "measurements": self.MEAS}
+        ).read_text()
+        self.assertEqual(
+            [list(json.loads(t)) for t in (inline, shaped)],
+            [
+                [
+                    "netlist",
+                    "engine",
+                    "models",
+                    "corners",
+                    "analysis",
+                    "measurements",
+                    "options",
+                    "batch",
+                ],
+                [
+                    "netlist",
+                    "engine",
+                    "models",
+                    "corners",
+                    "options",
+                    "batch",
+                    "analysis",
+                    "measurements",
+                ],
+            ],
+        )
+        self.assertEqual(json.loads(inline), json.loads(shaped))
+
+    def test_a_key_with_a_dot_names_both_files_by_the_whole_key(self):
+        """Keys carry capacitor and supply labels (`psrr-1ma-v2.97`,
+        `tt__baseline__0.33u_0_0mA`); the former #691 copy derived the request
+        name from the deck path's suffix."""
+        rp = self.write(key="psrr-1ma-v2.97", analysis=self.ANALYSIS, meas=self.MEAS)
+        self.assertEqual(rp.name, "psrr-1ma-v2.97.json")
+        self.assertEqual(rp.with_suffix(".spice").name, "psrr-1ma-v2.97.spice")
+
+    def test_the_netlist_entry_is_the_resolved_absolute_deck_path(self):
+        """The fleet resolves `netlist` on its own host, so a relative `out`
+        must not leak a repo-relative path into the request."""
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.out.parent)
+        rp = fc.write_request(
+            Path("record"),
+            "k",
+            "R1 a b 1k\n",
+            3.3,
+            PDK,
+            [("tt", 27.0)],
+            analysis={"kind": "op"},
+            meas=[],
+        )
+        self.assertEqual(
+            json.loads(rp.read_text())["netlist"],
+            str((self.out / "requests" / "k.spice").resolve()),
+        )
+
+
+class GoldenRequestTrees(unittest.TestCase):
+    """Each driver's committed `requests/` tree is append-only evidence, so it
+    is the golden reference for the shared writer (the #586 golden check, for
+    the four drivers that persist through `write_request()`): replaying the
+    driver offline against the netlist body embedded in its own decks must
+    rebuild every committed file byte-for-byte -- the `netlist` entry aside,
+    which names the absolute deck path of the worktree that minted the record.
+    """
+
+    PDK = json.loads((SIM_DIR / "pdk.json").read_text())
+    BANNER = 3  # the lines `fc.deck()` puts ahead of the body
+    PVT = {  # bench -> (record id, a committed deck, carries the loop-gain probe?)
+        "psrr": ("20261101-psrr-pvt-467", "psrr-1ma-v3.30.spice", False),
+        "loop": ("20261101-loop-pvt-467", "loop-c033-esr10m-50ma-v3.30.spice", True),
+    }
+    CONFIRM = "20261105-080222-a45f37b-fleet-confirm-365"
+    ADAPTIVE = "20261105-125812-89a1200-adaptive-rcz"
+    # The shelf record holds the tt stage only; its gate stopped the run there.
+    SHELF = "20261221-150121-05f0458-rcz-shelf"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name).resolve()
+
+    def gold(self, *parts):
+        return SIM_DIR.joinpath(*parts, "requests")
+
+    def netlist_body(self, deck: Path, probed: bool) -> str:
+        """The body `fc.netlist` returned, recovered from a committed deck: the
+        text between the banner and `.end`, less the loop-gain probe the driver
+        inserts again."""
+        lines = deck.read_text().splitlines(keepends=True)
+        self.assertEqual(lines[-1], ".end\n")
+        body = "".join(lines[self.BANNER : -1])
+        if probed:
+            self.assertEqual(body.count(fc.LOOP_GAIN_PROBE + "\n"), 1)
+            body = body.replace(fc.LOOP_GAIN_PROBE + "\n", "")
+        return body
+
+    def run_driver(self, mod, argv: list[str], body: str, *overrides):
+        """`main()` offline: a constant netlist body, nothing submitted."""
+        with (
+            mock.patch.object(fc, "netlist", lambda *a, **k: body),
+            mock.patch.object(fc, "submit_all", lambda *a: iter(())),
+            mock.patch.object(sys, "argv", argv),
+            contextlib.ExitStack() as stack,
+        ):
+            for o in overrides:
+                stack.enter_context(o)
+            stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            self.assertEqual(mod.main(), 0)
+
+    def assert_rebuilt_byte_for_byte(self, gold: Path, out: Path):
+        def raw(p: Path, reqs: Path) -> bytes:
+            """The file's bytes; in a JSON request only the encoded `netlist`
+            value is normalized, so every other byte is compared as written."""
+            data = p.read_bytes()
+            if p.suffix == ".json":
+                enc = json.dumps(str(reqs)).encode()[1:-1]
+                self.assertEqual(data.count(enc), 1, p.name)
+                data = data.replace(enc, b"<requests>")
+            return data
+
+        gold_reqs = Path(json.loads(next(gold.glob("*.json")).read_bytes())["netlist"]).parent
+        new_reqs = (out / "requests").resolve()
+        names = sorted(p.name for p in gold.iterdir())
+        self.assertEqual(names, sorted(p.name for p in (out / "requests").iterdir()))
+        for name in names:
+            with self.subTest(file=name):
+                self.assertEqual(
+                    raw(out / "requests" / name, new_reqs),
+                    raw(gold / name, gold_reqs),
+                )
+
+    def test_bias_pvt_requests(self):
+        pvt = load_script("bias_retopo_pvt", BIN / "bias-retopo-pvt.py", register=True)
+        for kind, (rid, deck, probed) in self.PVT.items():
+            with self.subTest(kind=kind):
+                gold = self.gold("bias-retopo", rid)
+                out = self.tmp / kind / "repo"
+                self.run_driver(
+                    pvt,
+                    ["bias-retopo-pvt.py", kind, "--record-id", "gold"],
+                    self.netlist_body(gold / deck, probed),
+                    mock.patch.object(pvt, "REPO", out),
+                    mock.patch.object(
+                        pvt,
+                        "historical_worktree",
+                        side_effect=lambda r: contextlib.nullcontext(r),
+                    ),
+                )
+                self.assert_rebuilt_byte_for_byte(
+                    gold, out / "sim" / "bias-retopo" / "gold"
+                )
+
+    def test_fleet_confirm_requests(self):
+        rc = load_script(
+            "rcz_fleet_confirm", BIN / "rcz-fleet-confirm.py", register=True
+        )
+        gold = self.gold("loop-gain", "diagnostics", self.CONFIRM)
+        out = self.tmp / "confirm"
+        self.run_driver(
+            rc,
+            ["rcz-fleet-confirm.py", "--outdir", str(out)],
+            self.netlist_body(gold / "baseline__0.33u_10m_0mA.spice", True),
+        )
+        self.assert_rebuilt_byte_for_byte(gold, out)
+
+    def test_adaptive_requests(self):
+        ra = load_script("rcz_adaptive_370", BIN / "rcz-adaptive-370.py", register=True)
+        gold = self.gold("loop-gain", "diagnostics", self.ADAPTIVE)
+        out = self.tmp / "adaptive"
+        self.run_driver(
+            ra,
+            ["rcz-adaptive-370.py", "--outdir", str(out)],
+            self.netlist_body(gold / "ac__baseline__0.33u_10m_10uA.spice", True),
+        )
+        self.assert_rebuilt_byte_for_byte(gold, out)
+
+    def test_shelf_requests(self):
+        screen = load_script("rcz_shelf_691", BIN / "rcz-shelf-691.py", register=True)
+        gold = self.gold("loop-gain", "diagnostics", self.SHELF)
+        # The op deck is the one request that leaves the netlist's own COUT and
+        # HESR in place, so it is where the netlist body survives.
+        body = self.netlist_body(gold / "tt__baseline__op.spice", True)
+        out = self.tmp / "shelf"
+        (out / "requests").mkdir(parents=True)
+        for design in screen.DESIGNS:
+            screen.ac_requests(out, self.PDK, body, "tt", design)
+            screen.op_requests(out, self.PDK, body, "tt", design)
+        self.assert_rebuilt_byte_for_byte(gold, out)
 
 
 class NetlistEdits(unittest.TestCase):
