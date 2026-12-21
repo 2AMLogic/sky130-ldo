@@ -256,9 +256,8 @@ def solver_reason(corner):
     return None
 
 
-def margins(resp, process, temp):
-    c, job, reason = corner_data(resp, process, temp)
-    values = measurements(c)
+def corner_reason(c, reason=None):
+    """Why a returned corner is not a completed, diagnostic-free measurement, or None."""
     reason = reason or solver_reason(c)
     for diag in c.get("diagnostics", []):
         if diag.get("severity") == "error":
@@ -267,6 +266,13 @@ def margins(resp, process, temp):
             )
     if c.get("status") not in ("pass", "fail"):
         reason = reason or f"corner {c.get('status')}"
+    return reason
+
+
+def margins(resp, process, temp):
+    c, job, reason = corner_data(resp, process, temp)
+    values = measurements(c)
+    reason = corner_reason(c, reason)
     pm, gm = values.get("pm"), values.get("gm")
     missing = [name for name, v in (("pm", pm), ("gm", gm)) if v is None]
     if missing:
@@ -277,11 +283,9 @@ def margins(resp, process, temp):
 def bias_reason(out, stage, design, load, process, temp):
     """Why the AC linearization point is not a regulating state, or None."""
     c, _, reason = corner_data(response(out, op_key(stage, design)), process, temp)
+    reason = corner_reason(c, reason)
     if reason:
         return f"operating point: {reason}"
-    reason = solver_reason(c)
-    if reason:
-        return f"operating point {reason}"
     vout = measurements(c).get(f"op_{load}.vout")
     if vout is None:
         return "operating point: missing VOUT"

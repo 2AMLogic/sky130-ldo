@@ -103,14 +103,14 @@ class Grid(unittest.TestCase):
             self.assertIn(fragment, screen.margins(r, "tt", 27)["reason"])
 
 
-def corner_response(measures, diagnostics=(), process="tt", temp=27):
+def corner_response(measures, diagnostics=(), process="tt", temp=27, status="pass"):
     return {
         "environment": {"remote": {"job_id": "job"}},
         "corners": [
             {
                 "process": process,
                 "temperature_c": temp,
-                "status": "pass",
+                "status": status,
                 "measurements": [
                     {"name": k, "value": v, "status": "pass"}
                     for k, v in measures.items()
@@ -173,14 +173,14 @@ class Validity(unittest.TestCase):
                     (out / "responses" / key).mkdir(parents=True)
                     (out / "responses" / key / "klt.stdout").write_text(json.dumps(ac))
 
-            def write_op(design, vout, diagnostics=()):
+            def write_op(design, vout, diagnostics=(), status="pass"):
                 values = (
                     {} if vout is None else {f"op_{k}.vout": vout for k in screen.LOADS}
                 )
                 path = out / "responses" / screen.op_key("tt", design)
                 path.mkdir(parents=True, exist_ok=True)
                 (path / "klt.stdout").write_text(
-                    json.dumps(corner_response(values, diagnostics))
+                    json.dumps(corner_response(values, diagnostics, status=status))
                 )
 
             def rows():
@@ -200,6 +200,32 @@ class Validity(unittest.TestCase):
             self.assertTrue(
                 any("solver diagnostic" in (r["reason"] or "") for r in rows())
             )
+            # An errored corner or an error diagnostic is not a regulating state,
+            # whatever VOUT it reports; the paired baseline rows stay valid.
+            for status, diagnostics, fragment in (
+                ("error", [], "corner error"),
+                (
+                    "pass",
+                    [{"severity": "error", "code": "measurement", "message": "no op"}],
+                    "no op",
+                ),
+            ):
+                with self.subTest(status=status, diagnostics=diagnostics):
+                    write_op("shelf", 1.8, diagnostics, status)
+                    invalid = rows()
+                    self.assertFalse(screen.advance(invalid, "tt"))
+                    for r in invalid:
+                        if r["design"] == "baseline":
+                            self.assertIsNone(r["reason"])
+                        else:
+                            self.assertTrue(
+                                r["reason"]
+                                and r["reason"].startswith("operating point")
+                                and fragment in r["reason"],
+                                r["reason"],
+                            )
+            write_op("shelf", 1.8)
+            self.assertTrue(screen.advance(rows(), "tt"))
 
 
 class Submit(unittest.TestCase):
@@ -224,6 +250,121 @@ report = load_script("rcz_shelf_report_691", BIN / "rcz-shelf-691-report.py")
 
 
 class Reporting(unittest.TestCase):
+    def write(self, out, key, resp):
+        path = out / "responses" / key
+        path.mkdir(parents=True, exist_ok=True)
+        (path / "klt.stdout").write_text(json.dumps(resp))
+
+    def unavailable_gm(self, pm):
+        return {
+            "environment": {"remote": {"job_id": "job"}},
+            "corners": [
+                {
+                    "process": "tt",
+                    "temperature_c": 27,
+                    "status": "error",
+                    "measurements": [
+                        {"name": "pm", "value": pm, "status": "pass"},
+                        {"name": "gm", "value": None, "status": "error"},
+                    ],
+                    "diagnostics": [
+                        {
+                            "severity": "error",
+                            "code": "measurement",
+                            "message": "gain_margin_db is unavailable (no_downward_phase_crossing)",
+                        }
+                    ],
+                }
+            ],
+        }
+
+    def test_valid_shelf_failures_lead_the_next_action(self):
+        """A candidate that fails valid points is revised even when some
+        paired points are invalid; the invalid ones are still named."""
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            meta = {"mechanism": screen.MECHANISM, "preflight": {"exit": 0}, "errors": {}}
+            (out / "campaign.json").write_text(json.dumps(meta))
+            for design in screen.DESIGNS:
+                self.write(
+                    out,
+                    screen.op_key("tt", design),
+                    corner_response({f"op_{k}.vout": 1.8 for k in screen.LOADS}),
+                )
+            base_bad = {"10uA", "30uA", "100uA", "300uA", "1mA"}
+            shelf_bad = {"300uA", "1mA", "50mA"}
+            for cap, esr, load in screen.grid("tt"):
+                for design in screen.DESIGNS:
+                    if (cap, esr) == ("4.7u", "500m") and load in (
+                        base_bad if design == "baseline" else shelf_bad
+                    ):
+                        resp = self.unavailable_gm(30.0)
+                    else:
+                        resp = corner_response(
+                            {"pm": 21.3, "gm": 43.4}
+                            if design == "shelf"
+                            else {"pm": 60.0, "gm": 50.0}
+                        )
+                    self.write(out, screen.key_for("tt", design, cap, esr, load), resp)
+
+            verdict = report.render(out)
+            self.assertEqual(verdict["verdict"], "REVISE")
+            self.assertEqual(
+                (verdict["ac"]["tt"]["shelf"]["valid"], verdict["ac"]["tt"]["baseline"]["valid"]),
+                (39, 37),
+            )
+            self.assertTrue(verdict["next_action"].startswith("Move the bypass transition"))
+            self.assertIn("Resolve the missing or invalid paired measurements", verdict["next_action"])
+            # Every zero-load shelf row fails here, so the action claims no repair.
+            self.assertNotIn("zero-load", verdict["next_action"])
+
+            # A zero-load repair is a measured baseline failure that the shelf
+            # passes. A preserved pass, a still-failing or invalid row, and a
+            # repair at another load are not one.
+            fail, ok = {"pm": 18.96, "gm": 68.67}, {"pm": 59.98, "gm": 49.43}
+            for cap, esr, load, base, shelf in (
+                ("0.33u", "0", "0mA", fail, ok),
+                ("0.33u", "10m", "0mA", fail, ok),
+                ("0.33u", "500m", "0mA", fail, fail),
+                ("4.7u", "0", "0mA", ok, ok),
+                ("4.7u", "10m", "0mA", None, ok),
+                ("4.7u", "500m", "0mA", fail, None),
+                ("0.33u", "0", "50mA", fail, ok),
+            ):
+                for design, values in (("baseline", base), ("shelf", shelf)):
+                    self.write(
+                        out,
+                        screen.key_for("tt", design, cap, esr, load),
+                        corner_response(values) if values else self.unavailable_gm(60.0),
+                    )
+            verdict = report.render(out)
+            self.assertEqual(
+                verdict["next_action"],
+                "Move the bypass transition or change the residual resistance to "
+                "address the limiting conditions above, retaining the zero-load "
+                "repair measured at 0.33uF / 0Ω / 0mA / tt 27 °C, "
+                "0.33uF / 10mΩ / 0mA / tt 27 °C. Resolve the missing or invalid "
+                "paired measurements before the next screen.",
+            )
+
+            # Every valid shelf point passing: only the invalid companions remain.
+            for cap, esr, load in screen.grid("tt"):
+                if (cap, esr, load) not in {("4.7u", "500m", l) for l in shelf_bad}:
+                    self.write(
+                        out,
+                        screen.key_for("tt", "shelf", cap, esr, load),
+                        corner_response({"pm": 60.0, "gm": 50.0}),
+                    )
+            verdict = report.render(out)
+            self.assertEqual(
+                (verdict["ac"]["tt"]["shelf"]["valid"], verdict["ac"]["tt"]["shelf"]["failed"]),
+                (39, []),
+            )
+            self.assertEqual(
+                verdict["next_action"],
+                "Resolve the missing or invalid paired measurements before changing the network.",
+            )
+
     def test_replay_the_refused_preflight(self):
         # The source is the actual refused probe. No prior campaign is a data source.
         rec = BIN.parent / "loop-gain/diagnostics/20261120-223530-542c11e-rcz-shelf"
