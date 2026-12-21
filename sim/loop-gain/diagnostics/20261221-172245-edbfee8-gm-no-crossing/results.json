@@ -1,0 +1,2050 @@
+{
+ "issue": 1011,
+ "dut_sha": "edbfee8934b43b552706519f33630cc9885b84ce",
+ "condition": {
+  "process": "tt",
+  "temperature_c": 27.0,
+  "supply_v": 3.3
+ },
+ "thresholds": {
+  "pm_min_deg": 45.0,
+  "gm_min_db": 10.0
+ },
+ "sweeps": {
+  "prod": "dec 30 1e-2 1e9",
+  "ext": "dec 30 1e-2 1e12"
+ },
+ "sectors_deg": [
+  45,
+  30,
+  20,
+  10
+ ],
+ "legs": [
+  {
+   "key": "tt__baseline__4.7u_10m_10uA__prod",
+   "role": "control_esr",
+   "cap": "4.7u",
+   "esr": "10m",
+   "load": "10uA",
+   "sweep": "prod",
+   "klt": {
+    "job_id": "klt-sim-4944f9908940",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "done",
+    "runner_exit_code": "0",
+    "instance_type": "m6i.4xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "pass",
+    "measurements": {
+     "pm": 17.665838,
+     "gm": 68.7144494,
+     "fc": 308.184954,
+     "dc": 3655.5545
+    },
+    "error_diagnostics": [],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_10m_10uA__prod/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "finite",
+    "gm_supported": true,
+    "n_points": 331,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000.0,
+    "pm_deg": 17.665838,
+    "crossover_hz": 308.184954,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 1,
+    "gm_db": 68.7478944,
+    "gm_crossing_hz": 23325.8735,
+    "worst_gm_db": 68.7478944,
+    "legacy_gm_db": 68.7144494,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": 27.1670475,
+    "dc_gain_db": 71.2590653,
+    "min_phase_deg": -378.795161,
+    "f_at_min_phase_hz": 158489319.0,
+    "end_gain_db": -15.7004331,
+    "end_phase_deg": -366.150799,
+    "end_phase_slope_deg_per_dec": null,
+    "extrapolated_decades_to_axis": null
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 0.952647116,
+     "f_hz": 23263.0507,
+     "gain_db": -68.7244965
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.300084509,
+     "f_hz": 316.227766,
+     "sensitivity_peak_db": 10.4551285
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 55,
+      "f_lo_hz": 79.4328235,
+      "f_hi_hz": 25118.8643,
+      "max_gain_db": 21.2414482,
+      "min_gain_db": -68.7244965
+     },
+     "30": {
+      "n_samples": 38,
+      "f_lo_hz": 135.935639,
+      "f_hi_hz": 25118.8643,
+      "max_gain_db": 13.3891478,
+      "min_gain_db": -68.7244965
+     },
+     "20": {
+      "n_samples": 21,
+      "f_lo_hz": 251.188643,
+      "f_hi_hz": 23263.0507,
+      "max_gain_db": 3.43565542,
+      "min_gain_db": -68.7244965
+     },
+     "10": {
+      "n_samples": 1,
+      "f_lo_hz": 23263.0507,
+      "f_hi_hz": 23263.0507,
+      "max_gain_db": -68.7244965,
+      "min_gain_db": -68.7244965
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.69332667,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.222849
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_10m_30uA__prod",
+   "role": "control_esr",
+   "cap": "4.7u",
+   "esr": "10m",
+   "load": "30uA",
+   "sweep": "prod",
+   "klt": {
+    "job_id": "klt-sim-dd0fa1bbd8c5",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "done",
+    "runner_exit_code": "0",
+    "instance_type": "m6i.4xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "pass",
+    "measurements": {
+     "pm": 17.0365338,
+     "gm": 62.8445417,
+     "fc": 521.208294,
+     "dc": 3736.21182
+    },
+    "error_diagnostics": [],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_10m_30uA__prod/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "finite",
+    "gm_supported": true,
+    "n_points": 331,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000.0,
+    "pm_deg": 17.0365338,
+    "crossover_hz": 521.208294,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 1,
+    "gm_db": 63.0353393,
+    "gm_crossing_hz": 38192.9299,
+    "worst_gm_db": 63.0353393,
+    "legacy_gm_db": 62.8445417,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": 23.9207554,
+    "dc_gain_db": 71.4486298,
+    "min_phase_deg": -378.781773,
+    "f_at_min_phase_hz": 158489319.0,
+    "end_gain_db": -15.7007358,
+    "end_phase_deg": -366.144955,
+    "end_phase_slope_deg_per_dec": null,
+    "extrapolated_decades_to_axis": null
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 10.7235832,
+     "f_hz": 36869.4506,
+     "gain_db": -62.6804335
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.293734562,
+     "f_hz": 541.169527,
+     "sensitivity_peak_db": 10.640899
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 53,
+      "f_lo_hz": 92.6118728,
+      "f_hi_hz": 42986.6235,
+      "max_gain_db": 27.5673598,
+      "min_gain_db": -63.0465044
+     },
+     "30": {
+      "n_samples": 36,
+      "f_lo_hz": 158.489319,
+      "f_hi_hz": 39810.7171,
+      "max_gain_db": 19.695626,
+      "min_gain_db": -63.0465044
+     },
+     "20": {
+      "n_samples": 18,
+      "f_lo_hz": 316.227766,
+      "f_hi_hz": 39810.7171,
+      "max_gain_db": 8.45069305,
+      "min_gain_db": -63.0465044
+     },
+     "10": {
+      "n_samples": 0
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.69744069,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.21954
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_10m_100uA__prod",
+   "role": "control_esr",
+   "cap": "4.7u",
+   "esr": "10m",
+   "load": "100uA",
+   "sweep": "prod",
+   "klt": {
+    "job_id": "klt-sim-7457d844c1ce",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "done",
+    "runner_exit_code": "0",
+    "instance_type": "m6i.4xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "pass",
+    "measurements": {
+     "pm": 21.9927898,
+     "gm": 55.4632689,
+     "fc": 936.98454,
+     "dc": 3802.08347
+    },
+    "error_diagnostics": [],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_10m_100uA__prod/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "finite",
+    "gm_supported": true,
+    "n_points": 331,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000.0,
+    "pm_deg": 21.9927898,
+    "crossover_hz": 936.98454,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 1,
+    "gm_db": 55.4667798,
+    "gm_crossing_hz": 63058.4992,
+    "worst_gm_db": 55.4667798,
+    "legacy_gm_db": 55.4632689,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": 18.7942887,
+    "dc_gain_db": 71.6004329,
+    "min_phase_deg": -378.766744,
+    "f_at_min_phase_hz": 158489319.0,
+    "end_gain_db": -15.7010779,
+    "end_phase_deg": -366.138371,
+    "end_phase_slope_deg_per_dec": null,
+    "extrapolated_decades_to_axis": null
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 0.144106273,
+     "f_hz": 63095.7344,
+     "gain_db": -55.4700963
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.383816995,
+     "f_hz": 1000.0,
+     "sensitivity_peak_db": 8.31751598
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 48,
+      "f_lo_hz": 146.779927,
+      "f_hi_hz": 73564.2254,
+      "max_gain_db": 29.6751443,
+      "min_gain_db": -55.4700963
+     },
+     "30": {
+      "n_samples": 28,
+      "f_lo_hz": 271.227258,
+      "f_hi_hz": 68129.2069,
+      "max_gain_db": 20.5275418,
+      "min_gain_db": -55.4700963
+     },
+     "20": {
+      "n_samples": 3,
+      "f_lo_hz": 58434.1413,
+      "f_hi_hz": 68129.2069,
+      "max_gain_db": -54.6496664,
+      "min_gain_db": -55.4700963
+     },
+     "10": {
+      "n_samples": 1,
+      "f_lo_hz": 63095.7344,
+      "f_hi_hz": 63095.7344,
+      "max_gain_db": -55.4700963,
+      "min_gain_db": -55.4700963
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.70205531,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.215833
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_10m_300uA__prod",
+   "role": "control_esr",
+   "cap": "4.7u",
+   "esr": "10m",
+   "load": "300uA",
+   "sweep": "prod",
+   "klt": {
+    "job_id": "klt-sim-518a28e1bb82",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "done",
+    "runner_exit_code": "0",
+    "instance_type": "m6i.4xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "pass",
+    "measurements": {
+     "pm": 32.5634261,
+     "gm": 48.6984075,
+     "fc": 1629.19223,
+     "dc": 3856.80521
+    },
+    "error_diagnostics": [],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_10m_300uA__prod/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "finite",
+    "gm_supported": true,
+    "n_points": 331,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000.0,
+    "pm_deg": 32.5634261,
+    "crossover_hz": 1629.19223,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 1,
+    "gm_db": 48.7380252,
+    "gm_crossing_hz": 93733.9608,
+    "worst_gm_db": 48.7380252,
+    "legacy_gm_db": 48.6984075,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": 14.9772656,
+    "dc_gain_db": 71.7245541,
+    "min_phase_deg": -378.752746,
+    "f_at_min_phase_hz": 158489319.0,
+    "end_gain_db": -15.7013949,
+    "end_phase_deg": -366.132223,
+    "end_phase_slope_deg_per_dec": null,
+    "extrapolated_decades_to_axis": null
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 2.24168215,
+     "f_hz": 92611.8728,
+     "gain_db": -48.6365241
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.552986154,
+     "f_hz": 1711.3283,
+     "sensitivity_peak_db": 5.14571485
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 40,
+      "f_lo_hz": 292.864456,
+      "f_hi_hz": 116591.44,
+      "max_gain_db": 26.8126583,
+      "min_gain_db": -49.0499197
+     },
+     "30": {
+      "n_samples": 12,
+      "f_lo_hz": 735.642254,
+      "f_hi_hz": 107977.516,
+      "max_gain_db": 12.8030252,
+      "min_gain_db": -49.0499197
+     },
+     "20": {
+      "n_samples": 3,
+      "f_lo_hz": 85769.5899,
+      "f_hi_hz": 100000.0,
+      "max_gain_db": -47.7436021,
+      "min_gain_db": -49.0499197
+     },
+     "10": {
+      "n_samples": 1,
+      "f_lo_hz": 92611.8728,
+      "f_hi_hz": 92611.8728,
+      "max_gain_db": -48.6365241,
+      "min_gain_db": -48.6365241
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.70633911,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.21234
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_10m_1mA__prod",
+   "role": "control_esr",
+   "cap": "4.7u",
+   "esr": "10m",
+   "load": "1mA",
+   "sweep": "prod",
+   "klt": {
+    "job_id": "klt-sim-a778cc2e6425",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "done",
+    "runner_exit_code": "0",
+    "instance_type": "m6i.4xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "pass",
+    "measurements": {
+     "pm": 51.2217282,
+     "gm": 42.31039,
+     "fc": 3105.00607,
+     "dc": 3831.55998
+    },
+    "error_diagnostics": [],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_10m_1mA__prod/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "finite",
+    "gm_supported": true,
+    "n_points": 331,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000.0,
+    "pm_deg": 51.2217282,
+    "crossover_hz": 3105.00607,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 1,
+    "gm_db": 42.3441561,
+    "gm_crossing_hz": 133932.866,
+    "worst_gm_db": 42.3441561,
+    "legacy_gm_db": 42.31039,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": 12.2453258,
+    "dc_gain_db": 71.6675126,
+    "min_phase_deg": -378.736768,
+    "f_at_min_phase_hz": 158489319.0,
+    "end_gain_db": -15.7017453,
+    "end_phase_deg": -366.125197,
+    "end_phase_slope_deg_per_dec": null,
+    "extrapolated_decades_to_axis": null
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 2.29657193,
+     "f_hz": 135935.639,
+     "gain_db": -42.5042771
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.830774489,
+     "f_hz": 3686.94506,
+     "sensitivity_peak_db": 1.61033696
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 10,
+      "f_lo_hz": 85769.5899,
+      "f_hi_hz": 171132.83,
+      "max_gain_db": -35.723221,
+      "min_gain_db": -43.3210504
+     },
+     "30": {
+      "n_samples": 6,
+      "f_lo_hz": 107977.516,
+      "f_hi_hz": 158489.319,
+      "max_gain_db": -39.2741474,
+      "min_gain_db": -43.3210504
+     },
+     "20": {
+      "n_samples": 4,
+      "f_lo_hz": 116591.44,
+      "f_hi_hz": 146779.927,
+      "max_gain_db": -40.4691721,
+      "min_gain_db": -43.1150887
+     },
+     "10": {
+      "n_samples": 2,
+      "f_lo_hz": 125892.541,
+      "f_hi_hz": 135935.639,
+      "max_gain_db": -41.580689,
+      "min_gain_db": -42.5042771
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.71120927,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.208237
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_500m_10uA__prod",
+   "role": "subject",
+   "cap": "4.7u",
+   "esr": "500m",
+   "load": "10uA",
+   "sweep": "prod",
+   "klt": {
+    "job_id": "klt-sim-de1b08063f5d",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "failed",
+    "runner_exit_code": "4",
+    "instance_type": "m6i.4xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "error",
+    "measurements": {
+     "pm": 17.9205984,
+     "gm": null,
+     "fc": 308.170039,
+     "dc": 3655.55449
+    },
+    "error_diagnostics": [
+     "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is unavailable (no_downward_phase_crossing)"
+    ],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_500m_10uA__prod/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "absent_in_range",
+    "gm_supported": false,
+    "n_points": 331,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000.0,
+    "pm_deg": 17.9205984,
+    "crossover_hz": 308.170039,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 0,
+    "gm_db": null,
+    "gm_crossing_hz": null,
+    "worst_gm_db": null,
+    "legacy_gm_db": null,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": null,
+    "dc_gain_db": 71.2590652,
+    "min_phase_deg": -163.853628,
+    "f_at_min_phase_hz": 501.187234,
+    "end_gain_db": -15.7004331,
+    "end_phase_deg": -6.15079911,
+    "end_phase_slope_deg_per_dec": 10.0525069,
+    "extrapolated_decades_to_axis": 18.5178485
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 16.1463719,
+     "f_hz": 501.187234,
+     "gain_db": -8.26106749
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.304416477,
+     "f_hz": 316.227766,
+     "sensitivity_peak_db": 10.3306369
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 49,
+      "f_lo_hz": 79.4328235,
+      "f_hi_hz": 3162.27766,
+      "max_gain_db": 21.2409008,
+      "min_gain_db": -37.8301414
+     },
+     "30": {
+      "n_samples": 34,
+      "f_lo_hz": 135.935639,
+      "f_hi_hz": 1711.3283,
+      "max_gain_db": 13.3884051,
+      "min_gain_db": -28.7189011
+     },
+     "20": {
+      "n_samples": 19,
+      "f_lo_hz": 251.188643,
+      "f_hi_hz": 1000.0,
+      "max_gain_db": 3.43482962,
+      "min_gain_db": -19.9581648
+     },
+     "10": {
+      "n_samples": 0
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.69332017,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.222817
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_500m_30uA__prod",
+   "role": "subject",
+   "cap": "4.7u",
+   "esr": "500m",
+   "load": "30uA",
+   "sweep": "prod",
+   "klt": {
+    "job_id": "klt-sim-94864731364f",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "failed",
+    "runner_exit_code": "4",
+    "instance_type": "m6i.4xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "error",
+    "measurements": {
+     "pm": 17.4664897,
+     "gm": null,
+     "fc": 521.136233,
+     "dc": 3736.21182
+    },
+    "error_diagnostics": [
+     "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is unavailable (no_downward_phase_crossing)"
+    ],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_500m_30uA__prod/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "absent_in_range",
+    "gm_supported": false,
+    "n_points": 331,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000.0,
+    "pm_deg": 17.4664897,
+    "crossover_hz": 521.136233,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 0,
+    "gm_db": null,
+    "gm_crossing_hz": null,
+    "worst_gm_db": null,
+    "legacy_gm_db": null,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": null,
+    "dc_gain_db": 71.4486298,
+    "min_phase_deg": -162.547328,
+    "f_at_min_phase_hz": 541.169527,
+    "end_gain_db": -15.7007358,
+    "end_phase_deg": -6.14495495,
+    "end_phase_slope_deg_per_dec": 10.048182,
+    "extrapolated_decades_to_axis": 18.5252373
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 17.4526723,
+     "f_hz": 541.169527,
+     "gain_db": -0.640669418
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.300963892,
+     "f_hz": 541.169527,
+     "sensitivity_peak_db": 10.4297121
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 47,
+      "f_lo_hz": 92.6118728,
+      "f_hi_hz": 3162.27766,
+      "max_gain_db": 27.5658185,
+      "min_gain_db": -28.7993562
+     },
+     "30": {
+      "n_samples": 32,
+      "f_lo_hz": 158.489319,
+      "f_hi_hz": 1711.3283,
+      "max_gain_db": 19.693517,
+      "min_gain_db": -19.7499096
+     },
+     "20": {
+      "n_samples": 15,
+      "f_lo_hz": 316.227766,
+      "f_hi_hz": 926.118728,
+      "max_gain_db": 8.4482803,
+      "min_gain_db": -9.7253169
+     },
+     "10": {
+      "n_samples": 0
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.69743379,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.21944
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_500m_100uA__prod",
+   "role": "subject",
+   "cap": "4.7u",
+   "esr": "500m",
+   "load": "100uA",
+   "sweep": "prod",
+   "klt": {
+    "job_id": "klt-sim-1f31b07b3855",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "failed",
+    "runner_exit_code": "4",
+    "instance_type": "c7i.8xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "error",
+    "measurements": {
+     "pm": 22.7597652,
+     "gm": null,
+     "fc": 936.566386,
+     "dc": 3802.08347
+    },
+    "error_diagnostics": [
+     "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is unavailable (no_downward_phase_crossing)"
+    ],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_500m_100uA__prod/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "absent_in_range",
+    "gm_supported": false,
+    "n_points": 331,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000.0,
+    "pm_deg": 22.7597652,
+    "crossover_hz": 936.566386,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 0,
+    "gm_db": null,
+    "gm_crossing_hz": null,
+    "worst_gm_db": null,
+    "legacy_gm_db": null,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": null,
+    "dc_gain_db": 71.6004329,
+    "min_phase_deg": -158.469282,
+    "f_at_min_phase_hz": 681.292069,
+    "end_gain_db": -15.7010779,
+    "end_phase_deg": -6.13837167,
+    "end_phase_slope_deg_per_dec": 10.0433534,
+    "extrapolated_decades_to_axis": 18.5334882
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 21.5307177,
+     "f_hz": 681.292069,
+     "gain_db": 5.32683048
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.396498699,
+     "f_hz": 1000.0,
+     "sensitivity_peak_db": 8.03516466
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 40,
+      "f_lo_hz": 146.779927,
+      "f_hi_hz": 2928.64456,
+      "max_gain_db": 29.6701933,
+      "min_gain_db": -17.7698024
+     },
+     "30": {
+      "n_samples": 24,
+      "f_lo_hz": 271.227258,
+      "f_hi_hz": 1584.89319,
+      "max_gain_db": 20.5206337,
+      "min_gain_db": -8.59074616
+     },
+     "20": {
+      "n_samples": 0
+     },
+     "10": {
+      "n_samples": 0
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.70204741,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.215515
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_500m_300uA__prod",
+   "role": "subject",
+   "cap": "4.7u",
+   "esr": "500m",
+   "load": "300uA",
+   "sweep": "prod",
+   "klt": {
+    "job_id": "klt-sim-f33d617c307f",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "failed",
+    "runner_exit_code": "4",
+    "instance_type": "c7i.8xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "error",
+    "measurements": {
+     "pm": 33.8745987,
+     "gm": null,
+     "fc": 1627.01806,
+     "dc": 3856.80521
+    },
+    "error_diagnostics": [
+     "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is unavailable (no_downward_phase_crossing)"
+    ],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_500m_300uA__prod/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "absent_in_range",
+    "gm_supported": false,
+    "n_points": 331,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000.0,
+    "pm_deg": 33.8745987,
+    "crossover_hz": 1627.01806,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 0,
+    "gm_db": null,
+    "gm_crossing_hz": null,
+    "worst_gm_db": null,
+    "legacy_gm_db": null,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": null,
+    "dc_gain_db": 71.7245541,
+    "min_phase_deg": -150.126105,
+    "f_at_min_phase_hz": 926.118728,
+    "end_gain_db": -15.7013949,
+    "end_phase_deg": -6.13222372,
+    "end_phase_slope_deg_per_dec": 10.0388866,
+    "extrapolated_decades_to_axis": 18.5411223
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 29.8738949,
+     "f_hz": 926.118728,
+     "gain_db": 9.04724366
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.574722696,
+     "f_hz": 1711.3283,
+     "sensitivity_peak_db": 4.81083305
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 29,
+      "f_lo_hz": 316.227766,
+      "f_hi_hz": 2712.27258,
+      "max_gain_db": 25.7302141,
+      "min_gain_db": -7.64119839
+     },
+     "30": {
+      "n_samples": 3,
+      "f_lo_hz": 857.695899,
+      "f_hi_hz": 1000.0,
+      "max_gain_db": 10.2943909,
+      "min_gain_db": 7.80006949
+     },
+     "20": {
+      "n_samples": 0
+     },
+     "10": {
+      "n_samples": 0
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.70632896,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.211463
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_500m_1mA__prod",
+   "role": "subject",
+   "cap": "4.7u",
+   "esr": "500m",
+   "load": "1mA",
+   "sweep": "prod",
+   "klt": {
+    "job_id": "klt-sim-dccb702b7a5d",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "failed",
+    "runner_exit_code": "4",
+    "instance_type": "c7i.4xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "error",
+    "measurements": {
+     "pm": 53.6309914,
+     "gm": null,
+     "fc": 3090.89366,
+     "dc": 3831.55998
+    },
+    "error_diagnostics": [
+     "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is unavailable (no_downward_phase_crossing)"
+    ],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_500m_1mA__prod/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "absent_in_range",
+    "gm_supported": false,
+    "n_points": 331,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000.0,
+    "pm_deg": 53.6309914,
+    "crossover_hz": 3090.89366,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 0,
+    "gm_db": null,
+    "gm_crossing_hz": null,
+    "worst_gm_db": null,
+    "legacy_gm_db": null,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": null,
+    "dc_gain_db": 71.6675126,
+    "min_phase_deg": -133.823796,
+    "f_at_min_phase_hz": 1467.79927,
+    "end_gain_db": -15.7017453,
+    "end_phase_deg": -6.12519745,
+    "end_phase_slope_deg_per_dec": 10.0338354,
+    "extrapolated_decades_to_axis": 18.5497559
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 46.1762043,
+     "f_hz": 1467.79927,
+     "gain_db": 10.607155
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.868553795,
+     "f_hz": 3686.94506,
+     "sensitivity_peak_db": 1.22406555
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 0
+     },
+     "30": {
+      "n_samples": 0
+     },
+     "20": {
+      "n_samples": 0
+     },
+     "10": {
+      "n_samples": 0
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.71119271,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.205713
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_500m_10uA__ext",
+   "role": "subject",
+   "cap": "4.7u",
+   "esr": "500m",
+   "load": "10uA",
+   "sweep": "ext",
+   "klt": {
+    "job_id": "klt-sim-7b59dc93fff1",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "failed",
+    "runner_exit_code": "4",
+    "instance_type": "m7i.4xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "error",
+    "measurements": {
+     "pm": 17.9205984,
+     "gm": null,
+     "fc": 308.170039,
+     "dc": 3655.55449
+    },
+    "error_diagnostics": [
+     "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is unavailable (no_downward_phase_crossing)"
+    ],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_500m_10uA__ext/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "absent_in_range",
+    "gm_supported": false,
+    "n_points": 421,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000000.0,
+    "pm_deg": 17.9205984,
+    "crossover_hz": 308.170039,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 0,
+    "gm_db": null,
+    "gm_crossing_hz": null,
+    "worst_gm_db": null,
+    "legacy_gm_db": null,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": null,
+    "dc_gain_db": 71.2590652,
+    "min_phase_deg": -163.853628,
+    "f_at_min_phase_hz": 501.187234,
+    "end_gain_db": -28.7122784,
+    "end_phase_deg": -62.05362,
+    "end_phase_slope_deg_per_dec": -32.7154808,
+    "extrapolated_decades_to_axis": 3.60521616
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 16.1463719,
+     "f_hz": 501.187234,
+     "gain_db": -8.26106749
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.304416477,
+     "f_hz": 316.227766,
+     "sensitivity_peak_db": 10.3306369
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 49,
+      "f_lo_hz": 79.4328235,
+      "f_hi_hz": 3162.27766,
+      "max_gain_db": 21.2409008,
+      "min_gain_db": -37.8301414
+     },
+     "30": {
+      "n_samples": 34,
+      "f_lo_hz": 135.935639,
+      "f_hi_hz": 1711.3283,
+      "max_gain_db": 13.3884051,
+      "min_gain_db": -28.7189011
+     },
+     "20": {
+      "n_samples": 19,
+      "f_lo_hz": 251.188643,
+      "f_hi_hz": 1000.0,
+      "max_gain_db": 3.43482962,
+      "min_gain_db": -19.9581648
+     },
+     "10": {
+      "n_samples": 0
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.69332017,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.222817
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_500m_30uA__ext",
+   "role": "subject",
+   "cap": "4.7u",
+   "esr": "500m",
+   "load": "30uA",
+   "sweep": "ext",
+   "klt": {
+    "job_id": "klt-sim-a64307958414",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "failed",
+    "runner_exit_code": "4",
+    "instance_type": "c7i.4xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "error",
+    "measurements": {
+     "pm": 17.4664897,
+     "gm": null,
+     "fc": 521.136233,
+     "dc": 3736.21182
+    },
+    "error_diagnostics": [
+     "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is unavailable (no_downward_phase_crossing)"
+    ],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_500m_30uA__ext/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "absent_in_range",
+    "gm_supported": false,
+    "n_points": 421,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000000.0,
+    "pm_deg": 17.4664897,
+    "crossover_hz": 521.136233,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 0,
+    "gm_db": null,
+    "gm_crossing_hz": null,
+    "worst_gm_db": null,
+    "legacy_gm_db": null,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": null,
+    "dc_gain_db": 71.4486298,
+    "min_phase_deg": -162.547328,
+    "f_at_min_phase_hz": 541.169527,
+    "end_gain_db": -28.712523,
+    "end_phase_deg": -62.052607,
+    "end_phase_slope_deg_per_dec": -32.7145316,
+    "extrapolated_decades_to_axis": 3.60535173
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 17.4526723,
+     "f_hz": 541.169527,
+     "gain_db": -0.640669418
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.300963892,
+     "f_hz": 541.169527,
+     "sensitivity_peak_db": 10.4297121
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 47,
+      "f_lo_hz": 92.6118728,
+      "f_hi_hz": 3162.27766,
+      "max_gain_db": 27.5658185,
+      "min_gain_db": -28.7993562
+     },
+     "30": {
+      "n_samples": 32,
+      "f_lo_hz": 158.489319,
+      "f_hi_hz": 1711.3283,
+      "max_gain_db": 19.693517,
+      "min_gain_db": -19.7499096
+     },
+     "20": {
+      "n_samples": 15,
+      "f_lo_hz": 316.227766,
+      "f_hi_hz": 926.118728,
+      "max_gain_db": 8.4482803,
+      "min_gain_db": -9.7253169
+     },
+     "10": {
+      "n_samples": 0
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.69743379,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.21944
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_500m_100uA__ext",
+   "role": "subject",
+   "cap": "4.7u",
+   "esr": "500m",
+   "load": "100uA",
+   "sweep": "ext",
+   "klt": {
+    "job_id": "klt-sim-27eebf723f0c",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "failed",
+    "runner_exit_code": "4",
+    "instance_type": "m6i.4xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "error",
+    "measurements": {
+     "pm": 22.7597652,
+     "gm": null,
+     "fc": 936.566386,
+     "dc": 3802.08347
+    },
+    "error_diagnostics": [
+     "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is unavailable (no_downward_phase_crossing)"
+    ],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_500m_100uA__ext/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "absent_in_range",
+    "gm_supported": false,
+    "n_points": 421,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000000.0,
+    "pm_deg": 22.7597652,
+    "crossover_hz": 936.566386,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 0,
+    "gm_db": null,
+    "gm_crossing_hz": null,
+    "worst_gm_db": null,
+    "legacy_gm_db": null,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": null,
+    "dc_gain_db": 71.6004329,
+    "min_phase_deg": -158.469282,
+    "f_at_min_phase_hz": 681.292069,
+    "end_gain_db": -28.7126613,
+    "end_phase_deg": -62.0520184,
+    "end_phase_slope_deg_per_dec": -32.7143633,
+    "extrapolated_decades_to_axis": 3.60538826
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 21.5307177,
+     "f_hz": 681.292069,
+     "gain_db": 5.32683048
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.396498699,
+     "f_hz": 1000.0,
+     "sensitivity_peak_db": 8.03516466
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 40,
+      "f_lo_hz": 146.779927,
+      "f_hi_hz": 2928.64456,
+      "max_gain_db": 29.6701933,
+      "min_gain_db": -17.7698024
+     },
+     "30": {
+      "n_samples": 24,
+      "f_lo_hz": 271.227258,
+      "f_hi_hz": 1584.89319,
+      "max_gain_db": 20.5206337,
+      "min_gain_db": -8.59074616
+     },
+     "20": {
+      "n_samples": 0
+     },
+     "10": {
+      "n_samples": 0
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.70204741,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.215515
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_500m_300uA__ext",
+   "role": "subject",
+   "cap": "4.7u",
+   "esr": "500m",
+   "load": "300uA",
+   "sweep": "ext",
+   "klt": {
+    "job_id": "klt-sim-0ab005a1a724",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "failed",
+    "runner_exit_code": "4",
+    "instance_type": "m6i.4xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "error",
+    "measurements": {
+     "pm": 33.8745987,
+     "gm": null,
+     "fc": 1627.01806,
+     "dc": 3856.80521
+    },
+    "error_diagnostics": [
+     "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is unavailable (no_downward_phase_crossing)"
+    ],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_500m_300uA__ext/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "absent_in_range",
+    "gm_supported": false,
+    "n_points": 421,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000000.0,
+    "pm_deg": 33.8745987,
+    "crossover_hz": 1627.01806,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 0,
+    "gm_db": null,
+    "gm_crossing_hz": null,
+    "worst_gm_db": null,
+    "legacy_gm_db": null,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": null,
+    "dc_gain_db": 71.7245541,
+    "min_phase_deg": -150.126105,
+    "f_at_min_phase_hz": 926.118728,
+    "end_gain_db": -28.7127034,
+    "end_phase_deg": -62.0518872,
+    "end_phase_slope_deg_per_dec": -32.7148766,
+    "extrapolated_decades_to_axis": 3.60533571
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 29.8738949,
+     "f_hz": 926.118728,
+     "gain_db": 9.04724366
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.574722696,
+     "f_hz": 1711.3283,
+     "sensitivity_peak_db": 4.81083305
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 29,
+      "f_lo_hz": 316.227766,
+      "f_hi_hz": 2712.27258,
+      "max_gain_db": 25.7302141,
+      "min_gain_db": -7.64119839
+     },
+     "30": {
+      "n_samples": 3,
+      "f_lo_hz": 857.695899,
+      "f_hi_hz": 1000.0,
+      "max_gain_db": 10.2943909,
+      "min_gain_db": 7.80006949
+     },
+     "20": {
+      "n_samples": 0
+     },
+     "10": {
+      "n_samples": 0
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.70632896,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.211463
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_500m_1mA__ext",
+   "role": "subject",
+   "cap": "4.7u",
+   "esr": "500m",
+   "load": "1mA",
+   "sweep": "ext",
+   "klt": {
+    "job_id": "klt-sim-44aa890bf4e8",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "failed",
+    "runner_exit_code": "4",
+    "instance_type": "c6i.4xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "error",
+    "measurements": {
+     "pm": 53.6309914,
+     "gm": null,
+     "fc": 3090.89366,
+     "dc": 3831.55998
+    },
+    "error_diagnostics": [
+     "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is unavailable (no_downward_phase_crossing)"
+    ],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_500m_1mA__ext/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "absent_in_range",
+    "gm_supported": false,
+    "n_points": 421,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000000.0,
+    "pm_deg": 53.6309914,
+    "crossover_hz": 3090.89366,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 0,
+    "gm_db": null,
+    "gm_crossing_hz": null,
+    "worst_gm_db": null,
+    "legacy_gm_db": null,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": null,
+    "dc_gain_db": 71.6675126,
+    "min_phase_deg": -133.823796,
+    "f_at_min_phase_hz": 1467.79927,
+    "end_gain_db": -28.7126877,
+    "end_phase_deg": -62.0521035,
+    "end_phase_slope_deg_per_dec": -32.7160144,
+    "extrapolated_decades_to_axis": 3.60520371
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 46.1762043,
+     "f_hz": 1467.79927,
+     "gain_db": 10.607155
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.868553795,
+     "f_hz": 3686.94506,
+     "sensitivity_peak_db": 1.22406555
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 0
+     },
+     "30": {
+      "n_samples": 0
+     },
+     "20": {
+      "n_samples": 0
+     },
+     "10": {
+      "n_samples": 0
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.71119271,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.205713
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_500m_0mA__prod",
+   "role": "control_load",
+   "cap": "4.7u",
+   "esr": "500m",
+   "load": "0mA",
+   "sweep": "prod",
+   "klt": {
+    "job_id": "klt-sim-59f6f3dd78ef",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "done",
+    "runner_exit_code": "0",
+    "instance_type": "c6i.4xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "pass",
+    "measurements": {
+     "pm": 51.4266625,
+     "gm": 73.7088297,
+     "fc": 59.0875061,
+     "dc": 3007.28417
+    },
+    "error_diagnostics": [],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_500m_0mA__prod/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "finite",
+    "gm_supported": true,
+    "n_points": 331,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000.0,
+    "pm_deg": 51.4266625,
+    "crossover_hz": 59.0875061,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 1,
+    "gm_db": 73.7299613,
+    "gm_crossing_hz": 5048.7729,
+    "worst_gm_db": 73.7299613,
+    "legacy_gm_db": 73.7088297,
+    "any_notch_like_crossing": false,
+    "max_adjacent_phase_step_deg": 14.2390803,
+    "dc_gain_db": 69.5634894,
+    "min_phase_deg": -378.833327,
+    "f_at_min_phase_hz": 158489319.0,
+    "end_gain_db": -15.6995863,
+    "end_phase_deg": -366.167391,
+    "end_phase_slope_deg_per_dec": null,
+    "extrapolated_decades_to_axis": null
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 0.965098239,
+     "f_hz": 5011.87234,
+     "gain_db": -73.6055876
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.681970448,
+     "f_hz": 85.7695899,
+     "sensitivity_peak_db": 3.32468888
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 58,
+      "f_lo_hz": 79.4328235,
+      "f_hi_hz": 6309.57344,
+      "max_gain_db": -3.78725645,
+      "min_gain_db": -75.5416701
+     },
+     "30": {
+      "n_samples": 50,
+      "f_lo_hz": 135.935639,
+      "f_hi_hz": 5843.41413,
+      "max_gain_db": -11.5838412,
+      "min_gain_db": -75.5416701
+     },
+     "20": {
+      "n_samples": 30,
+      "f_lo_hz": 251.188643,
+      "f_hi_hz": 5411.69527,
+      "max_gain_db": -21.5089728,
+      "min_gain_db": -74.8415939
+     },
+     "10": {
+      "n_samples": 2,
+      "f_lo_hz": 4641.58883,
+      "f_hi_hz": 5011.87234,
+      "max_gain_db": -72.1133067,
+      "min_gain_db": -73.6055876
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.68160347,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.232335
+    }
+   }
+  },
+  {
+   "key": "tt__baseline__4.7u_500m_50mA__prod",
+   "role": "control_load",
+   "cap": "4.7u",
+   "esr": "500m",
+   "load": "50mA",
+   "sweep": "prod",
+   "klt": {
+    "job_id": "klt-sim-4dfd01fbab84",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "runner_compatibility": "match",
+    "job_state": "done",
+    "runner_exit_code": "0",
+    "instance_type": "m6i.4xlarge",
+    "capacity_wait": {
+     "requested_s": 1800.0,
+     "source": "request",
+     "waited_s": 0.0,
+     "attempts": 0
+    },
+    "engine_version": "47",
+    "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "corner_status": "pass",
+    "measurements": {
+     "pm": 102.495777,
+     "gm": 56.7921745,
+     "fc": 22076.992,
+     "dc": 1408.04068
+    },
+    "error_diagnostics": [],
+    "info_diagnostics": [
+     "dc_homotopy_recovery"
+    ]
+   },
+   "sidecar": "responses/tt__baseline__4.7u_500m_50mA__prod/tt_novdd_27C/complex_vectors.json",
+   "response": {
+    "status": "finite",
+    "gm_supported": true,
+    "n_points": 331,
+    "f_min_hz": 0.01,
+    "f_max_hz": 1000000000.0,
+    "pm_deg": 102.495777,
+    "crossover_hz": 22076.992,
+    "n_unity_crossings": 1,
+    "n_negative_axis_crossings": 1,
+    "gm_db": 56.8951164,
+    "gm_crossing_hz": 794156.613,
+    "worst_gm_db": 56.8951164,
+    "legacy_gm_db": 56.7921745,
+    "any_notch_like_crossing": true,
+    "max_adjacent_phase_step_deg": 80.1568816,
+    "dc_gain_db": 62.972304,
+    "min_phase_deg": -378.633163,
+    "f_at_min_phase_hz": 158489319.0,
+    "end_gain_db": -15.702809,
+    "end_phase_deg": -366.080622,
+    "end_phase_slope_deg_per_dec": null,
+    "extrapolated_decades_to_axis": null
+   },
+   "quantities": {
+    "closest_approach_to_axis": {
+     "angle_deg": 0.641263129,
+     "f_hz": 794328.235,
+     "gain_db": -56.9011815
+    },
+    "vector_margin": {
+     "min_abs_one_plus_t": 0.99789445,
+     "f_hz": 630957.344,
+     "sensitivity_peak_db": 0.0183078592
+    },
+    "sectors": {
+     "45": {
+      "n_samples": 1,
+      "f_lo_hz": 794328.235,
+      "f_hi_hz": 794328.235,
+      "max_gain_db": -56.9011815,
+      "min_gain_db": -56.9011815
+     },
+     "30": {
+      "n_samples": 1,
+      "f_lo_hz": 794328.235,
+      "f_hi_hz": 794328.235,
+      "max_gain_db": -56.9011815,
+      "min_gain_db": -56.9011815
+     },
+     "20": {
+      "n_samples": 1,
+      "f_lo_hz": 794328.235,
+      "f_hi_hz": 794328.235,
+      "max_gain_db": -56.9011815,
+      "min_gain_db": -56.9011815
+     },
+     "10": {
+      "n_samples": 1,
+      "f_lo_hz": 794328.235,
+      "f_hi_hz": 794328.235,
+      "max_gain_db": -56.9011815,
+      "min_gain_db": -56.9011815
+     }
+    },
+    "high_frequency": {
+     "from_hz": 1000000.0,
+     "max_gain_db": -9.74011443,
+     "f_hz": 27122725.8,
+     "axis_angle_deg": 173.168197
+    }
+   }
+  }
+ ],
+ "subject": [
+  {
+   "load": "10uA",
+   "esr": "500m",
+   "cap": "4.7u",
+   "outcome": "unresolved",
+   "gm_db": null,
+   "meets_gm_min": null,
+   "reason": "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is unavailable (no_downward_phase_crossing)",
+   "klt_job_prod": "klt-sim-de1b08063f5d",
+   "klt_job_ext": "klt-sim-7b59dc93fff1",
+   "response_status_prod": "absent_in_range",
+   "response_status_ext": "absent_in_range",
+   "twin": {
+    "key": "tt__baseline__4.7u_10m_10uA__prod",
+    "klt_gm_db": 68.7144494,
+    "pm_deg": 17.665838,
+    "min_abs_one_plus_t": 0.300084509,
+    "axis_crossing_hz": 23325.8735,
+    "subject_sample_hz": 23263.0507,
+    "subject_gain_db": -77.5239903,
+    "subject_axis_angle_deg": 91.0127804
+   },
+   "ext_vs_prod_max_abs_delta_t": 0.0,
+   "ext_vs_prod_max_rel_delta_f": 0.0
+  },
+  {
+   "load": "30uA",
+   "esr": "500m",
+   "cap": "4.7u",
+   "outcome": "unresolved",
+   "gm_db": null,
+   "meets_gm_min": null,
+   "reason": "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is unavailable (no_downward_phase_crossing)",
+   "klt_job_prod": "klt-sim-94864731364f",
+   "klt_job_ext": "klt-sim-a64307958414",
+   "response_status_prod": "absent_in_range",
+   "response_status_ext": "absent_in_range",
+   "twin": {
+    "key": "tt__baseline__4.7u_10m_30uA__prod",
+    "klt_gm_db": 62.8445417,
+    "pm_deg": 17.0365338,
+    "min_abs_one_plus_t": 0.293734562,
+    "axis_crossing_hz": 38192.9299,
+    "subject_sample_hz": 36869.4506,
+    "subject_gain_db": -64.4312918,
+    "subject_axis_angle_deg": 116.650197
+   },
+   "ext_vs_prod_max_abs_delta_t": 0.0,
+   "ext_vs_prod_max_rel_delta_f": 0.0
+  },
+  {
+   "load": "100uA",
+   "esr": "500m",
+   "cap": "4.7u",
+   "outcome": "unresolved",
+   "gm_db": null,
+   "meets_gm_min": null,
+   "reason": "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is unavailable (no_downward_phase_crossing)",
+   "klt_job_prod": "klt-sim-1f31b07b3855",
+   "klt_job_ext": "klt-sim-27eebf723f0c",
+   "response_status_prod": "absent_in_range",
+   "response_status_ext": "absent_in_range",
+   "twin": {
+    "key": "tt__baseline__4.7u_10m_100uA__prod",
+    "klt_gm_db": 55.4632689,
+    "pm_deg": 21.9927898,
+    "min_abs_one_plus_t": 0.383816995,
+    "axis_crossing_hz": 63058.4992,
+    "subject_sample_hz": 63095.7344,
+    "subject_gain_db": -54.513312,
+    "subject_axis_angle_deg": 121.480279
+   },
+   "ext_vs_prod_max_abs_delta_t": 0.0,
+   "ext_vs_prod_max_rel_delta_f": 0.0
+  },
+  {
+   "load": "300uA",
+   "esr": "500m",
+   "cap": "4.7u",
+   "outcome": "unresolved",
+   "gm_db": null,
+   "meets_gm_min": null,
+   "reason": "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is unavailable (no_downward_phase_crossing)",
+   "klt_job_prod": "klt-sim-f33d617c307f",
+   "klt_job_ext": "klt-sim-0ab005a1a724",
+   "response_status_prod": "absent_in_range",
+   "response_status_ext": "absent_in_range",
+   "twin": {
+    "key": "tt__baseline__4.7u_10m_300uA__prod",
+    "klt_gm_db": 48.6984075,
+    "pm_deg": 32.5634261,
+    "min_abs_one_plus_t": 0.552986154,
+    "axis_crossing_hz": 93733.9608,
+    "subject_sample_hz": 92611.8728,
+    "subject_gain_db": -44.8135267,
+    "subject_axis_angle_deg": 112.254101
+   },
+   "ext_vs_prod_max_abs_delta_t": 0.0,
+   "ext_vs_prod_max_rel_delta_f": 0.0
+  },
+  {
+   "load": "1mA",
+   "esr": "500m",
+   "cap": "4.7u",
+   "outcome": "unresolved",
+   "gm_db": null,
+   "meets_gm_min": null,
+   "reason": "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is unavailable (no_downward_phase_crossing)",
+   "klt_job_prod": "klt-sim-dccb702b7a5d",
+   "klt_job_ext": "klt-sim-44aa890bf4e8",
+   "response_status_prod": "absent_in_range",
+   "response_status_ext": "absent_in_range",
+   "twin": {
+    "key": "tt__baseline__4.7u_10m_1mA__prod",
+    "klt_gm_db": 42.31039,
+    "pm_deg": 51.2217282,
+    "min_abs_one_plus_t": 0.830774489,
+    "axis_crossing_hz": 133932.866,
+    "subject_sample_hz": 135935.639,
+    "subject_gain_db": -36.1808681,
+    "subject_axis_angle_deg": 104.443965
+   },
+   "ext_vs_prod_max_abs_delta_t": 0.0,
+   "ext_vs_prod_max_rel_delta_f": 0.0
+  }
+ ],
+ "controls": [
+  {
+   "key": "tt__baseline__4.7u_10m_10uA__prod",
+   "role": "control_esr",
+   "esr": "10m",
+   "load": "10uA",
+   "klt_gm_db": 68.7144494,
+   "response_status": "finite",
+   "response_gm_db": 68.7478944,
+   "response_legacy_gm_db": 68.7144494,
+   "notch_like": false,
+   "klt_minus_response_gm_db": -0.0334449899,
+   "klt_minus_legacy_gm_db": 0.0
+  },
+  {
+   "key": "tt__baseline__4.7u_10m_30uA__prod",
+   "role": "control_esr",
+   "esr": "10m",
+   "load": "30uA",
+   "klt_gm_db": 62.8445417,
+   "response_status": "finite",
+   "response_gm_db": 63.0353393,
+   "response_legacy_gm_db": 62.8445417,
+   "notch_like": false,
+   "klt_minus_response_gm_db": -0.190797659,
+   "klt_minus_legacy_gm_db": 0.0
+  },
+  {
+   "key": "tt__baseline__4.7u_10m_100uA__prod",
+   "role": "control_esr",
+   "esr": "10m",
+   "load": "100uA",
+   "klt_gm_db": 55.4632689,
+   "response_status": "finite",
+   "response_gm_db": 55.4667798,
+   "response_legacy_gm_db": 55.4632689,
+   "notch_like": false,
+   "klt_minus_response_gm_db": -0.00351089103,
+   "klt_minus_legacy_gm_db": 0.0
+  },
+  {
+   "key": "tt__baseline__4.7u_10m_300uA__prod",
+   "role": "control_esr",
+   "esr": "10m",
+   "load": "300uA",
+   "klt_gm_db": 48.6984075,
+   "response_status": "finite",
+   "response_gm_db": 48.7380252,
+   "response_legacy_gm_db": 48.6984075,
+   "notch_like": false,
+   "klt_minus_response_gm_db": -0.0396177766,
+   "klt_minus_legacy_gm_db": 0.0
+  },
+  {
+   "key": "tt__baseline__4.7u_10m_1mA__prod",
+   "role": "control_esr",
+   "esr": "10m",
+   "load": "1mA",
+   "klt_gm_db": 42.31039,
+   "response_status": "finite",
+   "response_gm_db": 42.3441561,
+   "response_legacy_gm_db": 42.31039,
+   "notch_like": false,
+   "klt_minus_response_gm_db": -0.0337660484,
+   "klt_minus_legacy_gm_db": 0.0
+  },
+  {
+   "key": "tt__baseline__4.7u_500m_0mA__prod",
+   "role": "control_load",
+   "esr": "500m",
+   "load": "0mA",
+   "klt_gm_db": 73.7088297,
+   "response_status": "finite",
+   "response_gm_db": 73.7299613,
+   "response_legacy_gm_db": 73.7088297,
+   "notch_like": false,
+   "klt_minus_response_gm_db": -0.021131586,
+   "klt_minus_legacy_gm_db": 0.0
+  },
+  {
+   "key": "tt__baseline__4.7u_500m_50mA__prod",
+   "role": "control_load",
+   "esr": "500m",
+   "load": "50mA",
+   "klt_gm_db": 56.7921745,
+   "response_status": "finite",
+   "response_gm_db": 56.8951164,
+   "response_legacy_gm_db": 56.7921745,
+   "notch_like": true,
+   "klt_minus_response_gm_db": -0.102941874,
+   "klt_minus_legacy_gm_db": 0.0
+  }
+ ],
+ "operating_point": {
+  "key": "tt__baseline__op",
+  "job_id": "klt-sim-ec17fce00dab",
+  "corner_status": "pass",
+  "error_diagnostics": [],
+  "vout_v": {
+   "0mA": 1.802331,
+   "10uA": 1.80163,
+   "30uA": 1.801385,
+   "100uA": 1.80111,
+   "300uA": 1.800854,
+   "1mA": 1.800564,
+   "50mA": 1.798814
+  }
+ },
+ "submit_errors": {}
+}
