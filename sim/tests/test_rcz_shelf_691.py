@@ -103,14 +103,14 @@ class Grid(unittest.TestCase):
             self.assertIn(fragment, screen.margins(r, "tt", 27)["reason"])
 
 
-def corner_response(measures, diagnostics=(), process="tt", temp=27):
+def corner_response(measures, diagnostics=(), process="tt", temp=27, status="pass"):
     return {
         "environment": {"remote": {"job_id": "job"}},
         "corners": [
             {
                 "process": process,
                 "temperature_c": temp,
-                "status": "pass",
+                "status": status,
                 "measurements": [
                     {"name": k, "value": v, "status": "pass"}
                     for k, v in measures.items()
@@ -173,14 +173,14 @@ class Validity(unittest.TestCase):
                     (out / "responses" / key).mkdir(parents=True)
                     (out / "responses" / key / "klt.stdout").write_text(json.dumps(ac))
 
-            def write_op(design, vout, diagnostics=()):
+            def write_op(design, vout, diagnostics=(), status="pass"):
                 values = (
                     {} if vout is None else {f"op_{k}.vout": vout for k in screen.LOADS}
                 )
                 path = out / "responses" / screen.op_key("tt", design)
                 path.mkdir(parents=True, exist_ok=True)
                 (path / "klt.stdout").write_text(
-                    json.dumps(corner_response(values, diagnostics))
+                    json.dumps(corner_response(values, diagnostics, status=status))
                 )
 
             def rows():
@@ -200,6 +200,32 @@ class Validity(unittest.TestCase):
             self.assertTrue(
                 any("solver diagnostic" in (r["reason"] or "") for r in rows())
             )
+            # An errored corner or an error diagnostic is not a regulating state,
+            # whatever VOUT it reports; the paired baseline rows stay valid.
+            for status, diagnostics, fragment in (
+                ("error", [], "corner error"),
+                (
+                    "pass",
+                    [{"severity": "error", "code": "measurement", "message": "no op"}],
+                    "no op",
+                ),
+            ):
+                with self.subTest(status=status, diagnostics=diagnostics):
+                    write_op("shelf", 1.8, diagnostics, status)
+                    invalid = rows()
+                    self.assertFalse(screen.advance(invalid, "tt"))
+                    for r in invalid:
+                        if r["design"] == "baseline":
+                            self.assertIsNone(r["reason"])
+                        else:
+                            self.assertTrue(
+                                r["reason"]
+                                and r["reason"].startswith("operating point")
+                                and fragment in r["reason"],
+                                r["reason"],
+                            )
+            write_op("shelf", 1.8)
+            self.assertTrue(screen.advance(rows(), "tt"))
 
 
 class Submit(unittest.TestCase):
