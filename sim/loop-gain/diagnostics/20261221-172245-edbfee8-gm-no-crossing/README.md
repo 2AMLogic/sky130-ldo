@@ -1,6 +1,6 @@
 # Gain margin at 4.7 µF / 500 mΩ where the loop phase has no −180° crossing (issue #1011)
 
-**All five baseline legs are unresolved against GM ≥ 10 dB.** The batch fleet measured the baseline at tt / 27 °C / 3.30 V, 4.7 µF and 500 mΩ, at 10, 30, 100 and 300 µA and 1 mA. On each leg the loop gain never crosses the negative real axis, on the production sweep to 1e9 Hz and on a sweep extended to 1e12 Hz, so no gain margin exists to grade. The loop-gain bench can show that the crossing is absent and how close each loop comes to −1. It cannot produce a gain margin for these legs under the existing rule. How the ratified row is evidenced here is a qualification decision, named below; its follow-up issue is linked from the pull request that adds this record. This record applies no rule. [Tables](tables.md) · [Machine results](results.json)
+**All five baseline legs are unresolved against GM ≥ 10 dB.** The batch fleet measured the baseline at tt / 27 °C / 3.30 V, 4.7 µF and 500 mΩ, at 10, 30, 100 and 300 µA and 1 mA. On each leg the loop gain never crosses the negative real axis, on the production sweep to 1e9 Hz and on a sweep extended to 1e12 Hz, so no gain margin exists to grade. The loop-gain bench can show that the crossing is absent and how close each loop comes to −1. It cannot produce a gain margin for these legs under the existing rule. How the ratified row is evidenced here is a qualification decision, named below and tracked in #1015. This record applies no rule. [Tables](tables.md) · [Machine results](results.json)
 
 ## Result
 
