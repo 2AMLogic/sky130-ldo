@@ -582,9 +582,16 @@ same way. The citation should move when a `klt` build whose parasitic-R model
 can distinguish the two GDS files above produces a record whose full-load rows
 are physical — not before. That is tracked as **#162**, blocked on the two
 upstream issues. *(2026-11-20, issue #690: #162 and #583 have since closed;
-the closed #2391/#2458 filings are history, and the live upstream covers are
-2AMLogic/klayout-tools#6964 and #6899 — see "What would move the needle"
-item 2 for the per-net reason census that named them.)*
+the closed #2391/#2458 filings are history, and the per-net reason census
+named two further upstream gaps, 2AMLogic/klayout-tools#6964 and #6899 — see
+"What would move the needle" item 2. 2026-12-21: both have since closed as
+**completed** — #6964 on 2026-11-23 and #6899 on 2026-11-24 — so no open
+upstream filing blocks item 7 any more. What is missing is local evidence,
+not an upstream fix: a resistance-graph recheck on the compact-core GDS with
+a `klt` build carrying both changes, showing `VIN` and `VOUT` graph-derived
+and a physical extracted `VOUT` on all 45 full-load rows. Until such a record
+is minted, item 7 stays `unmet` and this manifest keeps its current
+citation.)*
 
 ### Item 8 is `met`, and what that verdict does and does not say
 
@@ -919,9 +926,15 @@ from merely agreeing with each other.
 
 In dependency order, not effort order:
 
-1. **Item 5** is the block's real gap and the largest one: six graded rows
-   FAIL (see the item-5 row above). That is a design program (issues #115–#121),
-   not a manifest problem, and no citation here can shortcut it. The envelope
+1. **Item 5** is the block's real gap and the largest one: nine graded rows
+   FAIL (see the item-5 row above). The tier grader's `failed_rows` at
+   `53c00989` (2026-12-21) lists eight `check_failed` rows (`dropout`,
+   `enable-shutdown`, `iq`, `load-regulation`, `load-transient`, `psrr`,
+   `stability`, `startup`) and `thermal-comparator` as `partial_coverage`;
+   the full `thermal` row is a declared gap, which the characterization
+   rollup counts under its own DR-005 nominal FAIL verdict. That is a design
+   program (issues #115–#121), not a manifest problem, and no citation here
+   can shortcut it. The envelope
    conversion (issue #449) is done, so the grader now names the failing rows;
    `area` stays a declared gap (a **passing** row since #461: 0.084136 mm²
    against < 0.1 mm² with every capacitor drawn, per the layout record
@@ -930,20 +943,19 @@ In dependency order, not effort order:
 2. **Item 7** no longer needs the `klt pex` leg to stop erroring (issue #142
    did that), nor the request to declare limits (issue #154 did that), nor the
    power rails to stop being drawn as 0.30 µm signal trunks (#154 did that
-   too, and the layout is still DRC-clean and LVS-matched). What it needs now
-   is **not in this repo**, and since issue #690's re-measure the blocker is
-   two named gaps, both at the tool. Measured on the regenerated core
-   (2026-11-12, PR #557) in
+   too, and the layout is still DRC-clean and LVS-matched). The last
+   measurement is the **2026-11-20 diagnostic** (issue #690), run on the
+   regenerated core (2026-11-12, PR #557) in
    `sim/pex-post-layout/diagnostics/20261120-223209-542c11e1-rgraph-recheck/`
    (first build carrying klayout-tools#6130's per-net `fallback_reason`,
-   pinned `main` @ `6bd18bbc8637` — no release contains it yet):
+   pinned `main` @ `6bd18bbc8637` — no release contained it at that date):
    **still 1 of 28 nets graph-derived** (`N_FBB`, unchanged from the
    2026-11-14 diagnostic's release legs), but every legacy net now carries a
    reason. `VIN` and `VOUT` fall back with **`graph_too_large`**, not
    `terminal_count_not_two`: `VIN` has 77 terminals over the
    `MAX_GRAPH_TERMINALS = 64` cap, and `VOUT`'s `metal1` polygon needs up to
    85,680 mesh cells against `DEFAULT_MAX_DECOMPOSITION_CELLS = 4096` — caps
-   that no `klt extract`/`klt pex` flag can raise, filed as
+   that no `klt extract`/`klt pex` flag could raise at that build, filed as
    [klayout-tools#6964](https://github.com/2AMLogic/klayout-tools/issues/6964)
    (newly filed from that diagnostic; `klt power` got its own knob in #3124).
    The other 22 legacy multi-terminal nets solve `ok` and fall back only for
@@ -951,12 +963,20 @@ In dependency order, not effort order:
    whose removal is
    [klayout-tools#6899](https://github.com/2AMLogic/klayout-tools/issues/6899)'s
    opt-in graph netlist mode (in scope for `klt pex`; #5894 / PR #6053 echo
-   and document only). Both must land before the full-load rows measure the
-   layout rather than the extractor's series sum; the re-mint condition — a
-   build where `VIN`/`VOUT` are graph-derived and the 45 full-load rows
-   return a physical extracted `VOUT` — is recorded in that diagnostic's
-   README. See "Item 7 has a passing record that this manifest declines to
-   cite" above.
+   and document only). **Both filings have since closed as completed** —
+   #6964 on 2026-11-23 and #6899 on 2026-11-24 — so item 7 is no longer
+   waiting on the tool, and the 1-of-28 reading above is that diagnostic's,
+   not a measurement of a build carrying both changes. **The next step is
+   local**: re-run the resistance-graph recheck on the compact-core GDS
+   (`layout/ldo-core/reports/LATEST`, `20261215-204213-e1483423` at this
+   writing) with a `klt` build carrying both changes, and count the
+   graph-derived nets. Item 7 stays `unmet` and its citation stays where it
+   is until a record meets the re-mint condition — a build where
+   `VIN`/`VOUT` are graph-derived and the 45 full-load rows return a physical
+   extracted `VOUT` — which is unchanged and recorded in that diagnostic's
+   README. That recheck, and any evidence or citation update it produces, is
+   separate work from this reading. See "Item 7 has a passing record that
+   this manifest declines to cite" above.
 3. **Item 11** is `met` as of issue #112: the `klt erc` supply spec and report
    this list previously asked for exist, ran, and are cited — the compound
    citation is that `erc_supply.json` plus item 4's own LVS report on the
