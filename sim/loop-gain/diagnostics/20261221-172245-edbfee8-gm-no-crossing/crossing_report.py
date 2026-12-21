@@ -466,9 +466,9 @@ def render(res):
         "sample, with the frequency and |T| there. Vector margin is the smallest |1 + T|; "
         "its reciprocal is the sensitivity peak. End of sweep is the last sample.",
         "",
-        "| Role | ESR / load | Sweep | Closest approach to the axis | Vector margin (|1+T| min) | "
-        "Sensitivity peak (dB) | End of sweep |T| / phase | Decades to the axis at the end slope | "
-        f"Max |T| above {hz(HF_FROM_HZ)} |",
+        "| Role | ESR / load | Sweep | Closest approach to the axis | Vector margin (min \\|1+T\\|) | "
+        "Sensitivity peak (dB) | End of sweep \\|T\\| / phase | Decades to the axis at the end slope | "
+        f"Max \\|T\\| above {hz(HF_FROM_HZ)} |",
         "|---|---|---|---|---|---:|---|---:|---|",
     ]
     for r in res["legs"]:
@@ -496,8 +496,10 @@ def render(res):
         "## Loop gain inside sectors about the negative real axis",
         "",
         "For each half-width, the frequency span of the samples whose T lies within that "
-        "angle of the negative real axis and the range of |T| over them. A sector that holds "
-        "samples above 0 dB contains the unity crossing.",
+        "angle of the negative real axis and the range of |T| over them, as extrema over the "
+        "sampled frequencies. Samples above 0 dB inside a sector do not place the unity "
+        "crossing there: sector membership at unity crossover is decided by the phase at "
+        "that crossing, which these ranges do not report.",
         "",
         "| Role | ESR / load | Sweep | "
         + " | ".join(f"Within {h}°" for h in res["sectors_deg"])
@@ -526,7 +528,7 @@ def render(res):
         "Same load, production sweep. The last column is the subject leg's own T at the "
         "sample nearest the frequency where its control crosses the negative real axis.",
         "",
-        "| Load | PM (°), subject / control | |1+T| min, subject / control | "
+        "| Load | PM (°), subject / control | min \\|1+T\\|, subject / control | "
         "klt GM (dB), subject / control | Control's axis crossing | Subject leg there |",
         "|---|---|---|---|---:|---|",
     ]
@@ -554,7 +556,7 @@ def render(res):
         "production sweep's last frequency, is compared sample by sample with the production "
         "response.",
         "",
-        "| ESR / load | Largest |ΔT| on the shared grid | Largest relative Δf |",
+        "| ESR / load | Largest \\|ΔT\\| on the shared grid | Largest relative Δf |",
         "|---|---:|---:|",
     ]
     for s in res["subject"]:

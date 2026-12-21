@@ -56,7 +56,7 @@ PM, f_c and klt GM are klt's `transfer` metrics. Response status and response GM
 
 Closest approach is the smallest angle between T and the negative real axis at any sample, with the frequency and |T| there. Vector margin is the smallest |1 + T|; its reciprocal is the sensitivity peak. End of sweep is the last sample.
 
-| Role | ESR / load | Sweep | Closest approach to the axis | Vector margin (|1+T| min) | Sensitivity peak (dB) | End of sweep |T| / phase | Decades to the axis at the end slope | Max |T| above 1 MHz |
+| Role | ESR / load | Sweep | Closest approach to the axis | Vector margin (min \|1+T\|) | Sensitivity peak (dB) | End of sweep \|T\| / phase | Decades to the axis at the end slope | Max \|T\| above 1 MHz |
 |---|---|---|---|---|---:|---|---:|---|
 | control_esr | 10mΩ / 10uA | prod | 0.95° at 23.3 kHz, -68.72 dB | 0.300 at 316 Hz | 10.46 | -15.70 dB / -366.2° | — | -9.69 dB at 27.1 MHz, 173.2° from the axis |
 | control_esr | 10mΩ / 30uA | prod | 10.72° at 36.9 kHz, -62.68 dB | 0.294 at 541 Hz | 10.64 | -15.70 dB / -366.1° | — | -9.70 dB at 27.1 MHz, 173.2° from the axis |
@@ -78,7 +78,7 @@ Closest approach is the smallest angle between T and the negative real axis at a
 
 ## Loop gain inside sectors about the negative real axis
 
-For each half-width, the frequency span of the samples whose T lies within that angle of the negative real axis and the range of |T| over them. A sector that holds samples above 0 dB contains the unity crossing.
+For each half-width, the frequency span of the samples whose T lies within that angle of the negative real axis and the range of |T| over them, as extrema over the sampled frequencies. Samples above 0 dB inside a sector do not place the unity crossing there: sector membership at unity crossover is decided by the phase at that crossing, which these ranges do not report.
 
 | Role | ESR / load | Sweep | Within 45° | Within 30° | Within 20° | Within 10° |
 |---|---|---|---|---|---|---|
@@ -104,7 +104,7 @@ For each half-width, the frequency span of the samples whose T lies within that 
 
 Same load, production sweep. The last column is the subject leg's own T at the sample nearest the frequency where its control crosses the negative real axis.
 
-| Load | PM (°), subject / control | |1+T| min, subject / control | klt GM (dB), subject / control | Control's axis crossing | Subject leg there |
+| Load | PM (°), subject / control | min \|1+T\|, subject / control | klt GM (dB), subject / control | Control's axis crossing | Subject leg there |
 |---|---|---|---|---:|---|
 | 10uA | 17.92 / 17.67 | 0.304 / 0.300 | — / 68.71 | 23.3 kHz | -77.52 dB, 91.0° from the axis |
 | 30uA | 17.47 / 17.04 | 0.301 / 0.294 | — / 62.84 | 38.2 kHz | -64.43 dB, 116.7° from the axis |
@@ -116,7 +116,7 @@ Same load, production sweep. The last column is the subject leg's own T at the s
 
 Each subject leg was measured by two batch jobs. The extended response, cut at the production sweep's last frequency, is compared sample by sample with the production response.
 
-| ESR / load | Largest |ΔT| on the shared grid | Largest relative Δf |
+| ESR / load | Largest \|ΔT\| on the shared grid | Largest relative Δf |
 |---|---:|---:|
 | 500mΩ / 10uA | 0 | 0 |
 | 500mΩ / 30uA | 0 | 0 |
