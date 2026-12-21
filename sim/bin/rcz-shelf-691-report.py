@@ -317,13 +317,22 @@ def render(out, adoption_issue=None):
         action = "Restore fleet submission access and rerun this same candidate. Circuit performance is unmeasured."
     elif not ac_ok:
         result = summary[stage]["shelf"]
-        if (
+        invalid = (
             summary[stage]["baseline"]["valid"] < len(rows) // 2
             or result["valid"] < result["total"]
-        ):
-            action = "Resolve the missing or invalid paired measurements before changing the network."
+        )
+        if result["failed"]:
+            action = (
+                "Move the bypass transition or change the residual resistance to "
+                "address the limiting conditions above, retaining the zero-load repair."
+            )
+            if invalid:
+                action += (
+                    " Resolve the missing or invalid paired measurements before the"
+                    " next screen."
+                )
         else:
-            action = "Move the bypass transition or change the residual resistance to address the limiting conditions above, retaining the zero-load repair."
+            action = "Resolve the missing or invalid paired measurements before changing the network."
     elif not passed:
         action = (
             "Resolve the failed or invalid Iq and load-transient rows before advancing."

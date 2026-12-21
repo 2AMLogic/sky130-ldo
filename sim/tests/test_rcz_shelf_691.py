@@ -250,6 +250,90 @@ report = load_script("rcz_shelf_report_691", BIN / "rcz-shelf-691-report.py")
 
 
 class Reporting(unittest.TestCase):
+    def write(self, out, key, resp):
+        path = out / "responses" / key
+        path.mkdir(parents=True, exist_ok=True)
+        (path / "klt.stdout").write_text(json.dumps(resp))
+
+    def unavailable_gm(self, pm):
+        return {
+            "environment": {"remote": {"job_id": "job"}},
+            "corners": [
+                {
+                    "process": "tt",
+                    "temperature_c": 27,
+                    "status": "error",
+                    "measurements": [
+                        {"name": "pm", "value": pm, "status": "pass"},
+                        {"name": "gm", "value": None, "status": "error"},
+                    ],
+                    "diagnostics": [
+                        {
+                            "severity": "error",
+                            "code": "measurement",
+                            "message": "gain_margin_db is unavailable (no_downward_phase_crossing)",
+                        }
+                    ],
+                }
+            ],
+        }
+
+    def test_valid_shelf_failures_lead_the_next_action(self):
+        """A candidate that fails valid points is revised even when some
+        paired points are invalid; the invalid ones are still named."""
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            meta = {"mechanism": screen.MECHANISM, "preflight": {"exit": 0}, "errors": {}}
+            (out / "campaign.json").write_text(json.dumps(meta))
+            for design in screen.DESIGNS:
+                self.write(
+                    out,
+                    screen.op_key("tt", design),
+                    corner_response({f"op_{k}.vout": 1.8 for k in screen.LOADS}),
+                )
+            base_bad = {"10uA", "30uA", "100uA", "300uA", "1mA"}
+            shelf_bad = {"300uA", "1mA", "50mA"}
+            for cap, esr, load in screen.grid("tt"):
+                for design in screen.DESIGNS:
+                    if (cap, esr) == ("4.7u", "500m") and load in (
+                        base_bad if design == "baseline" else shelf_bad
+                    ):
+                        resp = self.unavailable_gm(30.0)
+                    else:
+                        resp = corner_response(
+                            {"pm": 21.3, "gm": 43.4}
+                            if design == "shelf"
+                            else {"pm": 60.0, "gm": 50.0}
+                        )
+                    self.write(out, screen.key_for("tt", design, cap, esr, load), resp)
+
+            verdict = report.render(out)
+            self.assertEqual(verdict["verdict"], "REVISE")
+            self.assertEqual(
+                (verdict["ac"]["tt"]["shelf"]["valid"], verdict["ac"]["tt"]["baseline"]["valid"]),
+                (39, 37),
+            )
+            self.assertTrue(verdict["next_action"].startswith("Move the bypass transition"))
+            self.assertIn("Resolve the missing or invalid paired measurements", verdict["next_action"])
+
+            # Every valid shelf point passing: only the invalid companions remain.
+            for cap, esr, load in screen.grid("tt"):
+                if (cap, esr, load) not in {("4.7u", "500m", l) for l in shelf_bad}:
+                    self.write(
+                        out,
+                        screen.key_for("tt", "shelf", cap, esr, load),
+                        corner_response({"pm": 60.0, "gm": 50.0}),
+                    )
+            verdict = report.render(out)
+            self.assertEqual(
+                (verdict["ac"]["tt"]["shelf"]["valid"], verdict["ac"]["tt"]["shelf"]["failed"]),
+                (39, []),
+            )
+            self.assertEqual(
+                verdict["next_action"],
+                "Resolve the missing or invalid paired measurements before changing the network.",
+            )
+
     def test_replay_the_refused_preflight(self):
         # The source is the actual refused probe. No prior campaign is a data source.
         rec = BIN.parent / "loop-gain/diagnostics/20261120-223530-542c11e-rcz-shelf"
