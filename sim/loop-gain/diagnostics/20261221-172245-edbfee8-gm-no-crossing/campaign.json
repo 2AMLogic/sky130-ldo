@@ -1,0 +1,316 @@
+{
+  "issue": 1011,
+  "dut_sha": "edbfee8934b43b552706519f33630cc9885b84ce",
+  "dut_paths": [
+    "design",
+    "sim/loop-gain/testbench",
+    "sim/loop-gain/experiment.json",
+    "sim/pdk.json",
+    "sim/xschemrc"
+  ],
+  "dut_tree_sha": {
+    "design": "80d22370f6e04fb1936b32db6b4f963a824b34a2",
+    "sim/loop-gain/testbench": "cb1688b8efa8e88961b6f2615664b78ff36a632e",
+    "sim/loop-gain/experiment.json": "bbd14df1c77283a1731a52185499ce391d4f0c7a",
+    "sim/pdk.json": "a5f65c478e8c64704a3da14885b9a593620ab8fb",
+    "sim/xschemrc": "d62498b275525e8540fd42184dd27ea7bd0a6f48"
+  },
+  "dut_paths_identical_to": {
+    "sha": "05f045819c7834650d89ff04c2995509a04b009e",
+    "record": "20261221-150121-05f0458-rcz-shelf",
+    "identical": true
+  },
+  "klt": "klt 0.10.10.dev246+gee6e74a21e78",
+  "thresholds": {
+    "pm_min_deg": 45.0,
+    "gm_min_db": 10.0
+  },
+  "condition": {
+    "process": "tt",
+    "temperature_c": 27.0,
+    "supply_v": 3.3
+  },
+  "sweeps": {
+    "prod": "dec 30 1e-2 1e9",
+    "ext": "dec 30 1e-2 1e12"
+  },
+  "complex_vectors": [
+    "v(xldo.fb)",
+    "v(xldo.lg_den)"
+  ],
+  "capacity_wait_s": 1800,
+  "extractor_sha256": {
+    "sim/loop-gain/diagnostics/20261011-170000-3a48429-missing-crossing/crossing_extract.py": "a25b73c17f720e927b14d4c36a98b80d4bbefca988dd00da51433f7db5fffc46"
+  },
+  "legs": [
+    {
+      "key": "tt__baseline__4.7u_10m_10uA__prod",
+      "role": "control_esr",
+      "cap": "4.7u",
+      "esr": "10m",
+      "load": "10uA",
+      "sweep": "prod"
+    },
+    {
+      "key": "tt__baseline__4.7u_10m_30uA__prod",
+      "role": "control_esr",
+      "cap": "4.7u",
+      "esr": "10m",
+      "load": "30uA",
+      "sweep": "prod"
+    },
+    {
+      "key": "tt__baseline__4.7u_10m_100uA__prod",
+      "role": "control_esr",
+      "cap": "4.7u",
+      "esr": "10m",
+      "load": "100uA",
+      "sweep": "prod"
+    },
+    {
+      "key": "tt__baseline__4.7u_10m_300uA__prod",
+      "role": "control_esr",
+      "cap": "4.7u",
+      "esr": "10m",
+      "load": "300uA",
+      "sweep": "prod"
+    },
+    {
+      "key": "tt__baseline__4.7u_10m_1mA__prod",
+      "role": "control_esr",
+      "cap": "4.7u",
+      "esr": "10m",
+      "load": "1mA",
+      "sweep": "prod"
+    },
+    {
+      "key": "tt__baseline__4.7u_500m_10uA__prod",
+      "role": "subject",
+      "cap": "4.7u",
+      "esr": "500m",
+      "load": "10uA",
+      "sweep": "prod"
+    },
+    {
+      "key": "tt__baseline__4.7u_500m_30uA__prod",
+      "role": "subject",
+      "cap": "4.7u",
+      "esr": "500m",
+      "load": "30uA",
+      "sweep": "prod"
+    },
+    {
+      "key": "tt__baseline__4.7u_500m_100uA__prod",
+      "role": "subject",
+      "cap": "4.7u",
+      "esr": "500m",
+      "load": "100uA",
+      "sweep": "prod"
+    },
+    {
+      "key": "tt__baseline__4.7u_500m_300uA__prod",
+      "role": "subject",
+      "cap": "4.7u",
+      "esr": "500m",
+      "load": "300uA",
+      "sweep": "prod"
+    },
+    {
+      "key": "tt__baseline__4.7u_500m_1mA__prod",
+      "role": "subject",
+      "cap": "4.7u",
+      "esr": "500m",
+      "load": "1mA",
+      "sweep": "prod"
+    },
+    {
+      "key": "tt__baseline__4.7u_500m_10uA__ext",
+      "role": "subject",
+      "cap": "4.7u",
+      "esr": "500m",
+      "load": "10uA",
+      "sweep": "ext"
+    },
+    {
+      "key": "tt__baseline__4.7u_500m_30uA__ext",
+      "role": "subject",
+      "cap": "4.7u",
+      "esr": "500m",
+      "load": "30uA",
+      "sweep": "ext"
+    },
+    {
+      "key": "tt__baseline__4.7u_500m_100uA__ext",
+      "role": "subject",
+      "cap": "4.7u",
+      "esr": "500m",
+      "load": "100uA",
+      "sweep": "ext"
+    },
+    {
+      "key": "tt__baseline__4.7u_500m_300uA__ext",
+      "role": "subject",
+      "cap": "4.7u",
+      "esr": "500m",
+      "load": "300uA",
+      "sweep": "ext"
+    },
+    {
+      "key": "tt__baseline__4.7u_500m_1mA__ext",
+      "role": "subject",
+      "cap": "4.7u",
+      "esr": "500m",
+      "load": "1mA",
+      "sweep": "ext"
+    },
+    {
+      "key": "tt__baseline__4.7u_500m_0mA__prod",
+      "role": "control_load",
+      "cap": "4.7u",
+      "esr": "500m",
+      "load": "0mA",
+      "sweep": "prod"
+    },
+    {
+      "key": "tt__baseline__4.7u_500m_50mA__prod",
+      "role": "control_load",
+      "cap": "4.7u",
+      "esr": "500m",
+      "load": "50mA",
+      "sweep": "prod"
+    }
+  ],
+  "op_key": "tt__baseline__op",
+  "decks": {
+    "tt__baseline__4.7u_10m_10uA__prod": {
+      "netlist_sha256": "0f64b6a8d17906b3116b881efaf7a4cc2e9c70e0b781595ba9a5f9d973c552f9",
+      "prior_netlist_sha256": "0f64b6a8d17906b3116b881efaf7a4cc2e9c70e0b781595ba9a5f9d973c552f9",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_10m_30uA__prod": {
+      "netlist_sha256": "925eec2e6ca55ccc11b3d1943e7375b43f709a972ae9045c0060c264a20ffb54",
+      "prior_netlist_sha256": "925eec2e6ca55ccc11b3d1943e7375b43f709a972ae9045c0060c264a20ffb54",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_10m_100uA__prod": {
+      "netlist_sha256": "d570d9756c93ac966015a458ce5f207e9ace476ce3d9df5a1cdee6bf8517549d",
+      "prior_netlist_sha256": "d570d9756c93ac966015a458ce5f207e9ace476ce3d9df5a1cdee6bf8517549d",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_10m_300uA__prod": {
+      "netlist_sha256": "2586a5ff44e8c6b3f939c2d00a336e44461869a5a4a96994ad9cc098cac61821",
+      "prior_netlist_sha256": "2586a5ff44e8c6b3f939c2d00a336e44461869a5a4a96994ad9cc098cac61821",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_10m_1mA__prod": {
+      "netlist_sha256": "b41cc9cf1ecd08ec7fb48e5a371f71757b4907516d3cd805d8b4c3c9fa4214f0",
+      "prior_netlist_sha256": "b41cc9cf1ecd08ec7fb48e5a371f71757b4907516d3cd805d8b4c3c9fa4214f0",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_500m_10uA__prod": {
+      "netlist_sha256": "38cdb0f7bd1afb6c004c6cf77e94b4191773c65cb360f2faf3ffe9b61db45bf8",
+      "prior_netlist_sha256": "38cdb0f7bd1afb6c004c6cf77e94b4191773c65cb360f2faf3ffe9b61db45bf8",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_500m_30uA__prod": {
+      "netlist_sha256": "a0be223a937bd78a9070650b4f336dc80b92b30255618a72d712c2b7670dde3b",
+      "prior_netlist_sha256": "a0be223a937bd78a9070650b4f336dc80b92b30255618a72d712c2b7670dde3b",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_500m_100uA__prod": {
+      "netlist_sha256": "e7ab1296ed6ec98296464c00920b7327a0214fdf78a63517c29025f52e571425",
+      "prior_netlist_sha256": "e7ab1296ed6ec98296464c00920b7327a0214fdf78a63517c29025f52e571425",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_500m_300uA__prod": {
+      "netlist_sha256": "6e50841d6761cb6d6aff083452c66b048ae2d1071b2d5bcb2dba18d7f513650b",
+      "prior_netlist_sha256": "6e50841d6761cb6d6aff083452c66b048ae2d1071b2d5bcb2dba18d7f513650b",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_500m_1mA__prod": {
+      "netlist_sha256": "8c1ec7730b1d8f859537ab8c5c0d391a6247be0c6cbd3ef066e36744e11d482d",
+      "prior_netlist_sha256": "8c1ec7730b1d8f859537ab8c5c0d391a6247be0c6cbd3ef066e36744e11d482d",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_500m_10uA__ext": {
+      "netlist_sha256": "38cdb0f7bd1afb6c004c6cf77e94b4191773c65cb360f2faf3ffe9b61db45bf8",
+      "prior_netlist_sha256": "38cdb0f7bd1afb6c004c6cf77e94b4191773c65cb360f2faf3ffe9b61db45bf8",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_500m_30uA__ext": {
+      "netlist_sha256": "a0be223a937bd78a9070650b4f336dc80b92b30255618a72d712c2b7670dde3b",
+      "prior_netlist_sha256": "a0be223a937bd78a9070650b4f336dc80b92b30255618a72d712c2b7670dde3b",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_500m_100uA__ext": {
+      "netlist_sha256": "e7ab1296ed6ec98296464c00920b7327a0214fdf78a63517c29025f52e571425",
+      "prior_netlist_sha256": "e7ab1296ed6ec98296464c00920b7327a0214fdf78a63517c29025f52e571425",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_500m_300uA__ext": {
+      "netlist_sha256": "6e50841d6761cb6d6aff083452c66b048ae2d1071b2d5bcb2dba18d7f513650b",
+      "prior_netlist_sha256": "6e50841d6761cb6d6aff083452c66b048ae2d1071b2d5bcb2dba18d7f513650b",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_500m_1mA__ext": {
+      "netlist_sha256": "8c1ec7730b1d8f859537ab8c5c0d391a6247be0c6cbd3ef066e36744e11d482d",
+      "prior_netlist_sha256": "8c1ec7730b1d8f859537ab8c5c0d391a6247be0c6cbd3ef066e36744e11d482d",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_500m_0mA__prod": {
+      "netlist_sha256": "e5bf642407c9d9cb312a7cd072414f7da086d461fe1eb070f3b56472bac1077e",
+      "prior_netlist_sha256": "e5bf642407c9d9cb312a7cd072414f7da086d461fe1eb070f3b56472bac1077e",
+      "identical_to_prior_deck": true
+    },
+    "tt__baseline__4.7u_500m_50mA__prod": {
+      "netlist_sha256": "69eb98e5c88d729b313f5845f9969764a32661084700a576260c72928cac6dff",
+      "prior_netlist_sha256": "69eb98e5c88d729b313f5845f9969764a32661084700a576260c72928cac6dff",
+      "identical_to_prior_deck": true
+    }
+  },
+  "invocations": [
+    {
+      "started_utc": "2026-12-21T17:23:40Z",
+      "submitted": [
+        "tt__baseline__4.7u_10m_10uA__prod"
+      ],
+      "argv": [
+        "--workers",
+        "1",
+        "--only",
+        "tt__baseline__4.7u_10m_10uA__prod"
+      ],
+      "driver_sha256": "d287eec0fe21d732a2a606e66f4d25d69fcf6b9c0e9863a284c84fe26a15b50a",
+      "finished_utc": "2026-12-21T17:24:42Z"
+    },
+    {
+      "started_utc": "2026-12-21T17:25:05Z",
+      "submitted": [
+        "tt__baseline__4.7u_10m_30uA__prod",
+        "tt__baseline__4.7u_10m_100uA__prod",
+        "tt__baseline__4.7u_10m_300uA__prod",
+        "tt__baseline__4.7u_10m_1mA__prod",
+        "tt__baseline__4.7u_500m_10uA__prod",
+        "tt__baseline__4.7u_500m_30uA__prod",
+        "tt__baseline__4.7u_500m_100uA__prod",
+        "tt__baseline__4.7u_500m_300uA__prod",
+        "tt__baseline__4.7u_500m_1mA__prod",
+        "tt__baseline__4.7u_500m_10uA__ext",
+        "tt__baseline__4.7u_500m_30uA__ext",
+        "tt__baseline__4.7u_500m_100uA__ext",
+        "tt__baseline__4.7u_500m_300uA__ext",
+        "tt__baseline__4.7u_500m_1mA__ext",
+        "tt__baseline__4.7u_500m_0mA__prod",
+        "tt__baseline__4.7u_500m_50mA__prod",
+        "tt__baseline__op"
+      ],
+      "argv": [
+        "--workers",
+        "2"
+      ],
+      "driver_sha256": "d287eec0fe21d732a2a606e66f4d25d69fcf6b9c0e9863a284c84fe26a15b50a",
+      "finished_utc": "2026-12-21T17:39:09Z"
+    }
+  ],
+  "errors": {}
+}
