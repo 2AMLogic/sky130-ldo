@@ -57,13 +57,12 @@ Items 2, 3, 4 and 11 are pinned to that one GDS.
 **Item 7** still cites an errored `klt pex` run on an older GDS, and the
 post-layout leg has not been re-cut on the compact core. The last diagnostic,
 on 2026-11-20, found 1 of 28 nets graph-derived and named two tool gaps,
-klayout-tools#6964 and klayout-tools#6899
-([`signoff/README.md`](../signoff/README.md#what-would-move-the-needle), which
-predates what follows). Both have since closed as completed: the graph-cap
-controls merged on 2026-11-23 and multi-terminal extraction on 2026-11-24.
-Nothing has been re-run on a build that carries both, so the 1-of-28 figure is
-the November one and item 7 stays unmet until there is local evidence. No open
-issue here tracks item 7.
+klayout-tools#6964 and klayout-tools#6899 (see also
+[`signoff/README.md`](../signoff/README.md#what-would-move-the-needle)). Both
+have since closed as completed: the graph-cap controls merged on 2026-11-23
+and multi-terminal extraction on 2026-11-24. Nothing has been re-run on a
+build that carries both, so the 1-of-28 figure is the November one and item 7
+stays unmet until there is local evidence. No open issue here tracks item 7.
 
 **Decision records** ([index](../spec/decision-records/README.md)): DR-001 to
 DR-006 are ratified, and DR-013 is ratified by its 2026-11-04 status amendment.

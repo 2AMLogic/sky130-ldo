@@ -474,28 +474,39 @@ the new upstream filing).
   `graph_too_large` (`VIN`, `VOUT`, `EA_OUT`), 1 `graph_status_skipped`
   (`EA_CZ`, single-terminal), 1 `pair_resistance_unavailable` (`VREF`,
   disconnected pair).
-- **The rails never reach the terminal-count check.** `VIN`: 77 terminals
-  over the `MAX_GRAPH_TERMINALS = 64` cap. `VOUT`: ≤ 64 terminals, but its
+- **The rails never reach the terminal-count check** (caps as read on the
+  2026-11-20 diagnostic's build, `6bd18bbc8637`). `VIN`: 77 terminals over
+  the `MAX_GRAPH_TERMINALS = 64` cap. `VOUT`: ≤ 64 terminals, but its
   `metal1` polygon needs up to 85,680 mesh cells (metal2: 12,876) against
-  `DEFAULT_MAX_DECOMPOSITION_CELLS = 4096`. Those caps are keyword-only
+  `DEFAULT_MAX_DECOMPOSITION_CELLS = 4096`. Those caps were keyword-only
   parameters on `build_resistance_graph` that no `klt extract`/`klt pex`
-  flag reaches — filed generically as
+  flag could raise at that build — filed generically as
   [klayout-tools#6964](https://github.com/2AMLogic/klayout-tools/issues/6964)
-  (the `klt power` verb got its own knob in #3124; the graph is the remaining
-  capped surface).
-- Live upstream mapping (replacing the closed #2391/#2458/#5747 as *the*
-  covers for item 7's tool gap): `graph_too_large` →
+  (the `klt power` verb got its own knob in #3124; the graph was the
+  remaining capped surface at that build).
+- Upstream mapping as filed on 2026-11-20 (replacing the closed
+  #2391/#2458/#5747 as *the* covers for item 7's tool gap) — **all three
+  have since closed as completed**, so none of them is an open blocker:
+  `graph_too_large` →
   [klayout-tools#6964](https://github.com/2AMLogic/klayout-tools/issues/6964)
-  (newly filed, the actual `VIN`/`VOUT` blocker);
-  `terminal_count_not_two` →
+  (filed from that diagnostic as the actual `VIN`/`VOUT` blocker; closed
+  2026-11-23); `terminal_count_not_two` →
   [klayout-tools#6899](https://github.com/2AMLogic/klayout-tools/issues/6899)
   (opt-in graph netlist mode, explicitly reachable from `klt pex` — #5894 /
-  PR #6053 echo and document only and do not remove it);
+  PR #6053 echo and document only and do not remove it; closed 2026-11-24);
   `via_resistance_unknown` did not appear here (`--resistance-graph-r-cut
   9.3` stamps every landing) — that mechanism is
   [klayout-tools#6917](https://github.com/2AMLogic/klayout-tools/issues/6917),
-  which is also #6899's declared dependency. A per-net census table was
-  posted on #5894 as cross-confirmation of its inferred selection rule.
+  #6899's declared dependency (closed 2026-11-22). A per-net census table
+  was posted on #5894 as cross-confirmation of its inferred selection rule.
+  **Next step for item 7 is local, not an upstream wait** (as of
+  2026-12-21): re-run the resistance-graph recheck on the compact-core GDS
+  (`layout/ldo-core/reports/LATEST`, `20261215-204213-e1483423` at this
+  writing) with a `klt` build carrying those changes, and count the
+  graph-derived nets. No such run exists yet — this diagnostic is still the
+  newest entry under `diagnostics/`, and nothing has been measured on the
+  compact core. The closures alone do not meet the re-mint condition below;
+  item 7 stays `unmet` and its citation stays put.
 - **Re-mint condition (unchanged in substance, now with named
   prerequisites):** a klt build on which `VIN` and `VOUT` are graph-derived
   and the 45 full-load rows return a physical extracted `VOUT` — which needs
