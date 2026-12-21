@@ -19,7 +19,7 @@ Phase margins below are at 0 Ω ESR; the 10 mΩ column agrees within 0.5° in PM
 | Change | Conditions (C_OUT / load) | Baseline PM | Shelf PM |
 |---|---|---|---:|
 | Repaired | 0.33 µF / 0 mA | 18.96° | 59.98° |
-| Repaired | 4.7 µF / 0 mA | 51.38° | 58.68° |
+| Pass preserved | 4.7 µF / 0 mA | 51.38° | 58.68° |
 | Repaired | 4.7 µF / 10 µA and 30 µA | 17.66°, 17.03° | 60.47°, 56.21° |
 | Repaired | 0.33 µF / 50 mA (the shortfall this screen also targeted) | 41.31° | 68.39° |
 | Still failing | 0.33 µF / 10 µA and 30 µA | 26.07°, 39.48° | 34.10°, 24.67° |
@@ -27,7 +27,7 @@ Phase margins below are at 0 Ω ESR; the 10 mΩ column agrees within 0.5° in PM
 | Broken | 0.33 µF / 100 µA, 300 µA and 1 mA | 61.87°, 81.11°, 83.81° | 21.31°, 24.23°, 33.75° |
 | Broken | 4.7 µF / 1 mA and 50 mA | 51.17°, 84.09° | 21.29°, 31.10° |
 
-The zero-load repair survives at both capacitors and the 0.33 µF / 50 mA shortfall is closed, which is the direction the hypothesis predicted. The cost is the whole 100 µA–1 mA band at 0.33 µF and 1 mA upward at 4.7 µF, where the baseline was comfortable. The unity crossing moved up by 1.3–2.5× across 10–300 µA at both capacitors (4.35 → 9.66 kHz at 0.33 µF / 100 µA; 3.11 → 7.39 kHz at 4.7 µF / 1 mA). It did not move at 0.33 µF / 1 mA (29.3 → 29.2 kHz) and barely moved at 4.7 µF / 50 mA (23.2 → 25.0 kHz), yet PM fell there from 84° to 34° and from 84° to 31°. Those two pairs show the change is not only a smaller effective resistance: the bypass network's own pole-zero pair reshapes the phase wherever the loop crosses inside its transition. This reading of the mechanism is consistent with the tables but was not measured separately.
+Zero load is repaired at 0.33 µF, where the baseline fails at all three ESR values and the shelf passes, and the 0.33 µF / 50 mA shortfall is closed, which is the direction the hypothesis predicted. Zero load at 4.7 µF is not a repair: the baseline already passes there at all three ESR values (51.38° / 72.41 dB at 0 Ω) and the shelf keeps the pass (58.68° / 60.43 dB). The cost is the whole 100 µA–1 mA band at 0.33 µF and 1 mA upward at 4.7 µF, where the baseline was comfortable. The unity crossing moved up by 1.3–2.5× across 10–300 µA at both capacitors (4.35 → 9.66 kHz at 0.33 µF / 100 µA; 3.11 → 7.39 kHz at 4.7 µF / 1 mA). It did not move at 0.33 µF / 1 mA (29.3 → 29.2 kHz) and barely moved at 4.7 µF / 50 mA (23.2 → 25.0 kHz), yet PM fell there from 84° to 34° and from 84° to 31°. Those two pairs show the change is not only a smaller effective resistance: the bypass network's own pole-zero pair reshapes the phase wherever the loop crosses inside its transition. This reading of the mechanism is consistent with the tables but was not measured separately.
 
 Gain margin is not limiting: every valid shelf point has GM ≥ 20.4 dB.
 
@@ -50,11 +50,11 @@ Eight rows at 4.7 µF / 500 mΩ are invalid: baseline at 10, 30, 100, 300 µA an
 
 ## Grading in this run
 
-Before the campaign, the companion operating-point check was brought onto the same corner-validity test as the AC rows (`corner_reason` in `sim/bin/rcz-shelf-691.py`): an errored operating-point corner or an error-severity diagnostic now blocks advancement even when VOUT is in window, and `test_bias_window_gates_every_ac_row_before_advance` covers both cases. Every operating-point corner in this record passed, so the change altered no row here. The report's next action now leads with the shelf's valid failures and names the invalid companions second.
+Before the campaign, the companion operating-point check was brought onto the same corner-validity test as the AC rows (`corner_reason` in `sim/bin/rcz-shelf-691.py`): an errored operating-point corner or an error-severity diagnostic now blocks advancement even when VOUT is in window, and `test_bias_window_gates_every_ac_row_before_advance` covers both cases. Every operating-point corner in this record passed, so the change altered no row here. The report's next action now leads with the shelf's valid failures and names the invalid companions second. It claims a zero-load repair only at points where the baseline measurably fails and the shelf measurably passes, and names those points.
 
 ## Next action
 
-Move the bypass transition or change the residual resistance to address the limiting conditions above, retaining the zero-load repair. Before the next screen, resolve the missing or invalid paired measurements: the 4.7 µF / 500 mΩ points have no gain margin to read because the loop phase never reaches −180°, and how such a loop establishes the ratified GM ≥ 10 dB row is a loop-gain bench question (#554), not a network change.
+Move the bypass transition or change the residual resistance to address the limiting conditions above, retaining the zero-load repair measured at 0.33 µF (0 Ω, 10 mΩ and 500 mΩ). The 4.7 µF zero-load points pass on both designs; that is a pass to keep, not a repair. Before the next screen, resolve the missing or invalid paired measurements: the 4.7 µF / 500 mΩ points have no gain margin to read because the loop phase never reaches −180°, and how such a loop establishes the ratified GM ≥ 10 dB row is a loop-gain bench question (#554), not a network change.
 
 ## Reproduction
 

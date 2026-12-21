@@ -315,6 +315,37 @@ class Reporting(unittest.TestCase):
             )
             self.assertTrue(verdict["next_action"].startswith("Move the bypass transition"))
             self.assertIn("Resolve the missing or invalid paired measurements", verdict["next_action"])
+            # Every zero-load shelf row fails here, so the action claims no repair.
+            self.assertNotIn("zero-load", verdict["next_action"])
+
+            # A zero-load repair is a measured baseline failure that the shelf
+            # passes. A preserved pass, a still-failing or invalid row, and a
+            # repair at another load are not one.
+            fail, ok = {"pm": 18.96, "gm": 68.67}, {"pm": 59.98, "gm": 49.43}
+            for cap, esr, load, base, shelf in (
+                ("0.33u", "0", "0mA", fail, ok),
+                ("0.33u", "10m", "0mA", fail, ok),
+                ("0.33u", "500m", "0mA", fail, fail),
+                ("4.7u", "0", "0mA", ok, ok),
+                ("4.7u", "10m", "0mA", None, ok),
+                ("4.7u", "500m", "0mA", fail, None),
+                ("0.33u", "0", "50mA", fail, ok),
+            ):
+                for design, values in (("baseline", base), ("shelf", shelf)):
+                    self.write(
+                        out,
+                        screen.key_for("tt", design, cap, esr, load),
+                        corner_response(values) if values else self.unavailable_gm(60.0),
+                    )
+            verdict = report.render(out)
+            self.assertEqual(
+                verdict["next_action"],
+                "Move the bypass transition or change the residual resistance to "
+                "address the limiting conditions above, retaining the zero-load "
+                "repair measured at 0.33uF / 0Ω / 0mA / tt 27 °C, "
+                "0.33uF / 10mΩ / 0mA / tt 27 °C. Resolve the missing or invalid "
+                "paired measurements before the next screen.",
+            )
 
             # Every valid shelf point passing: only the invalid companions remain.
             for cap, esr, load in screen.grid("tt"):

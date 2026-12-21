@@ -76,4 +76,4 @@ Each PVT AC request covers 4 corners; each operating-point request covers 7 load
 - Iq and load transients require both paired AC stages to clear.
 - The passive network has no control state or added CL_SNS load. Current-limit interaction and switch-state measurements do not apply.
 
-**REVISE**. Move the bypass transition or change the residual resistance to address the limiting conditions above, retaining the zero-load repair. Resolve the missing or invalid paired measurements before the next screen.
+**REVISE**. Move the bypass transition or change the residual resistance to address the limiting conditions above, retaining the zero-load repair measured at 0.33uF / 0Ω / 0mA / tt 27 °C, 0.33uF / 10mΩ / 0mA / tt 27 °C, 0.33uF / 500mΩ / 0mA / tt 27 °C. Resolve the missing or invalid paired measurements before the next screen.

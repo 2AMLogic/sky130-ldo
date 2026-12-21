@@ -74,6 +74,24 @@ def ac_summary(rows):
     }
 
 
+def zero_load_repairs(rows):
+    """Zero-load conditions where a measured baseline failure is a measured shelf pass."""
+
+    def fails(r):
+        return r["pm"] < screen.fc.PM_MIN or r["gm"] < screen.fc.GM_MIN
+
+    half = len(rows) // 2
+    return [
+        condition(base)
+        for base, cand in zip(rows[:half], rows[half:], strict=True)
+        if base["load"] == "0mA"
+        and not base["reason"]
+        and not cand["reason"]
+        and fails(base)
+        and not fails(cand)
+    ]
+
+
 def ac_table(lines, stage, rows):
     lines.extend(
         [
@@ -324,8 +342,17 @@ def render(out, adoption_issue=None):
         if result["failed"]:
             action = (
                 "Move the bypass transition or change the residual resistance to "
-                "address the limiting conditions above, retaining the zero-load repair."
+                "address the limiting conditions above"
             )
+            # Claim a repair only where the baseline measurably failed and the
+            # shelf measurably passes; a pass the shelf merely kept is not one.
+            repaired = zero_load_repairs(rows)
+            if repaired:
+                action += (
+                    ", retaining the zero-load repair measured at "
+                    + ", ".join(repaired)
+                )
+            action += "."
             if invalid:
                 action += (
                     " Resolve the missing or invalid paired measurements before the"
