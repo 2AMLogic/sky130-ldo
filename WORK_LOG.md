@@ -9,6 +9,22 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-12-21
+
+- **PR #1018**: refactor(sim): consolidate the fleet campaign request writers into the shared core
+- **PR #1017**: docs: record item 7's upstream tool gaps closed, name the local recheck
+- **PR #1014**: feat(sim): record the loop response where no gain margin exists
+- **PR #1012**: docs(signoff): record item 7 tool gaps closed, fix item 5 count
+- **PR #1008**: docs: refresh the roadmap to 2026-12-21
+- **PR #1009**: feat(sim): run the R_CZ shelf stability screen on the batch fleet
+- **Issue #1016** (closed): Consolidate the five fleet campaign request/deck writers
+- **Issue #1013** (closed): sim/pex-post-layout/README.md still maps item 7's blocker to open upstream filings; all three closed as completed
+- **Issue #1011** (closed): Establish how paired stability screens can verify gain margin when the baseline has no phase crossing
+- **Issue #1010** (closed): signoff/README.md still describes item 7's two upstream tool gaps as open blockers; both closed as completed
+- **Issue #261** (closed): Auditor Capability Request: Python runtime for local headless validation
+- **Issue #554** (closed): Re-run local-only benches made stale by the integrated comparator: needs a batch route (split from #550)
+- **Issue #786** (closed): Verify the graded PSRR batch adapter and publish its 45-corner fleet record
+
 ### 2026-12-19
 
 - **Issue #899** (closed): Track upstream link checker diagnostic for the optional Loom AGENTS.md guide
@@ -546,13 +562,4 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 - **Issue #436** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
 - **PR #439**: fix(measurements): mint fresh core-area record against current routed GDS
 - **Issue #437** (closed): Area row: mint a fresh core-area record against the current LATEST routed GDS and regenerate characterization.md
-
-### 2026-10-22
-
-- **PR #434**: feat(pex): bump klt pin and run klt pex with --resistance-graph
-- **Issue #162** (closed): sim/pex-post-layout: full-load rows stay non-physical after #154 — the blocker is klt's lumped-R model, not this repo's routing
-
-### 2026-10-21
-
-- **PR #431**: Bump Repo Skills 0.24.3 -> 0.24.7
 
