@@ -2,6 +2,15 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-22
+
+- **PR #434**: feat(pex): bump klt pin and run klt pex with --resistance-graph
+- **Issue #162** (closed): sim/pex-post-layout: full-load rows stay non-physical after #154 — the blocker is klt's lumped-R model, not this repo's routing
+
+### 2026-10-21
+
+- **PR #431**: Bump Repo Skills 0.24.3 -> 0.24.7
+
 ### 2026-10-19
 
 - **PR #427**: docs(spec): DR-009 stays proposed; point to fresh-ratification path
