@@ -27,6 +27,15 @@ minted: `sim/tests/test_fleet_campaign_574.py` replays every driver offline
 against the netlist body embedded in its own decks and rebuilds each tree
 byte-for-byte.
 
+The loop-gain bench's per-leg netlist edit is the one copy too,
+`edit_loop_gain_leg()` (#1022): the `COUT` / `HESR` / `RLOAD` card rewrites
+were written out in each of the four AC drivers -- all of them already
+importing this module -- so a bench change to the capacitor, ESR or load
+wiring was four edits, and a missed one left two campaigns simulating
+different circuits under the same leg label. Each caller keeps its own probe
+insertion and candidate edits ahead of it; the committed `requests/` trees
+rebuild byte-for-byte through the helper.
+
 Row shaping deliberately stays with each caller: the records' `summary.json`
 formats differ (three flatten measurements into the row, one nests them under
 `"measurements"`; the bias grid drops `key`, which its committed rows never
@@ -196,6 +205,21 @@ def insert_in_subckt(body: str, line: str) -> str:
 def insert_loop_gain_probe(body: str) -> str:
     """Add the `LOOP_GAIN_PROBE` VCVS inside the LDO subckt (instrumentation only)."""
     return insert_in_subckt(body, LOOP_GAIN_PROBE)
+
+
+def edit_loop_gain_leg(body: str, cout: str, rload: str, esr: float) -> str:
+    """Rewrite the loop-gain bench's `COUT`, `HESR` and `RLOAD` cards for one
+    AC leg (the local `alter` cards, expressed as a netlist edit).
+
+    `cout` and `rload` are SPICE literals, spelled as the caller's grid spells
+    them; `esr` is a number, written with the `:g` literal the committed decks
+    hold. The three cards keep their positions and every other line is left
+    alone. A bench change to the capacitor, ESR or load wiring is made here,
+    once, for every AC driver (issue #1022).
+    """
+    b = sub_line(body, "COUT", f"COUT VOUT VESR {cout} m=1")
+    b = sub_line(b, "HESR", f"HESR VESRS 0 VESRSENSE {esr:g}")
+    return sub_line(b, "RLOAD", f"RLOAD VOUT 0 {rload} m=1")
 
 
 def deck(body: str, vsup: float) -> str:
