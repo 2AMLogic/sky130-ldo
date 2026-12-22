@@ -92,9 +92,7 @@ def main() -> int:
         for cl, cv, esr, ll, rl, label in LEGS:
             key = f"{dn}__{label.replace('/', '_')}"
             b = edit_rcz(body, scale) if scale != 1 else body
-            b = fc.sub_line(b, "COUT", f"COUT VOUT VESR {cv} m=1")
-            b = fc.sub_line(b, "HESR", f"HESR VESRS 0 VESRSENSE {esr:g}")
-            b = fc.sub_line(b, "RLOAD", f"RLOAD VOUT 0 {rl} m=1")
+            b = fc.edit_loop_gain_leg(b, cv, rl, esr)
             rp = fc.write_request(
                 out,
                 key,

@@ -135,9 +135,7 @@ def main() -> int:
                 for en, ev in LOOP_ESR.items():
                     for ln_, lr in LOOP_LOAD.items():
                         key = f"loop-{cn}-{en}-{ln_}-v{v:.2f}"
-                        b = fc.sub_line(body, "COUT", f"COUT VOUT VESR {cv} m=1")
-                        b = fc.sub_line(b, "HESR", f"HESR VESRS 0 VESRSENSE {ev:g}")
-                        b = fc.sub_line(b, "RLOAD", f"RLOAD VOUT 0 {lr} m=1")
+                        b = fc.edit_loop_gain_leg(body, cv, lr, ev)
                         rp = fc.write_request(
                             out,
                             key,

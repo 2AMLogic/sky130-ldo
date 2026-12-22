@@ -159,9 +159,7 @@ def with_load(body: str, new: str) -> str:
 def req_ac(body, design, leg, corners, out: Path, pdk, prefix="ac"):
     _cl, cv, esr, _ll, rl, label = leg
     b = fc.insert_loop_gain_probe(variant(body, design))
-    b = fc.sub_line(b, "COUT", f"COUT VOUT VESR {cv} m=1")
-    b = fc.sub_line(b, "HESR", f"HESR VESRS 0 VESRSENSE {esr:g}")
-    b = with_load(b, f"RLOAD VOUT 0 {rl} m=1")
+    b = fc.edit_loop_gain_leg(b, cv, rl, esr)
     key = f"{prefix}__{design}__{label.replace('/', '_')}"
     return key, fc.write_request(
         out,

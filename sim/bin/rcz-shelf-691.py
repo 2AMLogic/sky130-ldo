@@ -91,9 +91,7 @@ def ac_requests(out, pdk, body, stage, design):
     }
     jobs = []
     for cap, esr, load in grid(stage):
-        b = fc.sub_line(probed, "COUT", f"COUT VOUT VESR {cap} m=1")
-        b = fc.sub_line(b, "HESR", f"HESR VESRS 0 VESRSENSE {ESRS[esr]:g}")
-        b = fc.sub_line(b, "RLOAD", f"RLOAD VOUT 0 {LOADS[load]} m=1")
+        b = fc.edit_loop_gain_leg(probed, cap, LOADS[load], ESRS[esr])
         key = key_for(stage, design, cap, esr, load)
         path = fc.write_request(
             out, key, b, adaptive.VSUP, pdk, CORNERS[stage], shape=shape

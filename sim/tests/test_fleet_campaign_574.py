@@ -518,9 +518,117 @@ class GoldenRequestTrees(unittest.TestCase):
             screen.op_requests(out, self.PDK, body, "tt", design)
         self.assert_rebuilt_byte_for_byte(gold, out)
 
+    # The production R_CZ card every candidate edit below keys on, plus the
+    # loop-gain bench's three cards, inside the LDO subckt.
+    LEG_BODY = (
+        "XR_CZ EA_CZ EA_OUT 0 sky130_fd_pr__res_xhigh_po W=0.42 L=52 mult=1 m=1\n"
+        "COUT VOUT VESR 1u m=1\n"
+        "HESR VESRS 0 VESRSENSE 0.01\n"
+        "RLOAD VOUT 0 1800 m=1\n"
+        ".ends\n"
+    )
+
+    def test_every_ac_driver_edits_its_leg_cards_through_the_shared_helper(self):
+        """The four AC drivers share one COUT / HESR / RLOAD edit (issue #1022):
+        every AC deck comes out of `fc.edit_loop_gain_leg`, with its leg's cap /
+        load / ESR on a body that already carries the loop-gain probe and the
+        driver's own candidate edit."""
+        edit = mock.patch.object(
+            fc, "edit_loop_gain_leg", wraps=fc.edit_loop_gain_leg
+        )
+
+        def check(e, decks: Path, legs: set, candidate, n_candidate: int):
+            calls = e.call_args_list
+            self.assertEqual(len(calls), len(list(decks.glob("*.spice"))))
+            self.assertEqual({c.args[1:] for c in calls}, legs)
+            bodies = [c.args[0] for c in calls]
+            self.assertTrue(
+                all(fc.LOOP_GAIN_PROBE in b for b in bodies), "probe missing"
+            )
+            self.assertEqual(sum(candidate(b) for b in bodies), n_candidate)
+
+        pvt = load_script("bias_retopo_pvt", BIN / "bias-retopo-pvt.py", register=True)
+        rid, deck, _ = self.PVT["loop"]
+        out = self.tmp / "route-pvt" / "repo"
+        with edit as e:
+            self.run_driver(
+                pvt,
+                ["bias-retopo-pvt.py", "loop", "--record-id", "gold"],
+                self.netlist_body(self.gold("bias-retopo", rid) / deck, True),
+                mock.patch.object(pvt, "REPO", out),
+                mock.patch.object(
+                    pvt,
+                    "historical_worktree",
+                    side_effect=lambda r: contextlib.nullcontext(r),
+                ),
+            )
+        check(  # the DR-013 candidate is netlisted from a patch, not text-edited
+            e,
+            out / "sim" / "bias-retopo" / "gold" / "requests",
+            {
+                (cv, lr, ev)
+                for cv in pvt.LOOP_COUT.values()
+                for ev in pvt.LOOP_ESR.values()
+                for lr in pvt.LOOP_LOAD.values()
+            },
+            lambda b: False,
+            0,
+        )
+
+        rc = load_script("rcz_fleet_confirm", BIN / "rcz-fleet-confirm.py", register=True)
+        out = self.tmp / "route-confirm"
+        with edit as e:
+            self.run_driver(
+                rc, ["rcz-fleet-confirm.py", "--outdir", str(out)], self.LEG_BODY
+            )
+        check(
+            e,
+            out / "requests",
+            {(cv, rl, esr) for _cl, cv, esr, _ll, rl, _ in rc.LEGS},
+            lambda b: "L=832 " in b,
+            len(rc.LEGS),
+        )
+
+        ra = load_script("rcz_adaptive_370", BIN / "rcz-adaptive-370.py", register=True)
+        out = self.tmp / "route-adaptive"
+        with edit as e:
+            self.run_driver(
+                ra,
+                ["rcz-adaptive-370.py", "--outdir", str(out), "--only", "ac"],
+                self.LEG_BODY,
+            )
+        baseline = sum(  # the one design with no candidate edit
+            p.name.split("__")[1] == "baseline"
+            for p in (out / "requests").glob("*.spice")
+        )
+        check(
+            e,
+            out / "requests",
+            {(leg[1], leg[4], leg[2]) for leg in ra.AC_LEGS},
+            lambda b: "L=832 " in b or "XM_RZSW" in b,
+            e.call_count - baseline,
+        )
+
+        screen = load_script("rcz_shelf_691", BIN / "rcz-shelf-691.py", register=True)
+        out = self.tmp / "route-shelf"
+        (out / "requests").mkdir(parents=True)
+        with edit as e:
+            for design in screen.DESIGNS:
+                screen.ac_requests(out, self.PDK, self.LEG_BODY, "tt", design)
+        check(
+            e,
+            out / "requests",
+            {
+                (cap, screen.LOADS[load], screen.ESRS[esr])
+                for cap, esr, load in screen.grid("tt")
+            },
+            lambda b: "C_BYP" in b,
+            len(list(screen.grid("tt"))),
+        )
 
 class NetlistEdits(unittest.TestCase):
     BODY = ".subckt inner a b\nR1 a b 1k\n.ends\n.subckt ldo vin vout\nR2 vin vout 1k\n.ends\n"
+    BENCH = "COUT VOUT VESR 1u m=1\nHESR VESRS 0 VESRSENSE 0.01\nRLOAD VOUT 0 1800 m=1\n"
 
     def test_probe_goes_inside_the_last_subckt(self):
         out = fc.insert_loop_gain_probe(self.BODY).splitlines()
@@ -537,6 +645,35 @@ class NetlistEdits(unittest.TestCase):
     def test_sub_line_exits_when_the_card_is_missing(self):
         with self.assertRaises(SystemExit):
             fc.sub_line("R1 a b 1k\n", "RLOAD", "RLOAD VOUT 0 36 m=1")
+
+    def test_edit_loop_gain_leg_rewrites_the_three_cards_in_place(self):
+        """The one copy of the per-leg COUT / HESR / RLOAD edit the four AC
+        drivers shared (issue #1022): each card keeps its position and every
+        other line is untouched."""
+        body = "COUT VOUT VESR 1u m=1\nX1 a b c d\nHESR VESRS 0 VESRSENSE 0.01\nRLOAD VOUT 0 1800 m=1\n"
+        self.assertEqual(
+            fc.edit_loop_gain_leg(body, "4.7u", "36", 0.5),
+            "COUT VOUT VESR 4.7u m=1\nX1 a b c d\nHESR VESRS 0 VESRSENSE 0.5\nRLOAD VOUT 0 36 m=1\n",
+        )
+
+    def test_edit_loop_gain_leg_keeps_the_g_literal_on_esr(self):
+        """ESR arrives as a number and leaves as the `:g` literal the committed
+        decks hold, however a driver's grid spells it."""
+        for esr, literal in ((0.010, "0.01"), (0.0, "0"), (0.5, "0.5"), (0.500, "0.5"), (0, "0")):
+            with self.subTest(esr=esr):
+                self.assertEqual(
+                    fc.edit_loop_gain_leg(self.BENCH, "0.33u", "1e12", esr),
+                    "COUT VOUT VESR 0.33u m=1\n"
+                    f"HESR VESRS 0 VESRSENSE {literal}\n"
+                    "RLOAD VOUT 0 1e12 m=1\n",
+                )
+
+    def test_edit_loop_gain_leg_exits_when_a_card_is_missing(self):
+        """A bench without one of the three cards is refused, never left with
+        the netlist's own value under a leg label that says otherwise."""
+        for body in ("COUT a b c\nHESR a b c\n", "COUT a b c\nRLOAD a b c\n"):
+            with self.subTest(body=body), self.assertRaises(SystemExit):
+                fc.edit_loop_gain_leg(body, "4.7u", "36", 0.5)
 
     def test_loop_transfer_meas_is_the_four_klt_metrics(self):
         self.assertEqual(
