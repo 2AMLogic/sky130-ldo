@@ -11,9 +11,11 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-22
 
+- **PR #1027**: refactor(sim): define the loop-gain AC vectors and crossing cards once
 - **PR #1024**: chore(loom): resync installed Loom to v0.20.165
 - **PR #1023**: refactor(sim): share the loop-gain AC leg card edits across drivers
 - **PR #1020**: chore(loom): resync installed Loom to v0.20.164
+- **Issue #1025** (closed): Define the loop-gain AC vectors and crossing cards once in the batch adapter
 - **Issue #1022** (closed): Share the loop-gain AC netlist edits for COUT, HESR and RLOAD
 
 ### 2026-12-21
