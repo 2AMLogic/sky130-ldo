@@ -158,6 +158,42 @@ class TestLoopGainAdapter(
         # the zero-ESR group carries the exact CCVS short, never a resistor
         self.assertNotIn("RESR", Path(first[2]["netlist"]).read_text())
 
+    def test_emitted_ac_vectors_and_crossing_cards_are_the_committed_decks_own(self):
+        # #1025: what each `ac<i>` step asks the fleet for, read back as deck
+        # text, must be the committed deck's own lines for that leg. The
+        # reference is the manifest, never the adapter's constants, so a change
+        # to the emitted side alone fails here even while the deck is admitted.
+        deck_legs: list[list[str]] = []
+        in_ac = False
+        for line in manifest(SLUG)["deck"]["analyses"]:
+            if line.startswith("*"):
+                continue
+            if line.startswith("ac "):
+                deck_legs.append([])
+                in_ac = True
+            elif line == "op" or line.startswith("alter "):
+                in_ac = False
+            elif in_ac:
+                deck_legs[-1].append(line)
+        self.assertEqual(len(deck_legs), blg.N_LEGS)
+        rc, _, _ = self.quick()
+        self.assertEqual(rc, 0)
+        seen = set()
+        for req in self.requests():
+            for step in req["analysis_steps"][1::2]:
+                self.assertEqual(step["analysis"]["kind"], "ac")
+                emitted = []
+                for m in step["measurements"]:
+                    if "spice" in m:
+                        self.assertTrue(m["spice"].startswith("."), m)
+                        emitted.append(m["spice"][1:])
+                    else:
+                        emitted.append(f"let {m['name']} = {m['expr']}")
+                leg = int(step["name"].removeprefix("ac"))
+                self.assertEqual(emitted, deck_legs[leg - 1], step["name"])
+                seen.add(leg)
+        self.assertEqual(seen, set(range(1, blg.N_LEGS + 1)))
+
     def test_full_matrix_is_nine_requests_covering_45_points(self):
         self.fake = self.make_fake()
         rc, _, _ = self.run_main("--backend", "batch", "--no-write")
