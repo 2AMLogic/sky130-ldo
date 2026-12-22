@@ -9,6 +9,13 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #1024**: chore(loom): resync installed Loom to v0.20.165
+- **PR #1023**: refactor(sim): share the loop-gain AC leg card edits across drivers
+- **PR #1020**: chore(loom): resync installed Loom to v0.20.164
+- **Issue #1022** (closed): Share the loop-gain AC netlist edits for COUT, HESR and RLOAD
+
 ### 2026-12-21
 
 - **PR #1018**: refactor(sim): consolidate the fleet campaign request writers into the shared core
