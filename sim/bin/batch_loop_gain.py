@@ -73,25 +73,25 @@ _IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
 _NUM = blr._NUM
 _ALTER_RE = re.compile(rf"^alter\s+(cout|rload|hesr\s+gain)\s*=\s*({_NUM})$", re.IGNORECASE)
 
-# One leg's fixed body after its alters (order and text are the pinned shape).
-LEG_BODY = (
-    "op",
-    "let vseed = v(vout)",
-    f"ac {AC_ARGS}",
-    "let lg = v(xldo.fb)/(1-v(xldo.fb))",
-    "let lgdb = db(lg)",
-    "let lgph = cph(lg)",
-    "meas ac fc when lgdb=0 cross=1",
-    "meas ac phc find lgph when lgdb=0 cross=1",
-    "meas ac gmdb find lgdb when lgph=-180 cross=1",
-)
-LEG1_EXTRA = "let dcg = lgdb[0]"
+# The AC helper vectors and the crossing cards, in deck order. Defined ONCE:
+# `LEG_BODY` (what `parse_deck` admits) and `group_steps` (what is sent to the
+# fleet) both read these, so the two cannot come to name different crossings
+# under one result name (issue #1025).
 INTERMEDIATES = (("lg", "v(xldo.fb)/(1-v(xldo.fb))"), ("lgdb", "db(lg)"), ("lgph", "cph(lg)"))
 CARDS = (
     ("fc", "meas ac fc when lgdb=0 cross=1"),
     ("phc", "meas ac phc find lgph when lgdb=0 cross=1"),
     ("gmdb", "meas ac gmdb find lgdb when lgph=-180 cross=1"),
 )
+# One leg's fixed body after its alters (order and text are the pinned shape).
+LEG_BODY = (
+    "op",
+    "let vseed = v(vout)",
+    f"ac {AC_ARGS}",
+    *(f"let {name} = {expr}" for name, expr in INTERMEDIATES),
+    *(card for _name, card in CARDS),
+)
+LEG1_EXTRA = "let dcg = lgdb[0]"
 # Cards a step may legitimately not reach (no crossing): value null,
 # status `not_reached`; the manifest then grades the measurement FAIL.
 UNREACHABLE = ("fc", "phc", "gmdb")
