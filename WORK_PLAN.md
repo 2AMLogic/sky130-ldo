@@ -3,7 +3,7 @@
 The Loom Guide maintains this backlog snapshot from GitHub lifecycle labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T20:24:26Z (snapshot; compare against live labels)_
+_Generated: 2026-12-23T20:34:50Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -22,6 +22,7 @@ _None._
 
 - **#301**: spec: decide whether DR-008 through DR-012 ratified on merge *(held)*
 - **#550**: Re-run signoff-graded benches made stale by the integrated comparator (split from #548) *(held)*
+- **#629**: characterization.md Output row reads PASS on light-load-only evidence; record 20261115-133911-1caff9b9 is full-load evidence against that same window
 - **#691**: Stability: screen a compensation candidate that closes the 10-300 uA band at both C_out endpoints and the 0.33 uF / 50 mA shortfall (follow-on to #370) *(held)*
 - **#1015**: Decide how GM ≥ 10 dB is evidenced where the loop gain has no −180° crossing *(held)*
 
@@ -83,7 +84,7 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 0 |
-| Important | 4 |
+| Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 2 |
