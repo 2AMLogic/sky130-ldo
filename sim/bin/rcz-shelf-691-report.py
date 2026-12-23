@@ -92,6 +92,40 @@ def zero_load_repairs(rows):
     ]
 
 
+def blocking_baseline(rows):
+    """Each invalid baseline row by condition and reason; advance() needs every one valid."""
+
+    return [
+        {"condition": condition(r), "reason": " ".join(r["reason"].split())}
+        for r in rows
+        if r["design"] == "baseline" and r["reason"]
+    ]
+
+
+def blocking_table(lines, stage, blocking):
+    lines.extend([f"### Baseline rows blocking the {stage} stage", ""])
+    if not blocking:
+        lines.extend(
+            [
+                f"No baseline row blocks the {stage} stage: every baseline row is valid.",
+                "",
+            ]
+        )
+        return
+    lines.extend(
+        [
+            "The screen cannot advance while any baseline row is invalid, whatever the "
+            "shelf measures (DR-016). A missing gain margin is never reported as a "
+            "number or as infinite.",
+            "",
+            "| Condition | Reason |",
+            "|---|---|",
+            *[f"| {b['condition']} | {b['reason']} |" for b in blocking],
+            "",
+        ]
+    )
+
+
 def ac_table(lines, stage, rows):
     lines.extend(
         [
@@ -289,7 +323,12 @@ def render(out, adoption_issue=None):
     ]
     summary = {}
     skip = []
-    verdict = {"mechanism": meta["mechanism"], "ac": summary, "not_run": skip}
+    verdict = {
+        "mechanism": meta["mechanism"],
+        "ac": summary,
+        "not_run": skip,
+        "blocking_baseline_rows": [],
+    }
     ac_ok = False
     for stage in ("tt", "pvt"):
         rows = screen.ac_rows(out, stage, meta)
@@ -309,6 +348,8 @@ def render(out, adoption_issue=None):
         lines.append("")
         ac_ok = screen.advance(rows, stage)
         if not ac_ok:
+            verdict["blocking_baseline_rows"] = blocking_baseline(rows)
+            blocking_table(lines, stage, verdict["blocking_baseline_rows"])
             if stage == "tt":
                 skip.append(
                     "56 ss/ff points per design require 42 passing shelf tt points with valid matched baseline data."

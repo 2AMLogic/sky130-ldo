@@ -263,7 +263,7 @@ class Reporting(unittest.TestCase):
         path.mkdir(parents=True, exist_ok=True)
         (path / "klt.stdout").write_text(json.dumps(resp))
 
-    def unavailable_gm(self, pm):
+    def unavailable_gm(self, pm, message="gain_margin_db is unavailable (no_downward_phase_crossing)"):
         return {
             "environment": {"remote": {"job_id": "job"}},
             "corners": [
@@ -279,7 +279,7 @@ class Reporting(unittest.TestCase):
                         {
                             "severity": "error",
                             "code": "measurement",
-                            "message": "gain_margin_db is unavailable (no_downward_phase_crossing)",
+                            "message": message,
                         }
                     ],
                 }
@@ -325,6 +325,18 @@ class Reporting(unittest.TestCase):
             self.assertIn("Resolve the missing or invalid paired measurements", verdict["next_action"])
             # Every zero-load shelf row fails here, so the action claims no repair.
             self.assertNotIn("zero-load", verdict["next_action"])
+            # Shelf failures lead next_action, yet the invalid baseline rows are
+            # still named as blocking, by condition and reason (DR-016).
+            blocking = verdict["blocking_baseline_rows"]
+            self.assertEqual(
+                [b["condition"] for b in blocking],
+                [f"4.7uF / 500mΩ / {load} / tt 27 °C" for load in ("10uA", "30uA", "100uA", "300uA", "1mA")],
+            )
+            self.assertTrue(all("no_downward_phase_crossing" in b["reason"] for b in blocking))
+            tables = (out / "tables.md").read_text()
+            self.assertIn("### Baseline rows blocking the tt stage", tables)
+            for b in blocking:
+                self.assertIn(f"| {b['condition']} | {b['reason']} |", tables)
 
             # A zero-load repair is a measured baseline failure that the shelf
             # passes. A preserved pass, a still-failing or invalid row, and a
@@ -373,6 +385,85 @@ class Reporting(unittest.TestCase):
                 "Resolve the missing or invalid paired measurements before changing the network.",
             )
 
+    def test_baseline_row_without_a_crossing_is_named_as_blocking(self):
+        """DR-016: a baseline leg whose loop gain has no -180 degree crossing
+        stays invalid. The stage cannot advance on it, the report names the
+        row as blocking by condition and reason, and its GM is neither a
+        number nor an infinity."""
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            meta = {"mechanism": screen.MECHANISM, "preflight": {"exit": 0}, "errors": {}}
+            (out / "campaign.json").write_text(json.dumps(meta))
+            for design in screen.DESIGNS:
+                self.write(
+                    out,
+                    screen.op_key("tt", design),
+                    corner_response({f"op_{k}.vout": 1.8 for k in screen.LOADS}),
+                )
+            leg = ("4.7u", "500m", "10uA")
+            # The diagnostic message is klt's, as the committed 2026-12-21 record carries it.
+            reason = (
+                "[transfer_metric_unavailable] measurement 'gm': gain_margin_db is "
+                "unavailable (no_downward_phase_crossing)"
+            )
+            for cap, esr, load in screen.grid("tt"):
+                for design in screen.DESIGNS:
+                    no_crossing = design == "baseline" and (cap, esr, load) == leg
+                    resp = (
+                        self.unavailable_gm(17.92, reason)
+                        if no_crossing
+                        else corner_response({"pm": 60.0, "gm": 50.0})
+                    )
+                    self.write(out, screen.key_for("tt", design, cap, esr, load), resp)
+
+            rows = screen.ac_rows(out, "tt", meta)
+            self.assertFalse(screen.advance(rows, "tt"))
+            blocked = next(
+                r for r in rows if (r["design"], r["cap"], r["esr"], r["load"]) == ("baseline", *leg)
+            )
+            self.assertIsNone(blocked["gm"])
+            named = "4.7uF / 500mΩ / 10uA / tt 27 °C"
+
+            verdict = report.render(out)
+            self.assertEqual(verdict["verdict"], "REVISE")
+            self.assertNotIn("pvt", verdict["ac"])
+            self.assertEqual(
+                verdict["blocking_baseline_rows"], [{"condition": named, "reason": reason}]
+            )
+            self.assertNotIn("gm", verdict["blocking_baseline_rows"][0])
+            baseline = verdict["ac"]["tt"]["baseline"]
+            self.assertEqual((baseline["valid"], baseline["total"]), (41, 42))
+            self.assertNotEqual(baseline["worst"]["gm"]["condition"], named)
+            tables = (out / "tables.md").read_text()
+            self.assertIn("### Baseline rows blocking the tt stage", tables)
+            self.assertIn(f"| {named} | {reason} |", tables)
+            # The stage table shows the blocked leg's GM as an em dash, never a number.
+            cell = next(
+                l
+                for l in tables.splitlines()
+                if l.startswith(f"| {named} |") and "17.92" in l
+            )
+            self.assertIn("17.92 / — (", cell)
+
+            # A shelf failure alone blocks the stage: no baseline row is named,
+            # and the report says so rather than staying silent.
+            self.write(
+                out,
+                screen.key_for("tt", "baseline", *leg),
+                corner_response({"pm": 17.92, "gm": 20.0}),
+            )
+            self.write(
+                out,
+                screen.key_for("tt", "shelf", "0.33u", "0", "0mA"),
+                corner_response({"pm": 20.0, "gm": 30.0}),
+            )
+            self.assertFalse(screen.advance(screen.ac_rows(out, "tt", meta), "tt"))
+            verdict = report.render(out)
+            self.assertEqual(verdict["blocking_baseline_rows"], [])
+            tables = (out / "tables.md").read_text()
+            self.assertIn("No baseline row blocks the tt stage", tables)
+            self.assertNotIn("| Condition | Reason |", tables)
+
     def test_replay_the_refused_preflight(self):
         # The source is the actual refused probe. No prior campaign is a data source.
         rec = BIN.parent / "loop-gain/diagnostics/20261120-223530-542c11e-rcz-shelf"
@@ -386,6 +477,11 @@ class Reporting(unittest.TestCase):
             for result in verdict["ac"]["tt"].values():
                 self.assertEqual((result["valid"], result["total"]), (0, 42))
                 self.assertIsNone(result["worst"]["pm"])
+            # Every baseline row is unmeasured, so each one is named as blocking.
+            blocking = verdict["blocking_baseline_rows"]
+            self.assertEqual(len(blocking), 42)
+            self.assertEqual({b["reason"] for b in blocking}, {"preflight refused"})
+            self.assertIn("| Condition | Reason |", (out / "tables.md").read_text())
             # The archived record stays untouched; this render publishes the full
             # possible-request grid that the archived hand tally understated, keeps
             # the refusal and its skipped stages explicit, and is deterministic.
