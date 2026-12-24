@@ -9,6 +9,16 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #1031**: chore(loom): resync installed Loom to v0.20.176
+- **PR #1021**: Bump Repo Skills 0.29.20 -> 0.29.29
+
+### 2026-12-23
+
+- **PR #1030**: feat: name blocking baseline rows in the stability screen report
+- **Issue #1015** (closed): Decide how GM ≥ 10 dB is evidenced where the loop gain has no −180° crossing
+
 ### 2026-12-22
 
 - **PR #1027**: refactor(sim): define the loop-gain AC vectors and crossing cards once
@@ -562,13 +572,4 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 - **Issue #453** (closed): Consolidate duplicated hyphenated-script module loader across ~28 test modules
 - **PR #450**: feat(signoff): wrap PVT records into klt sim envelopes for T1 item 5
 - **Issue #449** (closed): T1 item 5 (Full corner verification): emit klt sim envelopes for every ratified row so failures are graded, not no_evidence
-
-### 2026-10-23
-
-- **PR #444**: test: remove frozen pre-extraction copies and source-grep tests
-- **Issue #443** (closed): Remove frozen pre-extraction legacy copies from test_render_verdicts.py
-- **PR #438**: feat(sim): store new run evidence in the artifact store, commit only manifest and summary
-- **Issue #436** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-- **PR #439**: fix(measurements): mint fresh core-area record against current routed GDS
-- **Issue #437** (closed): Area row: mint a fresh core-area record against the current LATEST routed GDS and regenerate characterization.md
 

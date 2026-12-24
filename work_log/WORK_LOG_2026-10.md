@@ -2,6 +2,15 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-23
+
+- **PR #444**: test: remove frozen pre-extraction copies and source-grep tests
+- **Issue #443** (closed): Remove frozen pre-extraction legacy copies from test_render_verdicts.py
+- **PR #438**: feat(sim): store new run evidence in the artifact store, commit only manifest and summary
+- **Issue #436** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
+- **PR #439**: fix(measurements): mint fresh core-area record against current routed GDS
+- **Issue #437** (closed): Area row: mint a fresh core-area record against the current LATEST routed GDS and regenerate characterization.md
+
 ### 2026-10-22
 
 - **PR #434**: feat(pex): bump klt pin and run klt pex with --resistance-graph
