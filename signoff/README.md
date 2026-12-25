@@ -585,13 +585,17 @@ upstream issues. *(2026-11-20, issue #690: #162 and #583 have since closed;
 the closed #2391/#2458 filings are history, and the per-net reason census
 named two further upstream gaps, 2AMLogic/klayout-tools#6964 and #6899 — see
 "What would move the needle" item 2. 2026-12-21: both have since closed as
-**completed** — #6964 on 2026-11-23 and #6899 on 2026-11-24 — so no open
-upstream filing blocks item 7 any more. What is missing is local evidence,
-not an upstream fix: a resistance-graph recheck on the compact-core GDS with
-a `klt` build carrying both changes, showing `VIN` and `VOUT` graph-derived
-and a physical extracted `VOUT` on all 45 full-load rows. Until such a record
-is minted, item 7 stays `unmet` and this manifest keeps its current
-citation.)*
+**completed** — #6964 on 2026-11-23 and #6899 on 2026-11-24. 2026-12-25,
+issue #1033: the recheck on a build carrying both changes has run (`klt`
+0.10.10, compact-core GDS), and `VIN` and `VOUT` are still not
+graph-derived; with all four build caps raised the extraction did not finish
+in 6000 s. Item 7 now waits on the open upstream filing
+[klayout-tools#11173](https://github.com/2AMLogic/klayout-tools/issues/11173).
+Evidence:
+`sim/pex-post-layout/diagnostics/20261225-100407-a892db98-rgraph-recheck/`.
+Until a record shows `VIN` and `VOUT` graph-derived and a physical extracted
+`VOUT` on all 45 full-load rows, item 7 stays `unmet` and this manifest keeps
+its current citation.)*
 
 ### Item 8 is `met`, and what that verdict does and does not say
 
