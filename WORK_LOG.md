@@ -11,6 +11,7 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-25
 
+- **Issue #691** (closed): Stability: screen a compensation candidate that closes the 10-300 uA band at both C_out endpoints and the 0.33 uF / 50 mA shortfall (follow-on to #370)
 - **PR #1041**: Item 7: resistance-graph recheck on the compact core; VIN/VOUT still not graph-derived
 - **Issue #1033** (closed): Item 7: re-run the resistance-graph recheck on the compact core with a klt build that carries both upstream changes
 - **PR #1038**: sim/bin: remove three unread module-level names
