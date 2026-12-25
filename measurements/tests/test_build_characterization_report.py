@@ -1255,7 +1255,7 @@ class TestCheckCli(unittest.TestCase):
 
     def test_fails_on_a_drifted_record_id(self):
         """The drift class that went unnoticed for two days in #215."""
-        drifted = re.sub(r"\[`(\d{8}-\d{6})-([0-9a-f]{7})`\]", r"[`\1-deadbee`]", self.report, count=1)
+        drifted = re.sub(r"\[`(\d{8}-\d{6})-([0-9a-f]{7,8})`\]", r"[`\1-deadbee`]", self.report, count=1)
         self.assertNotEqual(drifted, self.report)
         self.report_path.write_text(drifted)
         self.assertEqual(

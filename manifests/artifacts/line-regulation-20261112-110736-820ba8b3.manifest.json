@@ -587,162 +587,6 @@
       "name": "sim/line-regulation/corners/20261112-110736-820ba8b3/tt_27c_3.63v.log"
     },
     {
-      "sha256": "2ee26f708b53d24fec673c5109047f6caea8265fc114fadde412350dedb189b7",
-      "size": 8505,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.9.2.dev850+g96e827e94ae4",
-        "loom.repo": "2AMLogic/sky130-ldo",
-        "commit": "820ba8b3c335cccac1ec5b60068d74b6f8b72966"
-      },
-      "uri": "artifact:evidence/2AMLogic__sky130-ldo/2e/2ee26f708b53d24fec673c5109047f6caea8265fc114fadde412350dedb189b7",
-      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v2.97-tran1.spice"
-    },
-    {
-      "sha256": "ca65539e6d53427568017ec818562d63f4e1fdd607aaaf47e650a6fe2d83ebfe",
-      "size": 8505,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.9.2.dev850+g96e827e94ae4",
-        "loom.repo": "2AMLogic/sky130-ldo",
-        "commit": "820ba8b3c335cccac1ec5b60068d74b6f8b72966"
-      },
-      "uri": "artifact:evidence/2AMLogic__sky130-ldo/ca/ca65539e6d53427568017ec818562d63f4e1fdd607aaaf47e650a6fe2d83ebfe",
-      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v2.97-tran2.spice"
-    },
-    {
-      "sha256": "6c39297f569a9bc298673e079ae25363fb23f8b5ada7e08c6b0ebd3e3dafc40d",
-      "size": 8506,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.9.2.dev850+g96e827e94ae4",
-        "loom.repo": "2AMLogic/sky130-ldo",
-        "commit": "820ba8b3c335cccac1ec5b60068d74b6f8b72966"
-      },
-      "uri": "artifact:evidence/2AMLogic__sky130-ldo/6c/6c39297f569a9bc298673e079ae25363fb23f8b5ada7e08c6b0ebd3e3dafc40d",
-      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v2.97-tran3.spice"
-    },
-    {
-      "sha256": "5495de6e8f47eb6c7d5869ad68f78f6bdfb049524602ab26dfc7c306e37be0d0",
-      "size": 8506,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.9.2.dev850+g96e827e94ae4",
-        "loom.repo": "2AMLogic/sky130-ldo",
-        "commit": "820ba8b3c335cccac1ec5b60068d74b6f8b72966"
-      },
-      "uri": "artifact:evidence/2AMLogic__sky130-ldo/54/5495de6e8f47eb6c7d5869ad68f78f6bdfb049524602ab26dfc7c306e37be0d0",
-      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v2.97-tran4.spice"
-    },
-    {
-      "sha256": "0eba382ba1e1cfb62512e889f70a3d1a775b9ac1fc4c65fbf55f5378609c17ea",
-      "size": 8504,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.9.2.dev850+g96e827e94ae4",
-        "loom.repo": "2AMLogic/sky130-ldo",
-        "commit": "820ba8b3c335cccac1ec5b60068d74b6f8b72966"
-      },
-      "uri": "artifact:evidence/2AMLogic__sky130-ldo/0e/0eba382ba1e1cfb62512e889f70a3d1a775b9ac1fc4c65fbf55f5378609c17ea",
-      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.30-tran1.spice"
-    },
-    {
-      "sha256": "9400f3c1eab31fff8c4bb4cb1e9696167fd486f00da560320dc028c2dc6f80f7",
-      "size": 8504,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.9.2.dev850+g96e827e94ae4",
-        "loom.repo": "2AMLogic/sky130-ldo",
-        "commit": "820ba8b3c335cccac1ec5b60068d74b6f8b72966"
-      },
-      "uri": "artifact:evidence/2AMLogic__sky130-ldo/94/9400f3c1eab31fff8c4bb4cb1e9696167fd486f00da560320dc028c2dc6f80f7",
-      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.30-tran2.spice"
-    },
-    {
-      "sha256": "d7c70c0c1903703f198f103ebed2015fcdaba52257bdf7e16be9380793be136b",
-      "size": 8505,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.9.2.dev850+g96e827e94ae4",
-        "loom.repo": "2AMLogic/sky130-ldo",
-        "commit": "820ba8b3c335cccac1ec5b60068d74b6f8b72966"
-      },
-      "uri": "artifact:evidence/2AMLogic__sky130-ldo/d7/d7c70c0c1903703f198f103ebed2015fcdaba52257bdf7e16be9380793be136b",
-      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.30-tran3.spice"
-    },
-    {
-      "sha256": "2a7a9771c4dc60798a7176b0783fdcc134dda08473abd9d4f1468b1f849d38ff",
-      "size": 8505,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.9.2.dev850+g96e827e94ae4",
-        "loom.repo": "2AMLogic/sky130-ldo",
-        "commit": "820ba8b3c335cccac1ec5b60068d74b6f8b72966"
-      },
-      "uri": "artifact:evidence/2AMLogic__sky130-ldo/2a/2a7a9771c4dc60798a7176b0783fdcc134dda08473abd9d4f1468b1f849d38ff",
-      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.30-tran4.spice"
-    },
-    {
-      "sha256": "1cb561473daf5fc3def2d6b8ab777050f2f74173a9e709d7a77c5fd8b077808b",
-      "size": 8505,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.9.2.dev850+g96e827e94ae4",
-        "loom.repo": "2AMLogic/sky130-ldo",
-        "commit": "820ba8b3c335cccac1ec5b60068d74b6f8b72966"
-      },
-      "uri": "artifact:evidence/2AMLogic__sky130-ldo/1c/1cb561473daf5fc3def2d6b8ab777050f2f74173a9e709d7a77c5fd8b077808b",
-      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.63-tran1.spice"
-    },
-    {
-      "sha256": "6a0793a232dde17d445522f55bca5855756e5f91b7d1a0b7637d1eddd3a35b5c",
-      "size": 8505,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.9.2.dev850+g96e827e94ae4",
-        "loom.repo": "2AMLogic/sky130-ldo",
-        "commit": "820ba8b3c335cccac1ec5b60068d74b6f8b72966"
-      },
-      "uri": "artifact:evidence/2AMLogic__sky130-ldo/6a/6a0793a232dde17d445522f55bca5855756e5f91b7d1a0b7637d1eddd3a35b5c",
-      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.63-tran2.spice"
-    },
-    {
-      "sha256": "4305d503def1b5b1f2f64ae7f903882688a2cee031308da146a34eb66b959529",
-      "size": 8506,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.9.2.dev850+g96e827e94ae4",
-        "loom.repo": "2AMLogic/sky130-ldo",
-        "commit": "820ba8b3c335cccac1ec5b60068d74b6f8b72966"
-      },
-      "uri": "artifact:evidence/2AMLogic__sky130-ldo/43/4305d503def1b5b1f2f64ae7f903882688a2cee031308da146a34eb66b959529",
-      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.63-tran3.spice"
-    },
-    {
-      "sha256": "9170d9590253a0204c0e0907162477d347f0b9415dd4cf901fecf676870dfede",
-      "size": 8506,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.9.2.dev850+g96e827e94ae4",
-        "loom.repo": "2AMLogic/sky130-ldo",
-        "commit": "820ba8b3c335cccac1ec5b60068d74b6f8b72966"
-      },
-      "uri": "artifact:evidence/2AMLogic__sky130-ldo/91/9170d9590253a0204c0e0907162477d347f0b9415dd4cf901fecf676870dfede",
-      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.63-tran4.spice"
-    },
-    {
       "sha256": "e295e015b4d7d8f4147b9679dbb24a7f186f0e70a2de680ae85e8983d9f4d3dc",
       "size": 2256,
       "kind": "evidence",
@@ -1104,6 +948,80 @@
       "uri": "artifact:evidence/2AMLogic__sky130-ldo/51/51c57f7af44e613a0849a72b372cdb7b6cde44e82c53c81e78396b368d7c5e0b",
       "name": "sim/line-regulation/records/20261112-110736-820ba8b3.json",
       "media_type": "application/json"
+    }
+  ],
+  "committed_elsewhere": [
+    {
+      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v2.97-tran1.spice",
+      "sha256": "2ee26f708b53d24fec673c5109047f6caea8265fc114fadde412350dedb189b7",
+      "size": 8505,
+      "committed_as": "sim/startup/diagnostics/issue-705-20261122-013500/runs/line-base/klt-requests/v2.97-tran1.spice"
+    },
+    {
+      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v2.97-tran2.spice",
+      "sha256": "ca65539e6d53427568017ec818562d63f4e1fdd607aaaf47e650a6fe2d83ebfe",
+      "size": 8505,
+      "committed_as": "sim/startup/diagnostics/issue-705-20261122-013500/runs/line-base/klt-requests/v2.97-tran2.spice"
+    },
+    {
+      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v2.97-tran3.spice",
+      "sha256": "6c39297f569a9bc298673e079ae25363fb23f8b5ada7e08c6b0ebd3e3dafc40d",
+      "size": 8506,
+      "committed_as": "sim/startup/diagnostics/issue-705-20261122-013500/runs/line-base/klt-requests/v2.97-tran3.spice"
+    },
+    {
+      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v2.97-tran4.spice",
+      "sha256": "5495de6e8f47eb6c7d5869ad68f78f6bdfb049524602ab26dfc7c306e37be0d0",
+      "size": 8506,
+      "committed_as": "sim/startup/diagnostics/issue-705-20261122-013500/runs/line-base/klt-requests/v2.97-tran4.spice"
+    },
+    {
+      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.30-tran1.spice",
+      "sha256": "0eba382ba1e1cfb62512e889f70a3d1a775b9ac1fc4c65fbf55f5378609c17ea",
+      "size": 8504,
+      "committed_as": "sim/startup/diagnostics/issue-705-20261122-013500/runs/line-base/klt-requests/v3.30-tran1.spice"
+    },
+    {
+      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.30-tran2.spice",
+      "sha256": "9400f3c1eab31fff8c4bb4cb1e9696167fd486f00da560320dc028c2dc6f80f7",
+      "size": 8504,
+      "committed_as": "sim/startup/diagnostics/issue-705-20261122-013500/runs/line-base/klt-requests/v3.30-tran2.spice"
+    },
+    {
+      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.30-tran3.spice",
+      "sha256": "d7c70c0c1903703f198f103ebed2015fcdaba52257bdf7e16be9380793be136b",
+      "size": 8505,
+      "committed_as": "sim/startup/diagnostics/issue-705-20261122-013500/runs/line-base/klt-requests/v3.30-tran3.spice"
+    },
+    {
+      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.30-tran4.spice",
+      "sha256": "2a7a9771c4dc60798a7176b0783fdcc134dda08473abd9d4f1468b1f849d38ff",
+      "size": 8505,
+      "committed_as": "sim/startup/diagnostics/issue-705-20261122-013500/runs/line-base/klt-requests/v3.30-tran4.spice"
+    },
+    {
+      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.63-tran1.spice",
+      "sha256": "1cb561473daf5fc3def2d6b8ab777050f2f74173a9e709d7a77c5fd8b077808b",
+      "size": 8505,
+      "committed_as": "sim/startup/diagnostics/issue-705-20261122-013500/runs/line-base/klt-requests/v3.63-tran1.spice"
+    },
+    {
+      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.63-tran2.spice",
+      "sha256": "6a0793a232dde17d445522f55bca5855756e5f91b7d1a0b7637d1eddd3a35b5c",
+      "size": 8505,
+      "committed_as": "sim/startup/diagnostics/issue-705-20261122-013500/runs/line-base/klt-requests/v3.63-tran2.spice"
+    },
+    {
+      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.63-tran3.spice",
+      "sha256": "4305d503def1b5b1f2f64ae7f903882688a2cee031308da146a34eb66b959529",
+      "size": 8506,
+      "committed_as": "sim/startup/diagnostics/issue-705-20261122-013500/runs/line-base/klt-requests/v3.63-tran3.spice"
+    },
+    {
+      "name": "sim/line-regulation/klt-request-netlists/20261112-110736-820ba8b3.v3.63-tran4.spice",
+      "sha256": "9170d9590253a0204c0e0907162477d347f0b9415dd4cf901fecf676870dfede",
+      "size": 8506,
+      "committed_as": "sim/startup/diagnostics/issue-705-20261122-013500/runs/line-base/klt-requests/v3.63-tran4.spice"
     }
   ]
 }

@@ -561,19 +561,6 @@
       "name": "sim/dropout-vs-load/corners/20261112-110230-820ba8b3/tt_27c_2.97v.log"
     },
     {
-      "sha256": "472b51cb202948f31ceece0bb8ef7217819f906717c6c1d1b02e253dead9d0be",
-      "size": 868,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.9.2.dev850+g96e827e94ae4",
-        "loom.repo": "2AMLogic/sky130-ldo",
-        "commit": "820ba8b3c335cccac1ec5b60068d74b6f8b72966"
-      },
-      "uri": "artifact:evidence/2AMLogic__sky130-ldo/47/472b51cb202948f31ceece0bb8ef7217819f906717c6c1d1b02e253dead9d0be",
-      "name": "sim/dropout-vs-load/corners/20261112-110230-820ba8b3/tt_27c_3.30v.log"
-    },
-    {
       "sha256": "0dba4d0186f232f5c981c71dd8f195737a043fef351f0c4483ccf589f764e64d",
       "size": 868,
       "kind": "evidence",
@@ -598,19 +585,6 @@
       },
       "uri": "artifact:evidence/2AMLogic__sky130-ldo/cf/cf74596f900a1b5f05958f7331f62752826390066de362fcd5de5fef110a6424",
       "name": "sim/dropout-vs-load/klt-request-netlists/20261112-110230-820ba8b3.v2.97.spice"
-    },
-    {
-      "sha256": "b26290c1bf8f1a41906b9d0b6a245ff1e71558cf859589b7f280c885a114f129",
-      "size": 8564,
-      "kind": "evidence",
-      "producer": {
-        "tool": "klt",
-        "version": "0.9.2.dev850+g96e827e94ae4",
-        "loom.repo": "2AMLogic/sky130-ldo",
-        "commit": "820ba8b3c335cccac1ec5b60068d74b6f8b72966"
-      },
-      "uri": "artifact:evidence/2AMLogic__sky130-ldo/b2/b26290c1bf8f1a41906b9d0b6a245ff1e71558cf859589b7f280c885a114f129",
-      "name": "sim/dropout-vs-load/klt-request-netlists/20261112-110230-820ba8b3.v3.30.spice"
     },
     {
       "sha256": "c8bc7941fc0f29eb613352dd47a9c3ec3b75df5d0b04c7937d8fce9af9f3e7ef",
@@ -735,6 +709,20 @@
       "uri": "artifact:evidence/2AMLogic__sky130-ldo/60/60eeaf252c8adc5da8a07cf45a2c8f97f2cbd0601c66b4f8741496215ea4c41b",
       "name": "sim/dropout-vs-load/records/20261112-110230-820ba8b3.json",
       "media_type": "application/json"
+    }
+  ],
+  "committed_elsewhere": [
+    {
+      "name": "sim/dropout-vs-load/corners/20261112-110230-820ba8b3/tt_27c_3.30v.log",
+      "sha256": "472b51cb202948f31ceece0bb8ef7217819f906717c6c1d1b02e253dead9d0be",
+      "size": 868,
+      "committed_as": "sim/tests/fixtures/issue-374/tt27-3v30.ngspice.log"
+    },
+    {
+      "name": "sim/dropout-vs-load/klt-request-netlists/20261112-110230-820ba8b3.v3.30.spice",
+      "sha256": "b26290c1bf8f1a41906b9d0b6a245ff1e71558cf859589b7f280c885a114f129",
+      "size": 8564,
+      "committed_as": "sim/dropout-vs-load/diagnostics/issue-375/remote/v3.30/request.spice"
     }
   ]
 }
