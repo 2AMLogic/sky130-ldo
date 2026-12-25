@@ -966,17 +966,21 @@ In dependency order, not effort order:
    and document only). **Both filings have since closed as completed** —
    #6964 on 2026-11-23 and #6899 on 2026-11-24 — so item 7 is no longer
    waiting on the tool, and the 1-of-28 reading above is that diagnostic's,
-   not a measurement of a build carrying both changes. **The next step is
-   local**: re-run the resistance-graph recheck on the compact-core GDS
-   (`layout/ldo-core/reports/LATEST`, `20261215-204213-e1483423` at this
-   writing) with a `klt` build carrying both changes, and count the
-   graph-derived nets. Item 7 stays `unmet` and its citation stays where it
-   is until a record meets the re-mint condition — a build where
-   `VIN`/`VOUT` are graph-derived and the 45 full-load rows return a physical
-   extracted `VOUT` — which is unchanged and recorded in that diagnostic's
-   README. That recheck, and any evidence or citation update it produces, is
-   separate work from this reading. See "Item 7 has a passing record that
-   this manifest declines to cite" above.
+   not a measurement of a build carrying both changes. **That recheck has now run** (2026-12-25,
+   issue #1033, `klt` 0.10.10, compact-core GDS):
+   `sim/pex-post-layout/diagnostics/20261225-100407-a892db98-rgraph-recheck/`.
+   With `--resistance-network`, **19 of 31 nets are graph-derived** at default
+   caps, and **`VIN` and `VOUT` are not among them**. Both fall back with
+   `graph_too_large`, and raising only the terminal cap leaves both there: each
+   needs more mesh cells than the 4096 cap. With all four caps raised the
+   extraction **did not finish** in 6000 s and wrote no report, so neither rail
+   has a graph-derived value. The tool gap is filed as
+   [klayout-tools#11173](https://github.com/2AMLogic/klayout-tools/issues/11173).
+   The re-mint condition — a build where `VIN`/`VOUT` are graph-derived and the
+   45 full-load rows return a physical extracted `VOUT` — is therefore not met:
+   no `klt pex` bench was run, no record was minted, the citation has not
+   moved, and item 7 stays `unmet`. See "Item 7 has a passing record that this
+   manifest declines to cite" above.
 3. **Item 11** is `met` as of issue #112: the `klt erc` supply spec and report
    this list previously asked for exist, ran, and are cited — the compound
    citation is that `erc_supply.json` plus item 4's own LVS report on the

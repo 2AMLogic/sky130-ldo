@@ -55,14 +55,14 @@ all four capacitors drawn (record
 Items 2, 3, 4 and 11 are pinned to that one GDS.
 
 **Item 7** still cites an errored `klt pex` run on an older GDS, and the
-post-layout leg has not been re-cut on the compact core. The last diagnostic,
-on 2026-11-20, found 1 of 28 nets graph-derived and named two tool gaps,
-klayout-tools#6964 and klayout-tools#6899 (see also
-[`signoff/README.md`](../signoff/README.md#what-would-move-the-needle)). Both
-have since closed as completed: the graph-cap controls merged on 2026-11-23
-and multi-terminal extraction on 2026-11-24. Nothing has been re-run on a
-build that carries both, so the 1-of-28 figure is the November one and item 7
-stays unmet until there is local evidence. No open issue here tracks item 7.
+post-layout leg has not been re-cut on the compact core. The 2026-12-25
+[resistance-graph recheck](../sim/pex-post-layout/diagnostics/20261225-100407-a892db98-rgraph-recheck/README.md)
+(#1033, `klt` 0.10.10) found 19 of 31 nets graph-derived at default caps, with
+`VIN` and `VOUT` both `graph_too_large`. With the caps raised the extraction did
+not finish in 6000 s
+([klayout-tools#11173](https://github.com/2AMLogic/klayout-tools/issues/11173)).
+Item 7 stays unmet (see also
+[`signoff/README.md`](../signoff/README.md#what-would-move-the-needle)).
 
 **Decision records** ([index](../spec/decision-records/README.md)): DR-001 to
 DR-006 are ratified, and DR-013 is ratified by its 2026-11-04 status amendment.
@@ -97,14 +97,6 @@ fresh ratification under the #301 ruling.
 - **Reconcile the load-transient window grid** (C_out/ESR x 45 PVT). The grid
   has run; what is left of issue #345 is landing its record and pins, which
   waits on PR #561 (see Blocked).
-- **Recheck item 7 on the compact core.** The two upstream changes it waited on
-  have merged (see Item 7 above), so the next step is local: run the
-  resistance-graph recheck on a `klt` build that carries both, against the
-  compact GDS. The re-mint condition is unchanged: `VIN` and `VOUT`
-  graph-derived, and a physical extracted `VOUT` on the 45 full-load rows. It is
-  recorded in
-  `sim/pex-post-layout/diagnostics/20261120-223209-542c11e1-rgraph-recheck/`.
-  No issue tracks this yet (third open question).
 
 ## Later
 
@@ -123,6 +115,13 @@ fresh ratification under the #301 ruling.
   ratification through the two-key market-comparison mechanism.
 
 ## Blocked and waiting
+
+On the tool:
+
+- Item 7 waits on klayout-tools#11173: the power rails' resistance graphs do not
+  finish once the build caps admit them. The re-mint condition is unchanged:
+  `VIN` and `VOUT` graph-derived, and a physical extracted `VOUT` on the 45
+  full-load rows.
 
 On an operator decision:
 
@@ -188,9 +187,8 @@ on 2026-09-27 and still reads "6 of 12 rows FAIL".
    candidate evidence and not a graded record, so whether Iq needs more than
    #550's fresh record is open. In what order should the other six be taken up,
    and does any wait on #691's stability result?
-3. Should item 7's recheck get a tracking issue in this repository, now that
-   klayout-tools#6964 and klayout-tools#6899 have closed, or stay recorded only
-   in `signoff/README.md`?
+3. Should item 7's wait on klayout-tools#11173 get a tracking issue in this
+   repository, or stay recorded only here and in `signoff/README.md`?
 4. Is DR-007's recommendation still the one to ratify after DR-013 and DR-014?
 5. `README.md` and `CLAUDE.md` both carry a "Private, for now" section, and the
    repository is publicly visible. Should those sections be rewritten, and by
