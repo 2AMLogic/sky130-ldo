@@ -264,7 +264,7 @@
       "citation": null,
       "citations_graded": [
         {
-          "citation": "signoff/evidence/item5-dropout-vs-load-20261011-092557-7a4e0cc.sim.json",
+          "citation": "signoff/evidence/item5-dropout-vs-load-20261112-110230-820ba8b3.sim.json",
           "rows": [
             "dropout"
           ],
@@ -272,7 +272,7 @@
           "reason": "check_failed"
         },
         {
-          "citation": "signoff/evidence/item5-line-regulation-20260926-200304-35b7392.sim.json",
+          "citation": "signoff/evidence/item5-line-regulation-20261112-110736-820ba8b3.sim.json",
           "rows": [
             "line-regulation"
           ],
@@ -280,7 +280,7 @@
           "reason": null
         },
         {
-          "citation": "signoff/evidence/item5-load-regulation-20260926-010432-228fbc7.sim.json",
+          "citation": "signoff/evidence/item5-load-regulation-20261112-112631-820ba8b3.sim.json",
           "rows": [
             "load-regulation"
           ],
@@ -357,13 +357,13 @@
         "critical_metric_blockers": [
           {
             "metric": "sim__corner__failed_count",
-            "value": 1,
+            "value": 45,
             "higher_is_better": false
           }
         ],
         "failed_citations": [
-          "signoff/evidence/item5-dropout-vs-load-20261011-092557-7a4e0cc.sim.json",
-          "signoff/evidence/item5-load-regulation-20260926-010432-228fbc7.sim.json",
+          "signoff/evidence/item5-dropout-vs-load-20261112-110230-820ba8b3.sim.json",
+          "signoff/evidence/item5-load-regulation-20261112-112631-820ba8b3.sim.json",
           "signoff/evidence/item5-load-transient-20261121-173321-7fd5183b.sim.json",
           "signoff/evidence/item5-psrr-dc-20261125-113226-f6089144.sim.json",
           "signoff/evidence/item5-iq-20261105-052332-05df7a01.sim.json",
@@ -472,7 +472,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:e7bc3a941e7e0cad01ef00936f12158adbb96555c2b363b9dd46fd98c4125246",
+        "content_hash": "sha256:88eedfaea38d20a5f0050d7102d9c6b9f96739e0f6e91e8aff6d62ba3483b1ec",
         "input_verified": null,
         "exit_status": 0,
         "attestation": {

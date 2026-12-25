@@ -369,6 +369,10 @@ class CitationSelection(unittest.TestCase):
                  mock.patch.object(m, "RATIFIED", {bench: m.RATIFIED[bench]}):
                 for args in (["--check"], ["--check", "--offline"]):
                     with self.subTest(args=args), contextlib.redirect_stdout(io.StringIO()):
+                        # the online check fetches a store-held twin with `klt`, which CI lacks
+                        twin = sim / "records" / f"{rid}.json"
+                        if "--offline" not in args and not twin.is_file() and not shutil.which("klt"):
+                            self.skipTest("store-held record: the online check needs `klt`")
                         self.assertEqual(m.main(args), 0)
 
     def test_rollup_without_the_table_is_refused(self):
