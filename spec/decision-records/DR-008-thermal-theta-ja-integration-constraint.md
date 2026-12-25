@@ -843,12 +843,26 @@ The k2h bias was adopted in `design/ldo_3v3in_1v8out.sch` on 2026-12-13
 addendum): `R_BIAS` changed and `M_BIASN2` is now a 1:2 mirror. The thermal and
 current-limit figures in the 2026-11-26 append predate it.
 
-- **Comparator trip and reset.** Not re-run on this DUT. The comparator tail
-  (`M_RCTAIL`) and offset branch (`M_RCOS`) follow the reference current, which
-  the change roughly halves. Treat every trip, reset and interval figure above
-  as evidence about the earlier DUT.
-- **Short-circuit current, Decision (B).** Not re-run on this DUT. The
-  held-short study (#909) also predates it.
+Bias-current shifts below are k2h against the previous design of record, from
+the [branch ledger](../../sim/bias-retopo/20261207-iq-ledger-968/record.md). It
+samples 27 °C and 125 °C points only, with no `ss` corner and nothing above
+125 °C.
+
+- **Comparator trip and reset.** Not re-run on this DUT. The sense and reference
+  currents (`M_TSPS`, `M_TSPR`) are BIASP-gated and move little: +0.3 to −2.5 %
+  at the sampled 125 °C points and −6 to −8 % at 27 °C. The comparator tail
+  (`M_RCTAIL`) and offset branch (`M_RCOS`) are NB-gated and roughly halve. How
+  far trip and reset move is not established, so treat every trip, reset and
+  interval figure above as evidence about the earlier DUT.
+- **Short-circuit current, Decision (B).** Not re-run on this DUT, so the
+  Consequences requirement to re-derive this term from fresh records after a
+  current-limit change is **not met**. The held-short study (#909) also predates
+  the change. The expected effect is small when hot, but it is an inference and
+  not a current-limit measurement: the limit reference `M_CLP` is a copy of the
+  `M_BIASP1` unit, whose current moves +0.2 to −2.5 % at the sampled 125 °C
+  points, −8 % at 27 °C and about −12 % at −40 °C
+  ([record](../../sim/bias-retopo/20261207-highvin-iq-968/record.md)). The
+  corner behind the 718 mW figure, `ss`/125 °C/3.63 V, was not sampled.
 - **Rated-load Iq, Decision (A).** The k2h campaign measured at most 29.4 µA at
   full load over 63 points on PDK `f6eeac7d`
   ([record](../../sim/bias-retopo/20261207-highvin-iq-968/record.md)), against
@@ -856,7 +870,10 @@ current-limit figures in the 2026-11-26 append predate it.
   `P_rated` = 93.3 mW + 3.63 V × 29.4 µA = 93.41 mW, so θJA ≤ about
   1070.6 °C/W at 25 °C and 428.2 °C/W at 85 °C. The rounded 93.4 mW in
   `spec/target-spec.md` is unaffected. That record notes that its resistor
-  model's temperature coefficient does not take effect as executed.
+  model's temperature coefficient does not take effect as executed. The campaign
+  ran `candidate-k2h.patch` rather than a committed schematic; applying that
+  patch to the parent of `34e49b924` reproduces the adopted schematic byte for
+  byte. Later edits to that file (`cf790e5e`) change annotation text only.
 
 ### Question for the approver: what does the 25 °C guard band bind?
 
@@ -873,7 +890,8 @@ the pre-k2h DUT and extrapolate the device models above 125 °C.
 
 ### Gaps that ratification would leave open
 
-- Trip, reset, interval and short current on the k2h DUT.
+- Trip, reset, interval and short current on the k2h DUT; Decision (B)'s
+  short-current term is therefore not re-derived as Consequences requires.
 - Turn-off at `ff/2.97 V`, 36 Ω; restart after a thermally reached trip.
 - Continuous-short survival: one ss/3.63 V electrothermal model, earlier DUT.
 - A safe maximum fault temperature, pass-to-sensor coupling and paired
