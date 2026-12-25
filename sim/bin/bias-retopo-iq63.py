@@ -64,11 +64,6 @@ DESIGNS = {
     "dr013": DR013_PATCH,
     "k2h": K2H_PATCH,
 }
-DESIGN_LABEL = {
-    "record": "pre-adoption schematic of record (`R_BIAS` res_high_po W=0.42 L=1500)",
-    "dr013": "DR-013 candidate (`R_BIAS` res_xhigh_po W=0.42 L=211)",
-    "k2h": "issue #968 candidate (`R_BIAS` res_xhigh_po W=0.35 L=370, `M_BIASN2` mult=2)",
-}
 # The committed ngspice-46 figures the same-campaign legs are checked against.
 COMMITTED = {
     "record": [

@@ -617,10 +617,6 @@ def point_id(kind: str, temp_c: float, mode: str = "") -> str:
     return f"{kind}_{temp_c:g}C" + (f"_{mode}" if mode else "")
 
 
-def _temp_of(pid: str) -> float:
-    return float(pid.split("_")[1].rstrip("C"))
-
-
 def plan_chain(rec: dict, ta: float, grid_top: float = GRID_TOP_C, tol: float = BISECT_TOL_C) -> dict:
     """Next points of one corner's electrical campaign.
 

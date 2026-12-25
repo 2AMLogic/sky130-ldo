@@ -58,7 +58,6 @@ NODESET_CARD = ".nodeset v(VOUT)=1.8 v(xldo.FB)=1.2 v(xldo.N_FBB)=0.6"
 # `cph(lg)` reports degrees only under this setting (the local deck's first
 # control line); it travels as an extra ngspice init line.
 NGSPICE_INIT_EXTRA = ["set units=degrees"]
-HESR_BASELINE = "HESR VESRS 0 VESRSENSE 10m"
 BASELINE_COUT_F = 0.33e-6
 BASELINE_HESR = 0.01
 BASELINE_RLOAD = 36.0
