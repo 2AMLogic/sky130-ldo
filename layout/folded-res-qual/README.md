@@ -226,3 +226,11 @@ To complete the study once the fleet accepts the client (runner updated, or
 capacity available): run `python3 layout/bin/run-folded-res-pvt.py` (add
 `--measure-form meas --klt "uvx --from klayout-tools==<runner version> klt"` for an
 older runner); it mints a new record and `pvt-reports/LATEST`.
+
+Issue #416 follow-up (`pvt/matrix-n4000.json`, 60000 MC units): the driver waits
+for fleet capacity (`--wait-for-capacity`, default 600 s per launch), splits
+each request into jobs of at most 1500 units (`--max-units-per-job`) so they fit
+the 3600 s whole-job ceiling, and runs the five MC process shards side by side.
+The 1500 figure is sized from the n=200 jobs' 1.4-1.9 s per unit and has not yet
+been confirmed by a completed n=4000 run. `--pdk-root` defaults to `$PDK_ROOT`,
+else `~/.ciel`, the store holding the `sim/pdk.json` pin.

@@ -741,5 +741,23 @@ class MarkerFamilyRegressionTests(unittest.TestCase):
         self.assertEqual(json.dumps(fams, indent=1), json.dumps(expected, indent=1))
 
 
+class FoldedResPvtSimCmdTests(unittest.TestCase):
+    """Issue #416: the n=4000 matrix needs a capacity wait and a job split."""
+
+    def cmd(self, backend="batch", **kw):
+        return fr_pvt.sim_cmd("klt", Path("r.json"), backend, wait_s=600, max_units=1500, **kw)
+
+    def test_batch_submit_waits_and_splits(self):
+        c = self.cmd()
+        self.assertEqual(c[c.index("--wait-for-capacity") + 1], "600")
+        self.assertEqual(c[c.index("--max-units-per-job") + 1], "1500")
+
+    def test_attach_does_not_wait_and_local_gets_no_batch_flags(self):
+        self.assertNotIn("--wait-for-capacity", self.cmd(attach="klt-sim-x"))
+        local = self.cmd(backend="local")
+        self.assertNotIn("--wait-for-capacity", local)
+        self.assertNotIn("--max-units-per-job", local)
+
+
 if __name__ == "__main__":
     unittest.main()
