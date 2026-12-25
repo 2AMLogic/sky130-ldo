@@ -1,0 +1,2941 @@
+{
+  "record_id": "20261203-230838-a15b6033-vout-30case",
+  "issue": 908,
+  "backend": "batch",
+  "grading_mode": "vout",
+  "loads": [
+    "1.8k",
+    "36"
+  ],
+  "load_profiles": {
+    "1.8k": {
+      "rload_ohm": 1800.0,
+      "rload_spice": "1.8k",
+      "tau_us": 1800.0,
+      "nominal_i_load_ma": 1.0,
+      "scenarios": {
+        "cold_exc": {
+          "ix_t1_us": 10,
+          "ix_t1_end_us": 11,
+          "ix_t2_us": 2000,
+          "ix_t2_end_us": 2001,
+          "t_pre_us": 1990,
+          "t_post_us": 2050,
+          "t_obs_start_us": 11000,
+          "t_obs_end_us": 12500,
+          "t_stop_us": 12500,
+          "tstep": "2u"
+        },
+        "hot": {
+          "ix_t1_us": 10,
+          "ix_t1_end_us": 11,
+          "ix_t2_us": 6000,
+          "ix_t2_end_us": 6001,
+          "t_pre_us": 5990,
+          "t_post_us": 6050,
+          "t_obs_start_us": 8000,
+          "t_obs_end_us": 10000,
+          "t_stop_us": 10000,
+          "tstep": "2u"
+        }
+      }
+    },
+    "36": {
+      "rload_ohm": 36.0,
+      "rload_spice": "36",
+      "tau_us": 36.0,
+      "nominal_i_load_ma": 50.0,
+      "scenarios": {
+        "cold_exc": {
+          "ix_t1_us": 10,
+          "ix_t1_end_us": 11,
+          "ix_t2_us": 2000,
+          "ix_t2_end_us": 2001,
+          "t_pre_us": 1990,
+          "t_post_us": 2050,
+          "t_obs_start_us": 3500,
+          "t_obs_end_us": 5000,
+          "t_stop_us": 5000,
+          "tstep": "2u"
+        },
+        "hot": {
+          "ix_t1_us": 10,
+          "ix_t1_end_us": 11,
+          "ix_t2_us": 2000,
+          "ix_t2_end_us": 2001,
+          "t_pre_us": 1990,
+          "t_post_us": 2050,
+          "t_obs_start_us": 3500,
+          "t_obs_end_us": 5000,
+          "t_stop_us": 5000,
+          "tstep": "2u"
+        }
+      }
+    }
+  },
+  "criteria": {
+    "vout_reg_window_v": [
+      1.764,
+      1.836
+    ],
+    "vout_off_max_v": 0.18,
+    "en_min_frac": 0.9,
+    "comparator_trip_threshold": "ts_cmp < supply_v / 2"
+  },
+  "cases": {
+    "tt_2.97V_1.8k": {
+      "process": "tt",
+      "supply_v": 2.97,
+      "load_label": "1.8k",
+      "rload_ohm": 1800.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          162.8125,
+          163.125
+        ],
+        "midpoint": 162.96875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          175.625,
+          175.9375
+        ],
+        "midpoint": 175.78125
+      },
+      "hysteresis_c": {
+        "midpoint": 12.8125,
+        "min": 12.5,
+        "max": 13.125
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 175.9375,
+        "initial_vout_v": 1.800954,
+        "initial_i_load_ma": 1.0005,
+        "settled_off_v": 0.005820884,
+        "vout_obs_max_v": 0.01269923,
+        "ts_cmp_pre_v": 2.928887,
+        "ts_cmp_post_v": 0.003017232,
+        "vout_post_v": 1.764631,
+        "ts_cmp_end_v": 0.003135685,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 5,
+        "transition_temps_c": [
+          175.9375,
+          176.25,
+          177.5,
+          180.0,
+          190.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 175.625,
+        "regulated_below_trip_i_load_ma": 1.0005,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 162.8125,
+        "initial_vout_v": 0.02860851,
+        "recovered_vout_min_v": 1.800922,
+        "recovered_vout_max_v": 1.800922,
+        "recovered_vout_end_v": 1.800922,
+        "recovered_i_load_ma": 1.0005,
+        "ts_cmp_pre_v": 0.002764175,
+        "ts_cmp_post_v": 2.870634,
+        "vout_post_v": 0.105281,
+        "ts_cmp_end_v": 2.911482,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 6
+      }
+    },
+    "ss_2.97V_1.8k": {
+      "process": "ss",
+      "supply_v": 2.97,
+      "load_label": "1.8k",
+      "rload_ohm": 1800.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          158.125,
+          158.4375
+        ],
+        "midpoint": 158.28125
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          170.9375,
+          171.25
+        ],
+        "midpoint": 171.09375
+      },
+      "hysteresis_c": {
+        "midpoint": 12.8125,
+        "min": 12.5,
+        "max": 13.125
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 171.25,
+        "initial_vout_v": 1.800916,
+        "initial_i_load_ma": 1.0005,
+        "settled_off_v": 0.005488177,
+        "vout_obs_max_v": 0.01237347,
+        "ts_cmp_pre_v": 2.926545,
+        "ts_cmp_post_v": 0.00303332,
+        "vout_post_v": 1.764261,
+        "ts_cmp_end_v": 0.003164682,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 5,
+        "transition_temps_c": [
+          171.25,
+          172.5,
+          175.0,
+          180.0,
+          190.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 170.9375,
+        "regulated_below_trip_i_load_ma": 1.0003,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 158.125,
+        "initial_vout_v": 0.02831607,
+        "recovered_vout_min_v": 1.800864,
+        "recovered_vout_max_v": 1.800864,
+        "recovered_vout_end_v": 1.800864,
+        "recovered_i_load_ma": 1.0005,
+        "ts_cmp_pre_v": 0.002861043,
+        "ts_cmp_post_v": 2.150561,
+        "vout_post_v": 0.02739021,
+        "ts_cmp_end_v": 2.905378,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 6
+      }
+    },
+    "ff_2.97V_1.8k": {
+      "process": "ff",
+      "supply_v": 2.97,
+      "load_label": "1.8k",
+      "rload_ohm": 1800.0,
+      "grid_top_c": 180,
+      "t_reset_falling_c": {
+        "bracket": [
+          166.5625,
+          166.875
+        ],
+        "midpoint": 166.71875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          179.6875,
+          180
+        ],
+        "midpoint": 179.84375
+      },
+      "hysteresis_c": {
+        "midpoint": 13.125,
+        "min": 12.8125,
+        "max": 13.4375
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 180,
+        "initial_vout_v": 1.800905,
+        "initial_i_load_ma": 1.0005,
+        "settled_off_v": 0.006771892,
+        "vout_obs_max_v": 0.01362489,
+        "ts_cmp_pre_v": 2.930757,
+        "ts_cmp_post_v": 0.003239184,
+        "vout_post_v": 1.760616,
+        "ts_cmp_end_v": 0.003355718,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 1,
+        "transition_temps_c": [
+          180.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 179.6875,
+        "regulated_below_trip_i_load_ma": 1.0004,
+        "touches_search_ceiling": true
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 166.5625,
+        "initial_vout_v": 0.0296321,
+        "recovered_vout_min_v": 1.800933,
+        "recovered_vout_max_v": 1.800933,
+        "recovered_vout_end_v": 1.800933,
+        "recovered_i_load_ma": 1.0005,
+        "ts_cmp_pre_v": 0.002819708,
+        "ts_cmp_post_v": 2.917044,
+        "vout_post_v": 0.3546982,
+        "ts_cmp_end_v": 2.916162,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 7
+      }
+    },
+    "sf_2.97V_1.8k": {
+      "process": "sf",
+      "supply_v": 2.97,
+      "load_label": "1.8k",
+      "rload_ohm": 1800.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          156.25,
+          156.5625
+        ],
+        "midpoint": 156.40625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          169.375,
+          169.6875
+        ],
+        "midpoint": 169.53125
+      },
+      "hysteresis_c": {
+        "midpoint": 13.125,
+        "min": 12.8125,
+        "max": 13.4375
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 169.6875,
+        "initial_vout_v": 1.800906,
+        "initial_i_load_ma": 1.0005,
+        "settled_off_v": 0.005426657,
+        "vout_obs_max_v": 0.01233418,
+        "ts_cmp_pre_v": 2.924166,
+        "ts_cmp_post_v": 0.002822452,
+        "vout_post_v": 1.769956,
+        "ts_cmp_end_v": 0.002934626,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 4,
+        "transition_temps_c": [
+          169.6875,
+          170.0,
+          180.0,
+          190.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 169.375,
+        "regulated_below_trip_i_load_ma": 1.0004,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 156.25,
+        "initial_vout_v": 0.02462469,
+        "recovered_vout_min_v": 1.800852,
+        "recovered_vout_max_v": 1.800852,
+        "recovered_vout_end_v": 1.800852,
+        "recovered_i_load_ma": 1.0005,
+        "ts_cmp_pre_v": 0.002676255,
+        "ts_cmp_post_v": 2.90442,
+        "vout_post_v": 0.2054821,
+        "ts_cmp_end_v": 2.903332,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 5
+      }
+    },
+    "fs_2.97V_1.8k": {
+      "process": "fs",
+      "supply_v": 2.97,
+      "load_label": "1.8k",
+      "rload_ohm": 1800.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          169.0625,
+          169.375
+        ],
+        "midpoint": 169.21875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          181.25,
+          181.5625
+        ],
+        "midpoint": 181.40625
+      },
+      "hysteresis_c": {
+        "midpoint": 12.1875,
+        "min": 11.875,
+        "max": 12.5
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 181.5625,
+        "initial_vout_v": 1.800647,
+        "initial_i_load_ma": 1.0004,
+        "settled_off_v": 0.007949274,
+        "vout_obs_max_v": 0.01492142,
+        "ts_cmp_pre_v": 2.933395,
+        "ts_cmp_post_v": 2.193763,
+        "vout_post_v": 1.796398,
+        "ts_cmp_end_v": 0.004528084,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": false,
+        "tripped_points_checked": 5,
+        "transition_temps_c": [
+          181.5625,
+          181.875,
+          182.5,
+          185.0,
+          190.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 181.25,
+        "regulated_below_trip_i_load_ma": 1.0002,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 169.0625,
+        "initial_vout_v": 0.03294545,
+        "recovered_vout_min_v": 1.800761,
+        "recovered_vout_max_v": 1.800761,
+        "recovered_vout_end_v": 1.800761,
+        "recovered_i_load_ma": 1.0004,
+        "ts_cmp_pre_v": 0.0035613,
+        "ts_cmp_post_v": 1.2219,
+        "vout_post_v": 0.03191399,
+        "ts_cmp_end_v": 2.918527,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": false,
+        "released_points_checked": 8
+      }
+    },
+    "tt_3.30V_1.8k": {
+      "process": "tt",
+      "supply_v": 3.3,
+      "load_label": "1.8k",
+      "rload_ohm": 1800.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          159.0625,
+          159.375
+        ],
+        "midpoint": 159.21875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          172.1875,
+          172.5
+        ],
+        "midpoint": 172.34375
+      },
+      "hysteresis_c": {
+        "midpoint": 13.125,
+        "min": 12.8125,
+        "max": 13.4375
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 172.5,
+        "initial_vout_v": 1.801161,
+        "initial_i_load_ma": 1.0006,
+        "settled_off_v": 0.005823837,
+        "vout_obs_max_v": 0.01269949,
+        "ts_cmp_pre_v": 3.255537,
+        "ts_cmp_post_v": 0.003202827,
+        "vout_post_v": 1.763531,
+        "ts_cmp_end_v": 0.003318733,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 4,
+        "transition_temps_c": [
+          172.5,
+          175.0,
+          180.0,
+          190.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 172.1875,
+        "regulated_below_trip_i_load_ma": 1.0006,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 159.0625,
+        "initial_vout_v": 0.03324976,
+        "recovered_vout_min_v": 1.801099,
+        "recovered_vout_max_v": 1.801099,
+        "recovered_vout_end_v": 1.801099,
+        "recovered_i_load_ma": 1.0006,
+        "ts_cmp_pre_v": 0.002948897,
+        "ts_cmp_post_v": 3.240334,
+        "vout_post_v": 0.3771454,
+        "ts_cmp_end_v": 3.239237,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 7
+      }
+    },
+    "ss_3.30V_1.8k": {
+      "process": "ss",
+      "supply_v": 3.3,
+      "load_label": "1.8k",
+      "rload_ohm": 1800.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          153.75,
+          154.0625
+        ],
+        "midpoint": 153.90625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          166.5625,
+          166.875
+        ],
+        "midpoint": 166.71875
+      },
+      "hysteresis_c": {
+        "midpoint": 12.8125,
+        "min": 12.5,
+        "max": 13.125
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 166.875,
+        "initial_vout_v": 1.801084,
+        "initial_i_load_ma": 1.0006,
+        "settled_off_v": 0.005474857,
+        "vout_obs_max_v": 0.01237297,
+        "ts_cmp_pre_v": 3.25306,
+        "ts_cmp_post_v": 0.003225932,
+        "vout_post_v": 1.765785,
+        "ts_cmp_end_v": 0.003380735,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 5,
+        "transition_temps_c": [
+          166.875,
+          167.5,
+          170.0,
+          180.0
+        ],
+        "shutdown_from_power_up_temps_c": [
+          190.0
+        ],
+        "regulated_below_trip_temp_c": 166.5625,
+        "regulated_below_trip_i_load_ma": 1.0004,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 153.75,
+        "initial_vout_v": 0.03186136,
+        "recovered_vout_min_v": 1.801014,
+        "recovered_vout_max_v": 1.801014,
+        "recovered_vout_end_v": 1.801014,
+        "recovered_i_load_ma": 1.0006,
+        "ts_cmp_pre_v": 0.003076894,
+        "ts_cmp_post_v": 2.932566,
+        "vout_post_v": 0.1004353,
+        "ts_cmp_end_v": 3.232829,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 5
+      }
+    },
+    "ff_3.30V_1.8k": {
+      "process": "ff",
+      "supply_v": 3.3,
+      "load_label": "1.8k",
+      "rload_ohm": 1800.0,
+      "grid_top_c": 180,
+      "t_reset_falling_c": {
+        "bracket": [
+          163.75,
+          164.0625
+        ],
+        "midpoint": 163.90625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          176.875,
+          177.1875
+        ],
+        "midpoint": 177.03125
+      },
+      "hysteresis_c": {
+        "midpoint": 13.125,
+        "min": 12.8125,
+        "max": 13.4375
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 177.1875,
+        "initial_vout_v": 1.801183,
+        "initial_i_load_ma": 1.0007,
+        "settled_off_v": 0.006968311,
+        "vout_obs_max_v": 0.01380051,
+        "ts_cmp_pre_v": 3.257569,
+        "ts_cmp_post_v": 0.003389445,
+        "vout_post_v": 1.761164,
+        "ts_cmp_end_v": 0.003507826,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 3,
+        "transition_temps_c": [
+          177.1875,
+          177.5,
+          180.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 176.875,
+        "regulated_below_trip_i_load_ma": 1.0006,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 163.75,
+        "initial_vout_v": 0.03444613,
+        "recovered_vout_min_v": 1.801162,
+        "recovered_vout_max_v": 1.801162,
+        "recovered_vout_end_v": 1.801162,
+        "recovered_i_load_ma": 1.0006,
+        "ts_cmp_pre_v": 0.002993281,
+        "ts_cmp_post_v": 3.244664,
+        "vout_post_v": 0.4604501,
+        "ts_cmp_end_v": 3.243546,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 6
+      }
+    },
+    "sf_3.30V_1.8k": {
+      "process": "sf",
+      "supply_v": 3.3,
+      "load_label": "1.8k",
+      "rload_ohm": 1800.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          152.8125,
+          153.125
+        ],
+        "midpoint": 152.96875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          165.9375,
+          166.25
+        ],
+        "midpoint": 166.09375
+      },
+      "hysteresis_c": {
+        "midpoint": 13.125,
+        "min": 12.8125,
+        "max": 13.4375
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 166.25,
+        "initial_vout_v": 1.801061,
+        "initial_i_load_ma": 1.0006,
+        "settled_off_v": 0.00540872,
+        "vout_obs_max_v": 0.01229557,
+        "ts_cmp_pre_v": 3.250572,
+        "ts_cmp_post_v": 0.003018302,
+        "vout_post_v": 1.765261,
+        "ts_cmp_end_v": 0.003135532,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 5,
+        "transition_temps_c": [
+          166.25,
+          167.5,
+          170.0,
+          180.0
+        ],
+        "shutdown_from_power_up_temps_c": [
+          190.0
+        ],
+        "regulated_below_trip_temp_c": 165.9375,
+        "regulated_below_trip_i_load_ma": 1.0005,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 152.8125,
+        "initial_vout_v": 0.02842648,
+        "recovered_vout_min_v": 1.800992,
+        "recovered_vout_max_v": 1.800992,
+        "recovered_vout_end_v": 1.800992,
+        "recovered_i_load_ma": 1.0006,
+        "ts_cmp_pre_v": 0.002874901,
+        "ts_cmp_post_v": 3.232702,
+        "vout_post_v": 0.3022925,
+        "ts_cmp_end_v": 3.230413,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 5
+      }
+    },
+    "fs_3.30V_1.8k": {
+      "process": "fs",
+      "supply_v": 3.3,
+      "load_label": "1.8k",
+      "rload_ohm": 1800.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          165.3125,
+          165.625
+        ],
+        "midpoint": 165.46875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          178.125,
+          178.4375
+        ],
+        "midpoint": 178.28125
+      },
+      "hysteresis_c": {
+        "midpoint": 12.8125,
+        "min": 12.5,
+        "max": 13.125
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 178.4375,
+        "initial_vout_v": 1.801007,
+        "initial_i_load_ma": 1.0006,
+        "settled_off_v": 0.007977642,
+        "vout_obs_max_v": 0.01481148,
+        "ts_cmp_pre_v": 3.260155,
+        "ts_cmp_post_v": 0.004554246,
+        "vout_post_v": 1.762574,
+        "ts_cmp_end_v": 0.004672567,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 4,
+        "transition_temps_c": [
+          178.4375,
+          178.75,
+          180.0,
+          190.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 178.125,
+        "regulated_below_trip_i_load_ma": 1.0004,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 165.3125,
+        "initial_vout_v": 0.0388941,
+        "recovered_vout_min_v": 1.801056,
+        "recovered_vout_max_v": 1.801056,
+        "recovered_vout_end_v": 1.801056,
+        "recovered_i_load_ma": 1.0006,
+        "ts_cmp_pre_v": 0.003696392,
+        "ts_cmp_post_v": 3.247622,
+        "vout_post_v": 0.3237511,
+        "ts_cmp_end_v": 3.246326,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 6
+      }
+    },
+    "tt_3.63V_1.8k": {
+      "process": "tt",
+      "supply_v": 3.63,
+      "load_label": "1.8k",
+      "rload_ohm": 1800.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          155.0,
+          155.3125
+        ],
+        "midpoint": 155.15625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          168.125,
+          168.4375
+        ],
+        "midpoint": 168.28125
+      },
+      "hysteresis_c": {
+        "midpoint": 13.125,
+        "min": 12.8125,
+        "max": 13.4375
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 168.4375,
+        "initial_vout_v": 1.801404,
+        "initial_i_load_ma": 1.0008,
+        "settled_off_v": 0.005862215,
+        "vout_obs_max_v": 0.01275737,
+        "ts_cmp_pre_v": 3.58218,
+        "ts_cmp_post_v": 0.003370742,
+        "vout_post_v": 1.769276,
+        "ts_cmp_end_v": 0.003503873,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 5,
+        "transition_temps_c": [
+          168.4375,
+          168.75,
+          170.0,
+          180.0
+        ],
+        "shutdown_from_power_up_temps_c": [
+          190.0
+        ],
+        "regulated_below_trip_temp_c": 168.125,
+        "regulated_below_trip_i_load_ma": 1.0007,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 155.0,
+        "initial_vout_v": 0.03822046,
+        "recovered_vout_min_v": 1.801314,
+        "recovered_vout_max_v": 1.801314,
+        "recovered_vout_end_v": 1.801314,
+        "recovered_i_load_ma": 1.0007,
+        "ts_cmp_pre_v": 0.003149883,
+        "ts_cmp_post_v": 3.568018,
+        "vout_post_v": 0.5648791,
+        "ts_cmp_end_v": 3.566812,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 4
+      }
+    },
+    "ss_3.63V_1.8k": {
+      "process": "ss",
+      "supply_v": 3.63,
+      "load_label": "1.8k",
+      "rload_ohm": 1800.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          149.0625,
+          149.375
+        ],
+        "midpoint": 149.21875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          161.875,
+          162.1875
+        ],
+        "midpoint": 162.03125
+      },
+      "hysteresis_c": {
+        "midpoint": 12.8125,
+        "min": 12.5,
+        "max": 13.125
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 162.1875,
+        "initial_vout_v": 1.801287,
+        "initial_i_load_ma": 1.0007,
+        "settled_off_v": 0.005455356,
+        "vout_obs_max_v": 0.01233881,
+        "ts_cmp_pre_v": 3.579444,
+        "ts_cmp_post_v": 0.00344612,
+        "vout_post_v": 1.763723,
+        "ts_cmp_end_v": 0.003614013,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 6,
+        "transition_temps_c": [
+          162.1875,
+          162.5,
+          165.0,
+          170.0
+        ],
+        "shutdown_from_power_up_temps_c": [
+          180.0,
+          190.0
+        ],
+        "regulated_below_trip_temp_c": 161.875,
+        "regulated_below_trip_i_load_ma": 1.0004,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 149.0625,
+        "initial_vout_v": 0.03523281,
+        "recovered_vout_min_v": 1.801198,
+        "recovered_vout_max_v": 1.801198,
+        "recovered_vout_end_v": 1.801198,
+        "recovered_i_load_ma": 1.0007,
+        "ts_cmp_pre_v": 0.003321292,
+        "ts_cmp_post_v": 3.292976,
+        "vout_post_v": 0.1964639,
+        "ts_cmp_end_v": 3.560117,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 6
+      }
+    },
+    "ff_3.63V_1.8k": {
+      "process": "ff",
+      "supply_v": 3.63,
+      "load_label": "1.8k",
+      "rload_ohm": 1800.0,
+      "grid_top_c": 180,
+      "t_reset_falling_c": {
+        "bracket": [
+          160.3125,
+          160.625
+        ],
+        "midpoint": 160.46875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          173.4375,
+          173.75
+        ],
+        "midpoint": 173.59375
+      },
+      "hysteresis_c": {
+        "midpoint": 13.125,
+        "min": 12.8125,
+        "max": 13.4375
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 173.75,
+        "initial_vout_v": 1.801501,
+        "initial_i_load_ma": 1.0008,
+        "settled_off_v": 0.007302798,
+        "vout_obs_max_v": 0.01413315,
+        "ts_cmp_pre_v": 3.584367,
+        "ts_cmp_post_v": 0.00353831,
+        "vout_post_v": 1.765072,
+        "ts_cmp_end_v": 0.003655665,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 3,
+        "transition_temps_c": [
+          173.75,
+          175.0,
+          180.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 173.4375,
+        "regulated_below_trip_i_load_ma": 1.0007,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 160.3125,
+        "initial_vout_v": 0.039082,
+        "recovered_vout_min_v": 1.801435,
+        "recovered_vout_max_v": 1.801435,
+        "recovered_vout_end_v": 1.801435,
+        "recovered_i_load_ma": 1.0008,
+        "ts_cmp_pre_v": 0.003172612,
+        "ts_cmp_post_v": 3.57238,
+        "vout_post_v": 0.6047515,
+        "ts_cmp_end_v": 3.571149,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 5
+      }
+    },
+    "sf_3.63V_1.8k": {
+      "process": "sf",
+      "supply_v": 3.63,
+      "load_label": "1.8k",
+      "rload_ohm": 1800.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          148.75,
+          149.0625
+        ],
+        "midpoint": 148.90625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          162.1875,
+          162.5
+        ],
+        "midpoint": 162.34375
+      },
+      "hysteresis_c": {
+        "midpoint": 13.4375,
+        "min": 13.125,
+        "max": 13.75
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 162.5,
+        "initial_vout_v": 1.801248,
+        "initial_i_load_ma": 1.0007,
+        "settled_off_v": 0.005395885,
+        "vout_obs_max_v": 0.01227715,
+        "ts_cmp_pre_v": 3.57678,
+        "ts_cmp_post_v": 0.003222781,
+        "vout_post_v": 1.760817,
+        "ts_cmp_end_v": 0.003339227,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 5,
+        "transition_temps_c": [
+          162.5,
+          165.0,
+          170.0
+        ],
+        "shutdown_from_power_up_temps_c": [
+          180.0,
+          190.0
+        ],
+        "regulated_below_trip_temp_c": 162.1875,
+        "regulated_below_trip_i_load_ma": 1.0005,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 148.75,
+        "initial_vout_v": 0.03273438,
+        "recovered_vout_min_v": 1.801161,
+        "recovered_vout_max_v": 1.801161,
+        "recovered_vout_end_v": 1.801161,
+        "recovered_i_load_ma": 1.0006,
+        "ts_cmp_pre_v": 0.003084305,
+        "ts_cmp_post_v": 3.55921,
+        "vout_post_v": 0.5872585,
+        "ts_cmp_end_v": 3.557952,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 5
+      }
+    },
+    "fs_3.63V_1.8k": {
+      "process": "fs",
+      "supply_v": 3.63,
+      "load_label": "1.8k",
+      "rload_ohm": 1800.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          161.25,
+          161.5625
+        ],
+        "midpoint": 161.40625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          174.0625,
+          174.375
+        ],
+        "midpoint": 174.21875
+      },
+      "hysteresis_c": {
+        "midpoint": 12.8125,
+        "min": 12.5,
+        "max": 13.125
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 174.375,
+        "initial_vout_v": 1.801397,
+        "initial_i_load_ma": 1.0008,
+        "settled_off_v": 0.008177467,
+        "vout_obs_max_v": 0.01500899,
+        "ts_cmp_pre_v": 3.586993,
+        "ts_cmp_post_v": 0.004672407,
+        "vout_post_v": 1.767878,
+        "ts_cmp_end_v": 0.004800646,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 4,
+        "transition_temps_c": [
+          174.375,
+          175.0,
+          180.0,
+          190.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 174.0625,
+        "regulated_below_trip_i_load_ma": 1.0006,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 161.25,
+        "initial_vout_v": 0.04381654,
+        "recovered_vout_min_v": 1.801379,
+        "recovered_vout_max_v": 1.801379,
+        "recovered_vout_end_v": 1.801379,
+        "recovered_i_load_ma": 1.0008,
+        "ts_cmp_pre_v": 0.003862178,
+        "ts_cmp_post_v": 3.575864,
+        "vout_post_v": 0.4529899,
+        "ts_cmp_end_v": 3.573941,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 5
+      }
+    },
+    "tt_2.97V_36": {
+      "process": "tt",
+      "supply_v": 2.97,
+      "load_label": "36",
+      "rload_ohm": 36.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          162.8125,
+          163.125
+        ],
+        "midpoint": 162.96875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          176.25,
+          176.5625
+        ],
+        "midpoint": 176.40625
+      },
+      "hysteresis_c": {
+        "midpoint": 13.4375,
+        "min": 13.125,
+        "max": 13.75
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 176.5625,
+        "initial_vout_v": 1.797904,
+        "initial_i_load_ma": 49.9418,
+        "settled_off_v": 1.090516e-05,
+        "vout_obs_max_v": 1.090516e-05,
+        "ts_cmp_pre_v": 2.930041,
+        "ts_cmp_post_v": 0.003095804,
+        "vout_post_v": 0.8438925,
+        "ts_cmp_end_v": 0.003148149,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 5,
+        "transition_temps_c": [
+          176.5625,
+          176.875,
+          177.5,
+          180.0,
+          190.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 176.25,
+        "regulated_below_trip_i_load_ma": 49.9376,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 162.8125,
+        "initial_vout_v": 5.605921e-06,
+        "recovered_vout_min_v": 1.79811,
+        "recovered_vout_max_v": 1.79811,
+        "recovered_vout_end_v": 1.79811,
+        "recovered_i_load_ma": 49.9475,
+        "ts_cmp_pre_v": 0.002766073,
+        "ts_cmp_post_v": 2.830765,
+        "vout_post_v": 0.05608127,
+        "ts_cmp_end_v": 2.914055,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 6
+      }
+    },
+    "ss_2.97V_36": {
+      "process": "ss",
+      "supply_v": 2.97,
+      "load_label": "36",
+      "rload_ohm": 36.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          158.125,
+          158.4375
+        ],
+        "midpoint": 158.28125
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          171.5625,
+          171.875
+        ],
+        "midpoint": 171.71875
+      },
+      "hysteresis_c": {
+        "midpoint": 13.4375,
+        "min": 13.125,
+        "max": 13.75
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 171.875,
+        "initial_vout_v": 1.798046,
+        "initial_i_load_ma": 49.9457,
+        "settled_off_v": 3.955909e-06,
+        "vout_obs_max_v": 3.958769e-06,
+        "ts_cmp_pre_v": 2.927558,
+        "ts_cmp_post_v": 0.003097994,
+        "vout_post_v": 0.6650525,
+        "ts_cmp_end_v": 0.003173074,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 5,
+        "transition_temps_c": [
+          171.875,
+          172.5,
+          175.0,
+          180.0,
+          190.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 171.5625,
+        "regulated_below_trip_i_load_ma": 49.9362,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 158.125,
+        "initial_vout_v": 1.917142e-06,
+        "recovered_vout_min_v": 1.798165,
+        "recovered_vout_max_v": 1.798165,
+        "recovered_vout_end_v": 1.798165,
+        "recovered_i_load_ma": 49.949,
+        "ts_cmp_pre_v": 0.002864403,
+        "ts_cmp_post_v": 2.150597,
+        "vout_post_v": 1.666805e-06,
+        "ts_cmp_end_v": 2.90802,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 6
+      }
+    },
+    "ff_2.97V_36": {
+      "process": "ff",
+      "supply_v": 2.97,
+      "load_label": "36",
+      "rload_ohm": 36.0,
+      "grid_top_c": 180,
+      "t_reset_falling_c": {
+        "bracket": [
+          166.5625,
+          166.875
+        ],
+        "midpoint": 166.71875
+      },
+      "t_trip_rising_c": {
+        "error": "cold_exc: predicate never flips above 180 C within the grid"
+      },
+      "turn_off": {
+        "passed": false,
+        "verdict": "UNRESOLVED",
+        "reasons": [
+          "cold_exc: predicate never flips above 180 C within the grid"
+        ],
+        "at_search_ceiling": true
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 166.5625,
+        "initial_vout_v": 1.662517e-05,
+        "recovered_vout_min_v": 1.797805,
+        "recovered_vout_max_v": 1.797805,
+        "recovered_vout_end_v": 1.797805,
+        "recovered_i_load_ma": 49.939,
+        "ts_cmp_pre_v": 0.002821563,
+        "ts_cmp_post_v": 2.91721,
+        "vout_post_v": 0.2852215,
+        "ts_cmp_end_v": 2.918727,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 7
+      }
+    },
+    "sf_2.97V_36": {
+      "process": "sf",
+      "supply_v": 2.97,
+      "load_label": "36",
+      "rload_ohm": 36.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          156.25,
+          156.5625
+        ],
+        "midpoint": 156.40625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          170,
+          170.3125
+        ],
+        "midpoint": 170.15625
+      },
+      "hysteresis_c": {
+        "midpoint": 13.75,
+        "min": 13.4375,
+        "max": 14.0625
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 170.3125,
+        "initial_vout_v": 1.798149,
+        "initial_i_load_ma": 49.9486,
+        "settled_off_v": 2.320287e-06,
+        "vout_obs_max_v": 2.320319e-06,
+        "ts_cmp_pre_v": 2.925236,
+        "ts_cmp_post_v": 0.0004586407,
+        "vout_post_v": 1.017265,
+        "ts_cmp_end_v": 0.002940637,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 7,
+        "transition_temps_c": [
+          170.3125,
+          170.625,
+          171.25,
+          172.5,
+          175.0,
+          180.0,
+          190.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 170,
+        "regulated_below_trip_i_load_ma": 49.945,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 156.25,
+        "initial_vout_v": 1.06325e-06,
+        "recovered_vout_min_v": 1.798249,
+        "recovered_vout_max_v": 1.798249,
+        "recovered_vout_end_v": 1.798249,
+        "recovered_i_load_ma": 49.9514,
+        "ts_cmp_pre_v": 0.002677898,
+        "ts_cmp_post_v": 2.904487,
+        "vout_post_v": 0.1635855,
+        "ts_cmp_end_v": 2.906041,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 5
+      }
+    },
+    "fs_2.97V_36": {
+      "process": "fs",
+      "supply_v": 2.97,
+      "load_label": "36",
+      "rload_ohm": 36.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          169.0625,
+          169.375
+        ],
+        "midpoint": 169.21875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          182.1875,
+          182.5
+        ],
+        "midpoint": 182.34375
+      },
+      "hysteresis_c": {
+        "midpoint": 13.125,
+        "min": 12.8125,
+        "max": 13.4375
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 182.5,
+        "initial_vout_v": 1.796767,
+        "initial_i_load_ma": 49.9102,
+        "settled_off_v": 5.409306e-05,
+        "vout_obs_max_v": 5.409311e-05,
+        "ts_cmp_pre_v": 2.934553,
+        "ts_cmp_post_v": 0.004560257,
+        "vout_post_v": 0.6852205,
+        "ts_cmp_end_v": 0.00460116,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 3,
+        "transition_temps_c": [
+          182.5,
+          185.0,
+          190.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 182.1875,
+        "regulated_below_trip_i_load_ma": 49.8989,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 169.0625,
+        "initial_vout_v": 3.038899e-05,
+        "recovered_vout_min_v": 1.797421,
+        "recovered_vout_max_v": 1.797421,
+        "recovered_vout_end_v": 1.797421,
+        "recovered_i_load_ma": 49.9284,
+        "ts_cmp_pre_v": 0.003563493,
+        "ts_cmp_post_v": 1.397605,
+        "vout_post_v": 3.044172e-05,
+        "ts_cmp_end_v": 2.921012,
+        "en_min_v": 2.97,
+        "cmp_before_vout_order": false,
+        "released_points_checked": 8
+      }
+    },
+    "tt_3.30V_36": {
+      "process": "tt",
+      "supply_v": 3.3,
+      "load_label": "36",
+      "rload_ohm": 36.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          159.0625,
+          159.375
+        ],
+        "midpoint": 159.21875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          172.8125,
+          173.125
+        ],
+        "midpoint": 172.96875
+      },
+      "hysteresis_c": {
+        "midpoint": 13.75,
+        "min": 13.4375,
+        "max": 14.0625
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 173.125,
+        "initial_vout_v": 1.798148,
+        "initial_i_load_ma": 49.9486,
+        "settled_off_v": 1.107598e-05,
+        "vout_obs_max_v": 1.10785e-05,
+        "ts_cmp_pre_v": 3.256629,
+        "ts_cmp_post_v": 0.003281767,
+        "vout_post_v": 0.7041798,
+        "ts_cmp_end_v": 0.003330681,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 5,
+        "transition_temps_c": [
+          173.125,
+          173.75,
+          175.0,
+          180.0,
+          190.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 172.8125,
+        "regulated_below_trip_i_load_ma": 49.9447,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 159.0625,
+        "initial_vout_v": 5.591742e-06,
+        "recovered_vout_min_v": 1.798314,
+        "recovered_vout_max_v": 1.798314,
+        "recovered_vout_end_v": 1.798314,
+        "recovered_i_load_ma": 49.9532,
+        "ts_cmp_pre_v": 0.002951119,
+        "ts_cmp_post_v": 3.240466,
+        "vout_post_v": 0.3092099,
+        "ts_cmp_end_v": 3.241644,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 7
+      }
+    },
+    "ss_3.30V_36": {
+      "process": "ss",
+      "supply_v": 3.3,
+      "load_label": "36",
+      "rload_ohm": 36.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          153.75,
+          154.0625
+        ],
+        "midpoint": 153.90625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          167.1875,
+          167.5
+        ],
+        "midpoint": 167.34375
+      },
+      "hysteresis_c": {
+        "midpoint": 13.4375,
+        "min": 13.125,
+        "max": 13.75
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 167.5,
+        "initial_vout_v": 1.79824,
+        "initial_i_load_ma": 49.9511,
+        "settled_off_v": 3.590096e-06,
+        "vout_obs_max_v": 3.591528e-06,
+        "ts_cmp_pre_v": 3.253996,
+        "ts_cmp_post_v": 0.003292154,
+        "vout_post_v": 0.6869421,
+        "ts_cmp_end_v": 0.003388835,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 4,
+        "transition_temps_c": [
+          167.5,
+          170.0,
+          180.0
+        ],
+        "shutdown_from_power_up_temps_c": [
+          190.0
+        ],
+        "regulated_below_trip_temp_c": 167.1875,
+        "regulated_below_trip_i_load_ma": 49.9403,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 153.75,
+        "initial_vout_v": 1.731983e-06,
+        "recovered_vout_min_v": 1.798339,
+        "recovered_vout_max_v": 1.798339,
+        "recovered_vout_end_v": 1.798339,
+        "recovered_i_load_ma": 49.9539,
+        "ts_cmp_pre_v": 0.003081252,
+        "ts_cmp_post_v": 2.856318,
+        "vout_post_v": 0.03320803,
+        "ts_cmp_end_v": 3.235295,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 5
+      }
+    },
+    "ff_3.30V_36": {
+      "process": "ff",
+      "supply_v": 3.3,
+      "load_label": "36",
+      "rload_ohm": 36.0,
+      "grid_top_c": 180,
+      "t_reset_falling_c": {
+        "bracket": [
+          163.75,
+          164.0625
+        ],
+        "midpoint": 163.90625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          177.5,
+          177.8125
+        ],
+        "midpoint": 177.65625
+      },
+      "hysteresis_c": {
+        "midpoint": 13.75,
+        "min": 13.4375,
+        "max": 14.0625
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 177.8125,
+        "initial_vout_v": 1.797775,
+        "initial_i_load_ma": 49.9382,
+        "settled_off_v": 3.546766e-05,
+        "vout_obs_max_v": 3.546774e-05,
+        "ts_cmp_pre_v": 3.258812,
+        "ts_cmp_post_v": 0.003477439,
+        "vout_post_v": 0.6678876,
+        "ts_cmp_end_v": 0.003528479,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 4,
+        "transition_temps_c": [
+          177.8125,
+          178.125,
+          178.75,
+          180.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 177.5,
+        "regulated_below_trip_i_load_ma": 49.9325,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 163.75,
+        "initial_vout_v": 1.889991e-05,
+        "recovered_vout_min_v": 1.798131,
+        "recovered_vout_max_v": 1.798131,
+        "recovered_vout_end_v": 1.798131,
+        "recovered_i_load_ma": 49.9481,
+        "ts_cmp_pre_v": 0.002995463,
+        "ts_cmp_post_v": 3.244817,
+        "vout_post_v": 0.360868,
+        "ts_cmp_end_v": 3.246003,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 6
+      }
+    },
+    "sf_3.30V_36": {
+      "process": "sf",
+      "supply_v": 3.3,
+      "load_label": "36",
+      "rload_ohm": 36.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          152.8125,
+          153.125
+        ],
+        "midpoint": 152.96875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          166.5625,
+          166.875
+        ],
+        "midpoint": 166.71875
+      },
+      "hysteresis_c": {
+        "midpoint": 13.75,
+        "min": 13.4375,
+        "max": 14.0625
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 166.875,
+        "initial_vout_v": 1.798326,
+        "initial_i_load_ma": 49.9535,
+        "settled_off_v": 2.244946e-06,
+        "vout_obs_max_v": 2.244946e-06,
+        "ts_cmp_pre_v": 3.251577,
+        "ts_cmp_post_v": 0.003096353,
+        "vout_post_v": 0.6812902,
+        "ts_cmp_end_v": 0.003141401,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 5,
+        "transition_temps_c": [
+          166.875,
+          167.5,
+          170.0,
+          180.0
+        ],
+        "shutdown_from_power_up_temps_c": [
+          190.0
+        ],
+        "regulated_below_trip_temp_c": 166.5625,
+        "regulated_below_trip_i_load_ma": 49.9484,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 152.8125,
+        "initial_vout_v": 1.031958e-06,
+        "recovered_vout_min_v": 1.79841,
+        "recovered_vout_max_v": 1.79841,
+        "recovered_vout_end_v": 1.79841,
+        "recovered_i_load_ma": 49.9558,
+        "ts_cmp_pre_v": 0.002876809,
+        "ts_cmp_post_v": 3.232072,
+        "vout_post_v": 0.2749322,
+        "ts_cmp_end_v": 3.232985,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 5
+      }
+    },
+    "fs_3.30V_36": {
+      "process": "fs",
+      "supply_v": 3.3,
+      "load_label": "36",
+      "rload_ohm": 36.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          165.3125,
+          165.625
+        ],
+        "midpoint": 165.46875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          178.75,
+          179.0625
+        ],
+        "midpoint": 178.90625
+      },
+      "hysteresis_c": {
+        "midpoint": 13.4375,
+        "min": 13.125,
+        "max": 13.75
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 179.0625,
+        "initial_vout_v": 1.797327,
+        "initial_i_load_ma": 49.9258,
+        "settled_off_v": 5.632972e-05,
+        "vout_obs_max_v": 5.633427e-05,
+        "ts_cmp_pre_v": 3.261333,
+        "ts_cmp_post_v": 0.004652149,
+        "vout_post_v": 0.7169382,
+        "ts_cmp_end_v": 0.004720188,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 4,
+        "transition_temps_c": [
+          179.0625,
+          179.375,
+          180.0,
+          190.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 178.75,
+        "regulated_below_trip_i_load_ma": 49.916,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 165.3125,
+        "initial_vout_v": 3.107934e-05,
+        "recovered_vout_min_v": 1.797825,
+        "recovered_vout_max_v": 1.797825,
+        "recovered_vout_end_v": 1.797825,
+        "recovered_i_load_ma": 49.9396,
+        "ts_cmp_pre_v": 0.003699,
+        "ts_cmp_post_v": 3.247698,
+        "vout_post_v": 0.2615306,
+        "ts_cmp_end_v": 3.248655,
+        "en_min_v": 3.3,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 6
+      }
+    },
+    "tt_3.63V_36": {
+      "process": "tt",
+      "supply_v": 3.63,
+      "load_label": "36",
+      "rload_ohm": 36.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          155.0,
+          155.3125
+        ],
+        "midpoint": 155.15625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          168.75,
+          169.0625
+        ],
+        "midpoint": 168.90625
+      },
+      "hysteresis_c": {
+        "midpoint": 13.75,
+        "min": 13.4375,
+        "max": 14.0625
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 169.0625,
+        "initial_vout_v": 1.798322,
+        "initial_i_load_ma": 49.9534,
+        "settled_off_v": 1.158165e-05,
+        "vout_obs_max_v": 1.158459e-05,
+        "ts_cmp_pre_v": 3.583221,
+        "ts_cmp_post_v": 0.00331102,
+        "vout_post_v": 0.820065,
+        "ts_cmp_end_v": 0.003515403,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 5,
+        "transition_temps_c": [
+          169.0625,
+          169.375,
+          170.0,
+          180.0
+        ],
+        "shutdown_from_power_up_temps_c": [
+          190.0
+        ],
+        "regulated_below_trip_temp_c": 168.75,
+        "regulated_below_trip_i_load_ma": 49.9499,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 155.0,
+        "initial_vout_v": 5.819345e-06,
+        "recovered_vout_min_v": 1.798457,
+        "recovered_vout_max_v": 1.798457,
+        "recovered_vout_end_v": 1.798457,
+        "recovered_i_load_ma": 49.9571,
+        "ts_cmp_pre_v": 0.003152465,
+        "ts_cmp_post_v": 3.568311,
+        "vout_post_v": 0.4869745,
+        "ts_cmp_end_v": 3.569113,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 4
+      }
+    },
+    "ss_3.63V_36": {
+      "process": "ss",
+      "supply_v": 3.63,
+      "load_label": "36",
+      "rload_ohm": 36.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          149.0625,
+          149.375
+        ],
+        "midpoint": 149.21875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          162.5,
+          162.8125
+        ],
+        "midpoint": 162.65625
+      },
+      "hysteresis_c": {
+        "midpoint": 13.4375,
+        "min": 13.125,
+        "max": 13.75
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 162.8125,
+        "initial_vout_v": 1.79838,
+        "initial_i_load_ma": 49.955,
+        "settled_off_v": 3.327288e-06,
+        "vout_obs_max_v": 3.327404e-06,
+        "ts_cmp_pre_v": 3.580316,
+        "ts_cmp_post_v": 0.003533908,
+        "vout_post_v": 0.6115804,
+        "ts_cmp_end_v": 0.003621965,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 7,
+        "transition_temps_c": [
+          162.8125,
+          163.125,
+          163.75,
+          165.0,
+          170.0
+        ],
+        "shutdown_from_power_up_temps_c": [
+          180.0,
+          190.0
+        ],
+        "regulated_below_trip_temp_c": 162.5,
+        "regulated_below_trip_i_load_ma": 49.9368,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 149.0625,
+        "initial_vout_v": 1.594139e-06,
+        "recovered_vout_min_v": 1.798464,
+        "recovered_vout_max_v": 1.798464,
+        "recovered_vout_end_v": 1.798464,
+        "recovered_i_load_ma": 49.9573,
+        "ts_cmp_pre_v": 0.003326769,
+        "ts_cmp_post_v": 3.293123,
+        "vout_post_v": 0.1568113,
+        "ts_cmp_end_v": 3.562472,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 6
+      }
+    },
+    "ff_3.63V_36": {
+      "process": "ff",
+      "supply_v": 3.63,
+      "load_label": "36",
+      "rload_ohm": 36.0,
+      "grid_top_c": 180,
+      "t_reset_falling_c": {
+        "bracket": [
+          160.3125,
+          160.625
+        ],
+        "midpoint": 160.46875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          174.375,
+          174.6875
+        ],
+        "midpoint": 174.53125
+      },
+      "hysteresis_c": {
+        "midpoint": 14.0625,
+        "min": 13.75,
+        "max": 14.375
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 174.6875,
+        "initial_vout_v": 1.798062,
+        "initial_i_load_ma": 49.9462,
+        "settled_off_v": 4.317164e-05,
+        "vout_obs_max_v": 4.317171e-05,
+        "ts_cmp_pre_v": 3.585423,
+        "ts_cmp_post_v": 0.003641203,
+        "vout_post_v": 0.5745543,
+        "ts_cmp_end_v": 0.003684609,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 3,
+        "transition_temps_c": [
+          174.6875,
+          175.0,
+          180.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 174.375,
+        "regulated_below_trip_i_load_ma": 49.9404,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 160.3125,
+        "initial_vout_v": 2.261865e-05,
+        "recovered_vout_min_v": 1.798345,
+        "recovered_vout_max_v": 1.798345,
+        "recovered_vout_end_v": 1.798345,
+        "recovered_i_load_ma": 49.954,
+        "ts_cmp_pre_v": 0.003175123,
+        "ts_cmp_post_v": 3.572621,
+        "vout_post_v": 0.5218613,
+        "ts_cmp_end_v": 3.573515,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 5
+      }
+    },
+    "sf_3.63V_36": {
+      "process": "sf",
+      "supply_v": 3.63,
+      "load_label": "36",
+      "rload_ohm": 36.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          148.75,
+          149.0625
+        ],
+        "midpoint": 148.90625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          162.5,
+          162.8125
+        ],
+        "midpoint": 162.65625
+      },
+      "hysteresis_c": {
+        "midpoint": 13.75,
+        "min": 13.4375,
+        "max": 14.0625
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 162.8125,
+        "initial_vout_v": 1.798457,
+        "initial_i_load_ma": 49.9571,
+        "settled_off_v": 2.232026e-06,
+        "vout_obs_max_v": 2.232029e-06,
+        "ts_cmp_pre_v": 3.577921,
+        "ts_cmp_post_v": 0.003272483,
+        "vout_post_v": 0.8256754,
+        "ts_cmp_end_v": 0.003342308,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 7,
+        "transition_temps_c": [
+          162.8125,
+          163.125,
+          163.75,
+          165.0,
+          170.0
+        ],
+        "shutdown_from_power_up_temps_c": [
+          180.0,
+          190.0
+        ],
+        "regulated_below_trip_temp_c": 162.5,
+        "regulated_below_trip_i_load_ma": 49.9513,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 148.75,
+        "initial_vout_v": 1.025239e-06,
+        "recovered_vout_min_v": 1.798531,
+        "recovered_vout_max_v": 1.798531,
+        "recovered_vout_end_v": 1.798531,
+        "recovered_i_load_ma": 49.9592,
+        "ts_cmp_pre_v": 0.003086524,
+        "ts_cmp_post_v": 3.559516,
+        "vout_post_v": 0.4821205,
+        "ts_cmp_end_v": 3.560396,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 5
+      }
+    },
+    "fs_3.63V_36": {
+      "process": "fs",
+      "supply_v": 3.63,
+      "load_label": "36",
+      "rload_ohm": 36.0,
+      "grid_top_c": 190,
+      "t_reset_falling_c": {
+        "bracket": [
+          161.25,
+          161.5625
+        ],
+        "midpoint": 161.40625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          175.0,
+          175.3125
+        ],
+        "midpoint": 175.15625
+      },
+      "hysteresis_c": {
+        "midpoint": 13.75,
+        "min": 13.4375,
+        "max": 14.0625
+      },
+      "turn_off": {
+        "passed": true,
+        "verdict": "PASS",
+        "class": "transition",
+        "reasons": [],
+        "temp_c": 175.3125,
+        "initial_vout_v": 1.7977,
+        "initial_i_load_ma": 49.9361,
+        "settled_off_v": 6.135485e-05,
+        "vout_obs_max_v": 6.135806e-05,
+        "ts_cmp_pre_v": 3.587985,
+        "ts_cmp_post_v": 0.004820285,
+        "vout_post_v": 0.5878932,
+        "ts_cmp_end_v": 0.004870238,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "tripped_points_checked": 6,
+        "transition_temps_c": [
+          175.3125,
+          175.625,
+          176.25,
+          177.5,
+          180.0,
+          190.0
+        ],
+        "shutdown_from_power_up_temps_c": [],
+        "regulated_below_trip_temp_c": 175.0,
+        "regulated_below_trip_i_load_ma": 49.9264,
+        "touches_search_ceiling": false
+      },
+      "recovery": {
+        "passed": true,
+        "verdict": "PASS",
+        "reasons": [],
+        "temp_c": 161.25,
+        "initial_vout_v": 3.320212e-05,
+        "recovered_vout_min_v": 1.798096,
+        "recovered_vout_max_v": 1.798096,
+        "recovered_vout_end_v": 1.798096,
+        "recovered_i_load_ma": 49.9471,
+        "ts_cmp_pre_v": 0.003865151,
+        "ts_cmp_post_v": 3.575977,
+        "vout_post_v": 0.3772066,
+        "ts_cmp_end_v": 3.576176,
+        "en_min_v": 3.63,
+        "cmp_before_vout_order": true,
+        "released_points_checked": 5
+      }
+    }
+  },
+  "summary": {
+    "n_cases": 30,
+    "turn_off_pass": 29,
+    "recovery_pass": 30,
+    "unresolved_cases": [
+      "ff_2.97V_36"
+    ],
+    "failed_cases": [],
+    "incomplete_cases": [],
+    "shutdown_from_power_up_points": 14,
+    "cases_with_shutdown_from_power_up": [
+      "ss_3.30V_1.8k",
+      "sf_3.30V_1.8k",
+      "tt_3.63V_1.8k",
+      "ss_3.63V_1.8k",
+      "sf_3.63V_1.8k",
+      "ss_3.30V_36",
+      "sf_3.30V_36",
+      "tt_3.63V_36",
+      "ss_3.63V_36",
+      "sf_3.63V_36"
+    ],
+    "all_turn_off_passed": false,
+    "all_recovery_passed": true,
+    "all_passed": false
+  },
+  "comparison_vs_historical_light_load": {
+    "historical_record_id": "20261105-202028-97cd9a9e-qual-15corner",
+    "historical_pdk_commit": "c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+    "max_abs_delta_trip_mid_c": 0.0,
+    "max_abs_delta_reset_mid_c": 0.3125,
+    "corners": {
+      "tt_2.97V": {
+        "historical_trip_bracket": [
+          175.625,
+          175.9375
+        ],
+        "historical_trip_mid": 175.78125,
+        "historical_reset_bracket": [
+          162.8125,
+          163.125
+        ],
+        "historical_reset_mid": 162.96875,
+        "historical_hyst_mid": 12.8125,
+        "new_trip_bracket": [
+          175.625,
+          175.9375
+        ],
+        "new_trip_mid": 175.78125,
+        "new_reset_bracket": [
+          162.8125,
+          163.125
+        ],
+        "new_reset_mid": 162.96875,
+        "new_hyst_mid": 12.8125,
+        "delta_trip_mid_c": 0.0,
+        "delta_reset_mid_c": 0.0,
+        "delta_hyst_mid_c": 0.0,
+        "status": "compared"
+      },
+      "ss_2.97V": {
+        "historical_trip_bracket": [
+          170.9375,
+          171.25
+        ],
+        "historical_trip_mid": 171.09375,
+        "historical_reset_bracket": [
+          158.125,
+          158.4375
+        ],
+        "historical_reset_mid": 158.28125,
+        "historical_hyst_mid": 12.8125,
+        "new_trip_bracket": [
+          170.9375,
+          171.25
+        ],
+        "new_trip_mid": 171.09375,
+        "new_reset_bracket": [
+          158.125,
+          158.4375
+        ],
+        "new_reset_mid": 158.28125,
+        "new_hyst_mid": 12.8125,
+        "delta_trip_mid_c": 0.0,
+        "delta_reset_mid_c": 0.0,
+        "delta_hyst_mid_c": 0.0,
+        "status": "compared"
+      },
+      "ff_2.97V": {
+        "historical_trip_bracket": [
+          179.6875,
+          180
+        ],
+        "historical_trip_mid": 179.84375,
+        "historical_reset_bracket": [
+          166.5625,
+          166.875
+        ],
+        "historical_reset_mid": 166.71875,
+        "historical_hyst_mid": 13.125,
+        "new_trip_bracket": [
+          179.6875,
+          180
+        ],
+        "new_trip_mid": 179.84375,
+        "new_reset_bracket": [
+          166.5625,
+          166.875
+        ],
+        "new_reset_mid": 166.71875,
+        "new_hyst_mid": 13.125,
+        "delta_trip_mid_c": 0.0,
+        "delta_reset_mid_c": 0.0,
+        "delta_hyst_mid_c": 0.0,
+        "status": "compared"
+      },
+      "sf_2.97V": {
+        "historical_trip_bracket": [
+          169.375,
+          169.6875
+        ],
+        "historical_trip_mid": 169.53125,
+        "historical_reset_bracket": [
+          156.25,
+          156.5625
+        ],
+        "historical_reset_mid": 156.40625,
+        "historical_hyst_mid": 13.125,
+        "new_trip_bracket": [
+          169.375,
+          169.6875
+        ],
+        "new_trip_mid": 169.53125,
+        "new_reset_bracket": [
+          156.25,
+          156.5625
+        ],
+        "new_reset_mid": 156.40625,
+        "new_hyst_mid": 13.125,
+        "delta_trip_mid_c": 0.0,
+        "delta_reset_mid_c": 0.0,
+        "delta_hyst_mid_c": 0.0,
+        "status": "compared"
+      },
+      "fs_2.97V": {
+        "historical_trip_bracket": [
+          181.25,
+          181.5625
+        ],
+        "historical_trip_mid": 181.40625,
+        "historical_reset_bracket": [
+          168.75,
+          169.0625
+        ],
+        "historical_reset_mid": 168.90625,
+        "historical_hyst_mid": 12.5,
+        "new_trip_bracket": [
+          181.25,
+          181.5625
+        ],
+        "new_trip_mid": 181.40625,
+        "new_reset_bracket": [
+          169.0625,
+          169.375
+        ],
+        "new_reset_mid": 169.21875,
+        "new_hyst_mid": 12.1875,
+        "delta_trip_mid_c": 0.0,
+        "delta_reset_mid_c": 0.3125,
+        "delta_hyst_mid_c": -0.3125,
+        "status": "compared"
+      },
+      "tt_3.30V": {
+        "historical_trip_bracket": [
+          172.1875,
+          172.5
+        ],
+        "historical_trip_mid": 172.34375,
+        "historical_reset_bracket": [
+          159.0625,
+          159.375
+        ],
+        "historical_reset_mid": 159.21875,
+        "historical_hyst_mid": 13.125,
+        "new_trip_bracket": [
+          172.1875,
+          172.5
+        ],
+        "new_trip_mid": 172.34375,
+        "new_reset_bracket": [
+          159.0625,
+          159.375
+        ],
+        "new_reset_mid": 159.21875,
+        "new_hyst_mid": 13.125,
+        "delta_trip_mid_c": 0.0,
+        "delta_reset_mid_c": 0.0,
+        "delta_hyst_mid_c": 0.0,
+        "status": "compared"
+      },
+      "ss_3.30V": {
+        "historical_trip_bracket": [
+          166.5625,
+          166.875
+        ],
+        "historical_trip_mid": 166.71875,
+        "historical_reset_bracket": [
+          153.75,
+          154.0625
+        ],
+        "historical_reset_mid": 153.90625,
+        "historical_hyst_mid": 12.8125,
+        "new_trip_bracket": [
+          166.5625,
+          166.875
+        ],
+        "new_trip_mid": 166.71875,
+        "new_reset_bracket": [
+          153.75,
+          154.0625
+        ],
+        "new_reset_mid": 153.90625,
+        "new_hyst_mid": 12.8125,
+        "delta_trip_mid_c": 0.0,
+        "delta_reset_mid_c": 0.0,
+        "delta_hyst_mid_c": 0.0,
+        "status": "compared"
+      },
+      "ff_3.30V": {
+        "historical_trip_bracket": [
+          176.875,
+          177.1875
+        ],
+        "historical_trip_mid": 177.03125,
+        "historical_reset_bracket": [
+          163.75,
+          164.0625
+        ],
+        "historical_reset_mid": 163.90625,
+        "historical_hyst_mid": 13.125,
+        "new_trip_bracket": [
+          176.875,
+          177.1875
+        ],
+        "new_trip_mid": 177.03125,
+        "new_reset_bracket": [
+          163.75,
+          164.0625
+        ],
+        "new_reset_mid": 163.90625,
+        "new_hyst_mid": 13.125,
+        "delta_trip_mid_c": 0.0,
+        "delta_reset_mid_c": 0.0,
+        "delta_hyst_mid_c": 0.0,
+        "status": "compared"
+      },
+      "sf_3.30V": {
+        "historical_trip_bracket": [
+          165.9375,
+          166.25
+        ],
+        "historical_trip_mid": 166.09375,
+        "historical_reset_bracket": [
+          152.8125,
+          153.125
+        ],
+        "historical_reset_mid": 152.96875,
+        "historical_hyst_mid": 13.125,
+        "new_trip_bracket": [
+          165.9375,
+          166.25
+        ],
+        "new_trip_mid": 166.09375,
+        "new_reset_bracket": [
+          152.8125,
+          153.125
+        ],
+        "new_reset_mid": 152.96875,
+        "new_hyst_mid": 13.125,
+        "delta_trip_mid_c": 0.0,
+        "delta_reset_mid_c": 0.0,
+        "delta_hyst_mid_c": 0.0,
+        "status": "compared"
+      },
+      "fs_3.30V": {
+        "historical_trip_bracket": [
+          178.125,
+          178.4375
+        ],
+        "historical_trip_mid": 178.28125,
+        "historical_reset_bracket": [
+          165.3125,
+          165.625
+        ],
+        "historical_reset_mid": 165.46875,
+        "historical_hyst_mid": 12.8125,
+        "new_trip_bracket": [
+          178.125,
+          178.4375
+        ],
+        "new_trip_mid": 178.28125,
+        "new_reset_bracket": [
+          165.3125,
+          165.625
+        ],
+        "new_reset_mid": 165.46875,
+        "new_hyst_mid": 12.8125,
+        "delta_trip_mid_c": 0.0,
+        "delta_reset_mid_c": 0.0,
+        "delta_hyst_mid_c": 0.0,
+        "status": "compared"
+      },
+      "tt_3.63V": {
+        "historical_trip_bracket": [
+          168.125,
+          168.4375
+        ],
+        "historical_trip_mid": 168.28125,
+        "historical_reset_bracket": [
+          155.0,
+          155.3125
+        ],
+        "historical_reset_mid": 155.15625,
+        "historical_hyst_mid": 13.125,
+        "new_trip_bracket": [
+          168.125,
+          168.4375
+        ],
+        "new_trip_mid": 168.28125,
+        "new_reset_bracket": [
+          155.0,
+          155.3125
+        ],
+        "new_reset_mid": 155.15625,
+        "new_hyst_mid": 13.125,
+        "delta_trip_mid_c": 0.0,
+        "delta_reset_mid_c": 0.0,
+        "delta_hyst_mid_c": 0.0,
+        "status": "compared"
+      },
+      "ss_3.63V": {
+        "historical_trip_bracket": [
+          161.875,
+          162.1875
+        ],
+        "historical_trip_mid": 162.03125,
+        "historical_reset_bracket": [
+          149.0625,
+          149.375
+        ],
+        "historical_reset_mid": 149.21875,
+        "historical_hyst_mid": 12.8125,
+        "new_trip_bracket": [
+          161.875,
+          162.1875
+        ],
+        "new_trip_mid": 162.03125,
+        "new_reset_bracket": [
+          149.0625,
+          149.375
+        ],
+        "new_reset_mid": 149.21875,
+        "new_hyst_mid": 12.8125,
+        "delta_trip_mid_c": 0.0,
+        "delta_reset_mid_c": 0.0,
+        "delta_hyst_mid_c": 0.0,
+        "status": "compared"
+      },
+      "ff_3.63V": {
+        "historical_trip_bracket": [
+          173.4375,
+          173.75
+        ],
+        "historical_trip_mid": 173.59375,
+        "historical_reset_bracket": [
+          160.3125,
+          160.625
+        ],
+        "historical_reset_mid": 160.46875,
+        "historical_hyst_mid": 13.125,
+        "new_trip_bracket": [
+          173.4375,
+          173.75
+        ],
+        "new_trip_mid": 173.59375,
+        "new_reset_bracket": [
+          160.3125,
+          160.625
+        ],
+        "new_reset_mid": 160.46875,
+        "new_hyst_mid": 13.125,
+        "delta_trip_mid_c": 0.0,
+        "delta_reset_mid_c": 0.0,
+        "delta_hyst_mid_c": 0.0,
+        "status": "compared"
+      },
+      "sf_3.63V": {
+        "historical_trip_bracket": [
+          162.1875,
+          162.5
+        ],
+        "historical_trip_mid": 162.34375,
+        "historical_reset_bracket": [
+          148.75,
+          149.0625
+        ],
+        "historical_reset_mid": 148.90625,
+        "historical_hyst_mid": 13.4375,
+        "new_trip_bracket": [
+          162.1875,
+          162.5
+        ],
+        "new_trip_mid": 162.34375,
+        "new_reset_bracket": [
+          148.75,
+          149.0625
+        ],
+        "new_reset_mid": 148.90625,
+        "new_hyst_mid": 13.4375,
+        "delta_trip_mid_c": 0.0,
+        "delta_reset_mid_c": 0.0,
+        "delta_hyst_mid_c": 0.0,
+        "status": "compared"
+      },
+      "fs_3.63V": {
+        "historical_trip_bracket": [
+          174.0625,
+          174.375
+        ],
+        "historical_trip_mid": 174.21875,
+        "historical_reset_bracket": [
+          161.25,
+          161.5625
+        ],
+        "historical_reset_mid": 161.40625,
+        "historical_hyst_mid": 12.8125,
+        "new_trip_bracket": [
+          174.0625,
+          174.375
+        ],
+        "new_trip_mid": 174.21875,
+        "new_reset_bracket": [
+          161.25,
+          161.5625
+        ],
+        "new_reset_mid": 161.40625,
+        "new_hyst_mid": 12.8125,
+        "delta_trip_mid_c": 0.0,
+        "delta_reset_mid_c": 0.0,
+        "delta_hyst_mid_c": 0.0,
+        "status": "compared"
+      }
+    }
+  },
+  "bisection_tol_c": 0.3125,
+  "grid_top_c": {
+    "ff": 180
+  },
+  "n_points": 703,
+  "jobs": [
+    "klt-sim-0074ecf6f829",
+    "klt-sim-02b90349856f",
+    "klt-sim-092b9cb63b4e",
+    "klt-sim-0a146c2bfc0c",
+    "klt-sim-0b9adc826c1c",
+    "klt-sim-0f48135b746c",
+    "klt-sim-12d27beb1226",
+    "klt-sim-14382ee2abb2",
+    "klt-sim-14949efcbbad",
+    "klt-sim-17e27e1f5443",
+    "klt-sim-198ee2897d96",
+    "klt-sim-1adfefaacc52",
+    "klt-sim-1e32acbc4846",
+    "klt-sim-22b4456215c4",
+    "klt-sim-25a9498c7217",
+    "klt-sim-28d25aac7223",
+    "klt-sim-2d5c907e9700",
+    "klt-sim-40f914ef782a",
+    "klt-sim-4499b0a123a6",
+    "klt-sim-4613ff3b47ca",
+    "klt-sim-4992a891aa0b",
+    "klt-sim-49f3f149cd4e",
+    "klt-sim-4b5714d5318b",
+    "klt-sim-4b7d5327f6b7",
+    "klt-sim-4d1d573b5552",
+    "klt-sim-51b9b0aaa7a7",
+    "klt-sim-553e89782639",
+    "klt-sim-5c1b35b57500",
+    "klt-sim-5f05b21d04e4",
+    "klt-sim-60415bbd26f8",
+    "klt-sim-61076b3910ab",
+    "klt-sim-676bc42df4c3",
+    "klt-sim-676ecc7267eb",
+    "klt-sim-6928d1b21ce9",
+    "klt-sim-6d20495d1ac0",
+    "klt-sim-70785f7ea583",
+    "klt-sim-7277363cf5fd",
+    "klt-sim-72b44cc2dd5a",
+    "klt-sim-76ad5919c594",
+    "klt-sim-783184c3366c",
+    "klt-sim-7e3c6a5ce7cf",
+    "klt-sim-849f59a02712",
+    "klt-sim-87e16ea357e5",
+    "klt-sim-890d8ae2b145",
+    "klt-sim-8cf76e1d862c",
+    "klt-sim-909134b92729",
+    "klt-sim-90dc39329566",
+    "klt-sim-91fb7a52efd4",
+    "klt-sim-937485c6d2c4",
+    "klt-sim-9956af15c914",
+    "klt-sim-9e53bce56293",
+    "klt-sim-9ecbf75d78a2",
+    "klt-sim-a23ad1c865f3",
+    "klt-sim-a25009c75fb3",
+    "klt-sim-a26d69447e78",
+    "klt-sim-a55a1eb69901",
+    "klt-sim-a97fbae61062",
+    "klt-sim-b1e9ede069a0",
+    "klt-sim-b26e00f31909",
+    "klt-sim-b32277f872fd",
+    "klt-sim-b96ab15bcd59",
+    "klt-sim-b9fa4897b31a",
+    "klt-sim-ba2273594cb2",
+    "klt-sim-be0c81136696",
+    "klt-sim-bf2c55ab35c2",
+    "klt-sim-c097023fc066",
+    "klt-sim-c94b90d862e3",
+    "klt-sim-c94bab810580",
+    "klt-sim-caf65862d345",
+    "klt-sim-caff81b72454",
+    "klt-sim-d114e176cac3",
+    "klt-sim-d3c59f28a156",
+    "klt-sim-d5c5269c9ab1",
+    "klt-sim-d8dd5bb7a62a",
+    "klt-sim-d934b0dd7cb0",
+    "klt-sim-d9bbe5edb107",
+    "klt-sim-e54a9632d63f",
+    "klt-sim-e66ec79f3286",
+    "klt-sim-e86d0747b432",
+    "klt-sim-e945f814547d",
+    "klt-sim-eaf1c12e1eb7",
+    "klt-sim-ebfd0d39d747",
+    "klt-sim-ec14b16dd7c6",
+    "klt-sim-ec589b6eb67d",
+    "klt-sim-ee8d62373de2",
+    "klt-sim-f54925a44a82",
+    "klt-sim-f65f989acd85",
+    "klt-sim-f98226c8edae",
+    "klt-sim-fb047acb0784",
+    "klt-sim-fb10f53a491e",
+    "klt-sim-fb8c81b37cd6",
+    "klt-sim-fc347cf0c8ec",
+    "klt-sim-ff85faa4a924",
+    "klt-sim-ff986e86ee3c"
+  ],
+  "complete": true,
+  "solver_diagnostics": {
+    "n_points_checked": 703,
+    "n_points_with_diagnostic": 0,
+    "n_failures_logged": 0
+  },
+  "tools": {
+    "ngspice": "ngspice-47 : Circuit level simulation program",
+    "xschem": "XSCHEM V3.4.7",
+    "platform": "Linux 7.0.0-1018-aws x86_64",
+    "python": "3.12.3",
+    "declared": {
+      "ngspice": "42",
+      "xschem": "3.4.4"
+    },
+    "on_baseline": false
+  },
+  "klt": {
+    "submitting_client": "0.9.0",
+    "recorded_points": {
+      "client": [
+        "0.9.0"
+      ],
+      "runner": [
+        "0.9.0"
+      ],
+      "n_points_without_klt_version": 0
+    }
+  },
+  "worker_engines": [
+    {
+      "engine": "ngspice",
+      "engine_host": "worker",
+      "engine_version": "47"
+    }
+  ],
+  "pdk": {
+    "variant": "sky130A",
+    "installed_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "pinned_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "lib": "/home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice"
+  },
+  "worker_pdk": {
+    "pinned_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "n_points": 703,
+    "n_unavailable": 0,
+    "all_executed_and_matched_pin": true,
+    "distinct_stamps": [
+      {
+        "stamp_scope": "executed",
+        "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "open_pdks_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "pdk_stamp_comparison": "match",
+        "matches_pin": true,
+        "n_points": 703
+      }
+    ]
+  },
+  "coverage_limits": {
+    "model_extrapolation": {
+      "characterized_max_c": 125,
+      "n_points_above_characterized_max": 703,
+      "n_points_total": 703,
+      "note": "every point above 125 C runs the pinned sky130 models in extrapolation beyond DR-004's characterized range; brackets there are lower confidence than an in-axis point and unverified against silicon"
+    },
+    "search_ceiling": {
+      "per_process_grid_top_c": {
+        "ff": 180
+      },
+      "unresolved_at_ceiling": [
+        "ff_2.97V_36"
+      ],
+      "bracket_touching_ceiling": [
+        "ff_2.97V_1.8k"
+      ],
+      "note": "a process with a lowered grid top is not simulated above it (PDK model extrapolation limit, issue #231); an unresolved crossing there is reported, never graded"
+    },
+    "preparation_stimulus_limit": {
+      "ix_amp_a": {
+        "hot": 5e-07,
+        "cold_exc": -5e-07
+      },
+      "cases": [
+        "sf_3.30V_1.8k",
+        "sf_3.30V_36",
+        "sf_3.63V_1.8k",
+        "sf_3.63V_36",
+        "ss_3.30V_1.8k",
+        "ss_3.30V_36",
+        "ss_3.63V_1.8k",
+        "ss_3.63V_36",
+        "tt_3.63V_1.8k",
+        "tt_3.63V_36"
+      ],
+      "n_points": 14,
+      "note": "the fixed preparation pulse is the comparator staircase's; far enough above T_trip it can no longer hold the DUT in regulation, so that point is already in shutdown at power-up (comparator tripped, VOUT off, EN asserted). Those points are graded as a held shutdown and the regulated-to-off transition is graded at the bracket edge"
+    },
+    "unresolved_cases": [
+      "ff_2.97V_36"
+    ],
+    "failed_cases": [],
+    "worker_provenance": {
+      "pinned_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "n_points": 703,
+      "n_unavailable": 0,
+      "all_executed_and_matched_pin": true,
+      "distinct_stamps": [
+        {
+          "stamp_scope": "executed",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "open_pdks_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "pdk_stamp_comparison": "match",
+          "matches_pin": true,
+          "n_points": 703
+        }
+      ]
+    }
+  },
+  "fingerprints": {
+    "dut_schematic_path": "design/ldo_3v3in_1v8out.sch",
+    "dut_schematic_sha256": "1378c2d440e6ffc2224091972a162357c2634600e6e56cb51e4d6f96159fd2e3",
+    "testbench_schematic_path": "sim/thermal/testbench/tb_thermal_trip.sch",
+    "testbench_schematic_sha256": "bcc2ae6ee2ee4fef9010e46599ad93d27fdc0c904b2503bfa03e700da1b01077",
+    "netlist_spice_sha256": "ee714c11292e66767a6ed8b42666057e5db7774ea8aa597f559f6e49831aeb63",
+    "spiceinit_file": "sim/spiceinit",
+    "spiceinit_sha256": "3cf811e1ae5fc75dd0bbe56205016c387c3538304be0cbdab7cb658fb9adf960",
+    "effective_input_sections": {
+      "netlist_and_solver": "87fe58191fff8a510148bf500634bd90ac61e1d61ae55647c00b4d24cdb28c68",
+      "stimulus_and_grading": "434c3cbae02076e79a4730bb857e34c5c227a32404090c99c900dc79d0c09225"
+    },
+    "effective_input_sha256": "22e1c35c1bc1e096d6b3cb50afef8ba6ffac6a602b605239368800af6c159dec"
+  },
+  "repo": {
+    "sha": "ad98b3c8",
+    "branch": "feature/issue-908",
+    "dirty": true
+  },
+  "command": "python3 sim/thermal/run_hysteresis.py --backend batch --grading-mode vout --loads 1.8k,36 --tol 0.3125 --resume sim/thermal/hysteresis/20261203-230838-a15b6033-vout-30case",
+  "timestamp": "2026-12-04T00:28:48+00:00",
+  "supersedes": "result.json"
+}

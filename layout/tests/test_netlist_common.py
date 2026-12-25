@@ -29,6 +29,8 @@ REF.resistor_models = lambda deck: {
     "res_high_po": (1000.0, 0.0, 1.5),
     "res_xhigh_po": (2000.0, 0.0, 2.5),
 }
+REF.capacitor_models = lambda deck: [
+    "sky130_fd_pr__model__cap_mim", "sky130_fd_pr__model__cap_mim_m4"]
 
 NMOS = "sky130_fd_pr__nfet_g5v0d10v5"
 PMOS = "sky130_fd_pr__pfet_g5v0d10v5"
@@ -93,14 +95,16 @@ class CallerTests(unittest.TestCase):
         self.path.write_text(NETLIST)
 
     def test_layout_devices(self):
-        devices, skipped = BLOCKS.parse_netlist(self.path)
+        devices, capacitors, skipped = BLOCKS.parse_netlist(self.path)
         self.assertEqual([d["id"] for d in devices],
                          ["M_A", "M_B", "R_1", "R_2", "M_A__2"])
         self.assertEqual(devices[0]["w_total_um"], 8.0)
         self.assertEqual(devices[0]["nets"]["B"], "b")
         self.assertEqual(devices[2]["kind"], "res")
         self.assertEqual(devices[2]["length_um"], 10.0)
-        self.assertEqual(skipped, ["Xother a b c unknown_model W=1", "C1 a b 1p"])
+        # the plain capacitor card is read as a capacitor (issue #461), not skipped
+        self.assertEqual(capacitors, [{"name": "C1", "nets": ["a", "b"], "value_f": 1e-12}])
+        self.assertEqual(skipped, ["Xother a b c unknown_model W=1"])
 
     def test_layout_net_count_errors(self):
         self.path.write_text(f"XM_A d g s {NMOS} L=1 W=1\n")
@@ -117,10 +121,12 @@ class CallerTests(unittest.TestCase):
         self.assertIn("\nM_A d g s b nfet L=0.5U W=8U", text)
         self.assertIn("\nR_1 a b 14494.253623 res_high_po L=10U W=0.69U", text)
         self.assertIn("\nR_2 a2 b2 14495.253623 res_xhigh_po", text)
-        # non-X cards are ignored silently; unknown X cards are reported
+        # each capacitor is one element per MiM class at half its value (#461)
+        self.assertIn("\nC1_M3 a b 5.000000e-13 sky130_fd_pr__model__cap_mim", text)
+        self.assertIn("\nC1_M4 a b 5.000000e-13 sky130_fd_pr__model__cap_mim_m4", text)
+        # unknown X cards are reported
         self.assertIn("Xother", err.getvalue())
         self.assertNotIn("C1", err.getvalue())
-        self.assertNotIn("C1", text)
 
 
 if __name__ == "__main__":

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Generate, place, and route the sky130 LDO core layout (issues #15/#33)
-from `design/ldo_3v3in_1v8out.sch`'s own xschem netlist -- one `klt gen`
-block per active schematic device, composed by `klt gen-compose`, then wired
-net-for-net by the channel router in this module.
+"""Generate, place, and route the compact sky130 LDO core layout (issues
+#15/#33/#461) from `design/ldo_3v3in_1v8out.sch`'s own xschem netlist -- one
+`klt gen` block per schematic device (a folded resistor is one block per
+fold), composed by `klt gen-compose`, then wired net-for-net by the channel
+router in `_ldo_router.py` with the MiM capacitor overlay of `_ldo_caps.py`.
 
-Standard library plus `klayout.db` (already a `klt` dependency, resolved from
-`layout/.venv`), matching `layout/bin/render-record.py`'s otherwise
-no-extra-runtime-dependency convention.
+Standard library plus `klayout.db` (drawn with only inside `_ldo_router.py`,
+already a `klt` dependency, resolved from `layout/.venv`), matching
+`layout/bin/render-record.py`'s otherwise no-extra-runtime-dependency
+convention.
 
 Why netlist-driven (issue #33)
 ------------------------------
@@ -17,8 +19,8 @@ thermal-shutdown comparator, all landed without it, and #17's first LVS
 attempt reported `status: mismatch` with 0 of 28 reference devices matched.
 Deriving the device set mechanically from the schematic's own netlist (the
 same input `layout/bin/gen-ldo-reference-netlist.py` translates into the LVS
-reference) removes that drift class structurally: the layout cannot describe a
-different device set than the schematic, because it reads the same file.
+reference) removes that drift class structurally: the layout cannot describe
+a different device set than the schematic, because it reads the same file.
 
 What is drawn
 -------------
@@ -27,37 +29,40 @@ What is drawn
   see MOS_VOLTAGE_FLAVORS). `cols` splits a device wider than
   `MAX_UNIT_W_UM` into that many *parallel* unit devices of equal width whose
   S/D/G terminals this module's router straps together, so the drawn total
-  width is the schematic's own `W * mult` (e.g. the pass device's 2500um as
-  25 parallel 100um units). `klt lvs`'s `options.combine_devices` folds the
+  width is the schematic's own `W * mult` (e.g. the pass device's 5000um as
+  50 parallel 100um units). `klt lvs`'s `options.combine_devices` folds the
   strapped units back into one device of the summed width for the compare --
-  the reason the reference netlist's single `W=2500U` element matches.
-  `fingers>1` is deliberately *not* used: `klt gen`'s multi-finger unit leaves
-  the interior diffusions unstrapped, so `klt extract` reads an n-finger
-  device as n devices in *series* (each with its own floating gate), which is
-  neither the schematic's topology nor foldable.
+  the reason the reference netlist's single `W=5000U` element matches.
+  `fingers>1` is deliberately *not* used: `klt gen`'s multi-finger unit
+  leaves the interior diffusions unstrapped, so `klt extract` reads an
+  n-finger device as n devices in *series* (each with its own floating gate),
+  which is neither the schematic's topology nor foldable.
 * **Resistors** -- one `klt gen res_array` block per schematic resistor
-  instance (`num=1`, `dummy=0`), so the layout is 1:1 with the reference
-  netlist's own per-instance resistor elements.
+  instance. A resistor in `RESISTOR_FOLDS` (`_resistor_bank.py`) is drawn
+  with `num=N, rows=N`: N series segments of the schematic `W` whose body
+  lengths sum to the schematic `L` exactly, stacked as the rows of one block
+  and joined by li1 series straps (issue #253's construction);
+  `options.combine_devices` folds the chain back into one device of the
+  summed length for the compare. The bank column left of the MOS row holds
+  the feedback-divider and compensation resistors; `R_BIAS` (DR-013: one
+  straight body) is laid across the full core width above the rails.
+* **Capacitors** -- the schematic's four MiM capacitors as stacked-unit
+  arrays over the routed core (`_ldo_caps.py`, the #254 demonstrator's
+  structure), each plate connected to a real conductor of its net.
 * **Body ties** -- one drawn `tap.drawing` tie per body net: an n-well tie
   inside the shared n-well that spans the PMOS group (PMOS bodies -> `VIN`)
   and a substrate tie outside every well (NMOS + poly-resistor bodies ->
   the schematic's `0`). The curated sky130 extraction deck resolves both
   (`docs/cli/extract.md`, "Coverage"), so neither body terminal is left on
   the deck-synthesized `vsubs` fallback.
-* **Routing** -- see :func:`route_composed_cell`.
+* **Routing** -- see :func:`_ldo_router.route_composed_cell`.
 * **Power rails** -- the two nets that carry the block's full load current
   (the pass device's own drain and source nets, identified mechanically --
   see :func:`identify_power_nets`) are *not* routed as channel trunks at all.
   They get strapped two-level rails above the device row, sized from the
   ratified full-load current and dropout budget in `spec/target-spec.md` and
   from the sheet resistances `klt`'s own parasitics deck declares, never from
-  a hand-picked width. See :func:`plan_power_rails` (issue #154).
-
-Capacitors (`C_COMP`, `C_CL`, `C_SS`, `C_TS`) are still not drawn: `klt gen`
-has no capacitor/MiM generator at this repo's pinned `klt` commit (filed as
-https://github.com/2AMLogic/klayout-tools/issues/1117 per CLAUDE.md's friction
-protocol). `gen-ldo-reference-netlist.py` drops them from the LVS reference
-for the same reason, so the compare stays symmetric.
+  a hand-picked width. See :func:`_power_rails.plan_power_rails` (issue #154).
 """
 
 from __future__ import annotations
@@ -69,9 +74,22 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from _record_common import run_klt_json
+import _cap_rail_plan
+import _ldo_caps
+import _resistor_bank
+from _layout_record_common import run_klt_json
 from _netlist_common import _merge_continuations, parse_x_card
-from _spec_constants import SpecConstants, read_spec_constants
+from _spec_constants import read_spec_constants
+from _ldo_router import CHANNEL_TOP_UM, TRACK_PITCH_UM, route_composed_cell
+from _power_rails import (
+    RISER_CLEAR_UM,
+    TRUNK_W_UM,
+    VIA1_UM,
+    ADJ_ENCLOSURE_UM,
+    GenError,
+    identify_power_nets,
+    plan_power_rails,
+)
 
 # --------------------------------------------------------------------------
 # Schematic -> device-set translation. The model-name maps mirror
@@ -123,8 +141,8 @@ RES_MODELS = {
 #: Widest single unit device drawn. A schematic device wider than this is
 #: split into ceil(W_total / MAX_UNIT_W_UM) equal parallel units, strapped by
 #: the router and folded back by `klt lvs`'s options.combine_devices. Keeps
-#: the pass device (W_total = 2500um) a ~100um-tall block instead of a
-#: 2500um-tall one, without changing the drawn total width.
+#: the pass device (W_total = 5000um) a ~100um-tall block instead of a
+#: 5000um-tall one, without changing the drawn total width.
 MAX_UNIT_W_UM = 100.0
 
 #: Function-group assignment by device-name prefix, longest prefix first.
@@ -169,96 +187,22 @@ GROUP_ORDER: list[str] = [
 
 # --- placement geometry ----------------------------------------------------
 BLOCK_GAP_UM = 2.0  # between adjacent blocks in the row
-GROUP_GAP_UM = 6.0  # between the NMOS/PMOS/resistor super-groups
+GROUP_GAP_UM = 6.0  # between the NMOS/PMOS super-groups
 TAP_SLOT_UM = 4.0  # reserved x slot for a drawn body tie
 
-# --- routing geometry (all >= the sky130 deck's own minimums; see
-#     `klt drc --deck sky130`'s rule list) ---------------------------------
-STUB_W_UM = 0.19  # li1 stub (deck minimum li1 width 0.17)
-TRUNK_W_UM = 0.30  # met1 trunk / met2 riser (deck minimum 0.14)
-MCON_UM = 0.17  # li1 <-> met1 via
-VIA1_UM = 0.15  # met1 <-> met2 via (sky130A_mr via.1a_b: exactly 0.15 max length)
-VIA2_UM = 0.20  # met2 <-> met3 via (deck minimum size 0.20)
-TRACK_PITCH_UM = 0.8  # between adjacent net trunks
-CHANNEL_TOP_UM = -3.0  # first trunk's y (the row's blocks sit at y >= 0)
-RISER_CLEAR_UM = 1.6  # gate riser's met1 landing pad above its block's top
+#: Gap between the resistor bank column and the MOS row (the bank stands in
+#: for the resistor span the single-row floorplan had, issue #461).
+BANK_GAP_UM = 2.0
+#: Gap between the top of the rails and the straight bias resistor laid
+#: over them, and from the core's left edge to that resistor.
+STRIP_GAP_UM = 3.0
+STRIP_EDGE_UM = 0.5
+#: Left edge of the resistor bank column (its lane drops sit left of it).
+BANK_X0_UM = 3.0
 
-# --- power-rail geometry (issue #154) --------------------------------------
-# `TRUNK_W_UM` above is a *signal* conductor: it carries a gate's displacement
-# current or a bias branch's microamps. The two nets that carry the block's
-# full load current are a different object and are drawn as a different
-# object -- a strapped two-level rail above the device row, whose width is
-# computed (:func:`power_rail_width_um`) rather than chosen.
-#
-# Three inputs, none of them transcribed into this file:
-#   * the load current, from `spec/target-spec.md`'s ratified `Load` row
-#     (see `_spec_constants.py`);
-#   * the voltage that current may drop across the block's own drawn power
-#     interconnect, as `POWER_RAIL_IR_SHARE` of the ratified
-#     `Dropout @ 50 mA` budget, split evenly across the rails;
-#   * the metal sheet resistances, read from `klt`'s own parasitics deck
-#     (:func:`rail_sheet_rho_ohm_sq`), the same deck `klt extract
-#     --parasitics` measures the landed layout against.
-#
-#: Share of the ratified dropout budget the block's own drawn power
-#: interconnect may consume, across every load-current rail together. 5% of
-#: a 300mV budget is 15mV; a rail that needed more than this would be
-#: telling us the floorplan, not the wire width, is the binding constraint.
-POWER_RAIL_IR_SHARE = 0.05
-#: Vertical clearance between the highest drawn thing over the device row
-#: (a gate riser's met1 landing pad / met2 turn, RISER_CLEAR_UM above its
-#: block) and the power terminals' own met1 -> met2 -> met3 transition.
-POWER_TRANSITION_CLEAR_UM = 0.6
-#: Vertical clearance between that transition and the first rail band.
-RAIL_CLEAR_UM = 1.0
-#: Vertical gap between adjacent rail bands.
-RAIL_GAP_UM = 1.0
-#: Stitch pitch of the via array that straps a rail's two metal levels.
-RAIL_VIA_PITCH_UM = 1.0
-#: met1 strap drawn over a power terminal's own li1 source/drain pad, with an
-#: mcon every POWER_MCON_PITCH_UM along it. Without this a 100um-tall unit
-#: device's li1 strap is contacted at exactly one point, so its own ~12.8
-#: ohm/square local interconnect carries the unit's whole share of the load
-#: current along up to half the device height. Its width is computed from the
-#: drawn port pitch and the deck's own met1 spacing rule
-#: (:func:`power_pad_strap_width_um`); these two bound that computation.
-POWER_PAD_STRAP_MAX_W_UM = 1.0
-POWER_PAD_STRAP_MARGIN_UM = 0.08
-POWER_MCON_PITCH_UM = 2.0
-#: Vertical riser between a power terminal's pad strap and its rail. Narrower
-#: than the pad strap because above the block top it runs past the gate
-#: risers' own met1 landing pads at the 0.46um gate-to-source port pitch.
-POWER_RISER_W_UM = TRUNK_W_UM
-#: met3 riser, >= via2 (0.20) + 2 x met3's 0.065um via2 enclosure.
-POWER_MET3_RISER_W_UM = 0.40
-#: Landing-pad side for the met1 <-> met2 <-> met3 transition stack.
-POWER_VIA_PAD_UM = 0.30
-#: Deck "adjacent-edge" enclosure (m2.5 / via2.5): if a metal side encloses a
-#: via by less than the 0.085 um long-form enclosure, the adjacent side must
-#: enclose it by >= 0.085. Metal ends extended past a via centre by
-#: ``via/2 + ADJ_ENCLOSURE_UM`` satisfy it with the (narrower) sides left alone.
-ADJ_ENCLOSURE_UM = 0.085
-#: How far a rail segment is extended past the outermost riser that lands on
-#: it: one met3 riser half-width plus a margin, so no riser overhangs into a
-#: sliver at the rail's end.
-RAIL_END_MARGIN_UM = 0.40
-#: The rails' floorplan cap: a power rail may be drawn as wide as the device
-#: row is tall, and no wider. A required width beyond that is a statement
-#: about the floorplan (a 2.4mm single row with the pass device at one end),
-#: not about the wire, and is reported as such rather than silently drawn.
-POWER_RAIL_MAX_W_FRACTION_OF_ROW = 1.0
-#: Two-level strapping stack per rail band, outermost band last. Each entry
-#: is (lower metal level index, upper metal level index) into the sky130
-#: parasitics deck's own `metals` tuple (0=li1, 1=met1, 2=met2, 3=met3).
-#: Band 0 sits closest to the row and is crossed by no other net's riser;
-#: band 1 is reached by risers that must cross band 0, which is why its two
-#: levels start one level higher -- the crossing happens on met3, a level
-#: band 0 does not use.
-RAIL_BAND_LEVELS: list[tuple[int, int]] = [(1, 2), (2, 3)]
-
-
-class GenError(RuntimeError):
-    pass
+# Routing geometry (STUB_W_UM/TRUNK_W_UM/...), the power-rail constants, the
+# rail planner, and the klayout.db router live in the sibling modules
+# `_power_rails.py` and `_ldo_router.py` (issue #781).
 
 
 def mos_voltage_flavor(model: str) -> str:
@@ -286,32 +230,33 @@ def mos_voltage_flavor(model: str) -> str:
 # --------------------------------------------------------------------------
 
 
-def parse_netlist(path: Path) -> tuple[list[dict[str, Any]], list[str]]:
+def parse_netlist(
+    path: Path,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
     """Parse an xschem-generated SPICE netlist into this module's device list.
 
-    Returns ``(devices, skipped)``. ``skipped`` holds every element line with
-    no recognised MOS/resistor model (the schematic's capacitors), reported
-    rather than dropped silently.
+    Returns ``(devices, capacitors, skipped)``. ``devices`` holds every MOS
+    and resistor; ``capacitors`` every plain ``C...`` card (name, both nets,
+    value -- `_cap_rail_plan.parse_capacitors`); ``skipped`` holds any other
+    element line with no recognised model, reported rather than dropped
+    silently.
     """
-    lines = _merge_continuations(
-        [ln.rstrip() for ln in path.read_text().splitlines()]
-    )
+    text = path.read_text()
+    lines = _merge_continuations([ln.rstrip() for ln in text.splitlines()])
+    capacitors = _cap_rail_plan.parse_capacitors(text)
     devices: list[dict[str, Any]] = []
     skipped: list[str] = []
     seen_names: dict[str, int] = {}
 
     for line in lines:
-        if not line.startswith(("X", "C", "R", "M")):
+        if not line.startswith(("X", "R", "M")):
             continue
         card = parse_x_card(line, MOS_MODELS.keys() | RES_MODELS.keys())
-        if card is None:
-            # A non-subcircuit element (the schematic's capacitors are plain
-            # `C...` cards): no model token this module recognises.
-            if line[:1] in ("C", "R", "M"):
+        if card is None or card.model is None:
+            # An element with no model this module draws (a plain R/M card,
+            # an X card on an unrecognised subcircuit).
+            if line[:1] in ("X", "R", "M"):
                 skipped.append(line)
-            continue
-        if card.model is None:
-            skipped.append(line)
             continue
         name, model, nets, params = card.suffix, card.model, card.nets, card.params
 
@@ -363,7 +308,7 @@ def parse_netlist(path: Path) -> tuple[list[dict[str, Any]], list[str]]:
 
     if not devices:
         raise GenError(f"no MOS/resistor devices found in {path}")
-    return devices, skipped
+    return devices, capacitors, skipped
 
 
 def assign_group(device: dict[str, Any]) -> str:
@@ -380,201 +325,6 @@ def plan_units(w_total_um: float) -> tuple[int, float]:
     """Split a device width into equal parallel units <= MAX_UNIT_W_UM."""
     units = max(1, math.ceil(w_total_um / MAX_UNIT_W_UM - 1e-9))
     return units, w_total_um / units
-
-
-# --------------------------------------------------------------------------
-# Power-net identification and conductor sizing (issue #154)
-# --------------------------------------------------------------------------
-
-
-def identify_power_nets(devices: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """The nets that carry the block's full load current, read off the
-    schematic rather than named in this file.
-
-    The load current flows through exactly one device: the pass device. It is
-    identified the only way that cannot go stale against the schematic -- as
-    the widest drawn MOS, by a decisive margin over the next widest. Its drain
-    and source nets are then, by construction, the two nets every milliamp of
-    load current has to pass through; every other net in the block carries
-    bias or gate current.
-
-    Returns ``{net: {"terminal": "D"|"S", "device": <block id>}}``.
-    """
-    mos = [d for d in devices if d["kind"] == "mos"]
-    if not mos:
-        raise GenError("no MOS device to identify the pass device from")
-    ranked = sorted(mos, key=lambda d: d["w_total_um"], reverse=True)
-    pass_device = ranked[0]
-    if len(ranked) > 1 and pass_device["w_total_um"] < 4.0 * ranked[1]["w_total_um"]:
-        raise GenError(
-            f"{pass_device['name']} (W_total={pass_device['w_total_um']}um) is not "
-            f"decisively wider than {ranked[1]['name']} "
-            f"(W_total={ranked[1]['w_total_um']}um) -- this flow identifies the "
-            "load-current nets as the widest MOS's drain/source, and that "
-            "identification is no longer unambiguous"
-        )
-    power: dict[str, dict[str, Any]] = {}
-    for terminal in ("D", "S"):
-        net = pass_device["nets"][terminal]
-        if net in power:
-            raise GenError(
-                f"{pass_device['name']}'s drain and source are the same net {net!r}"
-            )
-        power[net] = {"terminal": terminal, "device": pass_device["id"]}
-    return power
-
-
-def rail_sheet_rho_ohm_sq(deck_name: str) -> list[float | None]:
-    """Per-metal-level sheet resistance, from `klt`'s own parasitics deck.
-
-    Same discipline (and same reason) as
-    `gen-ldo-reference-netlist.py`'s resistor constants: the deck that
-    `klt extract --parasitics` will measure the landed layout against is the
-    single source of truth for these, so the sizing arithmetic reads it
-    rather than restating it.
-    """
-    try:
-        from klayout_tools.decks import get_parasitics_deck
-    except ImportError as exc:  # pragma: no cover - environment error path
-        raise GenError(
-            "gen-ldo-blocks.py: needs `klt` importable (run it with "
-            "layout/.venv/bin/python) to read the sky130 parasitics deck's "
-            "sheet resistances"
-        ) from exc
-    deck = get_parasitics_deck(deck_name)
-    return [None if rc is None else rc.sheet_res_ohm_sq for rc in deck.metals]
-
-
-#: GDS purpose-0 layer of each conductor level, index-aligned with the
-#: parasitics deck's own `metals` tuple (0=li1, 1=met1, 2=met2, 3=met3).
-METAL_LEVEL_LAYERS: list[tuple[int, int]] = [(67, 20), (68, 20), (69, 20), (70, 20)]
-
-
-def metal_min_rule_um(deck_name: str, check: str) -> dict[int, float]:
-    """Per-level minimum ``check`` ("width"/"space"), from `klt`'s own DRC deck.
-
-    Same reason as :func:`rail_sheet_rho_ohm_sq`: the deck this layout is
-    checked against is the authority on its own minimum widths, so the
-    tail/riser widths are floored against it rather than against a number
-    restated here (met3's 0.30um minimum is 2x met1's, and a tail drawn at
-    met1's minimum on met3 would be a violation this flow could have known
-    about before drawing it).
-    """
-    try:
-        from klayout_tools.decks import get_deck, get_nominal_dbu
-    except ImportError as exc:  # pragma: no cover - environment error path
-        raise GenError(
-            "gen-ldo-blocks.py: needs `klt` importable (run it with "
-            "layout/.venv/bin/python) to read the sky130 deck's minimum widths"
-        ) from exc
-    dbu_um = get_nominal_dbu(deck_name)
-    by_layer: dict[tuple[int, int], float] = {}
-    for rule in get_deck(deck_name):
-        if getattr(rule, "check", None) != check:
-            continue
-        layer = getattr(rule, "layer", None)
-        threshold = getattr(rule, "threshold_dbu", None)
-        if layer is None or threshold is None:
-            continue
-        key = (int(layer[0]), int(layer[1]))
-        # The most restrictive rule of this kind on this layer wins.
-        by_layer[key] = max(by_layer.get(key, 0.0), float(threshold) * dbu_um)
-    found = {
-        level: by_layer[layer]
-        for level, layer in enumerate(METAL_LEVEL_LAYERS)
-        if layer in by_layer
-    }
-    if not found:
-        raise GenError(
-            f"the {deck_name} deck declares no '{check}' rule on any of "
-            f"{METAL_LEVEL_LAYERS} -- the rule shape changed and this flow "
-            "would silently fall back to a guessed conductor geometry"
-        )
-    return found
-
-
-def power_pad_strap_width_um(
-    nets: dict[str, list[dict[str, Any]]],
-    power_nets: dict[str, dict[str, Any]],
-    deck_name: str,
-) -> float:
-    """Width of the met1 strap drawn over each load-current terminal's own
-    li1 pad -- as wide as the drawn port pitch and the deck's own met1
-    spacing rule allow, not a number chosen here.
-
-    The strap is a *conductor* (it carries that unit device's whole share of
-    the load current down the pad), so it wants every micron of width the
-    geometry has room for; the only thing bounding it is the closest other
-    load-current terminal in the same block, since nothing else in a block is
-    drawn on met1 at the pad's own height.
-    """
-    min_width = metal_min_rule_um(deck_name, "width").get(1, TRUNK_W_UM)
-    min_space = metal_min_rule_um(deck_name, "space").get(1, TRUNK_W_UM)
-    by_block: dict[str, list[float]] = {}
-    for net in power_nets:
-        for terminal in nets.get(net, []):
-            by_block.setdefault(terminal["block"], []).append(terminal["x_um"])
-    pitch = math.inf
-    for xs in by_block.values():
-        ordered = sorted(xs)
-        for left, right in zip(ordered, ordered[1:]):
-            pitch = min(pitch, right - left)
-    if not math.isfinite(pitch):
-        return POWER_PAD_STRAP_MAX_W_UM
-    width = pitch - min_space - POWER_PAD_STRAP_MARGIN_UM
-    return max(min_width, min(POWER_PAD_STRAP_MAX_W_UM, width))
-
-
-def parallel_sheet_rho(rho_ohm_sq: list[float | None], levels: tuple[int, int]) -> float:
-    """Sheet resistance of two strapped metal levels carrying in parallel."""
-    conductance = 0.0
-    for level in levels:
-        if level >= len(rho_ohm_sq) or rho_ohm_sq[level] is None:
-            raise GenError(f"parasitics deck declares no sheet rho for metal level {level}")
-        rho = rho_ohm_sq[level]
-        assert rho is not None
-        if rho <= 0.0:
-            raise GenError(f"non-positive sheet rho for metal level {level}: {rho}")
-        conductance += 1.0 / rho
-    return 1.0 / conductance
-
-
-def power_rail_width_um(
-    span_um: float,
-    current_a: float,
-    budget_v: float,
-    rho_ohm_sq: float,
-    max_w_um: float,
-    min_w_um: float,
-) -> dict[str, float]:
-    """Width of one load-current rail, from the current it carries.
-
-    ``W = rho_sheet * L / R_budget`` with ``R_budget = budget_v / current_a``
-    -- i.e. the rail is exactly as wide as it must be for the ratified load
-    current to drop no more than its share of the ratified dropout budget
-    across the span it actually carries that current over. Clamped to
-    ``[min_w_um, max_w_um]``; the required and drawn widths and the resulting
-    drop are both reported so a clamp is visible in the record rather than
-    silent.
-    """
-    if span_um <= 0.0 or current_a <= 0.0 or budget_v <= 0.0:
-        raise GenError("power rail sizing needs a positive span, current and budget")
-    r_budget_ohm = budget_v / current_a
-    required_w_um = rho_ohm_sq * span_um / r_budget_ohm
-    drawn_w_um = max(min_w_um, min(required_w_um, max_w_um))
-    r_drawn_ohm = rho_ohm_sq * span_um / drawn_w_um
-    return {
-        "span_um": span_um,
-        "current_a": current_a,
-        "ir_budget_v": budget_v,
-        "sheet_rho_ohm_sq": rho_ohm_sq,
-        "resistance_budget_ohm": r_budget_ohm,
-        "required_width_um": required_w_um,
-        "width_um": drawn_w_um,
-        "resistance_ohm": r_drawn_ohm,
-        "ir_drop_v": r_drawn_ohm * current_a,
-        "width_clamped": drawn_w_um < required_w_um - 1e-9,
-    }
 
 
 # --------------------------------------------------------------------------
@@ -606,10 +356,16 @@ def generate_blocks(
             }
             generator = "mos_array"
         else:
+            segments = _resistor_bank.plan_fold(device)
+            device["segments"] = segments
+            device["segment_length_um"] = _resistor_bank.segment_length_um(
+                device["length_um"], segments
+            )
             params = {
-                "length_um": device["length_um"],
+                "length_um": device["segment_length_um"],
                 "width_um": device["width_um"],
-                "num": 1,
+                "num": segments,
+                "rows": segments,
                 "dummy": 0,
                 "flavor": device["flavor"],
             }
@@ -651,7 +407,7 @@ def generate_blocks(
 
 
 def order_devices(devices: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Row order: resistors, then every NMOS block, then every PMOS block.
+    """MOS row order: every NMOS block, then every PMOS block.
 
     The flavor split is load-bearing, not cosmetic: the PMOS bodies are tied
     through one shared n-well drawn across the whole PMOS span, and `klt
@@ -667,53 +423,42 @@ def order_devices(devices: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return GROUP_ORDER.index(group) if group in GROUP_ORDER else len(GROUP_ORDER)
 
     def super_group(device: dict[str, Any]) -> int:
-        if device["kind"] == "res":
-            return 0
         return 1 if device["flavor"] == "nfet" else 2
 
+    mos = [d for d in devices if d["kind"] == "mos"]
     return sorted(
-        devices,
+        mos,
         key=lambda d: (super_group(d), group_rank(d), d["index"]),
     )
 
 
-def plan_placement(
-    devices: list[dict[str, Any]], reports: dict[str, dict[str, Any]]
+def plan_mos_row(
+    devices: list[dict[str, Any]], reports: dict[str, dict[str, Any]], x0: float
 ) -> dict[str, Any]:
-    """Pack every block into one bottom-aligned row and reserve the two
-    body-tie slots. Returns the placement plan the compose request and the
-    router both read."""
+    """Pack every MOS block into one bottom-aligned row from ``x0`` and
+    reserve the two body-tie slots: the substrate tie at the head of the
+    NMOS span, the n-well tie at the head of the PMOS span. Returns the
+    placement plan the compose request and the router both read."""
     order: list[str] = []
     origins: dict[str, dict[str, float]] = {}
     placed: dict[str, dict[str, float]] = {}
-    rows: list[dict[str, Any]] = []
 
-    x_cursor = 0.0
-    prev_super: int | None = None
-    subtap_x: float | None = None
-    nwtap_x: float | None = None
-    nwell_x0: float | None = None
-    nwell_x1: float | None = None
-
+    x_cursor = x0 + GROUP_GAP_UM
+    # Substrate tie sits at the head of the NMOS span, outside every n-well.
+    subtap_x = x_cursor + TAP_SLOT_UM / 2
+    x_cursor += TAP_SLOT_UM + GROUP_GAP_UM
+    seen_pmos = False
+    nwtap_x = nwell_x0 = nwell_x1 = None
     for device in devices:
         block_id = device["id"]
         bbox = reports[block_id]["bbox_um"]
-        is_pmos = device["kind"] == "mos" and device["flavor"] == "pfet"
-        is_nmos = device["kind"] == "mos" and device["flavor"] == "nfet"
-        super_group = 0 if device["kind"] == "res" else (1 if is_nmos else 2)
-        if prev_super is not None and super_group != prev_super:
+        is_pmos = device["flavor"] == "pfet"
+        if is_pmos and not seen_pmos:
+            seen_pmos = True
             x_cursor += GROUP_GAP_UM
-            if super_group == 1:
-                # Substrate tie sits at the head of the NMOS span, outside
-                # every n-well.
-                subtap_x = x_cursor + TAP_SLOT_UM / 2
-                x_cursor += TAP_SLOT_UM + GROUP_GAP_UM
-            if super_group == 2:
-                nwtap_x = x_cursor + TAP_SLOT_UM / 2
-                nwell_x0 = x_cursor - 1.0
-                x_cursor += TAP_SLOT_UM + BLOCK_GAP_UM
-        prev_super = super_group
-
+            nwtap_x = x_cursor + TAP_SLOT_UM / 2
+            nwell_x0 = x_cursor - 1.0
+            x_cursor += TAP_SLOT_UM + BLOCK_GAP_UM
         origin_x = x_cursor - bbox["x0"]
         origin_y = -bbox["y0"]
         origins[block_id] = {"x": origin_x, "y": origin_y}
@@ -729,20 +474,6 @@ def plan_placement(
             nwell_x1 = placed[block_id]["x1"] + 1.0
         device["placed_bbox_um"] = placed[block_id]
 
-    for group in GROUP_ORDER:
-        members = [d["id"] for d in devices if d["group"] == group]
-        if not members:
-            continue
-        rows.append(
-            {
-                "group": group,
-                "blocks": members,
-                "x0_um": min(placed[b]["x0"] for b in members),
-                "x1_um": max(placed[b]["x1"] for b in members),
-                "height_um": max(placed[b]["y1"] for b in members),
-            }
-        )
-
     if subtap_x is None or nwtap_x is None or nwell_x0 is None or nwell_x1 is None:
         raise GenError("placement produced no NMOS or no PMOS span to tie")
 
@@ -750,7 +481,6 @@ def plan_placement(
         "order": order,
         "origins_um": origins,
         "placed_bboxes_um": placed,
-        "groups": rows,
         "row_width_um": x_cursor,
         "row_height_um": max(b["y1"] for b in placed.values()),
         "subtap_x_um": subtap_x,
@@ -762,19 +492,27 @@ def plan_placement(
     }
 
 
+def _place(device: dict[str, Any], box: dict[str, float]) -> None:
+    device["placed_bbox_um"] = box
+
+
 def build_compose_request(
     out_dir: Path,
     pdk_variant: str,
     plan: dict[str, Any],
     cell_name: str,
 ) -> dict[str, Any]:
+    blocks = []
+    for block_id in plan["order"]:
+        entry: dict[str, Any] = {"id": block_id, "generator_report": f"gen.{block_id}.json"}
+        orientation = plan.get("orientations", {}).get(block_id, "none")
+        if orientation != "none":
+            entry["orientation"] = orientation
+        blocks.append(entry)
     return {
         "schema": "klt.gen_compose.request/1",
         "pdk": {"variant": pdk_variant},
-        "blocks": [
-            {"id": block_id, "generator_report": f"gen.{block_id}.json"}
-            for block_id in plan["order"]
-        ],
+        "blocks": blocks,
         "placement": {
             "strategy": "explicit",
             "order": plan["order"],
@@ -796,6 +534,7 @@ def collect_terminals(
     devices: list[dict[str, Any]],
     reports: dict[str, dict[str, Any]],
     plan: dict[str, Any],
+    resistor_chain_ends: list[dict[str, Any]] | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Map every schematic net to the composed-frame port positions it owns.
 
@@ -803,31 +542,34 @@ def collect_terminals(
     schematic device, so every unit's S/D/G port joins the same net -- that
     strapping is what makes the drawn units a single `W_total`-wide device
     after `klt lvs`'s options.combine_devices folds them.
+
+    A resistor contributes only its two chain ends (``resistor_chain_ends``,
+    from `_resistor_bank`): the joints between a folded resistor's segments
+    are drawn as straps by the router and are not net terminals.
     """
     nets: dict[str, list[dict[str, Any]]] = {}
     for device in devices:
+        if device["kind"] != "mos":
+            continue
         block_id = device["id"]
         offset = plan["origins_um"][block_id]
         ports = {p["name"]: p for p in reports[block_id]["ports"]}
-        if device["kind"] == "mos":
-            terminal_ports = {
-                "S": [f"U{i}_S" for i in range(device["units"])],
-                "D": [f"U{i}_D" for i in range(device["units"])],
-                "G": [f"U{i}_G" for i in range(device["units"])],
-            }
-        else:
-            terminal_ports = {"A": ["R0_A"], "B": ["R0_B"]}
+        terminal_ports = {
+            "S": [f"U{i}_S" for i in range(device["units"])],
+            "D": [f"U{i}_D" for i in range(device["units"])],
+            "G": [f"U{i}_G" for i in range(device["units"])],
+        }
         for terminal, port_names in terminal_ports.items():
             net = device["nets"][terminal]
             for port_name in port_names:
                 port = ports.get(port_name)
                 if port is None:
                     raise GenError(f"{block_id}: generator reported no {port_name}")
-                # A source/drain/resistor port is a *pad*, not a point: the
-                # generator reports the port's own extent as `width_um`, along
-                # y for the 0/180-degree (side-facing) ports this row's
-                # blocks present. The power-rail path contacts that whole
-                # extent rather than its midpoint, so it is carried here.
+                # A source/drain port is a *pad*, not a point: the generator
+                # reports the port's own extent as `width_um`, along y for
+                # the 0/180-degree (side-facing) ports this row's blocks
+                # present. The power-rail path contacts that whole extent
+                # rather than its midpoint, so it is carried here.
                 extent_um = float(port.get("width_um") or 0.0)
                 vertical_pad = int(round(float(port.get("direction_deg", 0)))) % 180 == 0
                 y_um = port["y_um"] + offset["y"]
@@ -845,6 +587,23 @@ def collect_terminals(
                         "block_top_um": plan["placed_bboxes_um"][block_id]["y1"],
                     }
                 )
+    for end in resistor_chain_ends or []:
+        nets.setdefault(end["net"], []).append(
+            {
+                "block": end["block"],
+                "port": end["port"],
+                "terminal": end["terminal"],
+                "x_um": end["x_um"],
+                "y_um": end["y_um"],
+                "pad_y0_um": end["pad_y0_um"],
+                "pad_y1_um": end["pad_y1_um"],
+                "riser": False,
+                "block_top_um": end["block_top_um"],
+                "drop_x_um": end["drop_x_um"],
+                "met1_drop": bool(end.get("met1_drop")),
+                "land_only": False,
+            }
+        )
     return nets
 
 
@@ -877,531 +636,55 @@ def assign_tracks(
     return tracks
 
 
-def plan_power_rails(
-    nets: dict[str, list[dict[str, Any]]],
-    power_nets: dict[str, dict[str, Any]],
-    plan: dict[str, Any],
-    body_nets: dict[str, str],
-    spec: SpecConstants,
-    deck_name: str,
-) -> dict[str, Any]:
-    """Geometry and sizing for every load-current rail.
-
-    Each rail is a two-level strapped conductor drawn *above* the device row,
-    stacked in its own y band:
-
-    * a **wide segment** over the x span across which the rail actually
-      carries the full load current -- the span of the pass device's own
-      terminals on that net. Its width comes from
-      :func:`power_rail_width_um`, i.e. from the ratified load current and
-      the rail's share of the ratified dropout budget, not from a constant;
-    * a **tail** at signal width over the rest of the net's span. The tail
-      reaches the feedback divider / bias resistor, which draw microamps: it
-      is a sense connection, not a power conductor, and drawing it as wide as
-      the rail would state a current it never carries.
-
-    Band 0 sits closest to the row; band 1 sits above it. A band-1 terminal's
-    riser crosses band 0, which is why the two bands' metal levels are offset
-    by one (`RAIL_BAND_LEVELS`): the crossing happens on a level band 0 does
-    not occupy.
-    """
-    rho_ohm_sq = rail_sheet_rho_ohm_sq(deck_name)
-    min_w_um = metal_min_rule_um(deck_name, "width")
-    row_top_um = plan["row_height_um"]
-    # The highest drawn thing over the row is a gate riser's met1 landing pad
-    # / met2 turn, RISER_CLEAR_UM above its own block's top.
-    riser_top_um = row_top_um + RISER_CLEAR_UM + TRUNK_W_UM / 2.0
-    transition_y_um = riser_top_um + POWER_TRANSITION_CLEAR_UM + POWER_VIA_PAD_UM / 2.0
-    band_cursor = transition_y_um + POWER_VIA_PAD_UM / 2.0 + RAIL_CLEAR_UM
-
-    max_w_um = POWER_RAIL_MAX_W_FRACTION_OF_ROW * row_top_um
-    budget_per_rail_v = POWER_RAIL_IR_SHARE * spec.dropout_target_v / len(power_nets)
-
-    # Deterministic band order: the drain net (the regulated output) takes the
-    # band closest to the devices, so its conductor makes the fewest level
-    # transitions between the pass device and the rail.
-    ordered = sorted(power_nets, key=lambda net: (power_nets[net]["terminal"], net))
-    if len(ordered) > len(RAIL_BAND_LEVELS):
-        raise GenError(
-            f"{len(ordered)} load-current nets but only "
-            f"{len(RAIL_BAND_LEVELS)} rail bands are defined"
-        )
-
-    rails: dict[str, dict[str, Any]] = {}
-    for index, net in enumerate(ordered):
-        terminals = nets.get(net)
-        if not terminals:
-            raise GenError(f"load-current net {net} has no routed terminals")
-        pass_device = power_nets[net]["device"]
-        carrying = [t for t in terminals if t["block"] == pass_device]
-        if not carrying:
-            raise GenError(f"load-current net {net} has no pass-device terminal")
-        xs = [t["x_um"] for t in terminals]
-        if body_nets.get("pmos") == net:
-            xs.append(plan["nwtap_x_um"])
-        if body_nets.get("nmos") == net:
-            xs.append(plan["subtap_x_um"])
-        hot_x0 = min(t["x_um"] for t in carrying)
-        hot_x1 = max(t["x_um"] for t in carrying)
-        levels = RAIL_BAND_LEVELS[index]
-        sizing = power_rail_width_um(
-            span_um=hot_x1 - hot_x0,
-            current_a=spec.full_load_a,
-            budget_v=budget_per_rail_v,
-            rho_ohm_sq=parallel_sheet_rho(rho_ohm_sq, levels),
-            max_w_um=max_w_um,
-            min_w_um=TRUNK_W_UM,
-        )
-        width = sizing["width_um"]
-        # The tail must satisfy the widest minimum-width rule of either level
-        # it is drawn on, plus a DBU-scale margin so a rule stated at exactly
-        # the drawn width cannot fail on rounding.
-        tail_w = max(
-            TRUNK_W_UM,
-            *(min_w_um.get(level, 0.0) + 0.02 for level in levels),
-        )
-        rails[net] = {
-            "net": net,
-            "band": index,
-            "levels": list(levels),
-            "pass_device": pass_device,
-            "terminal_count": len(terminals),
-            "carrying_terminal_count": len(carrying),
-            "y0_um": band_cursor,
-            "y1_um": band_cursor + width,
-            # Both spans are extended by a riser half-width plus a margin, so
-            # every riser that lands on them is fully covered rather than
-            # overhanging into a sliver at the rail's end.
-            "hot_x0_um": hot_x0 - RAIL_END_MARGIN_UM,
-            "hot_x1_um": hot_x1 + RAIL_END_MARGIN_UM,
-            "x0_um": min(xs) - RAIL_END_MARGIN_UM,
-            "x1_um": max(xs) + RAIL_END_MARGIN_UM,
-            "tail_width_um": tail_w,
-            "transition_y_um": transition_y_um,
-            "sizing": sizing,
-        }
-        band_cursor = band_cursor + width + RAIL_GAP_UM
-
-    return {
-        "rails": rails,
-        "order": ordered,
-        "pad_strap_width_um": power_pad_strap_width_um(nets, power_nets, deck_name),
-        "mcon_pitch_um": POWER_MCON_PITCH_UM,
-        "rail_via_pitch_um": RAIL_VIA_PITCH_UM,
-        "transition_y_um": transition_y_um,
-        "top_y_um": band_cursor - RAIL_GAP_UM,
-        "ir_budget_share_of_dropout": POWER_RAIL_IR_SHARE,
-        "ir_budget_per_rail_v": budget_per_rail_v,
-        "max_width_um": max_w_um,
-        "spec": {
-            "source": spec.source,
-            "full_load_a": spec.full_load_a,
-            "dropout_target_v": spec.dropout_target_v,
-        },
-        "metal_sheet_rho_ohm_sq": rho_ohm_sq,
-    }
-
-
-def route_composed_cell(
-    placed_gds: Path,
-    output_gds: Path,
-    cell_name: str,
-    devices: list[dict[str, Any]],
-    nets: dict[str, list[dict[str, Any]]],
-    tracks: dict[str, float],
-    plan: dict[str, Any],
-    body_nets: dict[str, str],
-    pin_nets: list[str],
-    rail_plan: dict[str, Any],
-) -> dict[str, Any]:
-    """Draw the block's inter-block wiring into the composed cell.
-
-    Two topologies, because the block has two kinds of net (issue #154).
-
-    **Signal nets** -- a single routing channel below the device row, with
-    one met1 trunk per net:
-
-    * every source/drain terminal drops straight down from its own li1 pad on
-      li1 (the pads already run the full device height), and lands on its
-      net's trunk through an mcon;
-    * every gate terminal rises out of the top of its block on li1, transfers
-      to met2 (mcon -> met1 landing pad -> via1) and runs back down *over* its
-      own block on met2 -- the second routing level exists precisely so a gate
-      can reach the channel without crossing the met1 trunks stacked in it --
-      then lands on its trunk through a second via1;
-    * the substrate tie (outside every well) drops onto its trunk the same way
-      a source/drain terminal does.
-
-    **Load-current nets** -- rails above the row instead of trunks below it,
-    because a 0.30um channel trunk is a signal wire and these two nets carry
-    every milliamp the block delivers:
-
-    * each unit device's li1 source/drain pad is strapped over its *whole*
-      height by met1, contacted by an mcon every POWER_MCON_PITCH_UM, so the
-      unit's share of the load current leaves the ~12.8 ohm/square local
-      interconnect within a micron or so of where it enters it, instead of
-      running up to half a device height along it to a single contact;
-    * that strap rises past the gate risers' landing pads to the rail band,
-      on met1 for the lower band and on met3 for the upper one -- the upper
-      band's risers have to cross the lower band, and met3 is the level the
-      lower band does not occupy;
-    * each rail band is two metal levels strapped together by a via array on
-      RAIL_VIA_PITCH_UM, wide where it carries the load current and at signal
-      width over the tail that only reaches a microamp-scale sense tap;
-    * the n-well tie rises to its own net's rail the same way a source
-      terminal does.
-
-    Every vertical run therefore owns a unique x (ports within a block are
-    >= 0.46um apart and blocks are gapped), and every horizontal run owns a
-    unique y, so no two nets share drawn metal. `klt drc` is the authority on
-    the result; this router only guarantees the topology.
-    """
-    import klayout.db as kdb
-
-    layout = kdb.Layout()
-    layout.read(str(placed_gds))
-    top = layout.top_cell()
-    if top.name != cell_name:
-        raise GenError(f"composed cell is '{top.name}', expected '{cell_name}'")
-
-    li1 = layout.layer(67, 20)
-    met1 = layout.layer(68, 20)
-    met2 = layout.layer(69, 20)
-    met3 = layout.layer(70, 20)
-    mcon = layout.layer(67, 44)
-    via1 = layout.layer(68, 44)
-    via2 = layout.layer(69, 44)
-    licon = layout.layer(66, 44)
-    tap = layout.layer(65, 44)
-    nwell = layout.layer(64, 20)
-    hvi = layout.layer(75, 20)
-    met1_label = layout.layer(68, 5)
-
-    #: Conductor level index (0=li1, 1=met1, 2=met2, 3=met3) -> its drawn
-    #: layer and the via layer that connects it to the level above.
-    level_layer = {0: li1, 1: met1, 2: met2, 3: met3}
-    level_via_up = {0: mcon, 1: via1, 2: via2}
-    level_via_size = {0: MCON_UM, 1: VIA1_UM, 2: VIA2_UM}
-
-    def box(layer: int, x0: float, y0: float, x1: float, y1: float) -> None:
-        top.shapes(layer).insert(kdb.DBox(x0, y0, x1, y1))
-
-    def square(layer: int, x: float, y: float, side: float) -> None:
-        box(layer, x - side / 2, y - side / 2, x + side / 2, y + side / 2)
-
-    def drop_to_track(x: float, y_from: float, track_y: float) -> None:
-        """li1 run from a pad down onto its net's trunk, plus the mcon."""
-        box(li1, x - STUB_W_UM / 2, track_y - STUB_W_UM / 2, x + STUB_W_UM / 2, y_from)
-        square(mcon, x, track_y, MCON_UM)
-
-    def gate_riser(x: float, y_from: float, block_top: float, track_y: float) -> None:
-        """li1 out of the block's top, then met2 back down onto the trunk."""
-        y_pad = block_top + RISER_CLEAR_UM
-        box(li1, x - STUB_W_UM / 2, y_from, x + STUB_W_UM / 2, y_pad + STUB_W_UM / 2)
-        square(mcon, x, y_pad, MCON_UM)
-        # via.5a: met1 encloses the 0.15 via by only 0.075 left/right, so both
-        # ends must reach >= ADJ_ENCLOSURE_UM past it.
-        half_y = VIA1_UM / 2 + ADJ_ENCLOSURE_UM
-        box(met1, x - TRUNK_W_UM / 2, y_pad - half_y, x + TRUNK_W_UM / 2, y_pad + half_y)
-        square(via1, x, y_pad, VIA1_UM)
-        box(
-            met2,
-            x - TRUNK_W_UM / 2,
-            track_y - VIA1_UM / 2 - ADJ_ENCLOSURE_UM,
-            x + TRUNK_W_UM / 2,
-            y_pad + VIA1_UM / 2 + ADJ_ENCLOSURE_UM,
-        )
-        square(via1, x, track_y, VIA1_UM)
-        # Trunk-end landing: extend along the trunk so both ends of the via
-        # have >= ADJ_ENCLOSURE_UM of met1 even where the trunk stops here.
-        half_x = VIA1_UM / 2 + ADJ_ENCLOSURE_UM
-        box(
-            met1,
-            x - half_x,
-            track_y - TRUNK_W_UM / 2,
-            x + half_x,
-            track_y + TRUNK_W_UM / 2,
-        )
-
-    rails: dict[str, dict[str, Any]] = rail_plan["rails"]
-    transition_y = rail_plan["transition_y_um"]
-    pad_strap_w = rail_plan["pad_strap_width_um"]
-
-    def via_array(
-        via_layer: int,
-        size: float,
-        x0: float,
-        y0: float,
-        x1: float,
-        y1: float,
-    ) -> int:
-        """Stitch two strapped levels over a rectangle, on RAIL_VIA_PITCH_UM.
-
-        A strapped rail is only two conductors in parallel if the two levels
-        are actually tied together along their length -- one via at each end
-        would leave the upper level a stub. Inset by the larger of the deck's
-        enclosure rules (0.065um for met3 over via2) plus a margin.
-        """
-        inset = size / 2.0 + 0.10
-        x_lo, x_hi = x0 + inset, x1 - inset
-        y_lo, y_hi = y0 + inset, y1 - inset
-        if x_hi < x_lo or y_hi < y_lo:
-            return 0
-        count = 0
-        nx = max(1, int((x_hi - x_lo) / RAIL_VIA_PITCH_UM) + 1)
-        ny = max(1, int((y_hi - y_lo) / RAIL_VIA_PITCH_UM) + 1)
-        for i in range(nx):
-            x = x_lo + i * RAIL_VIA_PITCH_UM
-            if x > x_hi:
-                break
-            for j in range(ny):
-                y = y_lo + j * RAIL_VIA_PITCH_UM
-                if y > y_hi:
-                    break
-                square(via_layer, x, y, size)
-                count += 1
-        return count
-
-    def draw_rail(rail: dict[str, Any]) -> int:
-        """The rail itself: two strapped levels, wide where the load current
-        flows and at minimum width over the sense tail."""
-        lower, upper = rail["levels"]
-        y0, y1 = rail["y0_um"], rail["y1_um"]
-        tail_w = rail["tail_width_um"]
-        segments = [
-            (rail["x0_um"], y0, rail["x1_um"], y0 + tail_w),
-            (rail["hot_x0_um"], y0, rail["hot_x1_um"], y1),
-        ]
-        vias = 0
-        for sx0, sy0, sx1, sy1 in segments:
-            box(level_layer[lower], sx0, sy0, sx1, sy1)
-            box(level_layer[upper], sx0, sy0, sx1, sy1)
-            vias += via_array(
-                level_via_up[lower], level_via_size[lower], sx0, sy0, sx1, sy1
-            )
-        return vias
-
-    def power_terminal(terminal: dict[str, Any], rail: dict[str, Any]) -> int:
-        """One load-current terminal: a full-height mcon'd met1 strap over its
-        own li1 pad, then a riser to the rail."""
-        x = terminal["x_um"]
-        pad_y0 = terminal["pad_y0_um"]
-        pad_y1 = terminal["pad_y1_um"]
-        lower = rail["levels"][0]
-        half = pad_strap_w / 2.0
-
-        # met1 over the whole li1 pad, contacted along its whole height.
-        strap_y0 = min(pad_y0, terminal["y_um"]) - MCON_UM
-        strap_y1 = max(pad_y1, terminal["y_um"]) + MCON_UM
-        box(met1, x - half, strap_y0, x + half, strap_y1)
-        mcon_lo = pad_y0 + MCON_UM
-        mcon_hi = pad_y1 - MCON_UM
-        if mcon_hi < mcon_lo:
-            mcon_lo = mcon_hi = (pad_y0 + pad_y1) / 2.0
-        mcons = 0
-        y = mcon_lo
-        while y <= mcon_hi + 1e-9:
-            square(mcon, x, y, MCON_UM)
-            mcons += 1
-            y += POWER_MCON_PITCH_UM
-
-        # Land on the rail segment this terminal's x actually sits on: the
-        # wide one if it carries load current there, the tail otherwise.
-        on_hot = rail["hot_x0_um"] <= x <= rail["hot_x1_um"]
-        riser_top = rail["y1_um"] if on_hot else rail["y0_um"] + rail["tail_width_um"]
-
-        riser_half = POWER_RISER_W_UM / 2.0
-        if lower == 1:
-            # Band 0: met1 all the way into the rail, which is met1-based.
-            box(met1, x - riser_half, strap_y1, x + riser_half, riser_top)
-            return mcons
-        # Band 1: met1 stops below band 0, and the crossing happens on met3.
-        box(met1, x - riser_half, strap_y1, x + riser_half, transition_y)
-        m1_half_y = VIA1_UM / 2.0 + ADJ_ENCLOSURE_UM
-        box(
-            met1,
-            x - POWER_VIA_PAD_UM / 2.0,
-            transition_y - m1_half_y,
-            x + POWER_VIA_PAD_UM / 2.0,
-            transition_y + m1_half_y,
-        )
-        square(via1, x, transition_y, VIA1_UM)
-        # met2 landing pad: 0.30 wide, tall enough that the end enclosure of
-        # both via1 (0.15) and via2 (0.20) is >= ADJ_ENCLOSURE_UM.
-        pad_half_y = VIA2_UM / 2.0 + ADJ_ENCLOSURE_UM
-        box(
-            met2,
-            x - POWER_VIA_PAD_UM / 2.0,
-            transition_y - pad_half_y,
-            x + POWER_VIA_PAD_UM / 2.0,
-            transition_y + pad_half_y,
-        )
-        square(via2, x, transition_y, VIA2_UM)
-        m3_half = POWER_MET3_RISER_W_UM / 2.0
-        box(
-            met3,
-            x - m3_half,
-            transition_y - POWER_MET3_RISER_W_UM / 2.0,
-            x + m3_half,
-            riser_top,
-        )
-        return mcons
-
-    # --- n-well over the whole PMOS span + its own well tie ----------------
-    row_top = plan["row_height_um"]
-    box(nwell, plan["nwell_x0_um"], -1.0, plan["nwell_x1_um"], row_top + 1.0)
-    # nwell.9: an n-well carrying hvi devices must be covered by hvi. Blocks
-    # draw hvi only over their own bbox, so cover the whole well box here.
-    box(hvi, plan["nwell_x0_um"], -1.0, plan["nwell_x1_um"], row_top + 1.0)
-
-    def body_tie(x: float, net: str, inside_well: bool) -> dict[str, Any]:
-        # Both ties sit in a reserved x slot in the row itself (y > 0), so the
-        # only thing that distinguishes them is whether that slot is inside
-        # the drawn n-well -- which is what `klt extract` splits `tap` by.
-        y0 = 1.0
-        box(tap, x - 0.75, y0, x + 0.75, y0 + 1.5)
-        square(licon, x, y0 + 0.75, MCON_UM)
-        square(li1, x, y0 + 0.75, 0.42)
-        if net in rails:
-            # The well tie belongs to a load-current net: it rises to that
-            # net's rail exactly as a source terminal does, rather than
-            # dropping onto a channel trunk that no longer exists.
-            power_terminal(
-                {
-                    "x_um": x,
-                    "y_um": y0 + 0.75,
-                    "pad_y0_um": y0 + 0.75 - 0.21,
-                    "pad_y1_um": y0 + 0.75 + 0.21,
-                },
-                rails[net],
-            )
-        else:
-            drop_to_track(x, y0 + 0.75, tracks[net])
-        return {
-            "kind": "nwell_tie" if inside_well else "substrate_tie",
-            "net": net,
-            "x_um": x,
-        }
-
-    ties = [
-        body_tie(plan["nwtap_x_um"], body_nets["pmos"], inside_well=True),
-        body_tie(plan["subtap_x_um"], body_nets["nmos"], inside_well=False),
-    ]
-
-    # --- one trunk per signal net, plus every terminal's drop/riser --------
-    net_summaries: list[dict[str, Any]] = []
-    for net, terminals in sorted(nets.items()):
-        if net in rails:
-            rail = rails[net]
-            mcons = sum(power_terminal(t, rail) for t in terminals)
-            rail["via_count"] = draw_rail(rail)
-            rail["mcon_count"] = mcons
-            label_x = (rail["hot_x0_um"] + rail["hot_x1_um"]) / 2.0
-            label_y = (rail["y0_um"] + rail["y1_um"]) / 2.0
-            # Labelled on the rail's own lower level -- which for band 1 is
-            # met2, so the label layer follows the level rather than being
-            # pinned to met1.pin. The label sits on the wide segment, i.e. at
-            # the pass device: that is physically where the block's power pin
-            # is, not out at the microamp-scale sense tap.
-            label_layer = layout.layer(67 + rail["levels"][0], 5)
-            top.shapes(label_layer).insert(
-                kdb.DText(net, kdb.DTrans(kdb.DVector(label_x, label_y)))
-            )
-            net_summaries.append(
-                {
-                    "net": net,
-                    "kind": "power_rail",
-                    "band": rail["band"],
-                    "levels": rail["levels"],
-                    "terminal_count": len(terminals),
-                    "riser_count": 0,
-                    "rail_y0_um": rail["y0_um"],
-                    "rail_y1_um": rail["y1_um"],
-                    "trunk_x0_um": rail["x0_um"],
-                    "trunk_x1_um": rail["x1_um"],
-                    "hot_x0_um": rail["hot_x0_um"],
-                    "hot_x1_um": rail["hot_x1_um"],
-                    "width_um": rail["sizing"]["width_um"],
-                    "tail_width_um": rail["tail_width_um"],
-                    "mcon_count": mcons,
-                    "via_count": rail["via_count"],
-                    "sizing": rail["sizing"],
-                }
-            )
+def met2_obstacles(
+    nets: dict[str, list[dict[str, Any]]], tracks: dict[str, float], rail_plan: dict[str, Any]
+) -> list[dict[str, float]]:
+    """Every met2 / via1 rectangle the core draws above the channel, for the
+    capacitor overlay's clearance bookkeeping: gate risers (their met2 runs
+    and both via1 landings), each band-1 terminal's transition pad and its
+    met2 sense riser, and the hot rail bands' met2."""
+    rects: list[dict[str, float]] = []
+    transition = rail_plan["transition_y_um"]
+    for net, terminals in nets.items():
+        if net in rail_plan["rails"]:
             continue
-        track_y = tracks[net]
-        xs: list[float] = []
-        for terminal in terminals:
-            x = terminal["x_um"]
-            xs.append(x)
-            if terminal["riser"]:
-                gate_riser(x, terminal["y_um"], terminal["block_top_um"], track_y)
-            else:
-                drop_to_track(x, terminal["y_um"], track_y)
-        if net == body_nets["pmos"]:
-            xs.append(plan["nwtap_x_um"])
-        if net == body_nets["nmos"]:
-            xs.append(plan["subtap_x_um"])
-        x0, x1 = min(xs), max(xs)
-        box(
-            met1,
-            x0 - TRUNK_W_UM / 2,
-            track_y - TRUNK_W_UM / 2,
-            x1 + TRUNK_W_UM / 2,
-            track_y + TRUNK_W_UM / 2,
-        )
-        # Name every routed net on met1.pin, under its own schematic net name,
-        # so the extracted netlist reads in schematic terms and `klt lvs` has
-        # no name/identity conflict to report; `klt extract --pins` decides
-        # which of them stay top-level pins. Labelling the ground trunk
-        # matters most: it names the net the drawn substrate tie merges into,
-        # so the body terminals resolve to the schematic's own `0` rather than
-        # to the deck's synthesized `vsubs` global.
-        top.shapes(met1_label).insert(
-            kdb.DText(net, kdb.DTrans(kdb.DVector(x0, track_y)))
-        )
-        net_summaries.append(
-            {
-                "net": net,
-                "kind": "signal_trunk",
-                "track_y_um": track_y,
-                "terminal_count": len(terminals),
-                "riser_count": sum(1 for t in terminals if t["riser"]),
-                "trunk_x0_um": x0,
-                "trunk_x1_um": x1,
-            }
-        )
-
-    layout.write(str(output_gds))
-    return {
-        "channel_top_um": CHANNEL_TOP_UM,
-        "track_pitch_um": TRACK_PITCH_UM,
-        "stub_width_um": STUB_W_UM,
-        "signal_trunk_width_um": TRUNK_W_UM,
-        # Kept under its pre-#154 name too: a per-net conductor width means
-        # there is no longer one `trunk_width_um` for the whole block, and a
-        # reader of an older record should see the signal-net value here
-        # rather than a key that silently changed meaning.
-        "trunk_width_um": TRUNK_W_UM,
-        "net_count": len(net_summaries),
-        "terminal_count": sum(n["terminal_count"] for n in net_summaries),
-        "signal_net_count": sum(
-            1 for n in net_summaries if n.get("kind") != "power_rail"
-        ),
-        "power_rail_count": sum(
-            1 for n in net_summaries if n.get("kind") == "power_rail"
-        ),
-        "power_rails": {
-            key: value for key, value in rail_plan.items() if key != "rails"
-        }
-        | {
-            "rails": [
-                {k: v for k, v in rails[net].items()} for net in rail_plan["order"]
-            ]
-        },
-        "body_ties": ties,
-        "nets": net_summaries,
-    }
+        for t in terminals:
+            x = t["x_um"]
+            if t.get("land_only"):
+                continue
+            if t.get("met1_drop"):
+                continue
+            if t["riser"]:
+                x = t["x_um"]
+            elif t.get("drop_x_um") is not None:
+                x = t["drop_x_um"]
+            # Every li1 drop lands on its trunk through an mcon; a via1
+            # landing next to one is a stacked-cut risk the overlay avoids.
+            rects.append({"x0": x - 0.2, "y0": tracks[net] - 0.2, "x1": x + 0.2, "y1": tracks[net] + 0.2})
+    for net, terminals in nets.items():
+        for t in terminals:
+            x = t["x_um"]
+            if t.get("land_only"):
+                continue
+            if t["riser"]:
+                top = t["block_top_um"] + RISER_CLEAR_UM + TRUNK_W_UM / 2
+                rects.append({"x0": x - TRUNK_W_UM / 2, "y0": tracks[net] - TRUNK_W_UM / 2, "x1": x + TRUNK_W_UM / 2, "y1": top})
+                pad_y = t["block_top_um"] + RISER_CLEAR_UM
+                rects.append({"x0": x - VIA1_UM / 2, "y0": pad_y - VIA1_UM / 2, "x1": x + VIA1_UM / 2, "y1": pad_y + VIA1_UM / 2})
+                rects.append({"x0": x - VIA1_UM / 2, "y0": tracks[net] - VIA1_UM / 2, "x1": x + VIA1_UM / 2, "y1": tracks[net] + VIA1_UM / 2})
+    for net in rail_plan["order"]:
+        rail = rail_plan["rails"][net]
+        rects.append({"x0": rail["hot_x0_um"], "y0": rail["y0_um"], "x1": rail["hot_x1_um"], "y1": rail["y1_um"]})
+        if rail["band"] != 1:
+            continue
+        for t in nets.get(net, []):
+            x = t["x_um"]
+            if t.get("land_only") or t["block"] == rail["pass_device"]:
+                continue
+            pad_half = VIA1_UM / 2 + ADJ_ENCLOSURE_UM
+            rects.append({"x0": x - TRUNK_W_UM / 2, "y0": transition - pad_half, "x1": x + TRUNK_W_UM / 2, "y1": transition + pad_half})
+            rects.append({"x0": x - TRUNK_W_UM / 2, "y0": transition - pad_half, "x1": x + TRUNK_W_UM / 2, "y1": rail["y0_um"] + rail["tail_width_um"]})
+    return rects
 
 
 # --------------------------------------------------------------------------
@@ -1443,14 +726,145 @@ def main() -> int:
     out_dir: Path = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    devices, skipped = parse_netlist(args.netlist)
+    devices, capacitors, skipped = parse_netlist(args.netlist)
     for index, device in enumerate(devices):
         device["index"] = index
         device["group"] = assign_group(device)
 
     reports = generate_blocks(args.klt, args.pdk_variant, out_dir, devices)
-    ordered = order_devices(devices)
-    plan = plan_placement(ordered, reports)
+    mos_order = order_devices(devices)
+    resistors = [d for d in devices if d["kind"] == "res"]
+    bank_resistors = [d for d in resistors if d["name"] not in _resistor_bank.STRIP_RESISTORS]
+    strip_resistors = [d for d in resistors if d["name"] in _resistor_bank.STRIP_RESISTORS]
+    if len(strip_resistors) != 1:
+        raise GenError(
+            "the compact floorplan lays exactly one straight resistor over the "
+            f"rails (STRIP_RESISTORS), found {len(strip_resistors)}"
+        )
+    strip = strip_resistors[0]
+
+    power_nets = identify_power_nets(mos_order)
+    bank_plan = _resistor_bank.plan_resistor_bank(
+        bank_resistors, reports, power_nets, x0=BANK_X0_UM, y0=0.0
+    )
+    mos_x0 = bank_plan["extent_um"]["x1"] + BANK_GAP_UM
+    mos_plan = plan_mos_row(mos_order, reports, mos_x0)
+    for device in bank_resistors:
+        _place(device, bank_plan["placed_bboxes_um"][device["id"]])
+
+    spec = read_spec_constants(args.spec)
+    body_nets = {
+        "pmos": next(d["nets"]["B"] for d in mos_order if d["flavor"] == "pfet"),
+        "nmos": next(d["nets"]["B"] for d in mos_order if d["flavor"] == "nfet"),
+    }
+    for device in mos_order:
+        expected = body_nets["pmos" if device["flavor"] == "pfet" else "nmos"]
+        if device["nets"]["B"] != expected:
+            raise GenError(
+                f"{device['id']}: body net {device['nets']['B']} differs from the "
+                f"shared {device['flavor']} body net {expected} -- this layout ties "
+                "each flavor's bodies with one drawn tie, so a per-device body net "
+                "would need its own tie"
+            )
+
+    # Pass 1: rails from the MOS row and the bank, to learn where the rail
+    # bands end; the straight resistor is laid above them.
+    nets = collect_terminals(mos_order, reports, mos_plan, bank_plan["chain_ends"])
+    rail_plan = plan_power_rails(nets, power_nets, mos_plan, body_nets, spec, args.deck)
+    core_x1 = max(rail["x1_um"] for rail in rail_plan["rails"].values())
+    strip_plan = _resistor_bank.plan_strip_resistor(
+        strip,
+        reports[strip["id"]],
+        power_nets,
+        rail_top_um=rail_plan["top_y_um"],
+        core_width_um=core_x1,
+        gap_um=STRIP_GAP_UM,
+        edge_um=STRIP_EDGE_UM,
+    )
+    _place(strip, strip_plan["bbox_um"])
+    nets = collect_terminals(mos_order, reports, mos_plan, bank_plan["chain_ends"] + strip_plan["chain_ends"])
+    tracks = assign_tracks(nets, body_nets, power_nets)
+    rail_plan = plan_power_rails(nets, power_nets, mos_plan, body_nets, spec, args.deck)
+
+    # Capacitor overlay over the routed core.
+    channel_bottom = min(tracks.values()) - TRUNK_W_UM / 2
+    outline = {"x0_um": 0.0, "y0_um": channel_bottom, "x1_um": core_x1, "y1_um": rail_plan["top_y_um"]}
+    cap_plan = _ldo_caps.plan_capacitors(
+        capacitors,
+        _ldo_caps.deck_constants(args.deck),
+        outline,
+        rail_plan["rails"],
+        tracks,
+        bank_top_um=bank_plan["extent_um"]["y1"],
+        transition_y_um=rail_plan["transition_y_um"],
+        met2_obstacles=met2_obstacles(nets, tracks, rail_plan),
+    )
+    for net, xs in cap_plan["landings"].items():
+        for x in xs:
+            nets.setdefault(net, []).append(
+                {
+                    "block": "capacitor_overlay",
+                    "port": "landing",
+                    "terminal": "landing",
+                    "x_um": x,
+                    "y_um": None,
+                    "pad_y0_um": None,
+                    "pad_y1_um": None,
+                    "riser": False,
+                    "block_top_um": None,
+                    "land_only": True,
+                }
+            )
+    # Pass 3: the rails' sense tails must reach the plate landings.
+    rail_plan = plan_power_rails(nets, power_nets, mos_plan, body_nets, spec, args.deck)
+    for net in ("VIN", "VOUT"):
+        rail = rail_plan["rails"][net]
+        for x in cap_plan["landings"].get(net, []):
+            if not (rail["x0_um"] <= x <= rail["x1_um"]):
+                raise GenError(f"{net} rail tail does not reach the capacitor landing at x={x:.3f}")
+    pin_nets = [p for p in args.pins.split(",") if p]
+
+    plan = {
+        "order": mos_plan["order"] + bank_plan["order"] + [strip_plan["block"]],
+        "origins_um": {
+            **mos_plan["origins_um"],
+            **bank_plan["origins_um"],
+            strip_plan["block"]: strip_plan["origin"],
+        },
+        "orientations": {
+            **bank_plan["orientations"],
+            strip_plan["block"]: strip_plan["orientation"],
+        },
+        "placed_bboxes_um": {
+            **mos_plan["placed_bboxes_um"],
+            **bank_plan["placed_bboxes_um"],
+            strip_plan["block"]: strip_plan["bbox_um"],
+        },
+        "row_width_um": mos_plan["row_width_um"],
+        "row_height_um": mos_plan["row_height_um"],
+        "subtap_x_um": mos_plan["subtap_x_um"],
+        "nwtap_x_um": mos_plan["nwtap_x_um"],
+        "nwell_x0_um": mos_plan["nwell_x0_um"],
+        "nwell_x1_um": mos_plan["nwell_x1_um"],
+        "block_gap_um": BLOCK_GAP_UM,
+        "group_gap_um": GROUP_GAP_UM,
+    }
+    groups: list[dict[str, Any]] = []
+    placed_all = plan["placed_bboxes_um"]
+    for group in GROUP_ORDER:
+        members = [d["id"] for d in devices if d["group"] == group]
+        if not members:
+            continue
+        groups.append(
+            {
+                "group": group,
+                "blocks": members,
+                "x0_um": min(placed_all[b]["x0"] for b in members),
+                "x1_um": max(placed_all[b]["x1"] for b in members),
+                "height_um": max(placed_all[b]["y1"] for b in members),
+            }
+        )
+    plan["groups"] = groups
 
     request = build_compose_request(out_dir, args.pdk_variant, plan, args.cell_name)
     request_path = out_dir / "compose.request.json"
@@ -1460,43 +874,17 @@ def main() -> int:
     )
     (out_dir / "compose.json").write_text(json.dumps(compose_report, indent=2))
 
-    nets = collect_terminals(ordered, reports, plan)
-    body_nets = {
-        "pmos": next(
-            d["nets"]["B"] for d in ordered if d["kind"] == "mos" and d["flavor"] == "pfet"
-        ),
-        "nmos": next(
-            d["nets"]["B"] for d in ordered if d["kind"] == "mos" and d["flavor"] == "nfet"
-        ),
-    }
-    for device in ordered:
-        if device["kind"] != "mos":
-            continue
-        expected = body_nets["pmos" if device["flavor"] == "pfet" else "nmos"]
-        if device["nets"]["B"] != expected:
-            raise GenError(
-                f"{device['id']}: body net {device['nets']['B']} differs from the "
-                f"shared {device['flavor']} body net {expected} -- this layout ties "
-                "each flavor's bodies with one drawn tie, so a per-device body net "
-                "would need its own tie"
-            )
-    spec = read_spec_constants(args.spec)
-    power_nets = identify_power_nets(ordered)
-    rail_plan = plan_power_rails(nets, power_nets, plan, body_nets, spec, args.deck)
-    tracks = assign_tracks(nets, body_nets, power_nets)
-    pin_nets = [p for p in args.pins.split(",") if p]
-
     routing = route_composed_cell(
         out_dir / f"{args.cell_name}.placed.gds",
         out_dir / f"{args.cell_name}.gds",
         args.cell_name,
-        ordered,
         nets,
         tracks,
         plan,
         body_nets,
-        pin_nets,
         rail_plan,
+        bank_plan=bank_plan,
+        cap_plan=cap_plan,
     )
 
     floorplan = {
@@ -1504,6 +892,7 @@ def main() -> int:
         "device_count": len(devices),
         "mos_count": sum(1 for d in devices if d["kind"] == "mos"),
         "res_count": sum(1 for d in devices if d["kind"] == "res"),
+        "cap_count": len(capacitors),
         # Per-marker MOS counts (issue #142). Every MOS block is drawn inside
         # its schematic model's own voltage-domain marker, so this is also
         # the count `klt extract --pdk` should bind to that flavor's real
@@ -1521,12 +910,16 @@ def main() -> int:
         "block_count": len(plan["order"]),
         "undrawn_elements": skipped,
         "max_unit_w_um": MAX_UNIT_W_UM,
+        "row_x0_um": mos_x0,
         "row_width_um": plan["row_width_um"],
         "row_height_um": plan["row_height_um"],
         "groups": plan["groups"],
         "body_nets": body_nets,
         "power_nets": power_nets,
         "pin_nets": pin_nets,
+        "resistor_bank": bank_plan,
+        "strip_resistor": strip_plan,
+        "capacitors": cap_plan,
         "devices": [
             {
                 "id": d["id"],
@@ -1542,10 +935,12 @@ def main() -> int:
                 "l_um": d.get("l_um"),
                 "length_um": d.get("length_um"),
                 "width_um": d.get("width_um"),
+                "segments": d.get("segments"),
+                "segment_length_um": d.get("segment_length_um"),
                 "nets": d["nets"],
                 "placed_bbox_um": d["placed_bbox_um"],
             }
-            for d in ordered
+            for d in mos_order + bank_resistors + [strip]
         ],
         "routing": routing,
     }
@@ -1557,20 +952,22 @@ def main() -> int:
                 "devices": floorplan["device_count"],
                 "blocks": floorplan["block_count"],
                 "undrawn_elements": skipped,
+                "capacitors": [
+                    (b["name"], b["unit_side_um"], b["planned_total_f"]) for b in cap_plan["blocks"]
+                ],
                 "routing": {
                     k: v
                     for k, v in routing.items()
-                    if k not in ("nets", "body_ties", "power_rails")
+                    if k not in ("nets", "body_ties", "power_rails", "resistor_bank")
                 },
                 "power_rails": [
                     {
                         "net": r["net"],
                         "band": r["band"],
                         "levels": r["levels"],
+                        "tail_levels": r["tail_levels"],
                         "width_um": round(r["sizing"]["width_um"], 3),
-                        "required_width_um": round(
-                            r["sizing"]["required_width_um"], 3
-                        ),
+                        "required_width_um": round(r["sizing"]["required_width_um"], 3),
                         "width_clamped": r["sizing"]["width_clamped"],
                         "resistance_ohm": round(r["sizing"]["resistance_ohm"], 4),
                         "ir_drop_v": round(r["sizing"]["ir_drop_v"], 6),

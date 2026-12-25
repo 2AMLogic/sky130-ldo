@@ -33,13 +33,13 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:41a169b7a8578c6ddfb1c37a5f866690ac0c48eb96009dc077fbcf7045a15f9e",
+        "content_hash": "sha256:5aa84d9e4db3e58e9317c3f41a48e6070e3fd9e6a5524d6875e68c2c71492cee",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
           "t1_item": 1,
           "path": null,
-          "content_hash": "sha256:41a169b7a8578c6ddfb1c37a5f866690ac0c48eb96009dc077fbcf7045a15f9e",
+          "content_hash": "sha256:5aa84d9e4db3e58e9317c3f41a48e6070e3fd9e6a5524d6875e68c2c71492cee",
           "input_verified": true,
           "members": [
             {
@@ -47,7 +47,15 @@
                 "path": "design/ldo_3v3in_1v8out.sch",
                 "scope": "repo"
               },
-              "content_hash": "sha256:1378c2d440e6ffc2224091972a162357c2634600e6e56cb51e4d6f96159fd2e3",
+              "content_hash": "sha256:bbd3771786af183b9eae12f372d66c05ca799b5d9cad0047a0b5874139207cfa",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "design/ldo_3v3in_1v8out.spice",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:b59a40684723573a3636bdb7f56d99f4e9988b34f27bdadc90458cfb5433c63d",
               "status": "verified"
             },
             {
@@ -76,18 +84,10 @@
             },
             {
               "path": {
-                "path": "layout/ldo-core/reports/20261022-232042-56dd87fe/xschem_out/ldo_3v3in_1v8out.spice",
-                "scope": "repo"
-              },
-              "content_hash": "sha256:258b85b57c0392158bac959bd34d3f97afa936a68af7437e4af6dc549a644b72",
-              "status": "verified"
-            },
-            {
-              "path": {
                 "path": "signoff/evidence/item1-inventory.json",
                 "scope": "repo"
               },
-              "content_hash": "sha256:71fd0db2c9e637ab1055eb6a2ba230c2f1c32a14139615783ca19c642b688d3c",
+              "content_hash": "sha256:e1fb6b6fb82c8ba4c8876e2728bee290383c3222f1342bdcefc4110bc577fcd6",
               "status": "verified"
             }
           ],
@@ -117,19 +117,19 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:3e7f504b56ea85cdd733ecf456650b6f08c72540ec4a6ad38b73f3a0369beb9a",
+        "content_hash": "sha256:17a62621c095ebb70c78a8b8e9a1fa830d0efb11f75ff8e8b6f6c4ed0c3a4ba9",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
           "t1_item": 2,
           "path": {
-            "path": "layout/ldo-core/reports/20260924-221912-a947aa8/ldo_core.gds",
+            "path": "layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.gds",
             "scope": "repo"
           },
-          "content_hash": "sha256:3e7f504b56ea85cdd733ecf456650b6f08c72540ec4a6ad38b73f3a0369beb9a",
+          "content_hash": "sha256:17a62621c095ebb70c78a8b8e9a1fa830d0efb11f75ff8e8b6f6c4ed0c3a4ba9",
           "input_verified": true,
           "summary": "T1 item 2 (Layout): 3/3 attestation checks passed (klt signoff --attest)",
-          "source": "layout/ldo-core/reports/20260924-221912-a947aa8/ldo_core.gds",
+          "source": "layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.gds",
           "attestation": {
             "producer": "klt signoff --attest",
             "inventory_schema_version": null,
@@ -150,50 +150,56 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "layout/ldo-core/reports/20260924-221821-a947aa8/drc.json",
+        "file": "layout/ldo-core/reports/20261215-204213-e1483423/drc.json",
         "command": null,
         "kind": "drc",
         "check_status": "clean",
-        "content_hash": "sha256:3e7f504b56ea85cdd733ecf456650b6f08c72540ec4a6ad38b73f3a0369beb9a",
-        "input_verified": null,
+        "content_hash": "sha256:17a62621c095ebb70c78a8b8e9a1fa830d0efb11f75ff8e8b6f6c4ed0c3a4ba9",
+        "input_verified": true,
         "exit_status": 0,
         "coverage": {
           "layers_in_stream_without_rules": [
             "66/13",
             "68/5",
-            "69/5",
-            "75/20",
-            "79/20",
-            "86/20",
-            "94/20"
+            "69/5"
           ],
           "rules_skipped": [
-            "capm.enclosing.via3.1",
-            "capm.separation.via3.1",
-            "capm.space.1",
-            "capm.width.1",
-            "capm2.enclosing.via4.1",
-            "capm2.separation.via4.1",
-            "capm2.space.1",
-            "capm2.width.1",
-            "met3.enclosing.capm.1",
-            "met3.enclosing.via3.1",
-            "met4.area.1",
-            "met4.enclosing.capm2.1",
-            "met4.enclosing.via3.1",
-            "met4.enclosing.via4.1",
-            "met4.holes_area.1",
-            "met4.space.1",
-            "met4.width.1",
-            "met5.area.1",
-            "met5.enclosing.via4.1",
-            "met5.holes_area.1",
-            "met5.space.1",
-            "met5.width.1",
-            "via3.space.1",
-            "via3.width.1",
-            "via4.space.1",
-            "via4.width.1"
+            "areaid_re.ongrid.1",
+            "dnwell.angle.1",
+            "dnwell.ongrid.1",
+            "hvntm.angle.1",
+            "hvntm.ongrid.1",
+            "hvtp.angle.1",
+            "hvtp.ongrid.1",
+            "hvtr.angle.1",
+            "hvtr.ongrid.1",
+            "lvtn.angle.1",
+            "lvtn.ongrid.1",
+            "mf.angle.1",
+            "mf.ongrid.1",
+            "ncm.angle.1",
+            "ncm.ongrid.1",
+            "nsm.angle.1",
+            "nsm.ongrid.1",
+            "pad.angle.1",
+            "pad.ongrid.1",
+            "pwbm.angle.1",
+            "pwbm.ongrid.1",
+            "pwde.angle.1",
+            "pwde.ongrid.1",
+            "pwell_rs.angle.1",
+            "pwell_rs.ongrid.1",
+            "rpm.angle.1",
+            "rpm.ongrid.1",
+            "rpm.width.1",
+            "tunm.angle.1",
+            "tunm.ongrid.1",
+            "uhvi.angle.1",
+            "uhvi.ongrid.1",
+            "vhvi.angle.1",
+            "vhvi.ongrid.1",
+            "vpp.angle.1",
+            "vpp.ongrid.1"
           ],
           "deck_scope": [
             "cap2m",
@@ -207,12 +213,18 @@
             "m3",
             "m4",
             "m5",
+            "npc",
+            "nsdm",
             "nwell",
             "poly",
+            "psdm",
+            "rpm",
+            "urpm",
             "via",
             "via2",
             "via3",
-            "via4"
+            "via4",
+            "x"
           ]
         }
       }
@@ -228,11 +240,11 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "layout/ldo-core/reports/20260924-221912-a947aa8/lvs.json",
+        "file": "layout/ldo-core/reports/20261215-204244-e1483423/lvs.json",
         "command": null,
         "kind": "lvs",
         "check_status": "match",
-        "content_hash": "sha256:3e7f504b56ea85cdd733ecf456650b6f08c72540ec4a6ad38b73f3a0369beb9a",
+        "content_hash": "sha256:f5b2ce872494e879b39e36d3de348a4c14dd08fd7db265d782fe6a23a8d912a7",
         "input_verified": true,
         "exit_status": 0
       }
@@ -276,7 +288,7 @@
           "reason": "check_failed"
         },
         {
-          "citation": "signoff/evidence/item5-load-transient-20260926-013955-6449a98.sim.json",
+          "citation": "signoff/evidence/item5-load-transient-20261121-173321-7fd5183b.sim.json",
           "rows": [
             "load-transient"
           ],
@@ -284,7 +296,7 @@
           "reason": "check_failed"
         },
         {
-          "citation": "signoff/evidence/item5-psrr-dc-20260926-033606-4a9ec09.sim.json",
+          "citation": "signoff/evidence/item5-psrr-dc-20261125-113226-f6089144.sim.json",
           "rows": [
             "psrr"
           ],
@@ -292,7 +304,7 @@
           "reason": "check_failed"
         },
         {
-          "citation": "signoff/evidence/item5-iq-20260910-034648-6c0436d.sim.json",
+          "citation": "signoff/evidence/item5-iq-20261105-052332-05df7a01.sim.json",
           "rows": [
             "iq"
           ],
@@ -300,40 +312,40 @@
           "reason": "check_failed"
         },
         {
-          "citation": "signoff/evidence/item5-current-limit-20260825-105322-933dfdd.sim.json",
+          "citation": "signoff/evidence/item5-current-limit-20261122-220637-f1d875fa-electrical.sim.json",
           "rows": [
-            "current-limit",
+            "current-limit-electrical",
             "output"
           ],
           "status": "met",
           "reason": null
         },
         {
-          "citation": "signoff/evidence/item5-startup-20260825-110456-933dfdd.sim.json",
+          "citation": "signoff/evidence/item5-startup-20261117-221657-efb6bd6b.sim.json",
           "rows": [
             "startup"
           ],
-          "status": "met",
-          "reason": null
+          "status": "unmet",
+          "reason": "check_failed"
         },
         {
-          "citation": "signoff/evidence/item5-enable-shutdown-20260825-111526-933dfdd.sim.json",
+          "citation": "signoff/evidence/item5-enable-shutdown-20261124-042548-d0bee518.sim.json",
           "rows": [
             "enable-shutdown"
           ],
-          "status": "met",
-          "reason": null
+          "status": "unmet",
+          "reason": "check_failed"
         },
         {
-          "citation": "signoff/evidence/item5-thermal-20261105-202028-97cd9a9e-qual-15corner.sim.json",
+          "citation": "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp-comparator.sim.json",
           "rows": [
-            "thermal"
+            "thermal-comparator"
           ],
-          "status": "met",
-          "reason": null
+          "status": "unmet",
+          "reason": "partial_coverage"
         },
         {
-          "citation": "signoff/evidence/item5-loop-gain-20260926-040338-4a9ec09.sim.json",
+          "citation": "signoff/evidence/item5-loop-gain-20261124-152314-4ddb44da.sim.json",
           "rows": [
             "stability"
           ],
@@ -352,24 +364,38 @@
         "failed_citations": [
           "signoff/evidence/item5-dropout-vs-load-20261011-092557-7a4e0cc.sim.json",
           "signoff/evidence/item5-load-regulation-20260926-010432-228fbc7.sim.json",
-          "signoff/evidence/item5-load-transient-20260926-013955-6449a98.sim.json",
-          "signoff/evidence/item5-psrr-dc-20260926-033606-4a9ec09.sim.json",
-          "signoff/evidence/item5-iq-20260910-034648-6c0436d.sim.json",
-          "signoff/evidence/item5-loop-gain-20260926-040338-4a9ec09.sim.json"
+          "signoff/evidence/item5-load-transient-20261121-173321-7fd5183b.sim.json",
+          "signoff/evidence/item5-psrr-dc-20261125-113226-f6089144.sim.json",
+          "signoff/evidence/item5-iq-20261105-052332-05df7a01.sim.json",
+          "signoff/evidence/item5-startup-20261117-221657-efb6bd6b.sim.json",
+          "signoff/evidence/item5-enable-shutdown-20261124-042548-d0bee518.sim.json",
+          "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp-comparator.sim.json",
+          "signoff/evidence/item5-loop-gain-20261124-152314-4ddb44da.sim.json"
         ],
         "failed_rows": [
           "dropout",
+          "enable-shutdown",
           "iq",
           "load-regulation",
           "load-transient",
           "psrr",
-          "stability"
+          "stability",
+          "startup",
+          "thermal-comparator"
         ],
         "uncovered_rows": [],
         "declared_gaps": [
           {
+            "id": "current-limit",
+            "gap": "Continuous-short survival at Vin,max requires a qualified assembly thermal envelope and recovery after fault removal. The electrical clamp record holds the short for 2 ms at imposed temperature."
+          },
+          {
+            "id": "thermal",
+            "gap": "The nominal trip/reset/interval grade still fails (172.34/159.22/13.125 C against 150/135/15 C), and rated-load turn-off at ff/2.97 V is unresolved (29 of 30 comparator cases). Restart after a heat-induced trip is also open. The comparator floors are credited to thermal-comparator only."
+          },
+          {
             "id": "area",
-            "gap": "layout measurement (GDS bounding box), not a netlist simulation; currently a FAILING spec row: 0.451931 mm2 against the ratified < 0.1 mm2 (a lower bound, since the four capacitors C_COMP, C_CL, C_SS and C_TS are not drawn), graded by layout/ldo-core/reports/20261023-170539-a8292e91 and rolled up in measurements/characterization.md; klt economy --budget-um2 can grade it, but no grader envelope kind exists for a layout-area verdict"
+            "gap": "layout measurement (GDS bounding rectangle), not a netlist simulation: PASS at 0.084136 mm2 against the ratified < 0.1 mm2 with all four capacitors C_COMP, C_CL, C_SS and C_TS drawn (compact core, issue #461), graded by layout/ldo-core/reports/20261215-204251-e1483423 and rolled up in measurements/characterization.md; klt economy --budget-um2 can grade it, but no grader envelope kind exists for a layout-area verdict"
           },
           {
             "id": "output-noise",
@@ -380,12 +406,9 @@
           "iq"
         ],
         "row_sources": {
-          "current-limit": "derived",
-          "enable-shutdown": "derived",
+          "current-limit-electrical": "derived",
           "line-regulation": "derived",
-          "output": "derived",
-          "startup": "derived",
-          "thermal": "derived"
+          "output": "derived"
         }
       }
     },
@@ -449,7 +472,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:72969af9323cd902d48ced5bc486250f538b754afa2b349fa963e12c653f8adc",
+        "content_hash": "sha256:ae442b121e8855b3612dfbeab852432e2099bfa8eb7798066c96b10bb948f0cb",
         "input_verified": null,
         "exit_status": 0,
         "attestation": {
@@ -472,7 +495,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:5654c7ecdd544ff2b34261e7b963c0318d7994e73cdc9dd8e7e0b2f800a68004",
+        "content_hash": "sha256:17601a9e72ad173a74621a58242684a35fe9e555ac2a08085a2f384fd859c4b1",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -481,7 +504,7 @@
             "path": "signoff/evidence/item9-inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:5654c7ecdd544ff2b34261e7b963c0318d7994e73cdc9dd8e7e0b2f800a68004",
+          "content_hash": "sha256:17601a9e72ad173a74621a58242684a35fe9e555ac2a08085a2f384fd859c4b1",
           "input_verified": true,
           "summary": "T1 item 9 (Testbenches shipped): 23/23 attestation checks passed (klt signoff --attest)",
           "source": "signoff/evidence/item9-inventory.json",
@@ -509,7 +532,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:9c53b3d1431a4009e65df07ce7611e0c25ab4152e790cfa080594db12ee43295",
+        "content_hash": "sha256:b9a765190d464d29361ef923185516d1bbb51081d613f381ab974adea3ff08ec",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -518,15 +541,15 @@
             "path": "signoff/evidence/item10-inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:9c53b3d1431a4009e65df07ce7611e0c25ab4152e790cfa080594db12ee43295",
+          "content_hash": "sha256:b9a765190d464d29361ef923185516d1bbb51081d613f381ab974adea3ff08ec",
           "input_verified": true,
-          "summary": "T1 item 10 (Repo hygiene): 7/7 attestation checks passed (klt signoff --attest)",
+          "summary": "T1 item 10 (Repo hygiene): 9/9 attestation checks passed (klt signoff --attest)",
           "source": "signoff/evidence/item10-inventory.json",
           "attestation": {
             "producer": "klt signoff --attest",
             "inventory_schema_version": 1,
-            "check_count": 7,
-            "passed_count": 7
+            "check_count": 9,
+            "passed_count": 9
           }
         }
       }
@@ -545,11 +568,11 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "layout/ldo-core/reports/20260930-193715-dc2823f/erc_supply.json",
+        "file": "layout/ldo-core/reports/20261215-211016-593dd3e0/erc_supply.json",
         "command": null,
         "kind": "erc",
         "check_status": "clean_partial",
-        "content_hash": "sha256:3e7f504b56ea85cdd733ecf456650b6f08c72540ec4a6ad38b73f3a0369beb9a",
+        "content_hash": "sha256:17a62621c095ebb70c78a8b8e9a1fa830d0efb11f75ff8e8b6f6c4ed0c3a4ba9",
         "input_verified": true,
         "exit_status": 0,
         "coverage_qualification": {
@@ -560,7 +583,23 @@
               "reason": "missing_antenna_limit"
             },
             {
+              "id": "antenna:[\"gate0\",\"met4\"]",
+              "reason": "missing_antenna_limit"
+            },
+            {
+              "id": "antenna:[\"gate0\",\"met5\"]",
+              "reason": "missing_antenna_limit"
+            },
+            {
               "id": "antenna:[\"gate1\",\"met3\"]",
+              "reason": "missing_antenna_limit"
+            },
+            {
+              "id": "antenna:[\"gate1\",\"met4\"]",
+              "reason": "missing_antenna_limit"
+            },
+            {
+              "id": "antenna:[\"gate1\",\"met5\"]",
               "reason": "missing_antenna_limit"
             },
             {
@@ -568,7 +607,23 @@
               "reason": "missing_antenna_limit"
             },
             {
+              "id": "antenna:[\"gate10\",\"met4\"]",
+              "reason": "missing_antenna_limit"
+            },
+            {
+              "id": "antenna:[\"gate10\",\"met5\"]",
+              "reason": "missing_antenna_limit"
+            },
+            {
               "id": "antenna:[\"gate11\",\"met3\"]",
+              "reason": "missing_antenna_limit"
+            },
+            {
+              "id": "antenna:[\"gate11\",\"met4\"]",
+              "reason": "missing_antenna_limit"
+            },
+            {
+              "id": "antenna:[\"gate11\",\"met5\"]",
               "reason": "missing_antenna_limit"
             },
             {
@@ -576,7 +631,23 @@
               "reason": "missing_antenna_limit"
             },
             {
+              "id": "antenna:[\"gate12\",\"met4\"]",
+              "reason": "missing_antenna_limit"
+            },
+            {
+              "id": "antenna:[\"gate12\",\"met5\"]",
+              "reason": "missing_antenna_limit"
+            },
+            {
               "id": "antenna:[\"gate13\",\"met3\"]",
+              "reason": "missing_antenna_limit"
+            },
+            {
+              "id": "antenna:[\"gate13\",\"met4\"]",
+              "reason": "missing_antenna_limit"
+            },
+            {
+              "id": "antenna:[\"gate13\",\"met5\"]",
               "reason": "missing_antenna_limit"
             },
             {
@@ -584,58 +655,23 @@
               "reason": "missing_antenna_limit"
             },
             {
-              "id": "antenna:[\"gate15\",\"met3\"]",
-              "reason": "missing_antenna_limit"
-            },
-            {
-              "id": "antenna:[\"gate16\",\"met3\"]",
-              "reason": "missing_antenna_limit"
-            },
-            {
-              "id": "antenna:[\"gate17\",\"met3\"]",
-              "reason": "missing_antenna_limit"
-            },
-            {
-              "id": "antenna:[\"gate2\",\"met3\"]",
-              "reason": "missing_antenna_limit"
-            },
-            {
-              "id": "antenna:[\"gate3\",\"met3\"]",
-              "reason": "missing_antenna_limit"
-            },
-            {
-              "id": "antenna:[\"gate4\",\"met3\"]",
-              "reason": "missing_antenna_limit"
-            },
-            {
-              "id": "antenna:[\"gate5\",\"met3\"]",
-              "reason": "missing_antenna_limit"
-            },
-            {
-              "id": "antenna:[\"gate6\",\"met3\"]",
-              "reason": "missing_antenna_limit"
-            },
-            {
-              "id": "antenna:[\"gate7\",\"met3\"]",
-              "reason": "missing_antenna_limit"
-            },
-            {
-              "id": "antenna:[\"gate8\",\"met3\"]",
-              "reason": "missing_antenna_limit"
-            },
-            {
-              "id": "antenna:[\"gate9\",\"met3\"]",
+              "id": "antenna:[\"gate14\",\"met4\"]",
               "reason": "missing_antenna_limit"
             }
-          ]
+          ],
+          "skipped_total": 57,
+          "skipped_by_reason": {
+            "missing_antenna_limit": 57
+          },
+          "truncated": true
         },
         "parts": [
           {
-            "file": "layout/ldo-core/reports/20260930-193715-dc2823f/erc_supply.json",
+            "file": "layout/ldo-core/reports/20261215-211016-593dd3e0/erc_supply.json",
             "command": null,
             "kind": "erc",
             "check_status": "clean_partial",
-            "content_hash": "sha256:3e7f504b56ea85cdd733ecf456650b6f08c72540ec4a6ad38b73f3a0369beb9a",
+            "content_hash": "sha256:17a62621c095ebb70c78a8b8e9a1fa830d0efb11f75ff8e8b6f6c4ed0c3a4ba9",
             "input_verified": true,
             "exit_status": 0,
             "coverage_qualification": {
@@ -646,7 +682,23 @@
                   "reason": "missing_antenna_limit"
                 },
                 {
+                  "id": "antenna:[\"gate0\",\"met4\"]",
+                  "reason": "missing_antenna_limit"
+                },
+                {
+                  "id": "antenna:[\"gate0\",\"met5\"]",
+                  "reason": "missing_antenna_limit"
+                },
+                {
                   "id": "antenna:[\"gate1\",\"met3\"]",
+                  "reason": "missing_antenna_limit"
+                },
+                {
+                  "id": "antenna:[\"gate1\",\"met4\"]",
+                  "reason": "missing_antenna_limit"
+                },
+                {
+                  "id": "antenna:[\"gate1\",\"met5\"]",
                   "reason": "missing_antenna_limit"
                 },
                 {
@@ -654,7 +706,23 @@
                   "reason": "missing_antenna_limit"
                 },
                 {
+                  "id": "antenna:[\"gate10\",\"met4\"]",
+                  "reason": "missing_antenna_limit"
+                },
+                {
+                  "id": "antenna:[\"gate10\",\"met5\"]",
+                  "reason": "missing_antenna_limit"
+                },
+                {
                   "id": "antenna:[\"gate11\",\"met3\"]",
+                  "reason": "missing_antenna_limit"
+                },
+                {
+                  "id": "antenna:[\"gate11\",\"met4\"]",
+                  "reason": "missing_antenna_limit"
+                },
+                {
+                  "id": "antenna:[\"gate11\",\"met5\"]",
                   "reason": "missing_antenna_limit"
                 },
                 {
@@ -662,7 +730,23 @@
                   "reason": "missing_antenna_limit"
                 },
                 {
+                  "id": "antenna:[\"gate12\",\"met4\"]",
+                  "reason": "missing_antenna_limit"
+                },
+                {
+                  "id": "antenna:[\"gate12\",\"met5\"]",
+                  "reason": "missing_antenna_limit"
+                },
+                {
                   "id": "antenna:[\"gate13\",\"met3\"]",
+                  "reason": "missing_antenna_limit"
+                },
+                {
+                  "id": "antenna:[\"gate13\",\"met4\"]",
+                  "reason": "missing_antenna_limit"
+                },
+                {
+                  "id": "antenna:[\"gate13\",\"met5\"]",
                   "reason": "missing_antenna_limit"
                 },
                 {
@@ -670,58 +754,23 @@
                   "reason": "missing_antenna_limit"
                 },
                 {
-                  "id": "antenna:[\"gate15\",\"met3\"]",
-                  "reason": "missing_antenna_limit"
-                },
-                {
-                  "id": "antenna:[\"gate16\",\"met3\"]",
-                  "reason": "missing_antenna_limit"
-                },
-                {
-                  "id": "antenna:[\"gate17\",\"met3\"]",
-                  "reason": "missing_antenna_limit"
-                },
-                {
-                  "id": "antenna:[\"gate2\",\"met3\"]",
-                  "reason": "missing_antenna_limit"
-                },
-                {
-                  "id": "antenna:[\"gate3\",\"met3\"]",
-                  "reason": "missing_antenna_limit"
-                },
-                {
-                  "id": "antenna:[\"gate4\",\"met3\"]",
-                  "reason": "missing_antenna_limit"
-                },
-                {
-                  "id": "antenna:[\"gate5\",\"met3\"]",
-                  "reason": "missing_antenna_limit"
-                },
-                {
-                  "id": "antenna:[\"gate6\",\"met3\"]",
-                  "reason": "missing_antenna_limit"
-                },
-                {
-                  "id": "antenna:[\"gate7\",\"met3\"]",
-                  "reason": "missing_antenna_limit"
-                },
-                {
-                  "id": "antenna:[\"gate8\",\"met3\"]",
-                  "reason": "missing_antenna_limit"
-                },
-                {
-                  "id": "antenna:[\"gate9\",\"met3\"]",
+                  "id": "antenna:[\"gate14\",\"met4\"]",
                   "reason": "missing_antenna_limit"
                 }
-              ]
+              ],
+              "skipped_total": 57,
+              "skipped_by_reason": {
+                "missing_antenna_limit": 57
+              },
+              "truncated": true
             }
           },
           {
-            "file": "layout/ldo-core/reports/20260924-221912-a947aa8/lvs.json",
+            "file": "layout/ldo-core/reports/20261215-204244-e1483423/lvs.json",
             "command": null,
             "kind": "lvs",
             "check_status": "match",
-            "content_hash": "sha256:3e7f504b56ea85cdd733ecf456650b6f08c72540ec4a6ad38b73f3a0369beb9a",
+            "content_hash": "sha256:f5b2ce872494e879b39e36d3de348a4c14dd08fd7db265d782fe6a23a8d912a7",
             "input_verified": true,
             "exit_status": 0
           }

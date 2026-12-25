@@ -184,7 +184,23 @@ duplicate it inline.
 Post a single PR review comment (or, for a dry run against a closed/still-
 open historical case with no live PR review to post into, a document in
 [`dry-runs/`](dry-runs/) shaped the same way minus the PR-review wrapper)
-with this structure:
+with this structure.
+
+**Length budget: 4000 characters for the whole review, counted from the
+review heading.** The ratification lane that posts this review keeps the
+head of the text — the heading and the verdict line — and replaces
+everything past the 4000th character with a truncation notice. That clamp is
+why the sections below are in this order and must stay in it: the overall
+verdict, then `### Requested changes`, then the relax check and the
+per-row findings, and only then the wide detail tables. Written in that
+order, a review that runs over budget loses evidence tables, never a
+finding. Count the rendered review before posting. Over budget, shorten the
+detail tables first (abbreviate cells, cut prose from Notes), and when the
+review is being written to a file — a dry run, or an evidence document the
+session can create — move the detail tables into it and link it from the
+review, under a title of its own rather than the review heading. Never drop
+or shorten a Requested-changes line or a per-row finding to fit: a cut
+table is recoverable from the cited sources, a missing finding is not.
 
 ```markdown
 <!-- RATIFY-KEY: ee verdict=<approve|request-changes> block=<repo>#<PR-or-issue> reviewer=<agent-id> date=<ISO-8601> -->
@@ -192,19 +208,37 @@ with this structure:
 
 **Overall verdict:** <approve|request-changes>, one sentence why.
 
+### Requested changes
+
+<One line per finding the PR must address: every row whose verdict is not
+`sound`, by row #, then any Step 5 failure — each line the defect and what
+would close it, a clause of roughly 100 characters rather than a paragraph,
+so that many failing rows still fit. Under `approve`, `none`.>
+
+- Row <#> (`<insufficient-evidence|unsound>`): <defect> — <what would close it>
+...
+
+### Relax-after-measured-FAIL check
+<only if applicable — see Step 5>
+
 ### Block classification
 
 Block class: <...>. Kind: <analog|digital|mixed-signal>. Change type
 (Step 1): <new-ratification|scope-only|relax-after-fail>.
+
+### Per-row findings
+
+<every row reviewed, one line each>
+
+| # | Row | Verdict |
+|---|---|---|
+...
 
 ### Per-row technical review
 
 | # | Row | Proposed status | Device-physics check | Evidence-tier check | Sibling precedent | Verdict | Notes |
 |---|---|---|---|---|---|---|---|
 ...
-
-### Relax-after-measured-FAIL check
-<only if applicable — see Step 5>
 
 ### Sources
 

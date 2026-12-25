@@ -1,0 +1,25 @@
+--- netlist.prod.spice
++++ netlist.r185_tspr9.spice
+@@ -97,8 +97,7 @@
+ + nrs=0.003625 sa=0 sb=0 sd=0 mult=1 m=1
+ XM_TSD2 TS_MID TS_MID AMP_ENN 0 sky130_fd_pr__nfet_g5v0d10v5 L=4 W=80 nf=16 ad=11.6 as=13.05 pd=84.64 ps=95.22 nrd=0.003625
+ + nrs=0.003625 sa=0 sb=0 sd=0 mult=1 m=1
+-XM_TSPR TS_REF BIASP VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=1 W=7 nf=1 ad=2.03 as=2.03 pd=14.58 ps=14.58 nrd=0.0414285714285714
+-+ nrs=0.0414285714285714 sa=0 sb=0 sd=0 mult=1 m=1
++XM_TSPR TS_REF BIASP VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=1 W=9 nf=1 ad=2.61 as=2.61 pd=18.58 ps=18.58 nrd=0.0322222222222222 nrs=0.0322222222222222 sa=0 sb=0 sd=0 mult=1 m=1
+ XM_TSR1 TS_REF TS_REF AMP_ENN 0 sky130_fd_pr__nfet_g5v0d10v5 L=2 W=0.42 nf=1 ad=0.1218 as=0.1218 pd=1.42 ps=1.42
+ + nrd=0.69047619047619 nrs=0.69047619047619 sa=0 sb=0 sd=0 mult=1 m=1
+ XM_TSHUT EA_OUT TS_CMP VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=20 nf=4 ad=2.9 as=4.35 pd=21.16 ps=31.74 nrd=0.0145 nrs=0.0145
+@@ -116,10 +115,8 @@
+ + sb=0 sd=0 mult=1 m=1
+ XM_RCD2 RC_B RC_B VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=2 W=10 nf=2 ad=1.45 as=2.9 pd=10.58 ps=21.16 nrd=0.029 nrs=0.029 sa=0
+ + sb=0 sd=0 mult=1 m=1
+-XM_RCC1 RC_A RC_B VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=2 W=17 nf=2 ad=2.465 as=4.93 pd=17.58 ps=35.16 nrd=0.0170588235294118
+-+ nrs=0.0170588235294118 sa=0 sb=0 sd=0 mult=1 m=1
+-XM_RCC2 RC_B RC_A VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=2 W=17 nf=2 ad=2.465 as=4.93 pd=17.58 ps=35.16 nrd=0.0170588235294118
+-+ nrs=0.0170588235294118 sa=0 sb=0 sd=0 mult=1 m=1
++XM_RCC1 RC_A RC_B VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=2 W=18.5 nf=2 ad=2.6825 as=5.365 pd=19.08 ps=38.16 nrd=0.0156756756756757 nrs=0.0156756756756757 sa=0 sb=0 sd=0 mult=1 m=1
++XM_RCC2 RC_B RC_A VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=2 W=18.5 nf=2 ad=2.6825 as=5.365 pd=19.08 ps=38.16 nrd=0.0156756756756757 nrs=0.0156756756756757 sa=0 sb=0 sd=0 mult=1 m=1
+ XM_RCEA RC_A EN VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=2 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145 sa=0 sb=0
+ + sd=0 mult=1 m=1
+ XM_RCEB RC_B EN VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=2 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145 sa=0 sb=0

@@ -1,0 +1,96 @@
+{
+  "mechanism": "Split R_CZ into 26 and 806 \u00b5m xhigh_po sections and shunt the longer section with 18 pF. Below the nominal 1.9 kHz bypass pole the series length approaches the 832 \u00b5m light-load repair. Above the pole the bypass impedance falls toward a 26 \u00b5m residual. The lower crossover at 4.7 \u00b5F should retain more resistance in the 10\u2013300 \u00b5A band. The faster 0.33 \u00b5F loop should see less, including at 50 mA. The passive branch uses no switch, bias current source or CL_SNS connection.",
+  "ac": {
+    "tt": {
+      "baseline": {
+        "valid": 37,
+        "total": 42,
+        "worst": {
+          "pm": {
+            "value": 17.02775753128708,
+            "condition": "4.7uF / 0\u03a9 / 30uA / tt 27 \u00b0C"
+          },
+          "gm": {
+            "value": 17.245359877318325,
+            "condition": "0.33uF / 0\u03a9 / 50mA / tt 27 \u00b0C"
+          }
+        },
+        "failed": [
+          "0.33uF / 0\u03a9 / 0mA / tt 27 \u00b0C",
+          "0.33uF / 0\u03a9 / 10uA / tt 27 \u00b0C",
+          "0.33uF / 0\u03a9 / 30uA / tt 27 \u00b0C",
+          "0.33uF / 0\u03a9 / 50mA / tt 27 \u00b0C",
+          "0.33uF / 10m\u03a9 / 0mA / tt 27 \u00b0C",
+          "0.33uF / 10m\u03a9 / 10uA / tt 27 \u00b0C",
+          "0.33uF / 10m\u03a9 / 30uA / tt 27 \u00b0C",
+          "0.33uF / 10m\u03a9 / 50mA / tt 27 \u00b0C",
+          "0.33uF / 500m\u03a9 / 0mA / tt 27 \u00b0C",
+          "0.33uF / 500m\u03a9 / 10uA / tt 27 \u00b0C",
+          "0.33uF / 500m\u03a9 / 30uA / tt 27 \u00b0C",
+          "4.7uF / 0\u03a9 / 10uA / tt 27 \u00b0C",
+          "4.7uF / 0\u03a9 / 30uA / tt 27 \u00b0C",
+          "4.7uF / 0\u03a9 / 100uA / tt 27 \u00b0C",
+          "4.7uF / 0\u03a9 / 300uA / tt 27 \u00b0C",
+          "4.7uF / 10m\u03a9 / 10uA / tt 27 \u00b0C",
+          "4.7uF / 10m\u03a9 / 30uA / tt 27 \u00b0C",
+          "4.7uF / 10m\u03a9 / 100uA / tt 27 \u00b0C",
+          "4.7uF / 10m\u03a9 / 300uA / tt 27 \u00b0C"
+        ]
+      },
+      "shelf": {
+        "valid": 39,
+        "total": 42,
+        "worst": {
+          "pm": {
+            "value": 21.291537811255154,
+            "condition": "4.7uF / 0\u03a9 / 1mA / tt 27 \u00b0C"
+          },
+          "gm": {
+            "value": 20.421595120742833,
+            "condition": "0.33uF / 0\u03a9 / 50mA / tt 27 \u00b0C"
+          }
+        },
+        "failed": [
+          "0.33uF / 0\u03a9 / 10uA / tt 27 \u00b0C",
+          "0.33uF / 0\u03a9 / 30uA / tt 27 \u00b0C",
+          "0.33uF / 0\u03a9 / 100uA / tt 27 \u00b0C",
+          "0.33uF / 0\u03a9 / 300uA / tt 27 \u00b0C",
+          "0.33uF / 0\u03a9 / 1mA / tt 27 \u00b0C",
+          "0.33uF / 10m\u03a9 / 10uA / tt 27 \u00b0C",
+          "0.33uF / 10m\u03a9 / 30uA / tt 27 \u00b0C",
+          "0.33uF / 10m\u03a9 / 100uA / tt 27 \u00b0C",
+          "0.33uF / 10m\u03a9 / 300uA / tt 27 \u00b0C",
+          "0.33uF / 10m\u03a9 / 1mA / tt 27 \u00b0C",
+          "0.33uF / 500m\u03a9 / 10uA / tt 27 \u00b0C",
+          "0.33uF / 500m\u03a9 / 30uA / tt 27 \u00b0C",
+          "0.33uF / 500m\u03a9 / 100uA / tt 27 \u00b0C",
+          "0.33uF / 500m\u03a9 / 300uA / tt 27 \u00b0C",
+          "0.33uF / 500m\u03a9 / 1mA / tt 27 \u00b0C",
+          "4.7uF / 0\u03a9 / 100uA / tt 27 \u00b0C",
+          "4.7uF / 0\u03a9 / 300uA / tt 27 \u00b0C",
+          "4.7uF / 0\u03a9 / 1mA / tt 27 \u00b0C",
+          "4.7uF / 0\u03a9 / 50mA / tt 27 \u00b0C",
+          "4.7uF / 10m\u03a9 / 100uA / tt 27 \u00b0C",
+          "4.7uF / 10m\u03a9 / 300uA / tt 27 \u00b0C",
+          "4.7uF / 10m\u03a9 / 1mA / tt 27 \u00b0C",
+          "4.7uF / 10m\u03a9 / 50mA / tt 27 \u00b0C",
+          "4.7uF / 500m\u03a9 / 100uA / tt 27 \u00b0C"
+        ]
+      }
+    }
+  },
+  "not_run": [
+    "56 ss/ff points per design require 42 passing shelf tt points with valid matched baseline data.",
+    "Iq and load transients require both paired AC stages to clear."
+  ],
+  "ac_evidence_complete": false,
+  "possible_requests": {
+    "tt_ac": 84,
+    "pvt_ac": 28,
+    "op": 4,
+    "survivor": 6,
+    "total": 122
+  },
+  "verdict": "REVISE",
+  "next_action": "Move the bypass transition or change the residual resistance to address the limiting conditions above, retaining the zero-load repair measured at 0.33uF / 0\u03a9 / 0mA / tt 27 \u00b0C, 0.33uF / 10m\u03a9 / 0mA / tt 27 \u00b0C, 0.33uF / 500m\u03a9 / 0mA / tt 27 \u00b0C. Resolve the missing or invalid paired measurements before the next screen."
+}

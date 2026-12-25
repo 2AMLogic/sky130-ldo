@@ -3,21 +3,35 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 7/7 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 9/9 attestation checks passed (klt signoff --attest)",
   "source": "signoff/evidence/item10-inventory.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 7,
-    "passed_count": 7,
+    "check_count": 9,
+    "passed_count": 9,
     "checks": [
       {
         "check": "present",
         "role": "hygiene",
         "path": ".github/workflows/ci.yml",
         "passed": true,
-        "content_hash": "sha256:aa92f510022bc080b88ae99fc4c02dac50d4df41db92cba42aff36a476fa1967"
+        "content_hash": "sha256:a612d7362fc4333db41c63ff9cfb0fb52a8adeaf515e0977b65fe6e709959a90"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": ".github/workflows/pdk-smoke-on-demand.yml",
+        "passed": true,
+        "content_hash": "sha256:e7db60329f77118f6bb82679f1a6f069553f49428ce553896e8d28ff8f646c11"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": ".github/workflows/pdk-smoke.yml",
+        "passed": true,
+        "content_hash": "sha256:9eeaf278894c8a565fb9425dc3002763022583305b74ff0d71c8232e5f002266"
       },
       {
         "check": "present",
@@ -31,21 +45,21 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:1e7341eb04ea91ae66943db1cb333d536979e8916082e811109c8dc19666abc7"
+        "content_hash": "sha256:fe07527e069f43650bb04717e09d43760daed8a32a9e046c7bcb825d52395886"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "docs/environment-setup.md",
         "passed": true,
-        "content_hash": "sha256:882c9cdb6705540a7990c9b0080d12027da1e1d17d1678197a6103cddcdc0a50"
+        "content_hash": "sha256:f5b308481a5c7e2b1a7a7993f3ad97a5e872fbea69950a989925ca79acd6f1e6"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "sim/README.md",
         "passed": true,
-        "content_hash": "sha256:b3b5bb6b9b18781d17fbb218b4107582ef94a3a15bf1d69c51d23bbb992ac266"
+        "content_hash": "sha256:8809246a705661dc4f838109c81c5af481b5b1f62ab4b8717d5e4dac6dd1dfd1"
       },
       {
         "check": "command",
@@ -86,7 +100,7 @@
         "path": "signoff/evidence/item10-inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:9c53b3d1431a4009e65df07ce7611e0c25ab4152e790cfa080594db12ee43295"
+      "content_hash": "sha256:b9a765190d464d29361ef923185516d1bbb51081d613f381ab974adea3ff08ec"
     }
   }
 }

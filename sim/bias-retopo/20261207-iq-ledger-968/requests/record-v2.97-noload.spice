@@ -1,0 +1,168 @@
+.param vsup=2.97
+.option wnflag=1
+.save all
+** klt-netlist-inputs: {"pdk_variant": "sky130A", "rcfile": "xschemrc", "xschem_version": "3.4.7"}
+** sch_path: sim/iq/testbench/tb_iq.sch
+**.subckt tb_iq
+VVIN VIN 0 'vsup'
+.save i(vvin)
+VEN EN 0 dc 0 pwl(0 0 100u 0 101u 'vsup' 10 'vsup')
+.save i(ven)
+VVREF VREF 0 1.2
+.save i(vvref)
+xldo VOUT VREF EN VIN ldo_3v3in_1v8out
+COUT VOUT VESR 1u m=1
+RESR VESR 0 10m m=1
+ILOAD VOUT 0 0
+**.ends
+
+* expanding   symbol:  design/ldo_3v3in_1v8out.sym # of pins=4
+** sym_path: design/ldo_3v3in_1v8out.sym
+** sch_path: design/ldo_3v3in_1v8out.sch
+.subckt ldo_3v3in_1v8out VOUT VREF EN VIN
+*.ipin VIN
+*.ipin EN
+*.ipin VREF
+*.opin VOUT
+XR_BIAS vin__rbias NB 0 sky130_fd_pr__res_high_po W=0.42 L=1500 mult=1 m=1
+XM_BIASN1 nb__biasn1 NB BIAS_ENN 0 sky130_fd_pr__nfet_g5v0d10v5 L=1 W=4 nf=1 ad=1.16 as=1.16 pd=8.58 ps=8.58 nrd=0.0725 nrs=0.0725 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_ENN BIAS_ENN EN gnd__enn 0 sky130_fd_pr__nfet_g5v0d10v5 L=0.5 W=10 nf=1 ad=2.9 as=2.9 pd=20.58 ps=20.58 nrd=0.029 nrs=0.029 sa=0 sb=0
++ sd=0 mult=1 m=1
+XM_BIASN2 biasp__biasn2 NB BIAS_ENN 0 sky130_fd_pr__nfet_g5v0d10v5 L=1 W=4 nf=1 ad=1.16 as=1.16 pd=8.58 ps=8.58 nrd=0.0725 nrs=0.0725 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_BIASP1 biasp__biasp1 BIASP VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=1 W=10 nf=2 ad=1.45 as=2.9 pd=10.58 ps=21.16 nrd=0.029 nrs=0.029 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_ENP2 BIASP EN VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=10 nf=1 ad=2.9 as=2.9 pd=20.58 ps=20.58 nrd=0.029 nrs=0.029 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_TAIL ea_tail__tail BIASP VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=2 W=40 nf=8 ad=5.8 as=7.25 pd=42.32 ps=52.9 nrd=0.00725 nrs=0.00725
++ sa=0 sb=0 sd=0 mult=1 m=1
+XM_IN1 ea_d1__in1 FB EA_TAIL VIN sky130_fd_pr__pfet_g5v0d10v5 L=2 W=10 nf=2 ad=1.45 as=2.9 pd=10.58 ps=21.16 nrd=0.029 nrs=0.029 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_IN2 ea_d2__in2 VREF EA_TAIL VIN sky130_fd_pr__pfet_g5v0d10v5 L=2 W=10 nf=2 ad=1.45 as=2.9 pd=10.58 ps=21.16 nrd=0.029 nrs=0.029 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_MIR1 ea_d1__mir1 EA_D1 AMP_ENN 0 sky130_fd_pr__nfet_g5v0d10v5 L=4 W=10 nf=2 ad=1.45 as=2.9 pd=10.58 ps=21.16 nrd=0.029 nrs=0.029 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_MIR2 ea_out__mir2 EA_D1 AMP_ENN 0 sky130_fd_pr__nfet_g5v0d10v5 L=4 W=10 nf=2 ad=1.45 as=2.9 pd=10.58 ps=21.16 nrd=0.029 nrs=0.029
++ sa=0 sb=0 sd=0 mult=1 m=1
+XM_ENN2 AMP_ENN EN 0 0 sky130_fd_pr__nfet_g5v0d10v5 L=0.5 W=10 nf=1 ad=2.9 as=2.9 pd=20.58 ps=20.58 nrd=0.029 nrs=0.029 sa=0 sb=0
++ sd=0 mult=1 m=1
+XM_ENP EA_OUT EN VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=10 nf=1 ad=2.9 as=2.9 pd=20.58 ps=20.58 nrd=0.029 nrs=0.029 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_MIR3 ea_d2__mir3 EA_D2 AMP_ENN 0 sky130_fd_pr__nfet_g5v0d10v5 L=4 W=10 nf=2 ad=1.45 as=2.9 pd=10.58 ps=21.16 nrd=0.029 nrs=0.029 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_MIR4 pb__mir4 EA_D2 AMP_ENN 0 sky130_fd_pr__nfet_g5v0d10v5 L=4 W=10 nf=2 ad=1.45 as=2.9 pd=10.58 ps=21.16 nrd=0.029 nrs=0.029 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_MIRP1 pb__mirp1 PB VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=4 W=20 nf=4 ad=2.9 as=4.35 pd=21.16 ps=31.74 nrd=0.0145 nrs=0.0145 sa=0 sb=0
++ sd=0 mult=1 m=1
+XM_MIRP2 ea_out__mirp2 PB VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=4 W=20 nf=4 ad=2.9 as=4.35 pd=21.16 ps=31.74 nrd=0.0145 nrs=0.0145 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_ENP5 PB EN VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=2 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145 sa=0 sb=0
++ sd=0 mult=1 m=1
+XM_PASS vout__pass EA_OUT VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=100 nf=25 ad=15.08 as=15.08 pd=111.54 ps=111.54 nrd=0.0029
++ nrs=0.0029 sa=0 sb=0 sd=0 mult=50 m=50
+C_COMP VOUT EA_CZ 150p m=1
+XR_CZ EA_CZ EA_OUT 0 sky130_fd_pr__res_xhigh_po W=0.42 L=52 mult=1 m=1
+XR_FB_A VOUT FB 0 sky130_fd_pr__res_xhigh_po W=0.42 L=180 mult=1 m=1
+XR_FB_B FB N_FBB 0 sky130_fd_pr__res_xhigh_po W=0.42 L=180 mult=1 m=1
+XR_FB_C N_FBB gnd__fb 0 sky130_fd_pr__res_xhigh_po W=0.42 L=180 mult=1 m=1
+XM_SENSE cl_sns__sense EA_OUT VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=0.42 nf=1 ad=0.1218 as=0.1218 pd=1.42 ps=1.42
++ nrd=0.69047619047619 nrs=0.69047619047619 sa=0 sb=0 sd=0 mult=2 m=2
+XM_CLN1 cl_sns__cln1 CL_SNS AMP_ENN 0 sky130_fd_pr__nfet_g5v0d10v5 L=1 W=20 nf=1 ad=5.8 as=5.8 pd=40.58 ps=40.58 nrd=0.0145 nrs=0.0145
++ sa=0 sb=0 sd=0 mult=1 m=1
+XM_CLN2 cl_cmp__cln2 CL_SNS AMP_ENN 0 sky130_fd_pr__nfet_g5v0d10v5 L=1 W=1.6 nf=1 ad=0.464 as=0.464 pd=3.78 ps=3.78 nrd=0.18125
++ nrs=0.18125 sa=0 sb=0 sd=0 mult=1 m=1
+XM_CLP cl_cmp__clp BIASP VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=1 W=10 nf=2 ad=1.45 as=2.9 pd=10.58 ps=21.16 nrd=0.029 nrs=0.029 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_CLIM EA_OUT CL_CMP VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=20 nf=4 ad=2.9 as=4.35 pd=21.16 ps=31.74 nrd=0.0145 nrs=0.0145
++ sa=0 sb=0 sd=0 mult=1 m=1
+XM_ENP3 CL_CMP EN VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=2 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145 sa=0
++ sb=0 sd=0 mult=1 m=1
+C_CL VIN CL_CMP 1p m=1
+XM_INVP ENB EN VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=2 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145 sa=0 sb=0
++ sd=0 mult=1 m=1
+XM_INVN ENB EN 0 0 sky130_fd_pr__nfet_g5v0d10v5 L=0.5 W=1 nf=1 ad=0.29 as=0.29 pd=2.58 ps=2.58 nrd=0.29 nrs=0.29 sa=0 sb=0 sd=0
++ mult=1 m=1
+XM_SSDIS SS ENB 0 0 sky130_fd_pr__nfet_g5v0d10v5 L=0.5 W=2 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145 sa=0 sb=0 sd=0
++ mult=1 m=1
+XM_SSCHG ss__sschg BIASP VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=8 W=1 nf=1 ad=0.29 as=0.29 pd=2.58 ps=2.58 nrd=0.29 nrs=0.29 sa=0 sb=0
++ sd=0 mult=1 m=1
+C_SS SS 0 10p m=1
+XM_IN2S ea_d2__in2s SS EA_TAIL VIN sky130_fd_pr__pfet_g5v0d10v5 L=2 W=10 nf=2 ad=1.45 as=2.9 pd=10.58 ps=21.16 nrd=0.029 nrs=0.029 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_TSPS ts_sns__tsps BIASP VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=1 W=1.25 nf=1 ad=0.3625 as=0.3625 pd=3.08 ps=3.08 nrd=0.232 nrs=0.232
++ sa=0 sb=0 sd=0 mult=1 m=1
+XM_TSD1 ts_sns__tsd1 TS_SNS TS_MID 0 sky130_fd_pr__nfet_g5v0d10v5 L=4 W=80 nf=16 ad=11.6 as=13.05 pd=84.64 ps=95.22 nrd=0.003625
++ nrs=0.003625 sa=0 sb=0 sd=0 mult=1 m=1
+XM_TSD2 ts_mid__tsd2 TS_MID AMP_ENN 0 sky130_fd_pr__nfet_g5v0d10v5 L=4 W=80 nf=16 ad=11.6 as=13.05 pd=84.64 ps=95.22 nrd=0.003625
++ nrs=0.003625 sa=0 sb=0 sd=0 mult=1 m=1
+XM_TSPR ts_ref__tspr BIASP VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=1 W=7 nf=1 ad=2.03 as=2.03 pd=14.58 ps=14.58 nrd=0.0414285714285714
++ nrs=0.0414285714285714 sa=0 sb=0 sd=0 mult=1 m=1
+XM_TSR1 ts_ref__tsr1 TS_REF AMP_ENN 0 sky130_fd_pr__nfet_g5v0d10v5 L=2 W=0.42 nf=1 ad=0.1218 as=0.1218 pd=1.42 ps=1.42
++ nrd=0.69047619047619 nrs=0.69047619047619 sa=0 sb=0 sd=0 mult=1 m=1
+XM_TSHUT EA_OUT TS_CMP VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=20 nf=4 ad=2.9 as=4.35 pd=21.16 ps=31.74 nrd=0.0145 nrs=0.0145
++ sa=0 sb=0 sd=0 mult=1 m=1
+XM_ENP4 TS_CMP EN VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=2 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145 sa=0
++ sb=0 sd=0 mult=1 m=1
+C_TS VIN TS_CMP 1p m=1
+XM_RCTAIL rc_tail__rctail NB AMP_ENN 0 sky130_fd_pr__nfet_g5v0d10v5 L=1 W=1 nf=1 ad=0.29 as=0.29 pd=2.58 ps=2.58 nrd=0.29 nrs=0.29 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_RCN1 rc_a__rcn1 TS_SNS RC_TAIL 0 sky130_fd_pr__nfet_g5v0d10v5 L=2 W=10 nf=2 ad=1.45 as=2.9 pd=10.58 ps=21.16 nrd=0.029 nrs=0.029 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_RCN2 rc_b__rcn2 TS_REF RC_TAIL 0 sky130_fd_pr__nfet_g5v0d10v5 L=2 W=10 nf=2 ad=1.45 as=2.9 pd=10.58 ps=21.16 nrd=0.029 nrs=0.029 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_RCD1 rc_a__rcd1 RC_A VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=2 W=10 nf=2 ad=1.45 as=2.9 pd=10.58 ps=21.16 nrd=0.029 nrs=0.029 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_RCD2 rc_b__rcd2 RC_B VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=2 W=10 nf=2 ad=1.45 as=2.9 pd=10.58 ps=21.16 nrd=0.029 nrs=0.029 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_RCC1 rc_a__rcc1 RC_B VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=2 W=17 nf=2 ad=2.465 as=4.93 pd=17.58 ps=35.16 nrd=0.0170588235294118
++ nrs=0.0170588235294118 sa=0 sb=0 sd=0 mult=1 m=1
+XM_RCC2 rc_b__rcc2 RC_A VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=2 W=17 nf=2 ad=2.465 as=4.93 pd=17.58 ps=35.16 nrd=0.0170588235294118
++ nrs=0.0170588235294118 sa=0 sb=0 sd=0 mult=1 m=1
+XM_RCEA RC_A EN VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=2 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145 sa=0 sb=0
++ sd=0 mult=1 m=1
+XM_RCEB RC_B EN VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=2 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145 sa=0 sb=0
++ sd=0 mult=1 m=1
+XM_RCOP TS_CMP RC_A VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=1 W=2 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_RCOS ts_cmp__rcos NB AMP_ENN 0 sky130_fd_pr__nfet_g5v0d10v5 L=2 W=0.5 nf=1 ad=0.145 as=0.145 pd=1.58 ps=1.58 nrd=0.58 nrs=0.58 sa=0
++ sb=0 sd=0 mult=1 m=1
+XM_RCEO TS_CMP EN VIN VIN sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=2 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145 sa=0
++ sb=0 sd=0 mult=1 m=1
+V_S_rbias VIN vin__rbias dc 0
+V_S_biasp1 biasp__biasp1 BIASP dc 0
+V_S_tail ea_tail__tail EA_TAIL dc 0
+V_S_mirp1 pb__mirp1 PB dc 0
+V_S_mirp2 ea_out__mirp2 EA_OUT dc 0
+V_S_pass vout__pass VOUT dc 0
+V_S_sense cl_sns__sense CL_SNS dc 0
+V_S_clp cl_cmp__clp CL_CMP dc 0
+V_S_tsps ts_sns__tsps TS_SNS dc 0
+V_S_tspr ts_ref__tspr TS_REF dc 0
+V_S_rcd1 rc_a__rcd1 RC_A dc 0
+V_S_rcd2 rc_b__rcd2 RC_B dc 0
+V_S_rcc1 rc_a__rcc1 RC_A dc 0
+V_S_rcc2 rc_b__rcc2 RC_B dc 0
+V_S_sschg ss__sschg SS dc 0
+V_S_biasn1 NB nb__biasn1 dc 0
+V_S_biasn2 BIASP biasp__biasn2 dc 0
+V_S_in1 ea_d1__in1 EA_D1 dc 0
+V_S_in2 ea_d2__in2 EA_D2 dc 0
+V_S_in2s ea_d2__in2s EA_D2 dc 0
+V_S_mir1 EA_D1 ea_d1__mir1 dc 0
+V_S_mir2 EA_OUT ea_out__mir2 dc 0
+V_S_mir3 EA_D2 ea_d2__mir3 dc 0
+V_S_mir4 PB pb__mir4 dc 0
+V_S_cln1 CL_SNS cl_sns__cln1 dc 0
+V_S_cln2 CL_CMP cl_cmp__cln2 dc 0
+V_S_tsd1 TS_SNS ts_sns__tsd1 dc 0
+V_S_tsd2 TS_MID ts_mid__tsd2 dc 0
+V_S_tsr1 TS_REF ts_ref__tsr1 dc 0
+V_S_rctail RC_TAIL rc_tail__rctail dc 0
+V_S_rcn1 RC_A rc_a__rcn1 dc 0
+V_S_rcn2 RC_B rc_b__rcn2 dc 0
+V_S_rcos TS_CMP ts_cmp__rcos dc 0
+V_S_enn gnd__enn 0 dc 0
+V_S_fb gnd__fb 0 dc 0
+.ends
+

@@ -1,0 +1,4350 @@
+{
+  "schema_version": 1,
+  "netlist": "sim/enable-shutdown/netlist-snapshots/20261124-042548-d0bee518.spice",
+  "status": "fail",
+  "corner_count": 45,
+  "passed": 36,
+  "failed": 9,
+  "errored": 0,
+  "wrapper": "NOT a `klt sim` run. Hand-wrapped by signoff/make_item5_envelope.py from the committed harness-format record named in `source_record`; every value, limit and verdict is copied verbatim and nothing was re-simulated. Measurements tagged with a `spec_row` carry that row's RATIFIED bound (spec/target-spec.md, DR-006), which the script checked against the record's own limit before writing. The input pin is the netlist snapshot the record simulated, not necessarily the current schematic: see measurements/characterization.md for per-record freshness.",
+  "source_record": {
+    "bench": "enable-shutdown",
+    "record_id": "20261124-042548-d0bee518",
+    "path": "sim/enable-shutdown/records/20261124-042548-d0bee518.json",
+    "sha256": "sha256:12fbc7a1833d37ee2339c5a5f8cac712b338d38105bd92a4f130e3520ee90fbc",
+    "overall_pass": false,
+    "matrix_is_subset": false
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "ngspice-47 (remote executor, reported by klt sim)",
+    "pdk": "c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+    "platform": "Linux 6.17.0-1019-aws x86_64"
+  },
+  "provenance": {
+    "input": {
+      "path": "sim/enable-shutdown/netlist-snapshots/20261124-042548-d0bee518.spice",
+      "role": "netlist",
+      "content_hash": "sha256:2555461b843df2f2a858e749db2520e159143cbe4cd4f28df170fcece384da8c"
+    }
+  },
+  "metrics": {
+    "sim__corner__count": 45,
+    "sim__corner__passed_count": 36,
+    "sim__corner__failed_count": 9,
+    "sim__corner__errored_count": 0
+  },
+  "coverage": {
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "enable-shutdown:ff_-40c_2.97v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ff_-40c_2.97v:iq_shutdown_static_ua",
+      "enable-shutdown:ff_-40c_2.97v:leak_vin_vout_ua",
+      "enable-shutdown:ff_-40c_2.97v:vout_hold_2ms_v",
+      "enable-shutdown:ff_-40c_2.97v:vout_pre_disable_v",
+      "enable-shutdown:ff_-40c_3.30v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ff_-40c_3.30v:iq_shutdown_static_ua",
+      "enable-shutdown:ff_-40c_3.30v:leak_vin_vout_ua",
+      "enable-shutdown:ff_-40c_3.30v:vout_hold_2ms_v",
+      "enable-shutdown:ff_-40c_3.30v:vout_pre_disable_v",
+      "enable-shutdown:ff_-40c_3.63v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ff_-40c_3.63v:iq_shutdown_static_ua",
+      "enable-shutdown:ff_-40c_3.63v:leak_vin_vout_ua",
+      "enable-shutdown:ff_-40c_3.63v:vout_hold_2ms_v",
+      "enable-shutdown:ff_-40c_3.63v:vout_pre_disable_v",
+      "enable-shutdown:ff_125c_2.97v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ff_125c_2.97v:iq_shutdown_static_ua",
+      "enable-shutdown:ff_125c_2.97v:leak_vin_vout_ua",
+      "enable-shutdown:ff_125c_2.97v:vout_hold_2ms_v",
+      "enable-shutdown:ff_125c_2.97v:vout_pre_disable_v",
+      "enable-shutdown:ff_125c_3.30v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ff_125c_3.30v:iq_shutdown_static_ua",
+      "enable-shutdown:ff_125c_3.30v:leak_vin_vout_ua",
+      "enable-shutdown:ff_125c_3.30v:vout_hold_2ms_v",
+      "enable-shutdown:ff_125c_3.30v:vout_pre_disable_v",
+      "enable-shutdown:ff_125c_3.63v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ff_125c_3.63v:iq_shutdown_static_ua",
+      "enable-shutdown:ff_125c_3.63v:leak_vin_vout_ua",
+      "enable-shutdown:ff_125c_3.63v:vout_hold_2ms_v",
+      "enable-shutdown:ff_125c_3.63v:vout_pre_disable_v",
+      "enable-shutdown:ff_27c_2.97v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ff_27c_2.97v:iq_shutdown_static_ua",
+      "enable-shutdown:ff_27c_2.97v:leak_vin_vout_ua",
+      "enable-shutdown:ff_27c_2.97v:vout_hold_2ms_v",
+      "enable-shutdown:ff_27c_2.97v:vout_pre_disable_v",
+      "enable-shutdown:ff_27c_3.30v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ff_27c_3.30v:iq_shutdown_static_ua",
+      "enable-shutdown:ff_27c_3.30v:leak_vin_vout_ua",
+      "enable-shutdown:ff_27c_3.30v:vout_hold_2ms_v",
+      "enable-shutdown:ff_27c_3.30v:vout_pre_disable_v",
+      "enable-shutdown:ff_27c_3.63v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ff_27c_3.63v:iq_shutdown_static_ua",
+      "enable-shutdown:ff_27c_3.63v:leak_vin_vout_ua",
+      "enable-shutdown:ff_27c_3.63v:vout_hold_2ms_v",
+      "enable-shutdown:ff_27c_3.63v:vout_pre_disable_v",
+      "enable-shutdown:fs_-40c_2.97v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:fs_-40c_2.97v:iq_shutdown_static_ua",
+      "enable-shutdown:fs_-40c_2.97v:leak_vin_vout_ua",
+      "enable-shutdown:fs_-40c_2.97v:vout_hold_2ms_v",
+      "enable-shutdown:fs_-40c_2.97v:vout_pre_disable_v",
+      "enable-shutdown:fs_-40c_3.30v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:fs_-40c_3.30v:iq_shutdown_static_ua",
+      "enable-shutdown:fs_-40c_3.30v:leak_vin_vout_ua",
+      "enable-shutdown:fs_-40c_3.30v:vout_hold_2ms_v",
+      "enable-shutdown:fs_-40c_3.30v:vout_pre_disable_v",
+      "enable-shutdown:fs_-40c_3.63v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:fs_-40c_3.63v:iq_shutdown_static_ua",
+      "enable-shutdown:fs_-40c_3.63v:leak_vin_vout_ua",
+      "enable-shutdown:fs_-40c_3.63v:vout_hold_2ms_v",
+      "enable-shutdown:fs_-40c_3.63v:vout_pre_disable_v",
+      "enable-shutdown:fs_125c_2.97v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:fs_125c_2.97v:iq_shutdown_static_ua",
+      "enable-shutdown:fs_125c_2.97v:leak_vin_vout_ua",
+      "enable-shutdown:fs_125c_2.97v:vout_hold_2ms_v",
+      "enable-shutdown:fs_125c_2.97v:vout_pre_disable_v",
+      "enable-shutdown:fs_125c_3.30v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:fs_125c_3.30v:iq_shutdown_static_ua",
+      "enable-shutdown:fs_125c_3.30v:leak_vin_vout_ua",
+      "enable-shutdown:fs_125c_3.30v:vout_hold_2ms_v",
+      "enable-shutdown:fs_125c_3.30v:vout_pre_disable_v",
+      "enable-shutdown:fs_125c_3.63v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:fs_125c_3.63v:iq_shutdown_static_ua",
+      "enable-shutdown:fs_125c_3.63v:leak_vin_vout_ua",
+      "enable-shutdown:fs_125c_3.63v:vout_hold_2ms_v",
+      "enable-shutdown:fs_125c_3.63v:vout_pre_disable_v",
+      "enable-shutdown:fs_27c_2.97v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:fs_27c_2.97v:iq_shutdown_static_ua",
+      "enable-shutdown:fs_27c_2.97v:leak_vin_vout_ua",
+      "enable-shutdown:fs_27c_2.97v:vout_hold_2ms_v",
+      "enable-shutdown:fs_27c_2.97v:vout_pre_disable_v",
+      "enable-shutdown:fs_27c_3.30v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:fs_27c_3.30v:iq_shutdown_static_ua",
+      "enable-shutdown:fs_27c_3.30v:leak_vin_vout_ua",
+      "enable-shutdown:fs_27c_3.30v:vout_hold_2ms_v",
+      "enable-shutdown:fs_27c_3.30v:vout_pre_disable_v",
+      "enable-shutdown:fs_27c_3.63v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:fs_27c_3.63v:iq_shutdown_static_ua",
+      "enable-shutdown:fs_27c_3.63v:leak_vin_vout_ua",
+      "enable-shutdown:fs_27c_3.63v:vout_hold_2ms_v",
+      "enable-shutdown:fs_27c_3.63v:vout_pre_disable_v",
+      "enable-shutdown:sf_-40c_2.97v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:sf_-40c_2.97v:iq_shutdown_static_ua",
+      "enable-shutdown:sf_-40c_2.97v:leak_vin_vout_ua",
+      "enable-shutdown:sf_-40c_2.97v:vout_hold_2ms_v",
+      "enable-shutdown:sf_-40c_2.97v:vout_pre_disable_v",
+      "enable-shutdown:sf_-40c_3.30v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:sf_-40c_3.30v:iq_shutdown_static_ua",
+      "enable-shutdown:sf_-40c_3.30v:leak_vin_vout_ua",
+      "enable-shutdown:sf_-40c_3.30v:vout_hold_2ms_v",
+      "enable-shutdown:sf_-40c_3.30v:vout_pre_disable_v",
+      "enable-shutdown:sf_-40c_3.63v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:sf_-40c_3.63v:iq_shutdown_static_ua",
+      "enable-shutdown:sf_-40c_3.63v:leak_vin_vout_ua",
+      "enable-shutdown:sf_-40c_3.63v:vout_hold_2ms_v",
+      "enable-shutdown:sf_-40c_3.63v:vout_pre_disable_v",
+      "enable-shutdown:sf_125c_2.97v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:sf_125c_2.97v:iq_shutdown_static_ua",
+      "enable-shutdown:sf_125c_2.97v:leak_vin_vout_ua",
+      "enable-shutdown:sf_125c_2.97v:vout_hold_2ms_v",
+      "enable-shutdown:sf_125c_2.97v:vout_pre_disable_v",
+      "enable-shutdown:sf_125c_3.30v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:sf_125c_3.30v:iq_shutdown_static_ua",
+      "enable-shutdown:sf_125c_3.30v:leak_vin_vout_ua",
+      "enable-shutdown:sf_125c_3.30v:vout_hold_2ms_v",
+      "enable-shutdown:sf_125c_3.30v:vout_pre_disable_v",
+      "enable-shutdown:sf_125c_3.63v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:sf_125c_3.63v:iq_shutdown_static_ua",
+      "enable-shutdown:sf_125c_3.63v:leak_vin_vout_ua",
+      "enable-shutdown:sf_125c_3.63v:vout_hold_2ms_v",
+      "enable-shutdown:sf_125c_3.63v:vout_pre_disable_v",
+      "enable-shutdown:sf_27c_2.97v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:sf_27c_2.97v:iq_shutdown_static_ua",
+      "enable-shutdown:sf_27c_2.97v:leak_vin_vout_ua",
+      "enable-shutdown:sf_27c_2.97v:vout_hold_2ms_v",
+      "enable-shutdown:sf_27c_2.97v:vout_pre_disable_v",
+      "enable-shutdown:sf_27c_3.30v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:sf_27c_3.30v:iq_shutdown_static_ua",
+      "enable-shutdown:sf_27c_3.30v:leak_vin_vout_ua",
+      "enable-shutdown:sf_27c_3.30v:vout_hold_2ms_v",
+      "enable-shutdown:sf_27c_3.30v:vout_pre_disable_v",
+      "enable-shutdown:sf_27c_3.63v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:sf_27c_3.63v:iq_shutdown_static_ua",
+      "enable-shutdown:sf_27c_3.63v:leak_vin_vout_ua",
+      "enable-shutdown:sf_27c_3.63v:vout_hold_2ms_v",
+      "enable-shutdown:sf_27c_3.63v:vout_pre_disable_v",
+      "enable-shutdown:ss_-40c_2.97v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ss_-40c_2.97v:iq_shutdown_static_ua",
+      "enable-shutdown:ss_-40c_2.97v:leak_vin_vout_ua",
+      "enable-shutdown:ss_-40c_2.97v:vout_hold_2ms_v",
+      "enable-shutdown:ss_-40c_2.97v:vout_pre_disable_v",
+      "enable-shutdown:ss_-40c_3.30v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ss_-40c_3.30v:iq_shutdown_static_ua",
+      "enable-shutdown:ss_-40c_3.30v:leak_vin_vout_ua",
+      "enable-shutdown:ss_-40c_3.30v:vout_hold_2ms_v",
+      "enable-shutdown:ss_-40c_3.30v:vout_pre_disable_v",
+      "enable-shutdown:ss_-40c_3.63v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ss_-40c_3.63v:iq_shutdown_static_ua",
+      "enable-shutdown:ss_-40c_3.63v:leak_vin_vout_ua",
+      "enable-shutdown:ss_-40c_3.63v:vout_hold_2ms_v",
+      "enable-shutdown:ss_-40c_3.63v:vout_pre_disable_v",
+      "enable-shutdown:ss_125c_2.97v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ss_125c_2.97v:iq_shutdown_static_ua",
+      "enable-shutdown:ss_125c_2.97v:leak_vin_vout_ua",
+      "enable-shutdown:ss_125c_2.97v:vout_hold_2ms_v",
+      "enable-shutdown:ss_125c_2.97v:vout_pre_disable_v",
+      "enable-shutdown:ss_125c_3.30v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ss_125c_3.30v:iq_shutdown_static_ua",
+      "enable-shutdown:ss_125c_3.30v:leak_vin_vout_ua",
+      "enable-shutdown:ss_125c_3.30v:vout_hold_2ms_v",
+      "enable-shutdown:ss_125c_3.30v:vout_pre_disable_v",
+      "enable-shutdown:ss_125c_3.63v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ss_125c_3.63v:iq_shutdown_static_ua",
+      "enable-shutdown:ss_125c_3.63v:leak_vin_vout_ua",
+      "enable-shutdown:ss_125c_3.63v:vout_hold_2ms_v",
+      "enable-shutdown:ss_125c_3.63v:vout_pre_disable_v",
+      "enable-shutdown:ss_27c_2.97v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ss_27c_2.97v:iq_shutdown_static_ua",
+      "enable-shutdown:ss_27c_2.97v:leak_vin_vout_ua",
+      "enable-shutdown:ss_27c_2.97v:vout_hold_2ms_v",
+      "enable-shutdown:ss_27c_2.97v:vout_pre_disable_v",
+      "enable-shutdown:ss_27c_3.30v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ss_27c_3.30v:iq_shutdown_static_ua",
+      "enable-shutdown:ss_27c_3.30v:leak_vin_vout_ua",
+      "enable-shutdown:ss_27c_3.30v:vout_hold_2ms_v",
+      "enable-shutdown:ss_27c_3.30v:vout_pre_disable_v",
+      "enable-shutdown:ss_27c_3.63v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:ss_27c_3.63v:iq_shutdown_static_ua",
+      "enable-shutdown:ss_27c_3.63v:leak_vin_vout_ua",
+      "enable-shutdown:ss_27c_3.63v:vout_hold_2ms_v",
+      "enable-shutdown:ss_27c_3.63v:vout_pre_disable_v",
+      "enable-shutdown:tt_-40c_2.97v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:tt_-40c_2.97v:iq_shutdown_static_ua",
+      "enable-shutdown:tt_-40c_2.97v:leak_vin_vout_ua",
+      "enable-shutdown:tt_-40c_2.97v:vout_hold_2ms_v",
+      "enable-shutdown:tt_-40c_2.97v:vout_pre_disable_v",
+      "enable-shutdown:tt_-40c_3.30v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:tt_-40c_3.30v:iq_shutdown_static_ua",
+      "enable-shutdown:tt_-40c_3.30v:leak_vin_vout_ua",
+      "enable-shutdown:tt_-40c_3.30v:vout_hold_2ms_v",
+      "enable-shutdown:tt_-40c_3.30v:vout_pre_disable_v",
+      "enable-shutdown:tt_-40c_3.63v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:tt_-40c_3.63v:iq_shutdown_static_ua",
+      "enable-shutdown:tt_-40c_3.63v:leak_vin_vout_ua",
+      "enable-shutdown:tt_-40c_3.63v:vout_hold_2ms_v",
+      "enable-shutdown:tt_-40c_3.63v:vout_pre_disable_v",
+      "enable-shutdown:tt_125c_2.97v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:tt_125c_2.97v:iq_shutdown_static_ua",
+      "enable-shutdown:tt_125c_2.97v:leak_vin_vout_ua",
+      "enable-shutdown:tt_125c_2.97v:vout_hold_2ms_v",
+      "enable-shutdown:tt_125c_2.97v:vout_pre_disable_v",
+      "enable-shutdown:tt_125c_3.30v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:tt_125c_3.30v:iq_shutdown_static_ua",
+      "enable-shutdown:tt_125c_3.30v:leak_vin_vout_ua",
+      "enable-shutdown:tt_125c_3.30v:vout_hold_2ms_v",
+      "enable-shutdown:tt_125c_3.30v:vout_pre_disable_v",
+      "enable-shutdown:tt_125c_3.63v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:tt_125c_3.63v:iq_shutdown_static_ua",
+      "enable-shutdown:tt_125c_3.63v:leak_vin_vout_ua",
+      "enable-shutdown:tt_125c_3.63v:vout_hold_2ms_v",
+      "enable-shutdown:tt_125c_3.63v:vout_pre_disable_v",
+      "enable-shutdown:tt_27c_2.97v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:tt_27c_2.97v:iq_shutdown_static_ua",
+      "enable-shutdown:tt_27c_2.97v:leak_vin_vout_ua",
+      "enable-shutdown:tt_27c_2.97v:vout_hold_2ms_v",
+      "enable-shutdown:tt_27c_2.97v:vout_pre_disable_v",
+      "enable-shutdown:tt_27c_3.30v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:tt_27c_3.30v:iq_shutdown_static_ua",
+      "enable-shutdown:tt_27c_3.30v:leak_vin_vout_ua",
+      "enable-shutdown:tt_27c_3.30v:vout_hold_2ms_v",
+      "enable-shutdown:tt_27c_3.30v:vout_pre_disable_v",
+      "enable-shutdown:tt_27c_3.63v:iq_shutdown_after_edge_ua",
+      "enable-shutdown:tt_27c_3.63v:iq_shutdown_static_ua",
+      "enable-shutdown:tt_27c_3.63v:leak_vin_vout_ua",
+      "enable-shutdown:tt_27c_3.63v:vout_hold_2ms_v",
+      "enable-shutdown:tt_27c_3.63v:vout_pre_disable_v"
+    ],
+    "skipped": [],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": [],
+    "measurements_declared": 8,
+    "measurements_with_limits": 5
+  },
+  "measurements": [
+    {
+      "name": "iq_shutdown_static_ua",
+      "unit": "uA",
+      "limits": {
+        "max": 3.0
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "fs_125c_3.63v",
+        "value": 0.1166716,
+        "margin": 2.8833284
+      },
+      "spec_row": "enable-shutdown"
+    },
+    {
+      "name": "iq_shutdown_after_edge_ua",
+      "unit": "uA",
+      "limits": {
+        "max": 3.0
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "fs_125c_3.63v",
+        "value": 0.06198511,
+        "margin": 2.93801489
+      },
+      "spec_row": "enable-shutdown"
+    },
+    {
+      "name": "iq_shutdown_after_edge_mean_ua",
+      "unit": "uA",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt_-40c_2.97v",
+        "value": 0.0002227494,
+        "margin": null
+      }
+    },
+    {
+      "name": "leak_vin_vout_ua",
+      "unit": "uA",
+      "limits": {
+        "max": 1.0
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "fs_125c_3.63v",
+        "value": 0.1516126,
+        "margin": 0.8483874
+      },
+      "spec_row": "enable-shutdown"
+    },
+    {
+      "name": "vout_pre_disable_v",
+      "unit": "V",
+      "limits": {
+        "min": 1.764,
+        "max": 1.836
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "fs_125c_2.97v",
+        "value": 1.821273,
+        "margin": 0.014727000000000157
+      }
+    },
+    {
+      "name": "vout_hold_2ms_v",
+      "unit": "V",
+      "limits": {
+        "min": 1.764
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "sf_-40c_3.63v",
+        "value": 1.806012,
+        "margin": 0.04201199999999994
+      }
+    },
+    {
+      "name": "vout_disabled_static_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt_-40c_2.97v",
+        "value": 0.0004635894,
+        "margin": null
+      }
+    },
+    {
+      "name": "ivout_held_1v8_ua",
+      "unit": "uA",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt_-40c_2.97v",
+        "value": 0.5766276,
+        "margin": null
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt_-40c_2.97v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002203474,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997796526
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.001999727,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.998000273
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002227494,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001485017,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998514983
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.809365,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.026635000000000186
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.808172,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04417199999999988
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0004635894,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5766276,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_-40c_3.30v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002457553,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997542447
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.002097409,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.997902591
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002493555,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001650041,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998349959
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.808358,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.027642000000000166
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.807168,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.043168000000000095
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0005151062,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.576611,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_-40c_3.63v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002715076,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997284924
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.00103686,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.99896314
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002763765,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001816331,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998183669
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.807638,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.028362
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.806453,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.042453000000000074
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0005670159,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5765945,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "solver_diagnostic",
+          "message": "Error: 2.22356e+242, 2 out of range for ^"
+        }
+      ]
+    },
+    {
+      "corner_id": "tt_27c_2.97v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002482247,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997517753
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.001240431,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.998759569
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002451516,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.000158897,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.999841103
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.814009,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.021991000000000094
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.812807,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.048807000000000045
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0004960334,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5766208,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_27c_3.30v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002780617,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997219383
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.0008457165,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9991542835
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002744357,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001781908,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998218092
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.812801,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.02319899999999997
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.811602,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04760199999999992
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0005562568,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5766034,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_27c_3.63v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0003101319,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9996898681
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.0007507675,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9992492325
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0003039842,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001993684,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998006316
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.811853,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.02414700000000014
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.810657,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04665699999999995
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.00062235,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5765861,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_125c_2.97v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.02292328,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.97707672
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.01301693,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.98698307
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.01276397,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.01989724,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.98010276
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.820844,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.01515600000000017
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.819662,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.05566199999999988
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.06021633,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.567578,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_125c_3.30v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.02699318,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.97300682
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.01515878,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.98484122
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.01442728,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.02422477,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.97577523
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.819959,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.016040999999999972
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.818785,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.054785000000000084
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0721337,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5661631,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "solver_diagnostic",
+          "message": "Warning: Dynamic gmin stepping failed"
+        }
+      ]
+    },
+    {
+      "corner_id": "tt_125c_3.63v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.03310357,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.96689643
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.01757764,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.98242236
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.01625098,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.03124878,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.96875122
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.819286,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.016714000000000118
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.818122,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.054122
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.09039804,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5645935,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_-40c_2.97v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002196595,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997803405
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.0006256652,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9993743348
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002220727,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001485003,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998514997
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.808834,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.027166000000000023
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.807649,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04364900000000005
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0004635851,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5766276,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_-40c_3.30v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002452602,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997547398
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.002046155,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.997953845
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002487398,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001650033,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998349967
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.807891,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.02810900000000016
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.806709,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.042708999999999886
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0005151037,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.576611,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_-40c_3.63v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002709816,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997290184
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.0006865787,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9993134213
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002755154,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001816589,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998183411
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.807216,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.028784000000000143
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.806038,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04203800000000002
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0005670959,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5765945,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_27c_2.97v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002304291,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997695709
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.00110353,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.99889647
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002321981,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001512693,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998487307
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.813449,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.022550999999999988
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.812249,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.048248999999999986
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0004722295,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5766232,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_27c_3.30v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002571649,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997428351
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.001163644,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.998836356
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002598243,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001683376,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998316624
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.812228,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.023772000000000126
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.811031,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.047031000000000045
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0005255121,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5766065,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_27c_3.63v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.000284326,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.999715674
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.0005127743,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9994872257
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002875907,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001858233,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998141767
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.81128,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.024720000000000075
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.810085,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04608499999999993
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0005800938,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5765899,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_125c_2.97v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.01003958,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.98996042
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.006755961,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.993244039
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0063683,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.007766213,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.992233787
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.820607,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.01539299999999999
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.819412,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.05541200000000002
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.02401291,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5727363,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_125c_3.30v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.01133893,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.98866107
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.007281346,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.992718654
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.00703045,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.008989838,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.991010162
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.819594,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.016406000000000143
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.818405,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.05440500000000004
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.02769403,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5721938,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_125c_3.63v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.01315619,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.98684381
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.008939325,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.991060675
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.007744575,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.01077931,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.98922069
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.818779,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.017221000000000153
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.817595,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.05359500000000006
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0329822,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5716023,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_-40c_2.97v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002209086,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997790914
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.002318532,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.997681468
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002234938,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001485102,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998514898
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.809874,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.026126000000000094
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.808675,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04467500000000002
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0004636158,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5766274,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "solver_diagnostic",
+          "message": "Warning: singular matrix:  check node m.xldo.xm_rcn1.msky130_fd_pr__nfet_g5v0d10v5#drain"
+        }
+      ]
+    },
+    {
+      "corner_id": "ff_-40c_3.30v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002465607,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997534393
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.001397906,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.998602094
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002502061,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001650158,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998349842
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.808806,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.027194000000000162
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.807611,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.043611000000000066
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0005151427,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.576611,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_-40c_3.63v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002722148,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997277852
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.0008222547,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9991777453
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002773233,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.000181629,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.999818371
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.808014,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.027986000000000066
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.806822,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.042821999999999916
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0005670033,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5765945,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_27c_2.97v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.000306215,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.999693785
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.0007821721,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9992178279
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.000281506,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001902776,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998097224
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.814451,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.02154900000000004
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.813247,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04924700000000004
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0005939419,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5766114,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_27c_3.30v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0003521518,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9996478482
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.0009341802,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9990658198
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0003160567,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0002223637,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9997776363
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.813279,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.02272099999999999
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.812078,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.048078000000000065
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0006940396,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5765919,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_27c_3.63v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0004105447,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9995894553
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.0009784519,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9990215481
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0003511684,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0002668474,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9997331526
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.812352,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.023648000000000113
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.811154,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04715399999999992
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0008327489,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5765719,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_125c_2.97v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.05629826,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.94370174
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.02936203,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.97063797
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.02859554,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.05537802,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.94462198
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.820921,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.015079000000000065
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.819774,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.05577399999999999
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.1558049,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5543657,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_125c_3.30v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.06842206,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.93157794
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.03370128,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.96629872
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.03295645,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.07268801,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.92731199
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.820216,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.01578400000000002
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.819085,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.05508500000000005
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.1919422,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.550535,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_125c_3.63v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.08638088,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.91361912
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.03865128,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.96134872
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.03782428,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.1032853,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.8967147
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.819731,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.01626900000000009
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.818619,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.05461899999999997
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.2462426,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5462075,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_-40c_2.97v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002221324,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997778676
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.001659259,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.998340741
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002245322,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001485001,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998514999
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.808645,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.027355000000000018
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.807465,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04346500000000009
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0004635845,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5766276,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_-40c_3.30v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002476314,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997523686
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.002133386,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.997866614
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002514439,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.000165002,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.999834998
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.80779,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.02821000000000007
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.806612,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.042612000000000094
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0005150997,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.576611,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_-40c_3.63v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002734751,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997265249
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.001179243,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.998820757
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002782654,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001816302,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998183698
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.807185,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.028815000000000035
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.806012,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04201199999999994
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0005670068,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5765945,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_27c_2.97v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0003444562,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9996555438
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.001902423,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.998097577
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0003471577,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.000149772,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.999850228
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.813052,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.02294799999999997
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.811852,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.047852000000000006
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0004675562,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5766241,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_27c_3.30v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0003834488,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9996165512
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.001624793,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.998375207
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0003871788,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001666125,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998333875
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.811893,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.0241070000000001
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.810696,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04669600000000007
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0005201279,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5766077,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_27c_3.63v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0004234917,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9995765083
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.0007058496,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9992941504
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0004278474,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001837924,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998162076
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.810995,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.025005000000000166
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.809801,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04580099999999998
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0005737557,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.576591,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "solver_diagnostic",
+          "message": "Warning: singular matrix:  check node xldo.ea_cz"
+        }
+      ]
+    },
+    {
+      "corner_id": "sf_125c_2.97v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.01707469,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.98292531
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.01628336,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.98371664
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.01491494,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.004496066,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.995503934
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.820327,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.015673000000000048
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.819128,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.055128000000000066
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.01394392,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5744603,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_125c_3.30v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.01909203,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.98090797
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.0178381,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9821619
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.01636795,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.00538578,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.99461422
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.819319,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.016681000000000168
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.818124,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.05412400000000006
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.016643,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5741607,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_125c_3.63v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.02165643,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.97834357
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.01929618,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.98070382
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.01788671,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.006821799,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.993178201
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.818502,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.017498000000000014
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.817311,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.053310999999999886
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.02094123,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5738297,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "solver_diagnostic",
+          "message": "Warning: Dynamic gmin stepping failed"
+        }
+      ]
+    },
+    {
+      "corner_id": "fs_-40c_2.97v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002191134,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997808866
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.001498008,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.998501992
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002214463,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001485252,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998514748
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.810261,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.02573900000000018
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.809061,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04506100000000002
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0004636626,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5766274,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_-40c_3.30v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002445021,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997554979
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.0009046746,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9990953254
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002483848,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001650351,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998349649
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.80912,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.026880000000000015
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.807922,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04392200000000002
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.000515203,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.576611,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "solver_diagnostic",
+          "message": "Error: -1.28164e+157, 2 out of range for ^"
+        }
+      ]
+    },
+    {
+      "corner_id": "fs_-40c_3.63v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0002702387,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9997297613
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.001188278,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.998811722
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002751068,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0001816766,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9998183234
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.808268,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.02773200000000009
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.807074,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.04307400000000006
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0005671514,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5765945,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "solver_diagnostic",
+          "message": "Warning: singular matrix:  check node xldo.ea_cz"
+        }
+      ]
+    },
+    {
+      "corner_id": "fs_27c_2.97v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.000309082,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.999690918
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.0004593841,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9995406159
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002583103,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0002341803,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9997658197
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.814871,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.021129000000000175
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.813667,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.049666999999999906
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0007309357,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5765932,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "solver_diagnostic",
+          "message": "Error: 5.82655e+260, 2 out of range for ^"
+        }
+      ]
+    },
+    {
+      "corner_id": "fs_27c_3.30v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0003576645,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9996423355
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.0004876813,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9995123187
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0002917563,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.0002737163,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.9997262837
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.81369,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.022310000000000052
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.812489,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.048489000000000004
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.0008542536,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5765703,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "solver_diagnostic",
+          "message": "Warning: singular matrix:  check node xldo.ea_cz"
+        }
+      ]
+    },
+    {
+      "corner_id": "fs_27c_3.63v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.0004210682,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9995789318
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.0005318376,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.9994681624
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.0003262291,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.000327878,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.999672122
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.812752,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.023248000000000157
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.811553,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.047552999999999956
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.001023097,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5765464,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_125c_2.97v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.08578329,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.91421671
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.04535884,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.95464116
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.04447345,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.09581399,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.90418601
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.821273,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.014727000000000157
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.820179,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.05617899999999998
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.262451,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5336314,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_125c_3.30v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.09898419,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.90101581
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.05317628,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.94682372
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.05141895,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.1170712,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.8829288
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.820671,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.015329000000000148
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.819604,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.05560399999999999
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.3034684,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5267176,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_125c_3.63v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "measurements": [
+        {
+          "name": "iq_shutdown_static_ua",
+          "value": 0.1166716,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.8833284
+        },
+        {
+          "name": "iq_shutdown_after_edge_ua",
+          "value": 0.06198511,
+          "unit": "uA",
+          "limits": {
+            "max": 3.0
+          },
+          "status": "pass",
+          "margin": 2.93801489
+        },
+        {
+          "name": "iq_shutdown_after_edge_mean_ua",
+          "value": 0.05911562,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "leak_vin_vout_ua",
+          "value": 0.1516126,
+          "unit": "uA",
+          "limits": {
+            "max": 1.0
+          },
+          "status": "pass",
+          "margin": 0.8483874
+        },
+        {
+          "name": "vout_pre_disable_v",
+          "value": 1.820303,
+          "unit": "V",
+          "limits": {
+            "min": 1.764,
+            "max": 1.836
+          },
+          "status": "pass",
+          "margin": 0.015697000000000072
+        },
+        {
+          "name": "vout_hold_2ms_v",
+          "value": 1.819268,
+          "unit": "V",
+          "limits": {
+            "min": 1.764
+          },
+          "status": "pass",
+          "margin": 0.055268000000000095
+        },
+        {
+          "name": "vout_disabled_static_v",
+          "value": 0.3584859,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ivout_held_1v8_ua",
+          "value": 0.5190428,
+          "unit": "uA",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    }
+  ]
+}

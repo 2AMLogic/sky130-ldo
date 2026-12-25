@@ -28,7 +28,7 @@ import json
 import sys
 from pathlib import Path
 
-from _record_common import _load, provenance
+from _layout_record_common import _load, provenance
 
 #: The four falsification controls run-ldo-erc-flow.sh mutates out of the
 #: committed spec, and the rule each one MUST report for the corresponding
@@ -288,7 +288,7 @@ def main() -> int:
         "connectivity question -- does each well/asserted region hold a tap "
         "that reaches its declared net. It says nothing about tap DENSITY, "
         "and this block draws exactly one substrate tap and one n-well tap "
-        "across a 2.4 mm span. Latch-up/body-bias robustness is a "
+        "across a 0.44 mm span. Latch-up/body-bias robustness is a "
         "layout-quality question for DRC and the floorplan, outside what "
         "this item can see."
     )
@@ -367,8 +367,7 @@ def main() -> int:
     a(
         f"- `klt` version: `{prov.klt_version}`, reported by the run itself as "
         f"`{(erc.get('provenance') or {}).get('klt_version')}` (pinned commit, "
-        "see `layout/erc-requirements.txt` -- a SECOND pin, distinct from "
-        "`layout/requirements.txt`'s DRC/LVS pin; that file explains why)"
+        "see `layout/requirements.txt`, the one pin shared by every layout flow)"
     )
     a(
         "- KLayout engine version: "

@@ -1,0 +1,64 @@
+--- diagnosis: resistance-graph recheck on the compact core (issue #1033)
+captured_utc: 2026-12-25T10:04Z - 12:11Z
+git_head: a892db98 (branch feature/issue-1033 from main; no source changes)
+gds: layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.gds
+  (= layout/ldo-core/reports/LATEST)
+gds_sha256: 17a62621c095ebb70c78a8b8e9a1fa830d0efb11f75ff8e8b6f6c4ed0c3a4ba9
+  (same bytes as the LATEST-LVS record 20261215-204244-e1483423)
+klt: 0.10.10 (a798840becfaaf58afc60767ee10e6721539611d), klayout 0.30.14,
+  run as `uvx --from klayout-tools==0.10.10 klt` (host tools and
+  layout/requirements.txt untouched)
+pdk: sky130A, open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7
+  (sim/pdk.json), PDK_ROOT=~/.ciel
+deck: sky130, content hash recorded in each pex.json's provenance
+ngspice / xschem: not run
+host: shared 16-thread Linux worker; some legs and probes ran concurrently,
+  so wall times are indicative only
+
+Common pex command (every *-caps leg), run from the repo root:
+
+  klt pex layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.gds \
+    --extract-only --deck sky130 --top ldo_core --pdk sky130A \
+    --resistance-graph --resistance-network --resistance-graph-r-cut 9.3 \
+    -o <leg>/ldo_core.pex.spice --format json > <leg>/pex.json \
+    2> <leg>/pex.stderr.log
+
+Additional flags per leg:
+
+  default-caps          (none)
+  raised-caps           --resistance-graph-max-terminals 512
+                        --resistance-graph-max-cells 200000
+                        --resistance-graph-max-nodes 400000
+                        --resistance-graph-max-edges 1600000
+  terminals-only-caps   --resistance-graph-max-terminals 512
+                        --outdir /tmp/rg1033-term-out
+  cells-default-caps    --resistance-graph-max-terminals 512
+                        --resistance-graph-max-nodes 400000
+                        --resistance-graph-max-edges 1600000
+                        --outdir /tmp/rg1033-cells-out2
+
+default-caps and raised-caps differ only in the four cap flags. --outdir moves
+klt's scratch/lock directory only; it was needed to run a leg while
+raised-caps held the default one.
+
+Exit status: 4 (--extract-only's documented success) for the three completed
+pex legs; raised-caps: see raised-caps/run-status.txt.
+
+Companion legs (the pex echo gives only a reason token; these name the caps).
+No --resistance-network: that mode is not a `klt extract` flag.
+
+  klt extract <same GDS> --deck sky130 --top ldo_core --pdk sky130A \
+    --parasitics --resistance-graph --resistance-graph-r-cut 9.3 \
+    [--resistance-graph-max-terminals 512] \
+    -o <leg>/ldo_core.extract.spice --format json
+  extract-default-caps        (no cap flag)
+  extract-terminals-only-caps (--resistance-graph-max-terminals 512)
+  both exit 0
+
+probe/: instrumented side runs through klt's Python entry point, for timing
+and size only; their extraction output is discarded. probe_timing.py logs
+build and solve times; probe_sizes.py skips port attachment and solving and
+logs each net's mesh size under all four caps raised (sizes.txt).
+
+upstream-repro/: `uvx --from klayout-tools==0.10.10 python
+repro_graph_runtime.py`, synthetic geometry only.

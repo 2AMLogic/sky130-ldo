@@ -1,0 +1,71 @@
+{
+  "process": "fs",
+  "supply_v": 2.97,
+  "load_label": "36",
+  "rload_ohm": 36.0,
+  "grading_mode": "vout",
+  "scenario": "hot",
+  "temp_c": 190,
+  "ix_amp_a": 5e-07,
+  "en_dip": "vsup",
+  "timing_us": {
+    "ix_t1_us": 10,
+    "ix_t1_end_us": 11,
+    "ix_t2_us": 2000,
+    "ix_t2_end_us": 2001,
+    "t_pre_us": 1990,
+    "t_post_us": 2050,
+    "t_obs_start_us": 3500,
+    "t_obs_end_us": 5000,
+    "t_stop_us": 5000,
+    "tstep": "2u"
+  },
+  "en_min_v": 2.97,
+  "ts_cmp_v": {
+    "pre": 0.005104745,
+    "post": 0.005280615,
+    "obs_min": 0.005280622,
+    "obs_max": 0.005280623,
+    "end": 0.005280623
+  },
+  "vout_v": {
+    "pre": 7.359798e-05,
+    "post": 7.359802e-05,
+    "obs_min": 7.359804e-05,
+    "obs_max": 7.359804e-05,
+    "end": 7.359804e-05
+  },
+  "i_load_ma": {
+    "pre": 0.002,
+    "end": 0.002
+  },
+  "forced_tripped": true,
+  "hold_tripped": true,
+  "held": true,
+  "solver_diagnostic": null,
+  "klt_request": "r01_12_tt-ss-sf-fs_2.97V_36_hot",
+  "remote": {
+    "provider": "aws-batch-fleet",
+    "job_id": "klt-sim-caf65862d345",
+    "state": "done",
+    "runner_compatibility": "match",
+    "worker_environment": {
+      "pdk": {
+        "stamp_scope": "executed",
+        "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      },
+      "pdk_stamp_comparison": {
+        "status": "match"
+      }
+    },
+    "worker_engine": {
+      "engine": "ngspice",
+      "engine_version": "47",
+      "engine_host": "worker"
+    },
+    "klt": {
+      "client": "0.9.0",
+      "runner": "0.9.0"
+    }
+  }
+}

@@ -16,7 +16,9 @@ Design rules (see the issue and `sim/README.md`'s own conventions):
   field) -- this script never recomputes a verdict from raw measurements.
 - **Freshness, not staleness-blindness.** For each `sim/` PVT/MC experiment
   cited, the script re-netlists the current testbench schematic via xschem
-  and checks it against the committed netlist snapshot verbatim. For the
+  and checks it against the committed netlist snapshot verbatim -- read from
+  the working tree when the tree has one, else fetched from the artifact
+  store against the record's manifest digest (issue #984). For the
   DRC/LVS/PEX layout records, it checks the schematic/layout commit each
   record itself cites against the current git history / `LATEST*` pointers,
   and the stored GDS against the input content hash each checker recorded
@@ -116,10 +118,11 @@ from __future__ import annotations
 import argparse
 import difflib
 import json
+import math
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # noqa: F401 -- kept importable here; tests patch bcr.subprocess.run
 import sys
 from pathlib import Path
 
@@ -133,11 +136,12 @@ SPEC_FILE = REPO_ROOT / "spec" / "target-spec.md"
 _SIM_BIN_DIR = str(SIM_DIR / "bin")
 if _SIM_BIN_DIR not in sys.path:
     sys.path.insert(0, _SIM_BIN_DIR)
+import _pdk_env  # PDK resolution + xschem netlisting helpers (issue #827)
+from _corner_model import BUILD_DIR
 from _record_common import (  # shared helpers (issues #51, #96, #237)
     INPUT_FINGERPRINT_VERSION,
     build_input_fingerprint,  # noqa: F401 -- re-exported; tests use the module attribute
-    git,
-    load_corner_run_module,
+    git,  # noqa: F401 -- kept importable here; tests patch bcr.git alongside _layout_evidence.git
     mc_input_sections,
     pvt_input_sections,
 )
@@ -145,10 +149,41 @@ from _record_common import (  # shared helpers (issues #51, #96, #237)
 _LAYOUT_BIN_DIR = str(LAYOUT_DIR / "bin")
 if _LAYOUT_BIN_DIR not in sys.path:
     sys.path.insert(0, _LAYOUT_BIN_DIR)
-from _gds_area import sha256_file
-from _official_drc import official_result  # fail-closed official-deck reader (issue #260)
+from _digest import sha256_file  # the repo's one digest contract (#589)
+from _store_manifest import (  # the one store-manifest read/fetch contract (issue #671)
+    StoreFetchError,
+    fetch_entry_bytes,
+    manifest_entries,
+)
 
-SCHEMATIC_FILE = "design/ldo_3v3in_1v8out.sch"
+if str(MEASUREMENTS_DIR) not in sys.path:
+    sys.path.insert(0, str(MEASUREMENTS_DIR))
+import _layout_evidence
+from _layout_evidence import (  # noqa: F401  (re-exported: build_characterization_report.<name> is a public surface)
+    AREA_ROW,
+    LDO_CORE_CELL,
+    LAYOUT_RECORD_RE,
+    OVERALL_MD_RE,
+    SCHEMATIC_FILE,
+    SCHEMATIC_FRESHNESS_RE,
+    area_coverage_clause,
+    check_area_freshness,
+    check_drc_input_freshness,
+    check_lvs_geometry_freshness,
+    check_pex_layout_freshness,
+    check_schematic_freshness_from_record,
+    combine_freshness,
+    current_schematic_sha,
+    drc_row_detail,
+    extract_overall_verdict_md,
+    extract_pex_results,
+    latest_area_record,
+    layout_record,
+    read_layout_record_text,
+    read_pointer,
+    rel,
+)
+
 DEFAULT_OUT = MEASUREMENTS_DIR / "characterization.md"
 
 # Heading that ends the per-spec-row (PDK-dependent freshness) section and
@@ -206,18 +241,6 @@ GENERIC_NA_REASON = "no independent testbench under `sim/` substantiates this ro
 
 
 # --------------------------------------------------------------------------
-# small helpers
-# --------------------------------------------------------------------------
-
-
-def read_pointer(path: Path) -> str | None:
-    if not path.is_file():
-        return None
-    val = path.read_text().strip()
-    return val or None
-
-
-# --------------------------------------------------------------------------
 # spec/target-spec.md table parsing
 # --------------------------------------------------------------------------
 
@@ -260,6 +283,27 @@ def parse_spec_rows(text: str) -> list[dict]:
 # CLI exits nonzero when any are present (issue #255).
 EVIDENCE_ERRORS: list[str] = []
 
+# Per-slug record pins: the record a row cites instead of the newest campaign
+# record under its slug. Newest-first (`latest_sim_record`) is the rule
+# everywhere else; a pin here is an operator decision, never a generator
+# preference, so each entry names its ruling.
+#
+#   iq -> 20261105-052332-05df7a01, the full 45-corner PVT matrix record
+#     (Overall: FAIL). Operator ruling 2026-12-06 on issue #503
+#     (`/fleet:decide` round 20261206-r27, slate H, option a): re-pin Iq only;
+#     keep PSRR/Stability on their records. Newest-first would instead cite
+#     20261110-223334-f66373a0, an 18-corner ll/hh PVT subset whose own stated
+#     reason points at the pinned record for the 45 tt/ss/ff/sf/fs points. A
+#     global "prefer the newest full-matrix record" rule was rejected there:
+#     it would also move the Stability row.
+#
+# A pin that cannot be honoured (record absent, unreadable, or a derived
+# record kind) fails loud. It never falls back to newest-first, which would
+# silently undo the ruling.
+RECORD_OVERRIDES: dict[str, str] = {
+    "iq": "20261105-052332-05df7a01",
+}
+
 
 def _describe_value(value: object) -> str:
     if value is None:
@@ -282,9 +326,18 @@ def latest_sim_record(slug: str) -> tuple[dict, Path] | None:
     Selecting on "no `evidence_kind` key" rather than an allow-list of one
     derived-kind string keeps the *next* new derived record kind from
     silently resurrecting this same bug.
+
+    A slug pinned in `RECORD_OVERRIDES` cites that record instead; see there
+    for why a pin is an operator decision and why it never falls back.
     """
     records_dir = SIM_DIR / slug / "records"
+    pinned = RECORD_OVERRIDES.get(slug)
     if not records_dir.is_dir():
+        if pinned is not None:
+            raise RuntimeError(
+                f"sim/{slug}/records/{pinned}: pinned by RECORD_OVERRIDES but sim/{slug}/records/ "
+                "does not exist"
+            )
         return None
     # Candidates are every committed `.json` twin plus every `.md` record whose
     # twin lives only in the artifact store (issue #503; the twin stopped being
@@ -293,7 +346,12 @@ def latest_sim_record(slug: str) -> tuple[dict, Path] | None:
     for md in records_dir.glob("*.md"):
         if md.stem not in candidates and _store_manifest_entry(slug, md.stem) is not None:
             candidates[md.stem] = None
-    for record_id in sorted(candidates, reverse=True):
+    if pinned is not None and pinned not in candidates:
+        raise RuntimeError(
+            f"sim/{slug}/records/{pinned}: pinned by RECORD_OVERRIDES but no record exists "
+            "there (neither a committed JSON twin nor a .md with an artifact manifest entry)"
+        )
+    for record_id in ([pinned] if pinned is not None else sorted(candidates, reverse=True)):
         json_path = candidates[record_id]
         if json_path is None:
             # Fail loud (no fallback to an older committed record): an
@@ -302,23 +360,39 @@ def latest_sim_record(slug: str) -> tuple[dict, Path] | None:
         else:
             try:
                 data = json.loads(json_path.read_text())
-            except (OSError, json.JSONDecodeError):
+            except (OSError, json.JSONDecodeError) as exc:
+                if pinned is not None:
+                    raise RuntimeError(
+                        f"sim/{slug}/records/{record_id}.json: pinned by RECORD_OVERRIDES but "
+                        f"unreadable: {exc}"
+                    ) from exc
                 continue
         if isinstance(data, dict) and data.get("evidence_kind") is None:
             return data, records_dir / f"{record_id}.md"
+        if pinned is not None:
+            found = (
+                f"a derived record (evidence_kind={_describe_value(data.get('evidence_kind'))})"
+                if isinstance(data, dict)
+                else _describe_value(data)
+            )
+            raise RuntimeError(
+                f"sim/{slug}/records/{record_id}.json: pinned by RECORD_OVERRIDES but is {found}, "
+                "not a campaign record"
+            )
     return None
 
 
-def _store_manifest_entry(slug: str, record_id: str) -> tuple[Path, str] | None:
-    """(manifest path, entry name) when `record_id`'s JSON twin is held in the
-    artifact store per `manifests/artifacts/<slug>-<id>.manifest.json`."""
+def _store_manifest_entry(
+    slug: str, record_id: str, name: str | None = None
+) -> tuple[Path, str] | None:
+    """(manifest path, entry name) when a record's artifact `name` is held in
+    the artifact store per `manifests/artifacts/<slug>-<id>.manifest.json`.
+    `name` defaults to `record_id`'s JSON twin; its netlist snapshot is looked
+    up the same way (issue #984)."""
     manifest = ARTIFACT_MANIFEST_DIR / f"{slug}-{record_id}.manifest.json"
-    name = f"sim/{slug}/records/{record_id}.json"
-    try:
-        entries = json.loads(manifest.read_text()).get("entries", [])
-    except (OSError, json.JSONDecodeError, AttributeError):
-        return None
-    if any(isinstance(e, dict) and e.get("name") == name for e in entries):
+    if name is None:
+        name = f"sim/{slug}/records/{record_id}.json"
+    if any(e.get("name") == name for e in manifest_entries(manifest)):
         return manifest, name
     return None
 
@@ -333,23 +407,49 @@ def _fetch_store_record(slug: str, record_id: str) -> dict:
         raise RuntimeError(f"{where}: no artifact manifest entry")
     manifest, name = ref
     try:
-        proc = subprocess.run(
-            ["klt", "artifact", "get", f"{manifest}#{name}", "-o", "-"],
-            capture_output=True,
-            timeout=120,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise RuntimeError(f"{where}: cannot run `klt artifact get`: {exc}") from exc
-    if proc.returncode != 0:
-        detail = proc.stderr.decode(errors="replace").strip()[-300:]
-        raise RuntimeError(f"{where}: `klt artifact get` failed ({proc.returncode}): {detail}")
+        raw = fetch_entry_bytes(manifest, name)
+    except StoreFetchError as exc:
+        raise RuntimeError(f"{where}: {exc}") from exc
     try:
-        data = json.loads(proc.stdout)
+        data = json.loads(raw)
     except json.JSONDecodeError as exc:
         raise RuntimeError(f"{where}: fetched twin is not valid JSON: {exc}") from exc
     if not isinstance(data, dict):
         raise RuntimeError(f"{where}: fetched twin is not a JSON object")
     return data
+
+
+def _netlist_snapshot_lines(slug: str, record_id: str, snapshot_rel: str) -> list[str] | None:
+    """The netlist snapshot a record cites, as lines -- or None when neither
+    the working tree nor the artifact store holds it (issue #984).
+
+    Since #436 a new record commits no snapshot: it is store-held, named only
+    by its `manifests/artifacts/<slug>-<id>.manifest.json` entry. Reading the
+    working tree alone made a row's Freshness verdict depend on which host
+    regenerated the report -- `fresh`/`STALE` on the minting host, whose
+    untracked copy was still on disk, `unverified` everywhere else. A copy in
+    the tree is still used directly (pre-#436 records commit one); otherwise
+    the bytes come through the same manifest-verified fetch as the record's
+    JSON twin (`_fetch_store_record`). Raises RuntimeError naming the
+    snapshot when the store cannot deliver it; never falls back to another.
+    """
+    snapshot_path = REPO_ROOT / snapshot_rel
+    if snapshot_path.is_file():
+        return snapshot_path.read_text().splitlines()
+    ref = _store_manifest_entry(slug, record_id, snapshot_rel)
+    if ref is None:
+        return None
+    try:
+        raw = fetch_entry_bytes(*ref)
+    except StoreFetchError as exc:
+        # The fetch diagnostic embeds the manifest argument (even in a timeout).
+        # Keep the reason, but use repo-relative paths in the generated report.
+        detail = str(exc).replace(f"{REPO_ROOT}{os.sep}", "")
+        raise RuntimeError(f"{snapshot_rel}: {detail}") from exc
+    try:
+        return raw.decode("utf-8").splitlines()
+    except UnicodeDecodeError as exc:
+        raise RuntimeError(f"{snapshot_rel}: fetched snapshot is not UTF-8 text: {exc}") from exc
 
 
 def sim_corner_tally(record: dict) -> str | None:
@@ -587,15 +687,21 @@ def check_netlist_freshness(module, pdk, slug: str, record: dict) -> str:
             "not a campaign record this checker recognizes"
         )
     schematic = REPO_ROOT / provenance_source
-    snapshot_path = REPO_ROOT / snapshot_rel
     if not schematic.is_file():
         return f"unverified: testbench schematic not found ({provenance_source})"
-    if not snapshot_path.is_file():
+    try:
+        snapshot_lines = _netlist_snapshot_lines(slug, record_id, snapshot_rel)
+    except RuntimeError as exc:
+        return (
+            "unverified: netlist snapshot not fetched from the artifact store "
+            f"(record `{record_id}` under sim/{slug}: {exc})"
+        )
+    if snapshot_lines is None:
         return f"unverified: netlist snapshot not found ({snapshot_rel})"
     if not shutil.which("xschem"):
         return "unverified: xschem not on PATH (skipping live re-netlist)"
     try:
-        tmp_dir = module.BUILD_DIR / "characterization-report" / slug
+        tmp_dir = BUILD_DIR / "characterization-report" / slug
         if tmp_dir.exists():
             shutil.rmtree(tmp_dir)
         fresh_netlist = module.netlist_with_xschem(schematic, tmp_dir, pdk)
@@ -611,7 +717,6 @@ def check_netlist_freshness(module, pdk, slug: str, record: dict) -> str:
     # (the schematic's last `.ends` is often followed by a blank line before
     # xschem's own `.end`), so stripping blanks here would silently misalign
     # the tail-match below by one line.
-    snapshot_lines = snapshot_path.read_text().splitlines()
     if snapshot_lines and snapshot_lines[-1].strip().lower() == ".end":
         snapshot_lines.pop()
 
@@ -628,360 +733,19 @@ def check_netlist_freshness(module, pdk, slug: str, record: dict) -> str:
     )
 
 
-# --------------------------------------------------------------------------
-# layout (DRC/LVS) evidence
-# --------------------------------------------------------------------------
-
-OVERALL_MD_RE = re.compile(r"^## Overall verdict:\s*(.+)$", re.MULTILINE)
-SCHEMATIC_FRESHNESS_RE = re.compile(r"Schematic freshness:.*?commit `([0-9a-f]+)`")
-LAYOUT_RECORD_RE = re.compile(r"\*\*Layout record\*\*:\s*`([^`]+)`")
-
-
-def current_schematic_sha() -> str:
-    return git(REPO_ROOT, "log", "-1", "--format=%h", "--", SCHEMATIC_FILE)
-
-
-def extract_overall_verdict_md(text: str) -> str | None:
-    m = OVERALL_MD_RE.search(text)
-    return m.group(1).strip() if m else None
-
-
-def check_schematic_freshness_from_record(record_text: str) -> str:
-    m = SCHEMATIC_FRESHNESS_RE.search(record_text)
-    if not m:
-        return "unverified: no 'Schematic freshness' line found in the record"
-    recorded_sha = m.group(1)
-    current_sha = current_schematic_sha()
-    if not current_sha:
-        return "unverified: could not resolve the schematic's current git history"
-    if current_sha.startswith(recorded_sha) or recorded_sha.startswith(current_sha):
-        return (
-            f"fresh (record cites commit `{recorded_sha}`, matching the schematic's "
-            "current last-touching commit)"
-        )
-    return (
-        f"STALE (record cites commit `{recorded_sha}`; the schematic has since moved "
-        f"to `{current_sha}`)"
-    )
-
-
-def layout_record(pointer_name: str) -> tuple[str, Path] | None:
-    pointer = LAYOUT_DIR / "ldo-core" / "reports" / pointer_name
-    record_id = read_pointer(pointer)
-    if record_id is None:
-        return None
-    d = LAYOUT_DIR / "ldo-core" / "reports" / record_id
-    if not d.is_dir():
-        return None
-    return record_id, d
-
-
-AREA_ROW = "Area"
-
-
-def latest_area_record() -> tuple[dict, Path] | None:
-    """The record `layout/ldo-core/reports/LATEST-AREA` names (issue #236),
-    as `(area.json contents, record.md path)`."""
-    found = layout_record("LATEST-AREA")
-    if found is None:
-        return None
-    _record_id, d = found
-    path = d / "area.json"
-    if not path.is_file():
-        return None
-    try:
-        return json.loads(path.read_text()), d / "record.md"
-    except ValueError:
-        return None
-
-
-_sha256_of = sha256_file  # one chunked-SHA-256 helper; name kept for test monkeypatching
-
-
-def check_area_freshness(record: dict) -> str:
-    """Is the area record about the routed GDS that exists now?
-
-    Two content checks, no toolchain: (1) the artifact the record cites still
-    hashes to the sha256 it recorded, and (2) the CURRENT routed GDS -- the
-    `ldo_core.gds` in the `layout/ldo-core/reports/LATEST` record -- hashes to
-    the same value. A re-routed layout fails (2) and is reported STALE until a
-    new area record is minted; the verdict itself is never recomputed here.
-    """
-    gds = record.get("gds") or {}
-    recorded = gds.get("sha256")
-    cited = gds.get("path")
-    if not recorded or not cited:
-        return "unverified: area record carries no GDS path/sha256"
-    cited_path = REPO_ROOT / cited
-    if not cited_path.is_file():
-        return f"STALE (cited GDS `{cited}` no longer exists)"
-    if _sha256_of(cited_path) != recorded:
-        return f"STALE (cited GDS `{cited}` no longer hashes to the recorded sha256)"
-    latest = layout_record("LATEST")
-    if latest is None:
-        return "unverified: layout/ldo-core/reports/LATEST pointer is missing"
-    latest_id, latest_dir = latest
-    current = latest_dir / f"{record.get('cell', 'ldo_core')}.gds"
-    if not current.is_file():
-        return f"unverified: no routed GDS in the current `LATEST` record `{latest_id}`"
-    if _sha256_of(current) == recorded:
-        return f"fresh (the routed GDS in the current `LATEST` record `{latest_id}` has the recorded sha256)"
-    return (
-        f"STALE (the routed GDS in the current `LATEST` record `{latest_id}` differs from "
-        f"the measured one; mint a new area record)"
-    )
-
-
-def area_coverage_clause(record: dict) -> str:
-    """The area record's own coverage disclosure (issue #318), quoted -- never
-    recomputed. Records minted before #318 carry none and get no clause, so
-    their detail line is unchanged; a record that does carry one keeps its
-    missing-capacitor statement, official-DRC state and LVS freshness visible
-    next to the Area verdict."""
-    cov = record.get("coverage")
-    if not isinstance(cov, dict):
-        return ""
-    parts = [f" Coverage (from the record): {cov.get('statement', 'unstated')}"]
-    off = cov.get("official_drc") or {}
-    if off:
-        parts.append(f"Official-deck DRC on the same layout record: {off.get('state')} ({off.get('detail')}).")
-    lvs = cov.get("lvs") or {}
-    if lvs:
-        parts.append(
-            f"LVS at mint time: {lvs.get('freshness')} (`LATEST-LVS` `{lvs.get('record')}`: {lvs.get('detail')})."
-        )
-    demo = cov.get("capacitor_demonstrator") or {}
-    if demo:
-        parts.append(f"Standalone capacitor demonstrator `{demo.get('record')}` is cited separately and does not certify the core.")
-    return " ".join(parts)
-
-
-def check_lvs_geometry_freshness(lvs_dir: Path) -> str:
-    """Is the LVS record about the routed GDS that exists now? (issue #287)
-
-    Content-based and toolchain-free, modelled on `check_area_freshness`: (1)
-    the GDS stored in the LVS record dir hashes to the `environment.layout_sha256`
-    its `lvs.json` recorded, and (2) the CURRENT routed GDS in the
-    `layout/ldo-core/reports/LATEST` record hashes to the same value. Identity
-    is bytes, never timestamps, directory names or pointer identity. Every
-    missing input gives a diagnosed `unverified`/`STALE` result.
-    """
-    path = lvs_dir / "lvs.json"
-    try:
-        env = json.loads(path.read_text()).get("environment") or {}
-        recorded = env.get("layout_sha256")
-    except (OSError, ValueError, AttributeError):
-        return "unverified: LVS record has no readable lvs.json"
-    if not isinstance(recorded, str) or not recorded:
-        return "unverified: LVS record carries no environment.layout_sha256"
-    cited_path = lvs_dir / "ldo_core.gds"
-    if not cited_path.is_file():
-        return "STALE (the GDS cited by the LVS record no longer exists)"
-    try:
-        if _sha256_of(cited_path) != recorded:
-            return "STALE (the GDS stored with the LVS record no longer hashes to its recorded layout_sha256)"
-    except OSError:
-        return "unverified: the GDS stored with the LVS record is unreadable"
-    latest = layout_record("LATEST")
-    if latest is None:
-        return "unverified: layout/ldo-core/reports/LATEST pointer is missing"
-    latest_id, latest_dir = latest
-    current = latest_dir / "ldo_core.gds"
-    if not current.is_file():
-        return f"unverified: no routed GDS in the current `LATEST` record `{latest_id}`"
-    try:
-        same = _sha256_of(current) == recorded
-    except OSError:
-        return f"unverified: routed GDS in the current `LATEST` record `{latest_id}` is unreadable"
-    if same:
-        return f"fresh (the routed GDS in the current `LATEST` record `{latest_id}` has the LVS-recorded sha256)"
-    return (
-        f"STALE (the routed GDS in the current `LATEST` record `{latest_id}` differs from "
-        "the one LVS checked; re-run LVS)"
-    )
-
-
-_SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
-
-
-def normalize_sha256(value: object) -> str | None:
-    """A recorded sha256 reduced to bare lowercase hex, or None if malformed.
-
-    Accepts both spellings this repo's envelopes use -- bare hex
-    (`lvs.json`'s `layout_sha256`) and the `sha256:`-prefixed form (`klt`
-    provenance `content_hash`) -- the same convention as
-    `signoff/verify-pins.py`'s `norm`. Anything else (another algorithm's
-    prefix, a truncated digest, a non-string) is malformed provenance, which a
-    caller must report as unverified, never coerce into a match.
-    """
-    if not isinstance(value, str):
-        return None
-    v = value.strip().lower()
-    if v.startswith("sha256:"):
-        v = v[len("sha256:"):]
-    return v if _SHA256_HEX_RE.match(v) else None
-
-
-def check_drc_input_freshness(drc_dir: Path) -> str:
-    """Are the DRC record's verdicts about the GDS bytes it stores? (issue #304)
-
-    Content-based and toolchain-free, the DRC analogue of
-    `check_lvs_geometry_freshness`. The record dir's GDS is the artifact the
-    report cites; it must hash to what each checker recorded reading:
-
-    1. the curated klt deck: `drc.json` names its input (`file`, resolved by
-       basename inside the record dir, since the absolute path is the flow's
-       out dir at run time) and records its bytes in
-       `provenance.input.content_hash`. Both are required -- a record without
-       them is unverified, never assumed to cover whatever GDS sits in the
-       directory.
-    2. the official deck: when `mr-drc.run.json` exists (dual-deck records,
-       #260), it must carry `input_sha256` for the same bytes. A run record
-       that predates that field leaves the official verdict's input
-       association unproven, so the result is unverified (the verdict itself
-       is untouched). A record with no official run at all (pre-#260) has
-       nothing to associate and is judged on the curated deck alone.
-
-    Only reads; the verdicts are never recomputed here and no record is
-    modified. Every missing or malformed input gives a diagnosed
-    `unverified`/`STALE` result.
-    """
-    try:
-        drc = json.loads((drc_dir / "drc.json").read_text())
-        if not isinstance(drc, dict):
-            raise ValueError("not an object")
-    except (OSError, ValueError):
-        return "unverified: DRC record has no readable drc.json"
-    cited = drc.get("file")
-    if not isinstance(cited, str) or not cited.strip():
-        return "unverified: drc.json records no input file"
-    prov = drc.get("provenance")
-    inp = prov.get("input") if isinstance(prov, dict) else None
-    if not isinstance(inp, dict) or "content_hash" not in inp:
-        return "unverified: drc.json carries no provenance.input.content_hash"
-    role = inp.get("role")
-    if role is not None and role != "layout":
-        return f"unverified: drc.json provenance.input.role is {role!r}, not 'layout'"
-    recorded = normalize_sha256(inp.get("content_hash"))
-    if recorded is None:
-        return "unverified: drc.json provenance.input.content_hash is not a sha256 digest"
-    name = cited.replace("\\", "/").rsplit("/", 1)[-1]
-    gds = drc_dir / name
-    if not gds.is_file():
-        return f"STALE (the GDS `{name}` cited by the DRC record no longer exists)"
-    try:
-        actual = _sha256_of(gds)
-    except OSError:
-        return f"unverified: the GDS `{name}` stored with the DRC record is unreadable"
-    if actual != recorded:
-        return (
-            f"STALE (the GDS `{name}` stored with the DRC record no longer hashes to the "
-            "curated deck's recorded input content_hash; re-run DRC)"
-        )
-    run_path = drc_dir / "mr-drc.run.json"
-    if not run_path.exists():
-        return (
-            f"fresh (`{name}` hashes to the curated deck's recorded input content_hash; "
-            "no official-deck run in this record)"
-        )
-    try:
-        run = json.loads(run_path.read_text())
-        if not isinstance(run, dict):
-            raise ValueError("not an object")
-    except (OSError, ValueError):
-        return "unverified: the official-deck run record mr-drc.run.json is unreadable"
-    if "input_sha256" not in run:
-        return (
-            f"unverified: `{name}` hashes to the curated deck's recorded input, but "
-            "mr-drc.run.json records no input_sha256, so the official-deck verdict's "
-            "input is not bound to these bytes"
-        )
-    official = normalize_sha256(run.get("input_sha256"))
-    if official is None:
-        return "unverified: mr-drc.run.json input_sha256 is not a sha256 digest"
-    if official != actual:
-        return (
-            f"STALE (the GDS `{name}` stored with the DRC record no longer hashes to the "
-            "official deck's recorded input_sha256; re-run DRC)"
-        )
-    return (
-        f"fresh (`{name}` hashes to both the curated deck's recorded input content_hash "
-        "and the official deck's recorded input_sha256)"
-    )
-
-
-def combine_freshness(*parts: str) -> str:
-    """STALE if any part is STALE; fresh only if all are; otherwise unverified."""
-    for p in parts:
-        if p.startswith("STALE"):
-            return p
-    for p in parts:
-        if not p.startswith("fresh"):
-            return p if p.startswith("unverified") else f"unverified: {p}"
-    return "fresh (" + "; ".join(parts) + ")"
-
-
-def read_layout_record_text(record_id: str) -> str | None:
-    path = LAYOUT_DIR / "ldo-core" / "reports" / record_id / "record.md"
-    try:
-        return path.read_text()
-    except OSError:
-        return None
-
-
-def check_pex_layout_freshness(record_text: str) -> str:
-    m = LAYOUT_RECORD_RE.search(record_text)
-    if not m:
-        return "unverified: no 'Layout record' line found in the record"
-    cited = m.group(1).rsplit("/", 1)[-1]
-    current = read_pointer(LAYOUT_DIR / "ldo-core" / "reports" / "LATEST-LVS")
-    if current is None:
-        return "unverified: layout/ldo-core/reports/LATEST-LVS pointer is missing"
-    if cited != current:
-        return f"STALE (cites LVS record `{cited}`; `LATEST-LVS` now points to `{current}`)"
-    # The pointer matching is necessary but not sufficient: the cited LVS
-    # record must itself be current against the schematic (#245).
-    lvs_text = read_layout_record_text(cited)
-    if lvs_text is None:
-        return f"unverified: cited LVS record `{cited}` record.md is missing or unreadable"
-    sch = combine_freshness(
-        check_schematic_freshness_from_record(lvs_text),
-        check_lvs_geometry_freshness(LAYOUT_DIR / "ldo-core" / "reports" / cited),
-    )
-    if sch.startswith("fresh"):
-        return f"fresh (cites the current `LATEST-LVS` record `{cited}`; its {sch})"
-    if sch.startswith("STALE"):
-        return f"STALE (cites the current `LATEST-LVS` record `{cited}`, but that LVS record is stale: {sch})"
-    return f"unverified: cites the current `LATEST-LVS` record `{cited}`, but its schematic provenance is unverified ({sch})"
-
-
-def extract_pex_results(text: str) -> list[tuple[str, str]]:
-    results = []
-    heading = None
-    for line in text.splitlines():
-        if line.startswith("## "):
-            heading = line[3:].strip()
-        m = re.match(r"^- Result: (.+)$", line.strip())
-        if m and heading:
-            results.append((heading, m.group(1).strip()))
-    return results
-
-
 def latest_pex_record() -> tuple[dict, Path] | None:
     return latest_sim_record("pex-post-layout")
+
+
+def build_layout_section() -> list[str]:
+    """The report's layout (DRC/LVS/PEX) section, rendered by
+    `_layout_evidence` against the current `sim/pex-post-layout` record."""
+    return _layout_evidence.build_layout_section(latest_pex_record)
 
 
 # --------------------------------------------------------------------------
 # report assembly
 # --------------------------------------------------------------------------
-
-
-def rel(path: Path) -> str:
-    """Path relative to `measurements/` (where the generated report lives),
-    for use as a Markdown link target -- NOT relative to REPO_ROOT, which
-    would silently produce a broken link from a reader viewing the committed
-    `measurements/characterization.md` file."""
-    return os.path.relpath(path, MEASUREMENTS_DIR)
 
 
 def _short_verdict(text: str) -> str:
@@ -995,7 +759,6 @@ def build_spec_row_table(
     spec_rows: list[dict], skip_netlist_freshness: bool
 ) -> tuple[list[str], list[str]]:
     """Returns (table_lines, detail_lines)."""
-    module = None
     pdk = None
     if not skip_netlist_freshness:
         try:
@@ -1003,10 +766,8 @@ def build_spec_row_table(
             # (`netlist_with_xschem`, `netlist_body`, `resolve_pdk`,
             # `load_pin`). Read-only reuse: this script never calls anything
             # that writes evidence.
-            module = load_corner_run_module(SIM_DIR / "bin")
-            pdk = module.resolve_pdk(module.load_pin())
+            pdk = _pdk_env.resolve_pdk(_pdk_env.load_pin())
         except Exception as exc:  # noqa: BLE001 -- degrade to "unverified", never crash the report
-            module = None
             pdk = None
             _pdk_error = str(exc)
         else:
@@ -1104,10 +865,19 @@ def build_spec_row_table(
             detail.append(f"- **{param}**: ERROR — {msg}")
             continue
         verdict = "PASS" if overall else "FAIL"
+        table_grade = f"**{verdict}**"
+        detail_grade = f"{table_grade} (vs the ratified spec row)"
+        coverage_note = ""
+        if slug == "current-limit":
+            row_verdict = "PARTIAL" if overall else "FAIL"
+            table_grade = f"**{row_verdict}** (electrical clamp **{verdict}**, continuous-short survival unqualified)"
+            detail_grade = table_grade
+            coverage_note = ("The electrical bench imposes junction temperature during the short. "
+                             "Continuous-short survival requires a qualified assembly and recovery after fault removal. ")
         tally = sim_corner_tally(record) or sim_mc_sample_tally(record) or "n/a"
 
-        if module is not None and pdk is not None:
-            freshness = check_netlist_freshness(module, pdk, slug, record)
+        if pdk is not None:
+            freshness = check_netlist_freshness(_pdk_env, pdk, slug, record)
         elif skip_netlist_freshness:
             freshness = "unverified: --no-netlist-freshness passed"
         else:
@@ -1126,13 +896,13 @@ def build_spec_row_table(
         subset_flag = " (PVT subset)" if subset_reason else ""
 
         table.append(
-            f"| {param} | {row['draft_target']} | **{verdict}**{subset_flag} | "
+            f"| {param} | {row['draft_target']} | {table_grade}{subset_flag} | "
             f"[`{record_id}`]({record_rel}) | {inputs_short} | {freshness_short} |"
         )
         detail_line = (
-            f"- **{param}**: **{verdict}** (vs the ratified spec row) — "
+            f"- **{param}**: {detail_grade} — "
             f"`sim/{slug}` record [`{record_id}`]({record_rel}), {tally}. "
-            f"Experiment/solver inputs: {inputs}. "
+            f"{coverage_note}Experiment/solver inputs: {inputs}. "
             f"Freshness: {freshness}."
         )
         failing = sim_failing_measurements(record)
@@ -1156,12 +926,10 @@ def build_spec_row_table(
 # --------------------------------------------------------------------------
 
 THERMAL_ROW = "Thermal"
-# The record the Thermal row grades (issue #551): the 15-corner (5 process x 3
-# supply) batch qualification of the integrated regenerative comparator
-# (#511/#231). Named explicitly rather than "latest under hysteresis/" because
-# that directory also holds a tt/3.30 V dev record and two smoke records, none
-# of which is a PVT qualification. Decision note: sim/docs/integrated-regen-comparator.md.
-THERMAL_HYSTERESIS_RECORD = "20261105-202028-97cd9a9e-qual-15corner"
+# Pin the final corrected grade. The acquisition and two subsequent grades
+# share one directory, alongside other campaigns using different DUTs.
+THERMAL_HYSTERESIS_RECORD = "20261203-230838-a15b6033-vout-30case"
+THERMAL_REGRADE = "result-regraded-024516.json"
 
 
 def thermal_corner_edges(corner: dict) -> tuple[float, float]:
@@ -1180,245 +948,124 @@ def thermal_corner_fails(corner: dict, trip_min: float, hyst_min: float) -> bool
     return trip_lo < trip_min or h_min < hyst_min
 
 
-def thermal_hysteresis_row(row: dict) -> tuple[str, str]:
-    """(table_line, detail_line) for the Thermal row, graded from
-    `sim/thermal/hysteresis/<THERMAL_HYSTERESIS_RECORD>/result.json`.
+def thermal_resolved_cases(record: dict, experiment: dict) -> tuple[dict, dict]:
+    """Separate measured brackets from explicitly unresolved cases in the #908 matrix."""
+    cases = record["cases"]
+    axes = experiment["corners"]
+    expected = {f"{proc}_{supply:.2f}V_{load}" for proc in axes["process"]
+                for supply in axes["supply_v"] for load in ("1.8k", "36")}
+    if record["complete"] is not True or set(cases) != expected:
+        raise ValueError("incomplete two-load thermal matrix")
+    measured, unresolved = {}, {}
+    for cid, case in cases.items():
+        if cid != f"{case['process']}_{case['supply_v']:.2f}V_{case['load_label']}":
+            raise ValueError(f"{cid}: inconsistent case identity")
+        if case.get("hysteresis_c") is None:
+            if case["turn_off"]["verdict"] != "UNRESOLVED":
+                raise ValueError(f"{cid}: missing interval without an unresolved turn-off")
+            unresolved[cid] = case["t_trip_rising_c"]["error"]
+        else:
+            if not all(math.isfinite(value) for value in thermal_corner_edges(case)):
+                raise ValueError(f"{cid}: nonfinite bracket edge")
+            measured[cid] = case
+    return measured, unresolved
 
-    Bounds are read from `sim/thermal/experiment.json` (the existing DR-005
-    bounds on `trip_temp_c` and `hysteresis_c`), never restated here. Each
-    corner is graded on its conservative bracket edge (trip lower edge,
-    hysteresis `min`) so bisection tolerance can only cost margin, not add it.
-    """
+
+def thermal_load_summary(cases: dict, measured: dict) -> str:
+    summaries = []
+    for load, label in (("1.8k", "1.8 kΩ"), ("36", "36 Ω")):
+        total = sum(c["load_label"] == load for c in cases.values())
+        edges = [thermal_corner_edges(c) for c in measured.values() if c["load_label"] == load]
+        detail = f"{label}: {len(edges)}/{total} resolved"
+        if edges:
+            trips, intervals = zip(*edges)
+            detail += f" (lowest trip edge {min(trips):g} °C, interval floor {min(intervals):g} °C)"
+        summaries.append(detail)
+    return ". ".join(summaries)
+
+
+def thermal_nominal_result(measured: dict) -> tuple[str, str]:
+    """Compare DR-005's nominal targets to the resolved TT brackets at each load."""
+    verdict = "PASS"
+    samples = []
+    for load, label in (("1.8k", "1.8 kΩ"), ("36", "36 Ω")):
+        case = measured.get(f"tt_3.30V_{load}")
+        if case is None:
+            samples.append(f"{label} unresolved")
+            if verdict == "PASS":
+                verdict = "PARTIAL"
+            continue
+        trip, reset, interval = case["t_trip_rising_c"], case["t_reset_falling_c"], case["hysteresis_c"]
+        # Use the measured resolution. DR-005 specifies no extra tolerance.
+        bounds = (trip["bracket"], reset["bracket"], (interval["min"], interval["max"]))
+        if any(not low <= target <= high for target, (low, high) in zip((150, 135, 15), bounds)):
+            verdict = "FAIL"
+        samples.append(f"{label} {trip['midpoint']:.2f}/{reset['midpoint']:.2f}/{interval['midpoint']:g} °C")
+    return verdict, ", ".join(samples)
+
+
+def thermal_hysteresis_row(row: dict) -> tuple[str, str]:
+    """Grade the comparator bounds and disclose VOUT evidence separately."""
     param = row["parameter"]
-    rec_dir = SIM_DIR / "thermal" / "hysteresis" / THERMAL_HYSTERESIS_RECORD
-    rec_rel = rel(rec_dir / "result.json")
+    directory = SIM_DIR / "thermal" / "hysteresis" / THERMAL_HYSTERESIS_RECORD
+    path = directory / THERMAL_REGRADE
+    evidence = f"[`{THERMAL_HYSTERESIS_RECORD}`]({rel(directory)}/)"
     try:
-        result = json.loads((rec_dir / "result.json").read_text())
-        manifest = json.loads((SIM_DIR / "thermal" / "experiment.json").read_text())
-        bounds = {m["name"]: m for m in manifest["measurements"]}
-        trip_min = bounds["trip_temp_c"]["min"]
-        hyst_min = bounds["hysteresis_c"]["min"]
-        corners = result["corners"]
-        if not isinstance(corners, dict) or not corners:
-            raise ValueError("no corners")
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        msg = f"cannot read the Thermal hysteresis record `{rec_rel}`: {exc}"
+        record = json.loads(path.read_text())
+        experiment = json.loads((SIM_DIR / "thermal/experiment.json").read_text())
+        measured, unresolved = thermal_resolved_cases(record, experiment)
+        bounds = {m["name"]: m for m in experiment["measurements"]}
+        trip_min, hyst_min = bounds["trip_temp_c"]["min"], bounds["hysteresis_c"]["min"]
+        failed = [cid for cid, case in measured.items() if thermal_corner_fails(case, trip_min, hyst_min)]
+        loads = thermal_load_summary(record["cases"], measured)
+        nominal, midpoints = thermal_nominal_result(measured)
+        cases = record["cases"].values()
+        turn_off = sum(c["turn_off"]["verdict"] == "PASS" for c in cases)
+        recovery = sum(c["recovery"]["verdict"] == "PASS" for c in cases)
+        count = len(cases)
+        tool_versions = record["tools"]
+        engine = tool_versions["ngspice"].split(" :")[0]
+        worker = record["worker_pdk"]
+        pin = json.loads((SIM_DIR / "pdk.json").read_text())["open_pdks_commit"]
+        worker_match = (worker["all_executed_and_matched_pin"] is True
+                        and worker["n_points"] == record["n_points"] and worker["pinned_commit"] == pin)
+        hashes = record["fingerprints"]
+        inputs_match = (worker_match and sha256_file(directory / "netlist.spice") == hashes["netlist_spice_sha256"]
+                        and sha256_file(SIM_DIR / "spiceinit") == hashes["spiceinit_sha256"])
+        schematics_match = all(sha256_file(SIM_DIR.parent / hashes[key + "_path"]) == hashes[key + "_sha256"]
+                               for key in ("dut_schematic", "testbench_schematic"))
+    except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+        msg = f"cannot grade the Thermal record {evidence}: {exc}"
         EVIDENCE_ERRORS.append(f"{param}: {msg}")
         return (
-            f"| {param} | {row['draft_target']} | **ERROR** | `{rec_rel}` | — | — |",
+            f"| {param} | {row['draft_target']} | **ERROR** | {evidence} | — | — |",
             f"- **{param}**: ERROR — {msg}",
         )
 
-    failing: list[str] = []
-    at_cap: list[str] = []
-    cap = (result.get("grid_top_c") or {}).get("ff")
-    min_hyst = None
-    min_trip = None
-    for cid, c in corners.items():
-        trip_lo, trip_hi = c["t_trip_rising_c"]["bracket"]
-        h_min = c["hysteresis_c"]["min"]
-        min_hyst = h_min if min_hyst is None else min(min_hyst, h_min)
-        min_trip = trip_lo if min_trip is None else min(min_trip, trip_lo)
-        if thermal_corner_fails(c, trip_min, hyst_min):
-            failing.append(cid)
-        if cap is not None and cid.startswith("ff_") and trip_hi >= cap:
-            at_cap.append(cid)
-    complete = result.get("complete") is True
-    verdict = "PASS" if (complete and not failing) else "FAIL"
-    tally = f"{len(corners) - len(failing)}/{len(corners)} corner(s) PASS"
-    tools = result.get("tools") or {}
-    decl = tools.get("declared") or {}
-    baseline = (
-        "off the declared toolchain baseline "
-        f"(`on_baseline: {tools.get('on_baseline')}`; ran {tools.get('ngspice', '?').split(' :')[0]} / "
-        f"{tools.get('xschem', '?')}, declared ngspice {decl.get('ngspice', '?')} / "
-        f"xschem {decl.get('xschem', '?')}; recorded as found, not interpreted)"
-        if tools.get("on_baseline") is False
-        else "on the declared toolchain baseline"
-    )
-    table_line = (
-        f"| {param} | {row['draft_target']} | **{verdict}** | "
-        f"[`{THERMAL_HYSTERESIS_RECORD}`]({rel(rec_dir)}/) | "
-        f"unverified | unverified |"
-    )
-    detail = (
-        f"- **{param}**: **{verdict}** (vs the ratified spec row) — `sim/thermal/hysteresis` "
-        f"integrated-comparator qualification record [`{THERMAL_HYSTERESIS_RECORD}`]({rel(rec_dir)}/) "
-        f"(`result.json`, issue #{result.get('issue')}, backend `{result.get('backend')}`, "
-        f"{result.get('n_points')} points, complete: {str(complete).lower()}), {tally}. "
-        f"Graded against the existing `sim/thermal/experiment.json` bounds (trip >= {trip_min} C, "
-        f"hysteresis >= {hyst_min} C), on each corner's conservative bracket edge: lowest trip "
-        f"bracket edge {min_trip:g} C, minimum hysteresis {min_hyst:g} C. "
-        f"Bisection tolerance {result.get('bisection_tol_c')} C. "
-        "Replaces the legacy 15-corner DC-temp `sim/thermal/records/20260926-095154-f6ab418` "
-        "(pre-#230 comparator; a DC `temp` continuation cannot resolve a hysteresis window) as "
-        "the graded evidence; the legacy and dev (`20261008-190150-0275a8b-dev1`, tt/3.30 V, "
-        "non-PVT) records are not graded. "
-        f"Disclosed limits: ff bisection upper bound lowered to {cap} C (190 C aborts with "
-        "`timestep_too_small`), "
-        + (
-            f"and the trip bracket touches that bound at {', '.join(at_cap)} (trip found, no margin above it); "
-            if at_cap
-            else "no ff trip bracket touches it; "
-        )
-        + "hot/cold_exc scenarios only — cold-start, EN-reenable and disturbance amplitude are "
-        f"not covered by this record; toolchain {baseline}. "
-        "Experiment/solver inputs: unverified (no input fingerprint in this record). "
-        "Freshness: unverified (the record is not checked against a live schematic re-netlist)."
-    )
-    if failing:
-        detail += f" Failing corner(s): {', '.join(failing)}."
-    return table_line, detail
-
-
-LDO_CORE_CELL = "ldo_core"  # top cell of the ldo-core flow (run-ldo-layout-flow.sh CELL)
-
-
-def drc_row_detail(d: Path) -> str:
-    """The DRC row's parenthetical, naming each deck explicitly (issue #260).
-
-    The record's overall verdict covers BOTH the curated klt deck (`drc.json`)
-    and, from #260 on, the PDK's official deck (`mr-drc.run.json` +
-    `mr-drc.lyrdb`). Showing only the curated fields beside a FAIL driven by
-    the official deck would make the row contradict itself, so each deck is
-    labelled. The official deck's state comes from the same fail-closed reader
-    the flow uses (`layout/bin/_official_drc.py`); a record that predates the
-    dual-deck gate (no `mr-drc.run.json`) says so rather than implying clean.
-    """
-    parts: list[str] = []
-    drc_json_path = d / "drc.json"
-    if drc_json_path.is_file():
-        try:
-            drc_json = json.loads(drc_json_path.read_text())
-            if not isinstance(drc_json, dict):
-                raise ValueError("not an object")
-            parts.append(
-                f"curated deck: status={drc_json.get('status')}, "
-                f"violation_count={drc_json.get('violation_count')}"
-            )
-        except ValueError:
-            parts.append("curated deck: ERROR (unreadable drc.json)")
-    else:
-        parts.append("curated deck: ERROR (no drc.json)")
-
-    if not (d / "mr-drc.run.json").is_file():
-        parts.append("official deck: not run in this record")
-    else:
-        off = official_result(d, LDO_CORE_CELL)
-        if off.state == "clean":
-            parts.append(f"official deck `sky130A_mr.drc`: clean, {off.detail}")
-        elif off.state == "violations":
-            parts.append(
-                f"official deck `sky130A_mr.drc`: violations, violation_count={off.total} "
-                f"in {len(off.counts)} rule families"
-            )
-        else:
-            parts.append(f"official deck `sky130A_mr.drc`: ERROR ({off.detail})")
-    return "; ".join(parts)
-
-
-def build_layout_section() -> list[str]:
-    lines: list[str] = []
-    lines.append("| Check | Verdict (record's own) | Record | Freshness |")
-    lines.append("|---|---|---|---|")
-
-    notes: list[str] = []
-    drc = layout_record("LATEST")
-    if drc is not None:
-        record_id, d = drc
-        record_text = (d / "record.md").read_text() if (d / "record.md").is_file() else ""
-        verdict = extract_overall_verdict_md(record_text) or "?"
-        detail = drc_row_detail(d)
-        # Schematic history AND the checked bytes (#304): a record whose GDS
-        # no longer matches what the checkers read is STALE however current
-        # the schematic is. The verdict is the record's own, either way.
-        freshness = (
-            combine_freshness(
-                check_schematic_freshness_from_record(record_text),
-                check_drc_input_freshness(d),
-            )
-            if record_text
-            else "unverified: DRC record has no record.md"
-        )
-        notes.append(f"DRC freshness detail (record `{record_id}`): {freshness}.")
-        freshness_short = "fresh" if freshness.startswith("fresh") else (
-            "STALE" if freshness.startswith("STALE") else "unverified"
-        )
-        lines.append(
-            f"| DRC (issue #16) | **{verdict}** ({detail}) | "
-            f"[`{record_id}`]({rel(d / 'record.md')}) | {freshness_short} |"
-        )
-    else:
-        lines.append("| DRC (issue #16) | **ERROR** | no `layout/ldo-core/reports/LATEST` record | — |")
-
-    lvs = layout_record("LATEST-LVS")
-    if lvs is not None:
-        record_id, d = lvs
-        record_text = (d / "record.md").read_text() if (d / "record.md").is_file() else ""
-        verdict = extract_overall_verdict_md(record_text) or "?"
-        lvs_json_path = d / "lvs.json"
-        detail = ""
-        if lvs_json_path.is_file():
-            lvs_json = json.loads(lvs_json_path.read_text())
-            detail = (
-                f"status={lvs_json.get('status')}, mismatch_count={lvs_json.get('mismatch_count')}"
-            )
-        freshness = (
-            combine_freshness(
-                check_schematic_freshness_from_record(record_text),
-                check_lvs_geometry_freshness(d),
-            )
-            if record_text
-            else "unverified"
-        )
-        freshness_short = "fresh" if freshness.startswith("fresh") else (
-            "STALE" if freshness.startswith("STALE") else "unverified"
-        )
-        lines.append(
-            f"| LVS (issue #17) | **{verdict}** ({detail}) | "
-            f"[`{record_id}`]({rel(d / 'record.md')}) | {freshness_short} |"
-        )
-    else:
-        lines.append(
-            "| LVS (issue #17) | **ERROR** | no `layout/ldo-core/reports/LATEST-LVS` record | — |"
-        )
-
-    pex = latest_pex_record()
-    if pex is not None:
-        pex_json, pex_md = pex
-        record_id = pex_json.get("record_id", "?")
-        record_text = pex_md.read_text() if pex_md.is_file() else ""
-        results = extract_pex_results(record_text)
-        detail = "; ".join(f"{h}: {r}" for h, r in results) if results else "?"
-        freshness = check_pex_layout_freshness(record_text) if record_text else "unverified"
-        freshness_short = "fresh" if freshness.startswith("fresh") else (
-            "STALE" if freshness.startswith("STALE") else "unverified"
-        )
-        lines.append(
-            f"| Post-layout PEX (issue #20) | see detail — no single PASS/FAIL "
-            f"([caveat](../sim/pex-post-layout/README.md)) | "
-            f"[`{record_id}`]({rel(pex_md)}) | {freshness_short} |"
-        )
-        lines.append("")
-        lines.append(
-            f"Post-layout PEX detail (record `{record_id}`): {detail}. "
-            "This paragraph is generated from the record's own `- Result:` "
-            "lines and carries no hand-written triage beyond them — the "
-            "per-record narrative (`klt` pin, per-corner root-cause "
-            "attribution, upstream/repo-local issue cross-references) is "
-            "hand-maintained in "
-            "[`sim/pex-post-layout/README.md`](../sim/pex-post-layout/README.md) "
-            "instead, so do not hand-edit it in here."
-        )
-    else:
-        lines.append(
-            "| Post-layout PEX (issue #20) | **ERROR** | no `sim/pex-post-layout/records/` record | — |"
-        )
-
-    for note in notes:
-        lines.append("")
-        lines.append(note)
-    return lines
+    verdict = "PARTIAL" if unresolved else "PASS"
+    if failed:
+        verdict = "FAIL"
+    inputs = "match" if inputs_match else "STALE"
+    sources = "match" if schematics_match else "STALE"
+    table = (f"| {param} | {row['draft_target']} | DR-005 nominal **{nominal}**, "
+             f"comparator bounds **{verdict}** ({len(measured)}/{count} resolved) | {evidence} | "
+             f"{inputs} (worker PDK, deck, spiceinit) | {sources} (DUT and bench hashes) |")
+    detail = (f"- **{param}**: DR-005 nominal **{nominal}**. Trip/reset/interval midpoints at tt/3.30 V "
+              f"against 150/135/15 °C are {midpoints}. Comparator bounds **{verdict}** in `sim/thermal/experiment.json` "
+              f"(trip ≥ {trip_min:g} °C, interval ≥ {hyst_min:g} °C). "
+              f"{loads}. ")
+    if unresolved:
+        detail += "Unresolved: " + ", ".join(f"`{cid}` ({why})" for cid, why in unresolved.items()) + ". "
+    if failed:
+        detail += "Failed comparator bounds: " + ", ".join(failed) + ". "
+    detail += (f"The VOUT grade records {turn_off}/{count} turn-offs and {recovery}/{count} recoveries from a prepared shutdown "
+               "with EN held. Restart after a thermally reached "
+               "shutdown remains unqualified. See [DR-008](../spec/decision-records/"
+               "DR-008-thermal-theta-ja-integration-constraint.md). "
+               f"The worker PDK recorded for {worker['n_points']} points is `{worker['pinned_commit'][:8]}`. "
+               f"The run used {engine} and {tool_versions['xschem']}. All crossings extrapolate the device "
+               f"models above 125 °C. [Final regrade]({rel(path)}).")
+    return table, detail
 
 
 def generate_report(skip_netlist_freshness: bool = False) -> str:
@@ -1480,7 +1127,13 @@ def generate_report(skip_netlist_freshness: bool = False) -> str:
         "against the committed netlist snapshot); on a machine without the "
         "PDK toolchain it degrades to `unverified` rather than a false "
         "claim of freshness (`--no-netlist-freshness` forces this "
-        "explicitly). The separate **Inputs** column / `Experiment/solver "
+        "explicitly). The Thermal row is the exception: it uses no live "
+        "re-netlist. Its **Freshness** cell compares the SHA-256 of the DUT "
+        "and testbench schematic files with the hashes stored in the record, "
+        "and its **Inputs** cell checks the worker PDK metadata, the stored "
+        "`netlist.spice` deck and `sim/spiceinit` against the record's "
+        "fingerprints, not the experiment fingerprint. Both checks are "
+        "headless. The separate **Inputs** column / `Experiment/solver "
         "inputs` clause is a headless check (no `xschem`/PDK): it compares "
         "the cited record's versioned input fingerprint (analyses, "
         "measurement expressions/bounds, declared matrix, solver settings — "
@@ -1667,11 +1320,8 @@ def offline_check(report_text: str) -> list[str]:
         digest = None
         manifest = ARTIFACT_MANIFEST_DIR / f"{slug}-{rid}.manifest.json"
         name = f"{where}.json"
-        try:
-            entries = json.loads(manifest.read_text()).get("entries", [])
-        except (OSError, json.JSONDecodeError, AttributeError):
-            entries = []
-        entry = next((e for e in entries if isinstance(e, dict) and e.get("name") == name), None)
+        entries = manifest_entries(manifest)
+        entry = next((e for e in entries if e.get("name") == name), None)
         if entry is not None:
             digest = entry.get("sha256")
             if not isinstance(digest, str) or not _HEX64_RE.fullmatch(digest):
@@ -1682,6 +1332,14 @@ def offline_check(report_text: str) -> list[str]:
                 errors.append(f"{name}: committed twin does not hash to the manifest digest")
         elif entry is None:
             errors.append(f"{name}: neither committed nor listed in an artifact manifest")
+    lines = report_text.splitlines()
+    if not any(line.startswith("| Thermal |") for line in lines):
+        errors.append("Thermal row missing from the characterization report")
+    else:
+        row = next(row for row in parse_spec_rows(SPEC_FILE.read_text()) if row["parameter"] == THERMAL_ROW)
+        table, detail = thermal_hysteresis_row(row)
+        if "**ERROR**" in table or table not in lines or detail not in lines:
+            errors.append("Thermal row differs from the current two-load regrade or its input hashes")
     for rel_path in sorted(set(_REPORT_LAYOUT_LINK_RE.findall(report_text))):
         if not (REPO_ROOT / rel_path).is_file():
             errors.append(f"{rel_path}: cited by the report but missing")
@@ -1715,9 +1373,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--ignore-sim-freshness",
         action="store_true",
-        help="with --check: compare everything EXCEPT the per-sim/ Freshness column "
-        "(which only a PDK-equipped machine can evaluate). Implies "
-        "--no-netlist-freshness. This is the mode CI runs on every push/PR.",
+        help="with --check: regenerate the report and compare everything EXCEPT the "
+        "per-sim/ Freshness column (which only a PDK-equipped machine can evaluate). "
+        "Implies --no-netlist-freshness. Not what headless CI runs: the "
+        "`check:characterization` script in package.json selects --offline, which "
+        "checks citations only.",
     )
     parser.add_argument(
         "--offline",

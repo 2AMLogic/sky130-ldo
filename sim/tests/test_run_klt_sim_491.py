@@ -1,10 +1,11 @@
-"""Issue #491: the one shared `klt sim` wrapper in `_record_common.run_klt_sim`.
+"""Issue #491: the one shared `klt sim` wrapper in `_klt_sim.run_klt_sim`.
 
 Headless: subprocess.run and time.sleep are mocked; nothing is submitted.
 """
 
 from __future__ import annotations
 
+import ast
 import json
 import subprocess
 import sys
@@ -14,7 +15,9 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
-import _record_common as rc  # noqa: E402
+import _klt_sim  # noqa: E402
+import _record_common  # noqa: E402
+import _thermal_staircase  # noqa: E402
 
 
 class Boom(Exception):
@@ -25,6 +28,26 @@ def done(rc_, out="", err=""):
     return subprocess.CompletedProcess(["klt"], rc_, stdout=out, stderr=err)
 
 
+class RecordModuleLayout(unittest.TestCase):
+    def test_extracted_modules_only_import_the_standard_library(self):
+        for module in (_klt_sim, _thermal_staircase):
+            tree = ast.parse(Path(module.__file__).read_text())
+            with self.subTest(module=module.__name__):
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Import):
+                        for alias in node.names:
+                            self.assertIn(alias.name.split(".")[0], sys.stdlib_module_names)
+                    elif isinstance(node, ast.ImportFrom):
+                        self.assertEqual(node.level, 0)
+                        self.assertIn(node.module.split(".")[0], sys.stdlib_module_names)
+
+    def test_record_common_reexports_public_names(self):
+        for module in (_klt_sim, _thermal_staircase):
+            for name in module.__all__:
+                with self.subTest(module=module.__name__, name=name):
+                    self.assertIs(getattr(_record_common, name), getattr(module, name))
+
+
 class RunKltSim(unittest.TestCase):
     def call(self, result, **kw):
         tmp = Path(tempfile.mkdtemp())
@@ -32,9 +55,9 @@ class RunKltSim(unittest.TestCase):
         req = tmp / "r.json"
         req.write_text("{}")
         run = mock.Mock(side_effect=result if isinstance(result, list) else [result])
-        with mock.patch.object(rc.subprocess, "run", run), mock.patch.object(rc.time, "sleep"):
+        with mock.patch.object(_klt_sim.subprocess, "run", run), mock.patch.object(_klt_sim.time, "sleep"):
             try:
-                out, err = rc.run_klt_sim(
+                out, err = _klt_sim.run_klt_sim(
                     req, tmp / "out", "batch", tmp, klt_exe="/fake/klt", error_cls=Boom, **kw
                 ), None
             except Boom as exc:

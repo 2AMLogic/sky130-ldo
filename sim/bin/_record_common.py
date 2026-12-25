@@ -7,8 +7,11 @@ experiment identity, PDK/tool/repo state header; timestamp/supersedes
 footer) was byte-identical modulo one Tools-line clause between the two
 scripts before this module existed -- pure extraction, no behavior change.
 
-Mirrors the `layout/bin/_record_common.py` convention from issue #41/#44
-(PR #42/#45), one directory over.
+Mirrors the `layout/bin/_layout_record_common.py` convention from issue
+#41/#44 (PR #42/#45), one directory over. The two modules hold different
+schemas and record formats and do not share an import name (#829): layout/bin's
+helper is `_layout_record_common`, so a process that has imported both trees'
+helpers resolves every `from _record_common import ...` to this module.
 
 Also home to `git()` (issue #51), a `-C <repo_root>` git subprocess helper
 shared by `corner-run.py` and `measurements/build_characterization_report.py`
@@ -19,11 +22,6 @@ loader for `corner-run.py` (its filename has a hyphen, so it can't be
 `import`ed directly) -- `sim/bin/mc-run.py` and
 `measurements/build_characterization_report.py` previously carried
 byte-identical copies of this same importlib dance.
-
-Also home to `klt_binary()` (issue #224), the `shutil.which("klt")`
-fail-fast check -- `sim/bin/mc-run.py` and `sim/bin/yield-run.py` previously
-carried byte-identical copies of this function, differing only in the
-trailing usage phrase of their error message.
 
 Also home to `is_finite_number()` (issue #522), the "real finite number (not
 bool/NaN/inf)" predicate -- six `sim/bin/` scripts previously carried
@@ -37,13 +35,39 @@ import importlib.util
 import json
 import math
 import os
-import re
 import shutil
 import socket
 import subprocess
 import sys
 import time
 from pathlib import Path
+
+# Archived diagnostic scripts import these helpers from this module.
+from _klt_sim import (  # noqa: F401
+    CAPACITY_REFUSAL_TEXT,
+    CAPACITY_RETRY_BACKOFF_S,
+    CAPACITY_RETRY_BUDGET_S,
+    JOB_ID_RE,
+    WorkerPdkStamp,
+    assert_klt_read_the_pinned_pdk,
+    klt_binary,
+    run_klt_sim,
+)
+from _thermal_staircase import (  # noqa: F401
+    COARSE_GRID_C,
+    THERMAL_EXTRA_MARKERS,
+    THERMAL_PROGRESS_RE,
+    ThermalRunner,
+    at,
+    bisect,
+    coarse_bracket,
+    cold_enable_temps,
+    read_dat,
+    single_corner_campaign,
+    thermal_deck_frame,
+    thermal_scrub_log,
+    tripped,
+)
 
 
 def git(repo_root: Path, *args: str) -> str:
@@ -78,12 +102,13 @@ def git(repo_root: Path, *args: str) -> str:
 # `note`s, `corners_note`, `unit`, ... -- can be edited freely without
 # invalidating a simulation. Bump INPUT_FINGERPRINT_VERSION whenever an
 # allow-list or the serialization changes: the checker reports a version
-# mismatch as "unverified", never as a (false) match or mismatch.
+# mismatch as "unverified", never as a (false) match or mismatch. The actual
+# allow-lists are built inline in `pvt_input_sections()` (sections: analyses,
+# measurements, matrix, plus a conditional ramp_monotonicity when the manifest
+# declares one and a conditional solver when sim/spiceinit is present) and
+# `mc_input_sections()` (analyses, measurements, matrix, netlist_patch).
 
 INPUT_FINGERPRINT_VERSION = 1
-
-PVT_FINGERPRINT_SECTIONS = ("analyses", "measurements", "matrix", "solver")
-MC_FINGERPRINT_SECTIONS = ("analyses", "measurements", "matrix", "netlist_patch")
 
 
 def _canon(value):
@@ -259,196 +284,6 @@ def load_corner_run_module(bin_dir: Path):
     return module
 
 
-def klt_binary(usage_context: str, error_cls: type[Exception] = RuntimeError) -> str:
-    """Return the path to the `klt` binary on `PATH`, or raise `error_cls`
-    with an install hint if it is missing.
-
-    `usage_context` is the trailing phrase describing what the caller needs
-    `klt` for (e.g. `"run Monte Carlo experiments"`), since that's the one
-    part of the error message that differs between callers. `error_cls`
-    lets each caller preserve its own exception type for an existing
-    `except HarnessError` handler (`mc-run.py` uses `corner_run.HarnessError`;
-    `yield-run.py` defines its own `HarnessError`).
-    """
-    exe = shutil.which("klt")
-    if not exe:
-        raise error_cls(
-            "klt not found on PATH; install klayout-tools "
-            f"(https://github.com/2AMLogic/klayout-tools) to {usage_context}"
-        )
-    return exe
-
-
-JOB_ID_RE = re.compile(r"klt-sim-[0-9a-f]+")
-
-# Shared-fleet saturation (issue #345): the only failure retried. The refusal
-# happens at launch, before a job exists, so a resubmit cannot double-run.
-CAPACITY_REFUSAL_TEXT = "exceeds BATCH_MAX_CONCURRENT_INSTANCES"
-CAPACITY_RETRY_BACKOFF_S = 90
-CAPACITY_RETRY_BUDGET_S = 3 * 3600
-
-
-def run_klt_sim(
-    request_path: Path,
-    outdir: Path,
-    backend: str,
-    pdk_root: Path | None = None,
-    *,
-    klt_exe: str,
-    error_cls: type[Exception] = RuntimeError,
-    retry_capacity: bool = False,
-    extra_args: tuple[str, ...] = (),
-    resolve_paths: bool = False,
-    require_corners: bool = True,
-) -> tuple[dict, dict]:
-    """Invoke `klt sim` once (never replaced by a local run) and return
-    `(response, meta)`; the one shared copy of what five scripts re-implemented.
-
-    `klt_exe` comes from the caller's `klt_binary(...)` wrapper (which owns
-    the install-hint wording and exception type). `pdk_root`, when given, is
-    exported as `PDK_ROOT` (issue #211). `klt.stdout`/`klt.stderr` are always
-    persisted in `outdir`, and the stdout JSON must be an object; with
-    `require_corners` (default) it must also hold a `corners` list, so an
-    error envelope is refused rather than read as a sim result.
-
-    `retry_capacity` retries ONLY a fleet-cap refusal (`CAPACITY_REFUSAL_TEXT`
-    with no job id seen) every `CAPACITY_RETRY_BACKOFF_S` for at most
-    `CAPACITY_RETRY_BUDGET_S`; any other failure is fatal and unretried.
-    `resolve_paths` makes `request_path`/`outdir` absolute (a relative `-o`
-    breaks klt's per-corner cwd, klayout-tools#2892). Raises `error_cls`,
-    keeping whatever stdout/stderr/job ids exist. `meta` is `returncode`,
-    `cmd` and `job_ids_seen`.
-    """
-    if resolve_paths:
-        request_path, outdir = request_path.resolve(), outdir.resolve()
-    cmd = [
-        klt_exe, "sim", str(request_path), "-o", str(outdir),
-        "--backend", backend, "--format", "json", *extra_args,
-    ]
-    env = None
-    if pdk_root is not None:
-        env = dict(os.environ)
-        env["PDK_ROOT"] = str(pdk_root)
-    outdir.mkdir(parents=True, exist_ok=True)
-
-    def job_ids(stdout: str, stderr: str) -> list[str]:
-        return list(dict.fromkeys(JOB_ID_RE.findall((stdout or "") + "\n" + (stderr or ""))))
-
-    def diag(stdout: str, stderr: str) -> str:
-        (outdir / "klt.stdout").write_text(stdout or "")
-        (outdir / "klt.stderr").write_text(stderr or "")
-        ids = job_ids(stdout, stderr)
-        return (
-            f"  cmd: {' '.join(cmd)}\n"
-            f"  remote job id(s) seen: {', '.join(ids) if ids else 'none'}\n"
-            f"  stdout: {(stdout or '').strip()[:2000]}\n"
-            f"  stderr: {(stderr or '').strip()[:2000]}\n"
-            f"  diagnostics kept in {outdir}"
-        )
-
-    def launch() -> subprocess.CompletedProcess:
-        return subprocess.run(
-            cmd, capture_output=True, text=True, timeout=None, env=env,
-            stdin=subprocess.DEVNULL,
-        )
-
-    def capacity_refused(p: subprocess.CompletedProcess) -> bool:
-        text = (p.stdout or "") + "\n" + (p.stderr or "")
-        return (
-            p.returncode != 0
-            and CAPACITY_REFUSAL_TEXT in text
-            and not JOB_ID_RE.search(text)
-        )
-
-    try:
-        proc = launch()
-        attempts, waited = 1, 0
-        while retry_capacity and capacity_refused(proc):
-            if waited + CAPACITY_RETRY_BACKOFF_S > CAPACITY_RETRY_BUDGET_S:
-                raise error_cls(
-                    f"klt sim ({backend}) refused for fleet capacity on all {attempts} "
-                    f"attempt(s) over {waited} s (budget {CAPACITY_RETRY_BUDGET_S} s); "
-                    "NOT falling back to a local run\n" + diag(proc.stdout, proc.stderr)
-                )
-            time.sleep(CAPACITY_RETRY_BACKOFF_S)
-            waited += CAPACITY_RETRY_BACKOFF_S
-            attempts += 1
-            proc = launch()
-    except subprocess.TimeoutExpired as exc:
-        def _s(v):
-            return v.decode(errors="replace") if isinstance(v, bytes) else (v or "")
-        raise error_cls(
-            f"klt sim ({backend}) timed out; NOT resubmitting and NOT falling back to a "
-            "local run -- the remote job may still be running\n"
-            + diag(_s(exc.stdout), _s(exc.stderr))
-        ) from exc
-    except OSError as exc:
-        raise error_cls(f"could not launch klt sim: {exc}") from exc
-    if not proc.stdout.strip():
-        raise error_cls(
-            f"klt sim produced no stdout (rc {proc.returncode})\n" + diag(proc.stdout, proc.stderr)
-        )
-    try:
-        response = json.loads(proc.stdout)
-    except json.JSONDecodeError as exc:
-        raise error_cls(
-            f"klt sim produced non-JSON stdout ({exc}; rc {proc.returncode})\n"
-            + diag(proc.stdout, proc.stderr)
-        ) from exc
-    detail = diag(proc.stdout, proc.stderr)
-    if not isinstance(response, dict) or (
-        require_corners and not isinstance(response.get("corners"), list)
-    ):
-        raise error_cls(
-            f"klt sim returned an error envelope / non-sim response (rc {proc.returncode})\n"
-            + detail
-        )
-    return response, {
-        "returncode": proc.returncode,
-        "cmd": cmd,
-        "job_ids_seen": job_ids(proc.stdout, proc.stderr),
-    }
-
-
-def assert_klt_read_the_pinned_pdk(
-    response: dict,
-    pdk,
-    pin: dict,
-    allow_mismatch: bool,
-    error_cls: type[Exception] = RuntimeError,
-) -> None:
-    """Check `klt sim`'s OWN provenance names the PDK this harness pinned.
-
-    The pre-run `resolve_pdk()`/`matches_pin` check (issue #2) verifies the
-    install *this harness* resolved. It says nothing about the one `klt`
-    resolved, and before issue #211 nothing did: `run_klt_sim` passed no
-    `PDK_ROOT`, the request's `models.lib` is relative, and on a host with two
-    sky130A installs `klt` read the other one -- so a record could name the
-    pinned open_pdks commit while the simulation behind it read a different
-    build's FET cards. Passing `PDK_ROOT` fixes the cause; this asserts the
-    effect, because a provenance claim nothing checks is the kind that rots
-    silently. `allow_mismatch` (`--allow-pdk-mismatch`) downgrades it to a
-    warning, the same escape hatch the pre-run check offers. Missing
-    provenance counts as a mismatch: absent evidence never implies a pin.
-
-    Shared by `mc-run.py` and `corner-run.py --backend batch` (issue #298).
-    """
-    claimed = ((response.get("provenance") or {}).get("pdk") or {}).get("version") or ""
-    if pin["open_pdks_commit"] in claimed:
-        return
-    message = (
-        f"klt sim's own provenance.pdk.version is {claimed!r}, which does not name "
-        f"sim/pdk.json's pinned open_pdks commit {pin['open_pdks_commit']}\n"
-        f"  this harness resolved: {pdk.dir}\n"
-        "  klt resolved something else -- the record's `pdk` block would name the "
-        "pin while the simulation read a different model build. Set PDK_ROOT "
-        "explicitly, or remove the competing install"
-    )
-    if not allow_mismatch:
-        raise error_cls(message)
-    print(f"WARNING: {message}", file=sys.stderr)
-
-
 def render_record_header(record: dict, tools_line: str) -> list[str]:
     """Render the shared Record ID/Experiment/Claim/Netlist provenance/PDK/
     Tools/Repo state header lines common to both runners' `record.md`.
@@ -467,9 +302,10 @@ def render_record_header(record: dict, tools_line: str) -> list[str]:
         f"(`{r['experiment']['provenance_source']}`)"
     )
     pdk = r["pdk"]
+    label = "Submitter PDK" if r.get("backend") in ("remote", "batch") else "PDK"
     pin_state = "matches sim/pdk.json pin" if pdk["matches_pin"] else "**MISMATCH vs sim/pdk.json pin**"
     lines.append(
-        f"- **PDK**: {pdk['variant']} @ open_pdks `{pdk['installed_commit']}` ({pin_state}); "
+        f"- **{label}**: {pdk['variant']} @ open_pdks `{pdk['installed_commit']}` ({pin_state}); "
         f"models `{pdk['lib_file']}`"
     )
     lines.append(f"- **Tools**: {tools_line}")
@@ -551,46 +387,6 @@ def copy_new(src, dest: Path) -> None:
     """Copy `src` to `dest`, refusing (FileExistsError) to replace it."""
     with open(src, "rb") as fi, open(dest, "xb") as fo:
         shutil.copyfileobj(fi, fo)
-
-
-# ---- thermal trip/release search helpers (issue #297) ----------------------
-# Shared by sim/thermal/run_hysteresis.py and sim/thermal-regen-cmp/run_demo.py.
-
-
-def read_dat(path: Path, names):
-    """Parse an ngspice `wrdata` file: (time, value) column pairs, one pair per
-    vector in `names` order. Returns (time vector from column 0, {name: values})."""
-    rows = [list(map(float, ln.split())) for ln in path.read_text().splitlines() if ln.strip()]
-    t = [r[0] for r in rows]
-    return t, {n: [r[2 * i + 1] for r in rows] for i, n in enumerate(names)}
-
-
-def at(t, y, t_us):
-    """Nearest-sample value of `y` at `t_us` microseconds (no interpolation;
-    ties pick the first index, out-of-range targets pick an endpoint)."""
-    target = t_us * 1e-6
-    best = min(range(len(t)), key=lambda i: abs(t[i] - target))
-    return y[best]
-
-
-def tripped(v_cmp: float, supply_v: float) -> bool:
-    """Comparator output counts as tripped when strictly below half-supply."""
-    return v_cmp < supply_v / 2
-
-
-def bisect(pred, lo, hi, tol, want_lowest):
-    """pred is monotone: for want_lowest, False..False True..True over [lo,hi]
-    (find the lowest True); otherwise True..True False..False (highest True)."""
-    assert pred(hi) if want_lowest else pred(lo), "bracket end does not satisfy predicate"
-    assert (not pred(lo)) if want_lowest else (not pred(hi)), "bracket other end already satisfies predicate"
-    while hi - lo > tol:
-        mid = round((lo + hi) / 2, 4)
-        ok = pred(mid)
-        if want_lowest:
-            lo, hi = (lo, mid) if ok else (mid, hi)
-        else:
-            lo, hi = (mid, hi) if ok else (lo, mid)
-    return lo, hi
 
 
 def is_finite_number(x) -> bool:

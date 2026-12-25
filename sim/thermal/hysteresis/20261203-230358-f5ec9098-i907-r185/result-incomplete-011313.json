@@ -1,0 +1,1540 @@
+{
+  "record_id": "20261203-230358-f5ec9098-i907-r185",
+  "issue": 907,
+  "backend": "batch",
+  "corners": {
+    "tt_2.97V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          161.25,
+          161.5625
+        ],
+        "midpoint": 161.40625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          177.1875,
+          177.5
+        ],
+        "midpoint": 177.34375
+      },
+      "hysteresis_c": {
+        "midpoint": 15.9375,
+        "min": 15.625,
+        "max": 16.25
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": []
+      },
+      "cold_start_by_temp": {
+        "153": false,
+        "160": false,
+        "163": true,
+        "169": true,
+        "175": true,
+        "178": true,
+        "185": true
+      },
+      "en_reenable_by_temp": {
+        "153": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 2.969974,
+          "tripped_after_reenable": false
+        },
+        "160": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 2.969959,
+          "tripped_after_reenable": false
+        },
+        "163": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969951,
+          "tripped_after_reenable": true
+        },
+        "169": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969927,
+          "tripped_after_reenable": true
+        },
+        "175": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969896,
+          "tripped_after_reenable": true
+        },
+        "178": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969873,
+          "tripped_after_reenable": true
+        },
+        "185": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969802,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@161.562C": true,
+        "hot_ix+0.25uA@161.25C": false,
+        "hot_ix+1uA@161.562C": true,
+        "hot_ix+1uA@161.25C": false,
+        "cold_exc_ix-0.25uA@177.188C": true,
+        "cold_exc_ix-0.25uA@177.5C": false,
+        "cold_exc_ix-1uA@177.188C": true,
+        "cold_exc_ix-1uA@177.5C": false
+      }
+    },
+    "ss_2.97V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          156.5625,
+          156.875
+        ],
+        "midpoint": 156.71875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          172.1875,
+          172.5
+        ],
+        "midpoint": 172.34375
+      },
+      "hysteresis_c": {
+        "midpoint": 15.625,
+        "min": 15.3125,
+        "max": 15.9375
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": []
+      },
+      "cold_start_by_temp": {
+        "149": false,
+        "156": false,
+        "159": true,
+        "165": true,
+        "170": true,
+        "173": true,
+        "180": true
+      },
+      "en_reenable_by_temp": {
+        "149": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 2.969982,
+          "tripped_after_reenable": false
+        },
+        "156": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 2.969971,
+          "tripped_after_reenable": false
+        },
+        "159": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969963,
+          "tripped_after_reenable": true
+        },
+        "165": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969945,
+          "tripped_after_reenable": true
+        },
+        "170": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969924,
+          "tripped_after_reenable": true
+        },
+        "173": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969907,
+          "tripped_after_reenable": true
+        },
+        "180": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969855,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@156.875C": true,
+        "hot_ix+0.25uA@156.562C": false,
+        "hot_ix+1uA@156.875C": true,
+        "hot_ix+1uA@156.562C": false,
+        "cold_exc_ix-0.25uA@172.188C": true,
+        "cold_exc_ix-0.25uA@172.5C": false,
+        "cold_exc_ix-1uA@172.188C": true,
+        "cold_exc_ix-1uA@172.5C": false
+      }
+    },
+    "ff_2.97V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          165.3125,
+          165.625
+        ],
+        "midpoint": 165.46875
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          180.9375,
+          181.25
+        ],
+        "midpoint": 181.09375
+      },
+      "hysteresis_c": {
+        "midpoint": 15.625,
+        "min": 15.3125,
+        "max": 15.9375
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": [],
+        "beyond_grid_top_not_run": [
+          "cold@189C",
+          "en@189C"
+        ]
+      },
+      "cold_start_by_temp": {
+        "157": false,
+        "164": false,
+        "167": true,
+        "173": true,
+        "179": true,
+        "182": true
+      },
+      "en_reenable_by_temp": {
+        "157": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 2.969962,
+          "tripped_after_reenable": false
+        },
+        "164": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 2.969941,
+          "tripped_after_reenable": false
+        },
+        "167": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969926,
+          "tripped_after_reenable": true
+        },
+        "173": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969905,
+          "tripped_after_reenable": true
+        },
+        "179": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969862,
+          "tripped_after_reenable": true
+        },
+        "182": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969831,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@165.625C": true,
+        "hot_ix+0.25uA@165.312C": false,
+        "hot_ix+1uA@165.625C": true,
+        "hot_ix+1uA@165.312C": false,
+        "cold_exc_ix-0.25uA@180.938C": true,
+        "cold_exc_ix-0.25uA@181.25C": false,
+        "cold_exc_ix-1uA@180.938C": true,
+        "cold_exc_ix-1uA@181.25C": false
+      }
+    },
+    "sf_2.97V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          155.0,
+          155.3125
+        ],
+        "midpoint": 155.15625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          170.9375,
+          171.25
+        ],
+        "midpoint": 171.09375
+      },
+      "hysteresis_c": {
+        "midpoint": 15.9375,
+        "min": 15.625,
+        "max": 16.25
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": []
+      },
+      "cold_start_by_temp": {
+        "147": false,
+        "154": false,
+        "157": true,
+        "163": true,
+        "169": true,
+        "172": true,
+        "179": true
+      },
+      "en_reenable_by_temp": {
+        "147": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 2.969962,
+          "tripped_after_reenable": false
+        },
+        "154": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 2.969945,
+          "tripped_after_reenable": false
+        },
+        "157": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969937,
+          "tripped_after_reenable": true
+        },
+        "163": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969913,
+          "tripped_after_reenable": true
+        },
+        "169": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969881,
+          "tripped_after_reenable": true
+        },
+        "172": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969862,
+          "tripped_after_reenable": true
+        },
+        "179": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.9698,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@155.312C": true,
+        "hot_ix+0.25uA@155C": false,
+        "hot_ix+1uA@155.312C": true,
+        "hot_ix+1uA@155C": false,
+        "cold_exc_ix-0.25uA@170.938C": true,
+        "cold_exc_ix-0.25uA@171.25C": false,
+        "cold_exc_ix-1uA@170.938C": true,
+        "cold_exc_ix-1uA@171.25C": false
+      }
+    },
+    "fs_2.97V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          167.5,
+          167.8125
+        ],
+        "midpoint": 167.65625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          182.8125,
+          183.125
+        ],
+        "midpoint": 182.96875
+      },
+      "hysteresis_c": {
+        "midpoint": 15.3125,
+        "min": 15.0,
+        "max": 15.625
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": [
+          "cold@191C",
+          "en@191C"
+        ]
+      },
+      "cold_start_by_temp": {
+        "160": false,
+        "167": false,
+        "170": true,
+        "175": true,
+        "181": true,
+        "184": true
+      },
+      "en_reenable_by_temp": {
+        "160": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 2.969968,
+          "tripped_after_reenable": false
+        },
+        "167": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 2.969948,
+          "tripped_after_reenable": false
+        },
+        "170": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969937,
+          "tripped_after_reenable": true
+        },
+        "175": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969913,
+          "tripped_after_reenable": true
+        },
+        "181": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.96987,
+          "tripped_after_reenable": true
+        },
+        "184": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 2.969843,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@167.812C": true,
+        "hot_ix+0.25uA@167.5C": false,
+        "hot_ix+1uA@167.812C": true,
+        "hot_ix+1uA@167.5C": false,
+        "cold_exc_ix-0.25uA@182.812C": true,
+        "cold_exc_ix-0.25uA@183.125C": false,
+        "cold_exc_ix-1uA@182.812C": true,
+        "cold_exc_ix-1uA@183.125C": false
+      }
+    },
+    "tt_3.30V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          157.5,
+          157.8125
+        ],
+        "midpoint": 157.65625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          173.75,
+          174.0625
+        ],
+        "midpoint": 173.90625
+      },
+      "hysteresis_c": {
+        "midpoint": 16.25,
+        "min": 15.9375,
+        "max": 16.5625
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": []
+      },
+      "cold_start_by_temp": {
+        "150": false,
+        "157": false,
+        "160": true,
+        "166": true,
+        "172": true,
+        "175": true,
+        "182": true
+      },
+      "en_reenable_by_temp": {
+        "150": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.299979,
+          "tripped_after_reenable": false
+        },
+        "157": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.299969,
+          "tripped_after_reenable": false
+        },
+        "160": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299962,
+          "tripped_after_reenable": true
+        },
+        "166": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299944,
+          "tripped_after_reenable": true
+        },
+        "172": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299918,
+          "tripped_after_reenable": true
+        },
+        "175": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299901,
+          "tripped_after_reenable": true
+        },
+        "182": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299849,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@157.812C": true,
+        "hot_ix+0.25uA@157.5C": false,
+        "hot_ix+1uA@157.812C": true,
+        "hot_ix+1uA@157.5C": false,
+        "cold_exc_ix-0.25uA@173.75C": true,
+        "cold_exc_ix-0.25uA@174.062C": false,
+        "cold_exc_ix-1uA@173.75C": true,
+        "cold_exc_ix-1uA@174.062C": false
+      }
+    },
+    "ss_3.30V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          152.1875,
+          152.5
+        ],
+        "midpoint": 152.34375
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          168.125,
+          168.4375
+        ],
+        "midpoint": 168.28125
+      },
+      "hysteresis_c": {
+        "midpoint": 15.9375,
+        "min": 15.625,
+        "max": 16.25
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": []
+      },
+      "cold_start_by_temp": {
+        "144": false,
+        "151": false,
+        "154": true,
+        "160": true,
+        "166": true,
+        "169": true,
+        "176": true
+      },
+      "en_reenable_by_temp": {
+        "144": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.299988,
+          "tripped_after_reenable": false
+        },
+        "151": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.299981,
+          "tripped_after_reenable": false
+        },
+        "154": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299975,
+          "tripped_after_reenable": true
+        },
+        "160": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299964,
+          "tripped_after_reenable": true
+        },
+        "166": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299946,
+          "tripped_after_reenable": true
+        },
+        "169": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299935,
+          "tripped_after_reenable": true
+        },
+        "176": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299899,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@152.5C": true,
+        "hot_ix+0.25uA@152.188C": false,
+        "hot_ix+1uA@152.5C": true,
+        "hot_ix+1uA@152.188C": false,
+        "cold_exc_ix-0.25uA@168.125C": true,
+        "cold_exc_ix-0.25uA@168.438C": false,
+        "cold_exc_ix-1uA@168.125C": true,
+        "cold_exc_ix-1uA@168.438C": false
+      }
+    },
+    "ff_3.30V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          162.1875,
+          162.5
+        ],
+        "midpoint": 162.34375
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          178.125,
+          178.4375
+        ],
+        "midpoint": 178.28125
+      },
+      "hysteresis_c": {
+        "midpoint": 15.9375,
+        "min": 15.625,
+        "max": 16.25
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": [],
+        "beyond_grid_top_not_run": [
+          "cold@186C",
+          "en@186C"
+        ]
+      },
+      "cold_start_by_temp": {
+        "154": false,
+        "161": false,
+        "164": true,
+        "170": true,
+        "176": true,
+        "179": true
+      },
+      "en_reenable_by_temp": {
+        "154": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.299977,
+          "tripped_after_reenable": false
+        },
+        "161": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.299962,
+          "tripped_after_reenable": false
+        },
+        "164": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299945,
+          "tripped_after_reenable": true
+        },
+        "170": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299927,
+          "tripped_after_reenable": true
+        },
+        "176": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299893,
+          "tripped_after_reenable": true
+        },
+        "179": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299869,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@162.5C": true,
+        "hot_ix+0.25uA@162.188C": false,
+        "hot_ix+1uA@162.5C": true,
+        "hot_ix+1uA@162.188C": false,
+        "cold_exc_ix-0.25uA@178.125C": true,
+        "cold_exc_ix-0.25uA@178.438C": false,
+        "cold_exc_ix-1uA@178.125C": true,
+        "cold_exc_ix-1uA@178.438C": false
+      }
+    },
+    "sf_3.30V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          151.25,
+          151.5625
+        ],
+        "midpoint": 151.40625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          167.5,
+          167.8125
+        ],
+        "midpoint": 167.65625
+      },
+      "hysteresis_c": {
+        "midpoint": 16.25,
+        "min": 15.9375,
+        "max": 16.5625
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": []
+      },
+      "cold_start_by_temp": {
+        "143": false,
+        "150": false,
+        "153": true,
+        "160": true,
+        "166": true,
+        "169": true,
+        "176": true
+      },
+      "en_reenable_by_temp": {
+        "143": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.299972,
+          "tripped_after_reenable": false
+        },
+        "150": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.299955,
+          "tripped_after_reenable": false
+        },
+        "153": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299952,
+          "tripped_after_reenable": true
+        },
+        "160": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.29993,
+          "tripped_after_reenable": true
+        },
+        "166": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299903,
+          "tripped_after_reenable": true
+        },
+        "169": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299888,
+          "tripped_after_reenable": true
+        },
+        "176": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299841,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@151.562C": true,
+        "hot_ix+0.25uA@151.25C": false,
+        "hot_ix+1uA@151.562C": true,
+        "hot_ix+1uA@151.25C": false,
+        "cold_exc_ix-0.25uA@167.5C": true,
+        "cold_exc_ix-0.25uA@167.812C": false,
+        "cold_exc_ix-1uA@167.5C": true,
+        "cold_exc_ix-1uA@167.812C": false
+      }
+    },
+    "fs_3.30V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          163.75,
+          164.0625
+        ],
+        "midpoint": 163.90625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          179.375,
+          179.6875
+        ],
+        "midpoint": 179.53125
+      },
+      "hysteresis_c": {
+        "midpoint": 15.625,
+        "min": 15.3125,
+        "max": 15.9375
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": []
+      },
+      "cold_start_by_temp": {
+        "156": false,
+        "163": false,
+        "166": true,
+        "172": true,
+        "178": true,
+        "181": true,
+        "188": true
+      },
+      "en_reenable_by_temp": {
+        "156": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.299974,
+          "tripped_after_reenable": false
+        },
+        "163": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.299965,
+          "tripped_after_reenable": false
+        },
+        "166": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299957,
+          "tripped_after_reenable": true
+        },
+        "172": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299931,
+          "tripped_after_reenable": true
+        },
+        "178": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299901,
+          "tripped_after_reenable": true
+        },
+        "181": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299878,
+          "tripped_after_reenable": true
+        },
+        "188": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.299814,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@164.062C": true,
+        "hot_ix+0.25uA@163.75C": false,
+        "hot_ix+1uA@164.062C": true,
+        "hot_ix+1uA@163.75C": false,
+        "cold_exc_ix-0.25uA@179.375C": true,
+        "cold_exc_ix-0.25uA@179.688C": false,
+        "cold_exc_ix-1uA@179.375C": true,
+        "cold_exc_ix-1uA@179.688C": false
+      }
+    },
+    "tt_3.63V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          153.75,
+          154.0625
+        ],
+        "midpoint": 153.90625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          169.6875,
+          170
+        ],
+        "midpoint": 169.84375
+      },
+      "hysteresis_c": {
+        "midpoint": 15.9375,
+        "min": 15.625,
+        "max": 16.25
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": []
+      },
+      "cold_start_by_temp": {
+        "146": false,
+        "153": false,
+        "156": true,
+        "162": true,
+        "168": true,
+        "171": true,
+        "178": true
+      },
+      "en_reenable_by_temp": {
+        "146": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.629985,
+          "tripped_after_reenable": false
+        },
+        "153": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.629978,
+          "tripped_after_reenable": false
+        },
+        "156": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629972,
+          "tripped_after_reenable": true
+        },
+        "162": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629958,
+          "tripped_after_reenable": true
+        },
+        "168": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629939,
+          "tripped_after_reenable": true
+        },
+        "171": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629931,
+          "tripped_after_reenable": true
+        },
+        "178": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629887,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@154.062C": true,
+        "hot_ix+0.25uA@153.75C": false,
+        "hot_ix+1uA@154.062C": true,
+        "hot_ix+1uA@153.75C": false,
+        "cold_exc_ix-0.25uA@169.688C": true,
+        "cold_exc_ix-0.25uA@170C": false,
+        "cold_exc_ix-1uA@169.688C": true,
+        "cold_exc_ix-1uA@170C": false
+      }
+    },
+    "ss_3.63V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          147.5,
+          147.8125
+        ],
+        "midpoint": 147.65625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          163.4375,
+          163.75
+        ],
+        "midpoint": 163.59375
+      },
+      "hysteresis_c": {
+        "midpoint": 15.9375,
+        "min": 15.625,
+        "max": 16.25
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": []
+      },
+      "cold_start_by_temp": {
+        "140": false,
+        "147": false,
+        "150": true,
+        "156": true,
+        "162": true,
+        "165": true,
+        "172": true
+      },
+      "en_reenable_by_temp": {
+        "140": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.629993,
+          "tripped_after_reenable": false
+        },
+        "147": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.62999,
+          "tripped_after_reenable": false
+        },
+        "150": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629984,
+          "tripped_after_reenable": true
+        },
+        "156": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629974,
+          "tripped_after_reenable": true
+        },
+        "162": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629962,
+          "tripped_after_reenable": true
+        },
+        "165": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629954,
+          "tripped_after_reenable": true
+        },
+        "172": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629927,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@147.812C": true,
+        "hot_ix+0.25uA@147.5C": false,
+        "hot_ix+1uA@147.812C": true,
+        "hot_ix+1uA@147.5C": false,
+        "cold_exc_ix-0.25uA@163.438C": true,
+        "cold_exc_ix-0.25uA@163.75C": false,
+        "cold_exc_ix-1uA@163.438C": true,
+        "cold_exc_ix-1uA@163.75C": false
+      }
+    },
+    "ff_3.63V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          158.75,
+          159.0625
+        ],
+        "midpoint": 158.90625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          175.0,
+          175.3125
+        ],
+        "midpoint": 175.15625
+      },
+      "hysteresis_c": {
+        "midpoint": 16.25,
+        "min": 15.9375,
+        "max": 16.5625
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": []
+      },
+      "cold_start_by_temp": {
+        "151": false,
+        "158": false,
+        "161": true,
+        "167": true,
+        "173": true,
+        "176": true,
+        "183": true
+      },
+      "en_reenable_by_temp": {
+        "151": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.629982,
+          "tripped_after_reenable": false
+        },
+        "158": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.629972,
+          "tripped_after_reenable": false
+        },
+        "161": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629956,
+          "tripped_after_reenable": true
+        },
+        "167": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629936,
+          "tripped_after_reenable": true
+        },
+        "173": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629908,
+          "tripped_after_reenable": true
+        },
+        "176": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629883,
+          "tripped_after_reenable": true
+        },
+        "183": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629842,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@159.062C": true,
+        "hot_ix+0.25uA@158.75C": false,
+        "hot_ix+1uA@159.062C": true,
+        "hot_ix+1uA@158.75C": false,
+        "cold_exc_ix-0.25uA@175C": true,
+        "cold_exc_ix-0.25uA@175.312C": false,
+        "cold_exc_ix-1uA@175C": true,
+        "cold_exc_ix-1uA@175.312C": false
+      }
+    },
+    "sf_3.63V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          147.5,
+          147.8125
+        ],
+        "midpoint": 147.65625
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          163.4375,
+          163.75
+        ],
+        "midpoint": 163.59375
+      },
+      "hysteresis_c": {
+        "midpoint": 15.9375,
+        "min": 15.625,
+        "max": 16.25
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": []
+      },
+      "cold_start_by_temp": {
+        "140": false,
+        "147": false,
+        "150": true,
+        "156": true,
+        "162": true,
+        "165": true,
+        "172": true
+      },
+      "en_reenable_by_temp": {
+        "140": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.629983,
+          "tripped_after_reenable": false
+        },
+        "147": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.629967,
+          "tripped_after_reenable": false
+        },
+        "150": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629965,
+          "tripped_after_reenable": true
+        },
+        "156": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.62995,
+          "tripped_after_reenable": true
+        },
+        "162": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629925,
+          "tripped_after_reenable": true
+        },
+        "165": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629912,
+          "tripped_after_reenable": true
+        },
+        "172": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629877,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@147.812C": true,
+        "hot_ix+0.25uA@147.5C": false,
+        "hot_ix+1uA@147.812C": true,
+        "hot_ix+1uA@147.5C": false,
+        "cold_exc_ix-0.25uA@163.438C": true,
+        "cold_exc_ix-0.25uA@163.75C": false,
+        "cold_exc_ix-1uA@163.438C": true,
+        "cold_exc_ix-1uA@163.75C": false
+      }
+    },
+    "fs_3.63V": {
+      "t_reset_falling_c": {
+        "bracket": [
+          159.6875,
+          160
+        ],
+        "midpoint": 159.84375
+      },
+      "t_trip_rising_c": {
+        "bracket": [
+          175.625,
+          175.9375
+        ],
+        "midpoint": 175.78125
+      },
+      "hysteresis_c": {
+        "midpoint": 15.9375,
+        "min": 15.625,
+        "max": 16.25
+      },
+      "dependent_points": {
+        "planned": 22,
+        "missing": []
+      },
+      "cold_start_by_temp": {
+        "152": false,
+        "159": false,
+        "162": true,
+        "168": true,
+        "174": true,
+        "177": true,
+        "184": true
+      },
+      "en_reenable_by_temp": {
+        "152": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.629991,
+          "tripped_after_reenable": false
+        },
+        "159": {
+          "tripped_before_dip": false,
+          "ts_cmp_while_en_low_v": 3.629981,
+          "tripped_after_reenable": false
+        },
+        "162": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629977,
+          "tripped_after_reenable": true
+        },
+        "168": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.62995,
+          "tripped_after_reenable": true
+        },
+        "174": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629932,
+          "tripped_after_reenable": true
+        },
+        "177": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629913,
+          "tripped_after_reenable": true
+        },
+        "184": {
+          "tripped_before_dip": true,
+          "ts_cmp_while_en_low_v": 3.629863,
+          "tripped_after_reenable": true
+        }
+      },
+      "amplitude_robustness": {
+        "hot_ix+0.25uA@160C": true,
+        "hot_ix+0.25uA@159.688C": false,
+        "hot_ix+1uA@160C": true,
+        "hot_ix+1uA@159.688C": false,
+        "cold_exc_ix-0.25uA@175.625C": true,
+        "cold_exc_ix-0.25uA@175.938C": false,
+        "cold_exc_ix-1uA@175.625C": true,
+        "cold_exc_ix-1uA@175.938C": false
+      }
+    }
+  },
+  "bisection_tol_c": 0.3125,
+  "grid_top_c": {
+    "ff": 185.0
+  },
+  "n_points": 683,
+  "jobs": [
+    "klt-sim-003716250ce5",
+    "klt-sim-023442fa1d2f",
+    "klt-sim-02ca931e476c",
+    "klt-sim-0387d8b709e7",
+    "klt-sim-03c188eaaaea",
+    "klt-sim-0590b8a6eb4c",
+    "klt-sim-0954b58d6687",
+    "klt-sim-0a17dc4826ae",
+    "klt-sim-0a83944ecfab",
+    "klt-sim-0f1a22d0df3b",
+    "klt-sim-112bcad118f4",
+    "klt-sim-1167332ac107",
+    "klt-sim-11b9469321fb",
+    "klt-sim-14d749be2c7a",
+    "klt-sim-169a887eb386",
+    "klt-sim-179b65ff2707",
+    "klt-sim-181c7faaee68",
+    "klt-sim-1849315ff996",
+    "klt-sim-185553b53da3",
+    "klt-sim-18c4e8354529",
+    "klt-sim-1938c4374015",
+    "klt-sim-1c6b6bca9838",
+    "klt-sim-1d16a5515752",
+    "klt-sim-1db0478aa564",
+    "klt-sim-1e08869e6725",
+    "klt-sim-20af496febc3",
+    "klt-sim-22b36e3a5dde",
+    "klt-sim-2390e11b2063",
+    "klt-sim-2512688333b6",
+    "klt-sim-25b9be87debd",
+    "klt-sim-26638bfbcae0",
+    "klt-sim-272639cac2e1",
+    "klt-sim-279e7d8f5533",
+    "klt-sim-28ce06922899",
+    "klt-sim-2a3d1394ed82",
+    "klt-sim-2af9f16c4d14",
+    "klt-sim-2bd041d034d0",
+    "klt-sim-2bdec2907ac4",
+    "klt-sim-2c671eef8ee0",
+    "klt-sim-2cc62ddf4e82",
+    "klt-sim-2d9c88773d3d",
+    "klt-sim-2da62253a9ce",
+    "klt-sim-2dcd41596968",
+    "klt-sim-2e8d281f4cb5",
+    "klt-sim-2eaf40a8e077",
+    "klt-sim-2ecd63885f3c",
+    "klt-sim-3018b109b0e6",
+    "klt-sim-314314014502",
+    "klt-sim-315ac31e7f93",
+    "klt-sim-31b586d380c1",
+    "klt-sim-324b617d459d",
+    "klt-sim-328269d14d29",
+    "klt-sim-341b89e09a6b",
+    "klt-sim-35d1aa34266f",
+    "klt-sim-377d9b68fc76",
+    "klt-sim-380061e99153",
+    "klt-sim-38df140083c5",
+    "klt-sim-390eea13707d",
+    "klt-sim-397165922be0",
+    "klt-sim-39dfd456f9ed",
+    "klt-sim-3a8d4f68bc9b",
+    "klt-sim-3b093853f06f",
+    "klt-sim-3de641f02337",
+    "klt-sim-3ecc26101b5a",
+    "klt-sim-3f2b02d0da7f",
+    "klt-sim-3f5a895abbc6",
+    "klt-sim-3fc7bb6413ee",
+    "klt-sim-40902f69869b",
+    "klt-sim-434bc8543911",
+    "klt-sim-439c614b9ef7",
+    "klt-sim-44352ebb787b",
+    "klt-sim-443cec85c99f",
+    "klt-sim-456cdc4db276",
+    "klt-sim-45d1f888a6fe",
+    "klt-sim-46f00400d97e",
+    "klt-sim-491e4899dfcb",
+    "klt-sim-49d84b5bf7e1",
+    "klt-sim-4befc25ef12b",
+    "klt-sim-4cb00783a36d",
+    "klt-sim-4d032a418c98",
+    "klt-sim-4f98dc1ca949",
+    "klt-sim-51931327ce75",
+    "klt-sim-51ce051bd78b",
+    "klt-sim-523154bada46",
+    "klt-sim-55797aed6f6d",
+    "klt-sim-56478864721f",
+    "klt-sim-56e74ad246fa",
+    "klt-sim-57962b71b924",
+    "klt-sim-582f876a1768",
+    "klt-sim-586fd8470a40",
+    "klt-sim-593609b846c5",
+    "klt-sim-59eaab6eecbd",
+    "klt-sim-5ae817ee29ed",
+    "klt-sim-5b72e8c134a6",
+    "klt-sim-5c0fe4bce48e",
+    "klt-sim-5c1203fcf70d",
+    "klt-sim-5d18688c7c7d",
+    "klt-sim-5db70b3663fc",
+    "klt-sim-6017a23ac7f7",
+    "klt-sim-6138e2bed7d9",
+    "klt-sim-66147a144e06",
+    "klt-sim-66b2a0d1fb6f",
+    "klt-sim-66e2e000cd2d",
+    "klt-sim-68e7101f3887",
+    "klt-sim-69033e5694d0",
+    "klt-sim-6abe7b6897cb",
+    "klt-sim-6bcbcbe7a71d",
+    "klt-sim-6f971ae6f1e5",
+    "klt-sim-6fdd4d7f64cf",
+    "klt-sim-711e3ca88368",
+    "klt-sim-71d590eed676",
+    "klt-sim-72034dc919e6",
+    "klt-sim-72c97f900022",
+    "klt-sim-735fa521ba84",
+    "klt-sim-75bdc2a79771",
+    "klt-sim-7643e2f994d9",
+    "klt-sim-77f6fb4527f2",
+    "klt-sim-79a9421b9a26",
+    "klt-sim-8033c9176c65",
+    "klt-sim-809f1e10b2c1",
+    "klt-sim-8318dff8e811",
+    "klt-sim-832453d08e8b",
+    "klt-sim-83cc1ee8aec1",
+    "klt-sim-84082e8b1586",
+    "klt-sim-84590290fba8",
+    "klt-sim-84e85b2150f6",
+    "klt-sim-867bc715af61",
+    "klt-sim-86d3b8bd19c7",
+    "klt-sim-87829960d519",
+    "klt-sim-88b1919d9365",
+    "klt-sim-8a0bb34f8dd0",
+    "klt-sim-8a29f19da8ed",
+    "klt-sim-8baad6919aa1",
+    "klt-sim-8d1474905a30",
+    "klt-sim-8e382e0e69ea",
+    "klt-sim-8e62c5e64903",
+    "klt-sim-8f25adaf104a",
+    "klt-sim-8fda7bcaf969",
+    "klt-sim-902797a3f238",
+    "klt-sim-9127a14aabc4",
+    "klt-sim-91f4b4c76a6c",
+    "klt-sim-921201118a13",
+    "klt-sim-93faff2c4ff8",
+    "klt-sim-9641c211ba66",
+    "klt-sim-966ff7534e8f",
+    "klt-sim-96862b8a3909",
+    "klt-sim-9693fd5f4740",
+    "klt-sim-96ed9da52de9",
+    "klt-sim-9857558a1e35",
+    "klt-sim-98ec596e3beb",
+    "klt-sim-98fbe538d0e6",
+    "klt-sim-98fe979a79ef",
+    "klt-sim-99a4f1c62bea",
+    "klt-sim-99f6cf108744",
+    "klt-sim-9a38eeb235ca",
+    "klt-sim-9c090a4726c9",
+    "klt-sim-9e4f078b32c1",
+    "klt-sim-9f9234705c2e",
+    "klt-sim-a19c73c7bed7",
+    "klt-sim-a1de2c0a65ea",
+    "klt-sim-a2a910acfe51",
+    "klt-sim-a2d6f5d26af4",
+    "klt-sim-a3b35873bb36",
+    "klt-sim-a44771f7b3dc",
+    "klt-sim-a5bc59e43c16",
+    "klt-sim-a5e101324f91",
+    "klt-sim-a6c36199e2fb",
+    "klt-sim-a72a264ceaff",
+    "klt-sim-a8205c7dfa8f",
+    "klt-sim-a8a4b418838b",
+    "klt-sim-aa7b0fafa550",
+    "klt-sim-ab77dc100d1d",
+    "klt-sim-abe6b6f52c6f",
+    "klt-sim-ac5b92033538",
+    "klt-sim-af096348b075",
+    "klt-sim-af6d3875347d",
+    "klt-sim-b003942cb220",
+    "klt-sim-b0db5c52fc6d",
+    "klt-sim-b2597bf0d69b",
+    "klt-sim-b2f4491cbf8b",
+    "klt-sim-b5cc385add84",
+    "klt-sim-b5f2abb34cd5",
+    "klt-sim-b7a617c30b66",
+    "klt-sim-b807935df08d",
+    "klt-sim-b862b0e88823",
+    "klt-sim-b902dfc8f9b1",
+    "klt-sim-b9f49e765300",
+    "klt-sim-ba21f7d42e4f",
+    "klt-sim-bb9a4592e773",
+    "klt-sim-bb9efa96e3d6",
+    "klt-sim-bc23e04b3bec",
+    "klt-sim-bc99bcb37137",
+    "klt-sim-bda240c28784",
+    "klt-sim-be01491ca86b",
+    "klt-sim-be903d6ddfe9",
+    "klt-sim-bf0f07283403",
+    "klt-sim-bf5bfc0285e2",
+    "klt-sim-bf7055f7fb44",
+    "klt-sim-c02f505980b3",
+    "klt-sim-c06a4d002c3a",
+    "klt-sim-c07d454b4ad6",
+    "klt-sim-c13418e67315",
+    "klt-sim-c1632bcb5611",
+    "klt-sim-c184e7aa9a2b",
+    "klt-sim-c2d72ea52baf",
+    "klt-sim-c36e413dbbba",
+    "klt-sim-c3bef9e62f5a",
+    "klt-sim-c42334bccbec",
+    "klt-sim-c57f146974ef",
+    "klt-sim-c744e0b752b4",
+    "klt-sim-c7d596303423",
+    "klt-sim-c9334d7ea7b3",
+    "klt-sim-c966b5ba9a01",
+    "klt-sim-ccd889427350",
+    "klt-sim-ce20e0326965",
+    "klt-sim-ce23b2d98080",
+    "klt-sim-d008a9b6c3b9",
+    "klt-sim-d02736292a5c",
+    "klt-sim-d055ac1e5204",
+    "klt-sim-d10c30ce1caf",
+    "klt-sim-d1f9d9dd9db3",
+    "klt-sim-d38f905ac8ff",
+    "klt-sim-d4181540428a",
+    "klt-sim-d47432320926",
+    "klt-sim-d4ab857f28f3",
+    "klt-sim-d628148f4b6c",
+    "klt-sim-daf030a15d05",
+    "klt-sim-dbd9e8ed8c8b",
+    "klt-sim-de619d7397a5",
+    "klt-sim-de96fc21db1c",
+    "klt-sim-df0ac968d6fb",
+    "klt-sim-df2cd1c21435",
+    "klt-sim-df61a96d9bb4",
+    "klt-sim-dfed89a5a1ce",
+    "klt-sim-e08a56fbabe0",
+    "klt-sim-e0ace1406d34",
+    "klt-sim-e135a79c9df8",
+    "klt-sim-e1f72c76e26a",
+    "klt-sim-e276ea09d7ba",
+    "klt-sim-e39283332c0a",
+    "klt-sim-e4ef6de7e6a7",
+    "klt-sim-e56722454476",
+    "klt-sim-e56cc343dac4",
+    "klt-sim-e91b4c76e6b1",
+    "klt-sim-eb2d96a8e0ea",
+    "klt-sim-eb56d33b8faa",
+    "klt-sim-eb7230e23a5d",
+    "klt-sim-eb7521c0d562",
+    "klt-sim-ec5aa10973c8",
+    "klt-sim-ec9593176c59",
+    "klt-sim-eca970b73b62",
+    "klt-sim-ecf2bcd6a5d4",
+    "klt-sim-efb97abf2959",
+    "klt-sim-eff5cdf6df0a",
+    "klt-sim-f075d7a4f9df",
+    "klt-sim-f1b0e4caf403",
+    "klt-sim-f2528dfce742",
+    "klt-sim-f284deff9e34",
+    "klt-sim-f374ccb4c21a",
+    "klt-sim-f401daa5d626",
+    "klt-sim-f45ab34e7de6",
+    "klt-sim-f4bd40596895",
+    "klt-sim-f552421fe59c",
+    "klt-sim-f6001aeae382",
+    "klt-sim-fa44e9aeb818",
+    "klt-sim-fa594e3c4a73",
+    "klt-sim-fad34dd30c1e",
+    "klt-sim-fb3fa572ac95",
+    "klt-sim-fdfb1146e0ed"
+  ],
+  "complete": false,
+  "note": "issue #907 comparator sizing study on the bench's own DR-005 procedure (run_hysteresis.py / batch_thermal_staircase.py, issues #511/#541), reused as is; only the DUT sizing differs (variant, sizing above; netlist.diff in this directory). Measurement only: states are recorded, no spec row, target or bound is applied or relaxed.",
+  "tools": {
+    "ngspice": "ngspice-47 : Circuit level simulation program",
+    "xschem": "XSCHEM V3.4.7",
+    "platform": "Linux 7.0.0-1018-aws x86_64",
+    "python": "3.14.10",
+    "declared": {
+      "ngspice": "42",
+      "xschem": "3.4.4"
+    },
+    "on_baseline": false
+  },
+  "pdk": {
+    "variant": "sky130A",
+    "installed_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "pinned_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "lib": "/home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice"
+  },
+  "repo": {
+    "sha": "f5ec9098",
+    "branch": "feature/issue-907",
+    "dirty": true
+  },
+  "command": "python3 sim/thermal/run_sizing.py --variant r185 --grid-top ff:185 --max-in-flight 8",
+  "timestamp": "2026-12-04T01:13:13+00:00",
+  "variant": "r185",
+  "sizing": {
+    "rcc_w": 18.5,
+    "tspr_w": 7.0
+  },
+  "load_width_ratio": 1.85,
+  "edit_notes": [
+    "resized XM_RCC1: W=17 -> 18.5 um (ad/as/pd/ps/nrd/nrs regenerated), L=2 nf=2 and connections unchanged",
+    "resized XM_RCC2: W=17 -> 18.5 um (ad/as/pd/ps/nrd/nrs regenerated), L=2 nf=2 and connections unchanged"
+  ],
+  "variant_invariant_problems": [],
+  "xschem_expr_substitutions": 0,
+  "pairing": {
+    "source_commit": "f5ec90983e4f764169bc6ceb2ff38541a2d584d8",
+    "driver_sha256": "cf78f95f344f159013fa6506af1cfd6d46e07a6682d2d9817b705655f67ab7e5",
+    "sizing_variants_py_sha256": "76fe1d7bb1461210509b730d94c7032b306eadca15b16ded2560dd462aa79f83",
+    "run_hysteresis_py_sha256": "8c808a0c59566648ea434b333b3d60adcfce5e796f8169636f9fe9e7cbc6966a",
+    "batch_thermal_staircase_py_sha256": "b5cd7eb12ba29ffbd0ca2a3ffd76ada13f65b63faf592d5eac871e29393bcdf2",
+    "testbench_sha256": "138f832a42b41064db6c75816ad5a6db7904e162ea793e5588be4503b4143ea1",
+    "dut_sch_sha256": "1378c2d440e6ffc2224091972a162357c2634600e6e56cb51e4d6f96159fd2e3",
+    "prod_netlist_sha256": "df78e054e429b23e609de809883d636d273b7060c9ba37ce2f019f3d6cdfd768",
+    "variant_netlist_sha256": "0736f2d522c52e21c9e86466205d405e04e0675966b63d378840b90a1a8087f7"
+  }
+}

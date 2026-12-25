@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Full-loop PSRR + stability PVT grid for the DR-013 `R_BIAS` candidate (issue #467).
 
-`corner-run.py` refuses `--backend batch` for `psrr-dc` and `loop-gain` (their
-decks are ngspice control scripts with `let`/`cph`/`meas ... when`, which have no
-pinned translation). This script does NOT change that allowlist. It expresses the
-same two benches as plain `klt sim` requests and lets `--backend batch` send them
-to the fleet; there is NO local fallback (host rule: a refused submit is reported,
-never re-run as a local grid).
+`corner-run.py --backend batch` now supports `loop-gain` (#754) and
+`psrr-dc` (#786). This script predates those adapters and expresses both
+benches as plain `klt sim` requests for the DR-013 grid. It submits them to
+the fleet with `--backend batch` and reports failures without retrying locally.
 
 Translation (every step is stated in the record it writes):
   * PSRR  : the `sim/psrr-dc` testbench netlist; `RLOAD` 1.8k (1 mA) / 36 (50 mA);
@@ -18,145 +16,50 @@ Translation (every step is stated in the record it writes):
             `ELG_DEN LG_DEN 0 VREF FB 1` added inside the LDO subckt (v(VREF) is
             the AC-1 injection, so v(LG_DEN) = 1 - v(fb)), and PM / GM / fc / DC gain
             are klt `transfer` metrics of v(fb)/v(lg_den). The VCVS draws no current.
-  * The candidate is `sim/bias-retopo/20261029-fullloop-467/candidate-R_BIAS.patch`
-    applied to the schematic for netlisting only (and reverted afterwards).
+  * The archived DR-013, #492 ratio-A and #968 k2h patches use the pinned
+    pre-adoption schematic. New candidate patches apply to the current checkout.
+  * The record's title and `Design:` line name the circuit from the patch the
+    netlister received -- no patch is the schematic of record, otherwise the
+    patch path (repository-relative when it lives in the repo) -- and attach
+    nothing else to it: `--patch` selects any candidate.
 
 Grading is local, from raw responses, against the unchanged spec bounds
 (PSRR > 50 dB @1 kHz, > 20 dB @100 kHz, strict; PM >= 45 deg, GM >= 10 dB).
 It writes a NEW append-only record dir `sim/bias-retopo/<record-id>/`.
 
+The netlist / request / submit core it shares with the other batch-fleet campaign
+drivers lives in `sim/bin/_fleet_campaign.py` (issue #574); only this campaign's
+grid, grading and record rendering are here.
+
 Usage:
     python3 sim/bin/bias-retopo-pvt.py psrr|loop [--record-id ID] [--design dr013|record]
                                        [--corners tt:27:3.30,...] [--workers 2]
+                                       [--patch PATCH]
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
-import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
 SIM = REPO / "sim"
 sys.path.insert(0, str(SIM / "bin"))
-from _record_common import klt_binary, run_klt_sim
-from xschem_exprs import eval_xschem_exprs
+import _fleet_campaign as fc  # noqa: E402
+from _bias_retopo import DR013_PATCH, HISTORICAL_PATCHES, historical_worktree  # noqa: E402
 
-PATCH = (
-    SIM / "bias-retopo" / "20261029-fullloop-467" / "candidate-R_BIAS.patch"
-)  # default; --patch overrides
-SCH = "design/ldo_3v3in_1v8out.sch"
 SUPPLIES = [2.97, 3.30, 3.63]
-PROCESS = ["tt", "ss", "ff", "sf", "fs"]
+PROCESS = fc.PROCESS
 TEMPS = [-40.0, 27.0, 125.0]
 PSRR_LOADS = {"1ma": "1.8k", "50ma": "36"}
 PSRR_MEAS = [("p1k", 1e3, 50.0), ("p100k", 1e5, 20.0)]
 LOOP_COUT = {"c033": "0.33u", "c47": "4.7u"}
 LOOP_ESR = {"esr10m": 0.01, "esr500m": 0.5, "esr0": 0.0}
 LOOP_LOAD = {"50ma": "36", "1ma": "1.8k", "0ma": "1e12"}
-PM_MIN, GM_MIN = 45.0, 10.0
-
-
-def run(cmd, **kw):
-    return subprocess.run(cmd, capture_output=True, text=True, **kw)
-
-
-def netlist(tb: str, design: str, outdir: Path, pdk_root: str) -> str:
-    """Netlist the testbench (candidate patch applied only while netlisting)."""
-    patched = design == "dr013"
-    if patched:
-        p = run(["git", "-C", str(REPO), "apply", str(PATCH)])
-        if p.returncode:
-            sys.exit(f"cannot apply candidate patch: {p.stderr}")
-    try:
-        raw = outdir / f"{tb}.raw.spice"
-        p = run(
-            [
-                "klt",
-                "netlist",
-                "--allow-unevaluated-expr",
-                "--rcfile",
-                str(SIM / "xschemrc"),
-                "--pdk",
-                "sky130A",
-                "--pdk-root",
-                pdk_root,
-                "-o",
-                str(raw),
-                str(
-                    SIM
-                    / tb.replace("tb_", "").replace("_", "-")
-                    / "testbench"
-                    / f"{tb}.sch"
-                ),
-            ]
-        )
-        if p.returncode:
-            sys.exit(f"klt netlist failed: {p.stdout} {p.stderr}")
-    finally:
-        if patched:
-            run(["git", "-C", str(REPO), "apply", "-R", str(PATCH)])
-    text = raw.read_text().replace(str(REPO) + os.sep, "")
-    text, _ = eval_xschem_exprs(text)
-    if "expr(" in text:
-        sys.exit("unevaluated expr() left in netlist")
-    return (
-        "\n".join(ln for ln in text.splitlines() if ln.strip().lower() != ".end") + "\n"
-    )
-
-
-def sub_line(body: str, prefix: str, new: str) -> str:
-    out, n = [], 0
-    for ln in body.splitlines():
-        if ln.split(" ")[0].upper() == prefix:
-            ln, n = new, n + 1
-        out.append(ln)
-    if n != 1:
-        sys.exit(f"expected exactly one {prefix} line, found {n}")
-    return "\n".join(out) + "\n"
-
-
-def deck(body: str, vsup: float) -> str:
-    return f"* DR-013 candidate PVT bench (issue #467)\n.param vsup={vsup}\n.option wnflag=1\n{body}.end\n"
-
-
-def base_request(
-    net: Path, pdk: dict, corners: list[tuple[str, float]], analysis: dict, meas: list
-) -> dict:
-    procs = sorted({p for p, _ in corners}, key=PROCESS.index)
-    temps = sorted({t for _, t in corners})
-    return {
-        "netlist": str(net),
-        "engine": "ngspice",
-        "models": {"pdk": pdk["variant"], "lib": pdk["ngspice_lib"]},
-        "corners": {"process": procs, "temperature_c": temps},
-        "analysis": analysis,
-        "measurements": meas,
-        "options": {"timeout_s": 300, "keep_artifacts": True},
-        "batch": {"capacity_wait_s": 3 * 3600},
-    }
-
-
-def submit(key: str, req_path: Path, out: Path, env: dict) -> dict:
-    od = out / "responses" / key
-    od.mkdir(parents=True)
-    try:
-        resp, _meta = run_klt_sim(
-            req_path,
-            od,
-            "batch",
-            env["PDK_ROOT"],
-            klt_exe=klt_binary("submit batch grids"),
-            require_corners=False,
-        )
-    except RuntimeError as exc:
-        return {"key": key, "error": str(exc)[-1500:] or "no JSON from klt sim"}
-    return {"key": key, "resp": resp}
 
 
 def main() -> int:
@@ -176,17 +79,8 @@ def main() -> int:
         help="candidate patch to apply for netlisting (default: DR-013 R_BIAS patch)",
     )
     args = ap.parse_args()
-    if args.patch:
-        global PATCH
-        PATCH = Path(args.patch).resolve()
-    if args.workers > 2:
-        sys.exit("host rule: no more than 2 workers")
     out = REPO / "sim" / "bias-retopo" / args.record_id
-    if out.exists():
-        sys.exit(f"refusing to overwrite existing record {out}")
-    pdk = json.loads((SIM / "pdk.json").read_text())
-    pdk_root = os.environ.get("PDK_ROOT") or str(Path.home() / ".volare")
-    env = {**os.environ, "PDK_ROOT": pdk_root}
+    pdk, pdk_root, env = fc.preamble(args.workers, out)
     (out / "requests").mkdir(parents=True)
 
     if args.corners:
@@ -200,17 +94,19 @@ def main() -> int:
     for p, t, v in pts:
         by_v.setdefault(v, []).append((p, t))
 
-    body = netlist(
-        "tb_psrr_dc" if args.kind == "psrr" else "tb_loop_gain",
-        args.design,
-        out / "requests",
-        pdk_root,
-    )
-    (
-        out
-        / "requests"
-        / f"{'tb_psrr_dc' if args.kind == 'psrr' else 'tb_loop_gain'}.raw.spice"
-    ).unlink()
+    patch = None
+    if args.design == "dr013":
+        patch = Path(args.patch).resolve() if args.patch else REPO / DR013_PATCH
+    historical_patch = {REPO / name: name for name in HISTORICAL_PATCHES}.get(patch)
+    checkout = historical_worktree(REPO) if historical_patch else nullcontext(REPO)
+    with checkout as repo:
+        body = fc.netlist(
+            "tb_psrr_dc" if args.kind == "psrr" else "tb_loop_gain",
+            out / "requests",
+            pdk_root,
+            patch=repo / historical_patch if historical_patch else patch,
+            repo=repo,
+        )
     jobs = []  # (key, meta, request path)
     if args.kind == "psrr":
         meas = [
@@ -220,110 +116,51 @@ def main() -> int:
         for v, cs in by_v.items():
             for load, r in PSRR_LOADS.items():
                 key = f"psrr-{load}-v{v:.2f}"
-                net = out / "requests" / f"{key}.spice"
-                net.write_text(
-                    deck(sub_line(body, "RLOAD", f"RLOAD VOUT 0 {r} m=1"), v)
-                )
-                rp = out / "requests" / f"{key}.json"
-                rp.write_text(
-                    json.dumps(
-                        base_request(
-                            net.resolve(),
-                            pdk,
-                            cs,
-                            {"kind": "ac", "args": "lin 3 1e3 1e5"},
-                            meas,
-                        ),
-                        indent=2,
-                    )
-                    + "\n"
+                rp = fc.write_request(
+                    out,
+                    key,
+                    fc.sub_line(body, "RLOAD", f"RLOAD VOUT 0 {r} m=1"),
+                    v,
+                    pdk,
+                    cs,
+                    analysis={"kind": "ac", "args": "lin 3 1e3 1e5"},
+                    meas=meas,
                 )
                 jobs.append((key, {"vsup": v, "load": load}, rp))
     else:
-        lines = body.splitlines()
-        i = max(
-            k for k, ln in enumerate(lines) if ln.strip().lower().startswith(".ends")
-        )
-        lines.insert(
-            i, "ELG_DEN LG_DEN 0 VREF FB 1"
-        )  # instrumentation only: v(lg_den) = v(vref) - v(fb)
-        body = "\n".join(lines) + "\n"
-        T = lambda n, m, u="": {
-            "name": n,
-            "unit": u,
-            "transfer": {"num": "v(xldo.fb)", "den": "v(xldo.lg_den)", "metric": m},
-        }
-        meas = [
-            T("pm", "phase_margin_deg", "deg"),
-            T("gm", "gain_margin_db", "dB"),
-            T("fc", "unity_crossing_hz", "Hz"),
-            T("dc", "low_frequency_magnitude"),
-        ]
+        body = fc.insert_loop_gain_probe(body)
+        meas = fc.LOOP_TRANSFER_MEAS
         for v, cs in by_v.items():
             for cn, cv in LOOP_COUT.items():
                 for en, ev in LOOP_ESR.items():
                     for ln_, lr in LOOP_LOAD.items():
                         key = f"loop-{cn}-{en}-{ln_}-v{v:.2f}"
-                        b = sub_line(body, "COUT", f"COUT VOUT VESR {cv} m=1")
-                        b = sub_line(b, "HESR", f"HESR VESRS 0 VESRSENSE {ev:g}")
-                        b = sub_line(b, "RLOAD", f"RLOAD VOUT 0 {lr} m=1")
-                        net = out / "requests" / f"{key}.spice"
-                        net.write_text(deck(b, v))
-                        rp = out / "requests" / f"{key}.json"
-                        rp.write_text(
-                            json.dumps(
-                                base_request(
-                                    net.resolve(),
-                                    pdk,
-                                    cs,
-                                    {"kind": "ac", "args": "dec 30 1e-2 1e9"},
-                                    meas,
-                                ),
-                                indent=2,
-                            )
-                            + "\n"
+                        b = fc.edit_loop_gain_leg(body, cv, lr, ev)
+                        rp = fc.write_request(
+                            out,
+                            key,
+                            b,
+                            v,
+                            pdk,
+                            cs,
+                            analysis={"kind": "ac", "args": "dec 30 1e-2 1e9"},
+                            meas=meas,
                         )
                         jobs.append(
                             (key, {"vsup": v, "cout": cn, "esr": en, "load": ln_}, rp)
                         )
 
     rows, errors = [], []
-    with ThreadPoolExecutor(max_workers=args.workers) as ex:
-        futs = [(k, m, ex.submit(submit, k, rp, out, env)) for k, m, rp in jobs]
-        for k, m, f in futs:
-            r = f.result()
-            if "error" in r:
-                errors.append({"key": k, "error": r["error"]})
-                print(
-                    f"{k}: SUBMIT FAILED (no local fallback): {r['error'][:300]}",
-                    flush=True,
-                )
-                continue
-            resp = r["resp"]
-            job = resp.get("environment", {}).get("remote", {}).get("job_id")
-            for c in resp["corners"]:
-                vals = {x["name"]: x["value"] for x in c["measurements"]}
-                rows.append(
-                    {
-                        **m,
-                        "key": k,
-                        "process": c["process"],
-                        "temp_c": c["temperature_c"],
-                        "status": c["status"],
-                        "job_id": job,
-                        **vals,
-                    }
-                )
-            print(
-                f"{k}: {resp['status']} ({resp['corner_count']} corners) job {job}",
-                flush=True,
-            )
+    for k, m, resp, job in fc.submit_all(jobs, out, env, args.workers, errors):
+        for c in resp["corners"]:
+            vals = {x["name"]: x["value"] for x in c["measurements"]}
+            rows.append({**fc.corner_base(k, m, c, job), **vals})
 
     (out / "summary.json").write_text(
         json.dumps({"design": args.design, "rows": rows, "errors": errors}, indent=1)
         + "\n"
     )
-    (out / "record.md").write_text(render(args, rows, errors, pts))
+    (out / "record.md").write_text(render(args, patch, rows, errors, pts))
     print(f"record: {out}")
     return 1 if errors else 0
 
@@ -332,13 +169,31 @@ def fnum(x, f="{:.2f}"):
     return "n/a" if x is None else f.format(x)
 
 
-def render(args, rows, errors, pts) -> str:
+def design_name(patch: Path | None) -> str:
+    """Name the circuit the netlister built, for the record: no patch is the
+    schematic of record; a patch is its path, repository-relative when it lives
+    in the repo (where `git apply` runs it) and absolute otherwise."""
+    if patch is None:
+        return "schematic of record"
+    try:
+        return f"`{patch.relative_to(REPO)}`"
+    except ValueError:
+        return f"`{patch}`"
+
+
+def render(args, patch, rows, errors, pts) -> str:
+    design = design_name(patch)
+    applied = (
+        "no candidate patch applied for netlisting"
+        if patch is None
+        else "candidate patch applied to the schematic for netlisting only, then reverted"
+    )
     head = [
-        f"# {'PSRR' if args.kind == 'psrr' else 'Loop-gain stability'} PVT grid, {args.design}: {args.record_id}",
+        f"# {'PSRR' if args.kind == 'psrr' else 'Loop-gain stability'} PVT grid, {design}: {args.record_id}",
         "",
-        "Issue #467 / DR-013. Executed through `klt sim --backend batch` (no local fallback); translation per the "
+        "Executed through `klt sim --backend batch` (no local fallback); translation per the "
         "`sim/bin/bias-retopo-pvt.py` docstring. Bounds are the unchanged ratified spec rows. Graded locally from raw responses.",
-        f"Design: `{args.design}` (`dr013` = `R_BIAS` res_xhigh_po W=0.42 L=211; `record` = schematic of record).",
+        f"Design: {design} ({applied}).",
         f"Points requested: {len(pts)}; rows returned: {len(rows)}; failed submits: {len(errors)}.",
         "",
     ]
@@ -347,8 +202,10 @@ def render(args, rows, errors, pts) -> str:
             f"- NOT ESTABLISHED: `{e['key']}` submit failed: {e['error'][:200]!r}"
         )
     if args.kind == "psrr":
+        limits = {name: lim for name, _, lim in PSRR_MEAS}
+        lim_1k, lim_100k = limits["p1k"], limits["p100k"]
         lines = [
-            "| load | VIN | process | T(C) | PSRR 1k (dB) | >50 | PSRR 100k (dB) | >20 |",
+            f"| load | VIN | process | T(C) | PSRR 1k (dB) | >{lim_1k:g} | PSRR 100k (dB) | >{lim_100k:g} |",
             "|---|---|---|---|---|---|---|---|",
         ]
         worst = {}
@@ -363,8 +220,8 @@ def render(args, rows, errors, pts) -> str:
         ):
             a = None if r.get("p1k") is None else -r["p1k"]
             b = None if r.get("p100k") is None else -r["p100k"]
-            ga = "PASS" if a is not None and a > 50 else "FAIL"
-            gb = "PASS" if b is not None and b > 20 else "FAIL"
+            ga = "PASS" if a is not None and a > lim_1k else "FAIL"
+            gb = "PASS" if b is not None and b > lim_100k else "FAIL"
             lines.append(
                 f"| {r['load']} | {r['vsup']:.2f} | {r['process']} | {r['temp_c']:g} | {fnum(a)} | {ga} | {fnum(b)} | {gb} |"
             )
@@ -401,8 +258,8 @@ def render(args, rows, errors, pts) -> str:
         at = lambda r: f"{r['process']}/{r['temp_c']:g}C/{r['vsup']:.2f}V"
         wp = min(okp, key=lambda r: r["pm"]) if okp else None
         wg = min(okg, key=lambda r: r["gm"]) if okg else None
-        npm = sum(r["pm"] < PM_MIN for r in okp)
-        ngm = sum(r["gm"] < GM_MIN for r in okg)
+        npm = sum(r["pm"] < fc.PM_MIN for r in okp)
+        ngm = sum(r["gm"] < fc.GM_MIN for r in okg)
         pm_fail += npm
         gm_fail += ngm
         head.append(
@@ -413,7 +270,7 @@ def render(args, rows, errors, pts) -> str:
     unav_gm = sum(r.get("gm") is None for r in rows)
     head += [
         "",
-        f"Total PM<{PM_MIN:g} deg points: {pm_fail}; GM<{GM_MIN:g} dB points: {gm_fail}. "
+        f"Total PM<{fc.PM_MIN:g} deg points: {pm_fail}; GM<{fc.GM_MIN:g} dB points: {gm_fail}. "
         f"Unavailable (reported, not inferred, never counted as pass): PM at {unav_pm} points, GM at {unav_gm} points "
         "(klt `transfer_metric_unavailable`, typically `no_downward_phase_crossing`: the loop phase never reaches -180 deg in the band).",
         "Every per-point value is in `summary.json`.",

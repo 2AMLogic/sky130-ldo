@@ -10,11 +10,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 BIN_DIR = Path(__file__).resolve().parents[1] / "bin"
+SIM_BIN_DIR = BIN_DIR.parent.parent / "sim" / "bin"
 sys.path.insert(0, str(BIN_DIR))
 
-from _record_common import git, run_klt_json  # noqa: E402
+from _layout_record_common import git, run_klt_json  # noqa: E402
 from _layout_script_loader import load_script  # noqa: E402
 
 
@@ -61,6 +63,33 @@ class GitTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaises(Exception):
                 git(Path(d), "rev-parse", "HEAD")
+
+
+class ImportNameCoexistenceTest(unittest.TestCase):
+    """Regression for issue #829: `layout/bin` and `sim/bin` both used to hold a
+    `_record_common.py`, so whichever was cached first under that bare name
+    broke every later `from _record_common import ...` aimed at the other."""
+
+    def test_sim_bin_helpers_import_after_the_layout_helper(self):
+        import _layout_record_common as layout_rc
+        self.assertEqual(Path(layout_rc.__file__).resolve(), (BIN_DIR / "_layout_record_common.py").resolve())
+        with mock.patch.dict(sys.modules), mock.patch.object(sys, "path", [str(SIM_BIN_DIR)] + sys.path):
+            for name in ("_record_common", "_batch_backend", "_pdk_env"):
+                sys.modules.pop(name, None)
+            import _record_common
+            import _batch_backend
+            import _pdk_env
+            for mod in (_record_common, _batch_backend, _pdk_env):
+                self.assertEqual(Path(mod.__file__).resolve().parent, SIM_BIN_DIR.resolve())
+            self.assertTrue(callable(_record_common.is_finite_number))
+            self.assertFalse(hasattr(layout_rc, "is_finite_number"))
+            self.assertTrue(callable(_batch_backend.spiceinit_lines))
+            self.assertTrue(callable(_pdk_env.load_pin))
+
+    def test_layout_bin_and_sim_bin_share_no_py_basenames(self):
+        layout_py = {p.name for p in BIN_DIR.glob("*.py")}
+        sim_py = {p.name for p in SIM_BIN_DIR.glob("*.py")}
+        self.assertEqual(layout_py & sim_py, set())
 
 
 if __name__ == "__main__":

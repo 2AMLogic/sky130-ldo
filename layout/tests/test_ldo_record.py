@@ -21,6 +21,7 @@ BIN_DIR = Path(__file__).resolve().parents[1] / "bin"
 sys.path.insert(0, str(BIN_DIR))
 
 import _official_drc as od  # noqa: E402
+from test_gds_area import boundary, stream, struct_  # noqa: E402
 
 CELL = "ldo_core"
 
@@ -196,10 +197,48 @@ class RenderEndToEndTests(unittest.TestCase):
         )
         klt.chmod(klt.stat().st_mode | stat.S_IXUSR)
         self.klt = klt
+        # One MOS, one schematic capacitor drawn as an overlay block (#461),
+        # and a tiny routed GDS for the bounding-rectangle line.
         (self.out / "floorplan.json").write_text(
-            json.dumps({"device_count": 1, "routing": {"net_count": 1, "terminal_count": 2}})
+            json.dumps(
+                {
+                    "device_count": 1,
+                    "mos_count": 1,
+                    "res_count": 0,
+                    "cap_count": 1,
+                    "undrawn_elements": [],
+                    "devices": [],
+                    "capacitors": {
+                        "blocks": [
+                            {
+                                "name": "C_X",
+                                "plates": {"outer": "VIN", "inner": "N"},
+                                "rows": 1,
+                                "cols": 1,
+                                "unit_side_um": 2.0,
+                                "planned_total_f": 1e-12,
+                                "target_f": 1e-12,
+                                "planned_rel_error": 0.0,
+                                "x0_um": 0.0,
+                                "y0_um": 0.0,
+                                "x1_um": 7.0,
+                                "y1_um": 3.0,
+                            }
+                        ],
+                        "total_block_um2": 21.0,
+                        "total_mim_footprint_um2": 4.0,
+                        "max_abs_rel_error": 0.0,
+                        "met3_rail_zone": {"x0_um": 50.0, "y0_um": 10.0, "x1_um": 60.0, "y1_um": 20.0},
+                        "landings": {"VIN": [1.0]},
+                    },
+                    "routing": {"net_count": 1, "terminal_count": 2},
+                }
+            )
         )
         (self.out / "compose.json").write_text(json.dumps({"blocks": [{"id": "M"}], "unrouted_nets": []}))
+        (self.out / f"{CELL}.gds").write_bytes(
+            stream(struct_(CELL, boundary(0, 0, 10000, 5000)), dbu_um=0.001)
+        )
 
     def tearDown(self):
         self._t.cleanup()
@@ -227,6 +266,25 @@ class RenderEndToEndTests(unittest.TestCase):
         p = self.render(report=lyrdb())
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("## Overall verdict: PASS", p.stdout)
+        self.assertIn("## Capacitors: stacked-MiM overlay (issue #461)", p.stdout)
+        self.assertIn("`C_X` | VIN / N | 1x1 | 2.0 |", p.stdout)
+
+    def test_routed_bounding_rectangle_is_measured_from_the_gds(self):
+        p = self.render(report=lyrdb())
+        self.assertIn("Routed bounding rectangle", p.stdout)
+        self.assertIn("10.000 um x 5.000 um = **0.000050 mm^2** (PASS", p.stdout)
+
+    def test_a_floorplan_without_the_capacitor_overlay_fails(self):
+        fp = json.loads((self.out / "floorplan.json").read_text())
+        fp["cap_count"] = 0
+        fp["capacitors"]["blocks"] = []
+        fp["undrawn_elements"] = ["C_X VIN N 1p m=1"]
+        (self.out / "floorplan.json").write_text(json.dumps(fp))
+        p = self.render(report=lyrdb())
+        self.assertEqual(p.returncode, 1, p.stderr)
+        self.assertIn("## Overall verdict: FAIL", p.stdout)
+        self.assertIn("[ ] Every schematic capacitor is drawn", p.stdout)
+        self.assertIn("[ ] Every schematic MOS/resistor device has exactly one placed", p.stdout)
 
     def test_one_official_marker_is_fail_nonzero_with_counts(self):
         p = self.render(report=lyrdb([("m2.5", POLY)]))

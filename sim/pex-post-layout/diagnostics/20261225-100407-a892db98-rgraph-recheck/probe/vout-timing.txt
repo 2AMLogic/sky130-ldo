@@ -1,0 +1,17 @@
+Transcribed from the session console: the trace file itself was reused by a
+later probe run and is not preserved. Command: probe_timing.py with the
+raised-caps flags, its own --outdir. The script is committed as last run; for
+this run its solve-log threshold was 3000 nodes (now 1000).
+
+[    15.2s] landings 5884 pieces 101989 ports 51
+[    16.3s] attach calls 20
+[    28.5s] attach calls 200
+[   143.5s] attach calls 2000
+[   774.0s] landings done
+[   775.3s] build_resistance_graph ok nodes 113808 edges 211646 secs 761.6
+[   776.8s] solve nodes 113808 edges 211646 secs 1.0      (component grouping)
+
+The first injection solve started at about 777 s and had not returned when the
+probe was stopped at about 2650 s (stack still in _ir_solver_pcg.pcg), so one
+solve exceeded about 31 minutes. The net is VOUT: its port, landing and piece
+counts match the VOUT line of sizes.txt.

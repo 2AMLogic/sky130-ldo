@@ -1,0 +1,49 @@
+* klt sim -- generated corner deck, do not edit
+.lib /opt/pdk/sky130A/libs.tech/combined/sky130.lib.spice fs
+.include /var/tmp/eda-job-klt-sim-f0f71d2e5788/inputs/netlist.cir
+.temp 125.0
+.meas tran rbias avg i(v.xldo.v_s_rbias) from=199m to=200m
+.meas tran biasp1 avg i(v.xldo.v_s_biasp1) from=199m to=200m
+.meas tran tail avg i(v.xldo.v_s_tail) from=199m to=200m
+.meas tran mirp1 avg i(v.xldo.v_s_mirp1) from=199m to=200m
+.meas tran mirp2 avg i(v.xldo.v_s_mirp2) from=199m to=200m
+.meas tran pass avg i(v.xldo.v_s_pass) from=199m to=200m
+.meas tran sense avg i(v.xldo.v_s_sense) from=199m to=200m
+.meas tran clp avg i(v.xldo.v_s_clp) from=199m to=200m
+.meas tran tsps avg i(v.xldo.v_s_tsps) from=199m to=200m
+.meas tran tspr avg i(v.xldo.v_s_tspr) from=199m to=200m
+.meas tran rcd1 avg i(v.xldo.v_s_rcd1) from=199m to=200m
+.meas tran rcd2 avg i(v.xldo.v_s_rcd2) from=199m to=200m
+.meas tran rcc1 avg i(v.xldo.v_s_rcc1) from=199m to=200m
+.meas tran rcc2 avg i(v.xldo.v_s_rcc2) from=199m to=200m
+.meas tran sschg avg i(v.xldo.v_s_sschg) from=199m to=200m
+.meas tran biasn1 avg i(v.xldo.v_s_biasn1) from=199m to=200m
+.meas tran biasn2 avg i(v.xldo.v_s_biasn2) from=199m to=200m
+.meas tran in1 avg i(v.xldo.v_s_in1) from=199m to=200m
+.meas tran in2 avg i(v.xldo.v_s_in2) from=199m to=200m
+.meas tran in2s avg i(v.xldo.v_s_in2s) from=199m to=200m
+.meas tran mir1 avg i(v.xldo.v_s_mir1) from=199m to=200m
+.meas tran mir2 avg i(v.xldo.v_s_mir2) from=199m to=200m
+.meas tran mir3 avg i(v.xldo.v_s_mir3) from=199m to=200m
+.meas tran mir4 avg i(v.xldo.v_s_mir4) from=199m to=200m
+.meas tran cln1 avg i(v.xldo.v_s_cln1) from=199m to=200m
+.meas tran cln2 avg i(v.xldo.v_s_cln2) from=199m to=200m
+.meas tran tsd1 avg i(v.xldo.v_s_tsd1) from=199m to=200m
+.meas tran tsd2 avg i(v.xldo.v_s_tsd2) from=199m to=200m
+.meas tran tsr1 avg i(v.xldo.v_s_tsr1) from=199m to=200m
+.meas tran rctail avg i(v.xldo.v_s_rctail) from=199m to=200m
+.meas tran rcn1 avg i(v.xldo.v_s_rcn1) from=199m to=200m
+.meas tran rcn2 avg i(v.xldo.v_s_rcn2) from=199m to=200m
+.meas tran rcos avg i(v.xldo.v_s_rcos) from=199m to=200m
+.meas tran enn avg i(v.xldo.v_s_enn) from=199m to=200m
+.meas tran fb avg i(v.xldo.v_s_fb) from=199m to=200m
+.meas tran vvin avg i(vvin) from=199m to=200m
+.meas tran vout avg v(vout) from=199m to=200m
+.meas tran ven avg i(ven) from=199m to=200m
+.meas tran vvref avg i(vvref) from=199m to=200m
+.control
+save all
+tran 10u 200m uic
+quit
+.endc
+.end
