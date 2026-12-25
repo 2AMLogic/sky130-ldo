@@ -1307,7 +1307,7 @@ _TABLE_FRESHNESS_RE = re.compile(rf"^(\|[^\n]*\| ){_FRESHNESS_TOKENS}( \|)$", re
 # of those continuations -- never at a period *inside* the freshness prose
 # (a PDK error string can contain one).
 _DETAIL_FRESHNESS_RE = re.compile(
-    rf"(Freshness: ){_FRESHNESS_TOKENS}.*?\.(?=$| Failing measurement\(s\)| \*\*PVT subset| COUT/ESR window coverage)",
+    rf"(Freshness: ){_FRESHNESS_TOKENS}.*?\.(?=$| Failing measurement\(s\)| \*\*PVT subset| \*\*Single-point MC| COUT/ESR window coverage)",
     re.MULTILINE,
 )
 

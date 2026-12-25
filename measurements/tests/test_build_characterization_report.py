@@ -1122,6 +1122,23 @@ class TestNormalizeSimFreshness(unittest.TestCase):
     a normaliser that ate too much would pass vacuously and reinstate the #215
     blind spot this gate exists to close."""
 
+    def test_mc_scope_clause_does_not_block_freshness_normalisation(self):
+        """PR #633 review: the single-point-MC clause follows the Freshness
+        sentence, so two machines' verdicts must still collapse together."""
+        def report(prose):
+            return _report_fixture(sim_freshness_prose=prose).replace(
+                "45/45 corner(s) PASS. Freshness: " + prose + ".",
+                "45/45 corner(s) PASS. Freshness: " + prose + ". "
+                "**Single-point MC, not a PVT or load sweep** \u2014 one point",
+            )
+
+        pdk_side = report("STALE (a live xschem re-netlist no longer matches)")
+        self.assertIn("**Single-point MC", pdk_side)
+        self.assertEqual(
+            bcr.normalize_sim_freshness(pdk_side),
+            bcr.normalize_sim_freshness(report("unverified: PDK/toolchain unavailable")),
+        )
+
     def test_normalizes_every_sim_freshness_token_in_the_table(self):
         out = bcr.normalize_sim_freshness(_report_fixture())
         header, _, body = out.partition(bcr.LAYOUT_SECTION_HEADING)
