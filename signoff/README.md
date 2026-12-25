@@ -964,10 +964,9 @@ In dependency order, not effort order:
    [klayout-tools#6899](https://github.com/2AMLogic/klayout-tools/issues/6899)'s
    opt-in graph netlist mode (in scope for `klt pex`; #5894 / PR #6053 echo
    and document only). **Both filings have since closed as completed** —
-   #6964 on 2026-11-23 and #6899 on 2026-11-24 — so item 7 is no longer
-   waiting on the tool, and the 1-of-28 reading above is that diagnostic's,
-   not a measurement of a build carrying both changes. **That recheck has now run** (2026-12-25,
-   issue #1033, `klt` 0.10.10, compact-core GDS):
+   #6964 on 2026-11-23 and #6899 on 2026-11-24 — and the 1-of-28 reading above
+   is that diagnostic's, not a measurement of a build carrying both changes.
+   **The recheck on such a build has now run** (2026-12-25, issue #1033, `klt` 0.10.10, compact-core GDS):
    `sim/pex-post-layout/diagnostics/20261225-100407-a892db98-rgraph-recheck/`.
    With `--resistance-network`, **19 of 31 nets are graph-derived** at default
    caps, and **`VIN` and `VOUT` are not among them**. Both fall back with
