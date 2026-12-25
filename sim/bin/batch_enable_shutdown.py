@@ -51,7 +51,7 @@ from batch_current_limit import (  # re-exported: callers reach these as `bes.<n
 )
 
 __all__ = [
-    "EnableShutdownTranslationError", "Leg", "OP2_ALTERS", "OP3_ALTERS",
+    "EnableShutdownTranslationError", "Leg", "NODESET_CARD", "OP2_ALTERS", "OP3_ALTERS",
     "OP_STEP_NAMES", "TRAN_STEP_NAME", "card_refs", "chained_steps",
     "check_measurements", "parse_deck", "request_measurements", "split_measurements",
     "step_result_names",
@@ -59,6 +59,13 @@ __all__ = [
 
 TRAN_STEP_NAME = "tran1"
 OP_STEP_NAMES = ("op1", "op2", "op3")
+
+# IC_SEED in tb_enable_shutdown.sch. EN is low at all four operating
+# points, but the output and its divider taps move with the forcing branch.
+NODESET_CARD = (
+    ".nodeset v(xldo.EA_OUT)={vsup} v(xldo.BIASP)={vsup} v(xldo.CL_CMP)={vsup} "
+    "v(xldo.TS_CMP)={vsup} v(xldo.PB)={vsup}"
+)
 
 # `alter rforce = 1m` (op2) then `alter vforce = 1.8` (op3), pinned by value.
 OP2_ALTERS = (("rforce", 1e-3),)
