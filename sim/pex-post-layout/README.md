@@ -499,14 +499,8 @@ the new upstream filing).
   [klayout-tools#6917](https://github.com/2AMLogic/klayout-tools/issues/6917),
   #6899's declared dependency (closed 2026-11-22). A per-net census table
   was posted on #5894 as cross-confirmation of its inferred selection rule.
-  **Next step for item 7 is local, not an upstream wait** (as of
-  2026-12-21): re-run the resistance-graph recheck on the compact-core GDS
-  (`layout/ldo-core/reports/LATEST`, `20261215-204213-e1483423` at this
-  writing) with a `klt` build carrying those changes, and count the
-  graph-derived nets. No such run exists yet — this diagnostic is still the
-  newest entry under `diagnostics/`, and nothing has been measured on the
-  compact core. The closures alone do not meet the re-mint condition below;
-  item 7 stays `unmet` and its citation stays put.
+  The closures alone do not meet the re-mint condition below. The local
+  recheck they called for has since run; see the 2026-12-25 update below.
 - **Re-mint condition (unchanged in substance, now with named
   prerequisites):** a klt build on which `VIN` and `VOUT` are graph-derived
   and the 45 full-load rows return a physical extracted `VOUT` — which needs
@@ -515,6 +509,24 @@ the new upstream filing).
   deck values). Then the 45-corner record mints via the batch backend
   (sharding per closed #623) as a *new* append-only record, and the item-7
   citation moves through its own issue — nothing was re-pointed here.
+
+**Update (2026-12-25, issue #1033): rechecked on the compact core — `VIN` and
+`VOUT` are still not graph-derived.** Extraction only, `klt` 0.10.10 with
+`--resistance-graph --resistance-network`, on
+`layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.gds`. Evidence:
+`diagnostics/20261225-100407-a892db98-rgraph-recheck/`.
+
+- At default caps **19 of 31 nets are graph-derived**; `VIN` and `VOUT` both
+  fall back with `graph_too_large`.
+- With the terminal, node and edge caps raised (mesh-cell cap at default), 20
+  of 31 are graph-derived; the one net that moves is `EA_OUT`.
+- With all four caps raised the extraction **did not finish** in 6000 s and
+  wrote no report, so neither rail has a graph-derived value or a fallback
+  reason from that leg.
+- Item 7 now waits upstream on
+  [klayout-tools#11173](https://github.com/2AMLogic/klayout-tools/issues/11173).
+  The re-mint condition above is **still unmet**: no bench was run, no record
+  was minted and no citation moved.
 
 **Limits are declared as of this record (issue #154).** All three measurements
 now carry `limits`, so a `delta[]` row's `pass` means the extracted value sits

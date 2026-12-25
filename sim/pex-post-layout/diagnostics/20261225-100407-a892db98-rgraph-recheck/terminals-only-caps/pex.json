@@ -1,0 +1,4028 @@
+{
+  "schema_version": 2,
+  "status": "not_checked",
+  "layout": {
+    "path": "layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.gds",
+    "scope": "repo"
+  },
+  "netlist": {
+    "path": "sim/pex-post-layout/diagnostics/20261225-100407-a892db98-rgraph-recheck/terminals-only-caps/ldo_core.pex.spice",
+    "scope": "repo"
+  },
+  "reference_netlist": {
+    "path": null,
+    "scope": "absent"
+  },
+  "reference_netlist_sha256": null,
+  "extraction": {
+    "deck": "sky130",
+    "netlist_adaptation": null,
+    "device_count": 207,
+    "net_count": 31,
+    "netlist_sha256": "e55882876178b83ea1d96ae95ae60e8a9c0a323b810cbacab7b0d3890f53b857",
+    "model": {
+      "capacitance": "net-to-ground for every net's own (non-coupled) area/perimeter, plus net-to-net for the vertical-overlap coupling `coupling` describes below -- a coupled net pair gets a direct capacitor between their two hub nodes, not just capacitors to the deck's ground/substrate net",
+      "coupling": "vertical overlap (crossover) unconditionally -- where one net's conductor on an adjacent metal level sits directly over another *distinct* net's conductor, that overlap area is charged between the two nets instead of to ground (issue #760) -- plus lateral (same-layer, sidewall) coupling, but only for a net pair naming one of the caller's declared `--critical-net` nets (issue #976): facing-edge length within that layer's own minimum-spacing lookback is charged between the two nets, *additively* (not deducted from either net's substrate fringe term, unlike the vertical case -- a known simplification). Any same-layer pair with neither side named `--critical-net`, and fringe shielding in general, are still not modelled",
+      "resistance": "single lumped series resistance per net, distributed as a star across that net's device terminals (issue #592) -- not a per-segment, distributed RC ladder, *unless* `--distributed-rc` names this net via `--critical-net` (issue #977, Epic #709 Phase 2b): then the net's terminals are ordered along their approximate physical spread and its total R/C is broken into a chain of per-segment resistors (segment length proportional to inter-terminal distance) with a ground capacitor at each terminal node (proportional to its adjacent segment length/2), instead of one star hub -- still an approximation (terminal position is a device-placement proxy, not true per-segment routing geometry), but a strictly finer-grained one than the single-hub star",
+      "frequency": "quasi-static -- one frequency-independent R and C per net; no skin effect, no distributed transmission-line behavior",
+      "resistance_network": "opt-in (klt pex --resistance-network): every net whose resistance graph solved ok with 3+ terminals and whose graph ports map to its emitted terminals carries the Kron-reduced terminal network in place of the star (per net: resistance_graph.network); all other nets keep the model this block describes"
+    },
+    "critical_nets": [],
+    "distributed_rc": false,
+    "mom_rlc_override": null,
+    "label_layers": null,
+    "device_models": null,
+    "device_classes": [
+      "nfet",
+      "pfet",
+      "pnp",
+      "sky130_fd_pr__model__cap_mim",
+      "sky130_fd_pr__model__cap_mim_m4",
+      "resistor",
+      "diode_pw2nd_05v5",
+      "diode_pw2nd_05v5_lvt",
+      "diode_pw2nd_05v5_nvt",
+      "diode_pw2nd_11v0",
+      "diode_pd2nw_05v5",
+      "diode_pd2nw_05v5_lvt",
+      "diode_pd2nw_05v5_hvt",
+      "diode_pd2nw_11v0"
+    ],
+    "unsupported_devices": [],
+    "rename_declared_pins": false,
+    "tie_declared_pins": false,
+    "pdk": {
+      "variant": "sky130A",
+      "root": {
+        "path": null,
+        "scope": "external"
+      },
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "substrate_dc_tie": {
+      "resistance_ohm": 1000000000000.0,
+      "mode": "shunt",
+      "nets": [
+        {
+          "net": "vsubs",
+          "device": "Rvsubs_dctie"
+        }
+      ],
+      "node_scope": "global",
+      "reference_node": "0"
+    },
+    "parasitic_integrity": {
+      "short_threshold_ohm": 1.0,
+      "cap_tolerance": {
+        "absolute_ff": 1e-06,
+        "relative": 1e-09
+      },
+      "max_detail_items": 20,
+      "nets_checked": 31,
+      "nets_with_findings": 0,
+      "open_nets": 0,
+      "island_components": 0,
+      "orphan_nodes": 0,
+      "suspicious_resistors": 0,
+      "short_candidates": 0,
+      "capacitance_mismatches": 0,
+      "poly_dominant_nets": 0,
+      "nets": [
+        {
+          "net": "\\$27",
+          "net_id": 27,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 1.716729,
+              "computed_ff": 1.716729,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 17.0891,
+              "metal_resistance_ohm": 27.9273,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 2,
+              "non_gate_terminals": [
+                "$207.A",
+                "$206.A"
+              ],
+              "details_truncated": false,
+              "reason": null
+            }
+          }
+        },
+        {
+          "net": "\\$28",
+          "net_id": 28,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 1.716729,
+              "computed_ff": 1.716729,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 17.0891,
+              "metal_resistance_ohm": 27.9273,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 2,
+              "non_gate_terminals": [
+                "$204.B",
+                "$203.B"
+              ],
+              "details_truncated": false,
+              "reason": null
+            }
+          }
+        },
+        {
+          "net": "\\$29",
+          "net_id": 29,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 1.716729,
+              "computed_ff": 1.716729,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 17.0891,
+              "metal_resistance_ohm": 27.9273,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 2,
+              "non_gate_terminals": [
+                "$205.A",
+                "$201.A"
+              ],
+              "details_truncated": false,
+              "reason": null
+            }
+          }
+        },
+        {
+          "net": "0",
+          "net_id": 32,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 99.516623,
+              "computed_ff": 99.516623,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 8.5445,
+              "metal_resistance_ohm": 3443.1648,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 40,
+              "non_gate_terminals": [
+                "$200.W",
+                "$207.W",
+                "$206.W",
+                "$204.W",
+                "$203.W",
+                "$201.W",
+                "$205.W",
+                "$202.W",
+                "$1.B",
+                "$2.B",
+                "$3.B",
+                "$4.B",
+                "$5.B",
+                "$6.B",
+                "$7.B",
+                "$8.B",
+                "$9.B",
+                "$10.B",
+                "$11.B",
+                "$12.B"
+              ],
+              "details_truncated": true,
+              "reason": null
+            }
+          }
+        },
+        {
+          "net": "AMP_ENN",
+          "net_id": 20,
+          "rc_model": "reduced",
+          "integrity": {
+            "open": {
+              "status": "pass",
+              "reason": null,
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 32.434509,
+              "computed_ff": 32.434509,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 0.0,
+              "metal_resistance_ohm": 11403.392,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 11,
+              "non_gate_terminals": [
+                "$11.S",
+                "$17.S",
+                "$5.S",
+                "$1.S",
+                "$4.S",
+                "$2.S",
+                "$19.S",
+                "$12.S",
+                "$13.S",
+                "$14.S",
+                "$10.D"
+              ],
+              "details_truncated": false,
+              "reason": "reduced network: the legs come from the solved resistance graph, not the lumped role sum"
+            }
+          }
+        },
+        {
+          "net": "BIASP",
+          "net_id": 19,
+          "rc_model": "reduced",
+          "integrity": {
+            "open": {
+              "status": "pass",
+              "reason": null,
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 39.623895,
+              "computed_ff": 39.623895,
+              "delta_ff": -0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 8565.5274,
+              "metal_resistance_ohm": 3527.7138,
+              "poly_dead_end_ohm": 8565.5274,
+              "gate_terminal_count": 6,
+              "non_gate_terminal_count": 3,
+              "non_gate_terminals": [
+                "$8.D",
+                "$20.D",
+                "$21.D"
+              ],
+              "details_truncated": false,
+              "reason": "reduced network: the legs come from the solved resistance graph, not the lumped role sum"
+            }
+          }
+        },
+        {
+          "net": "BIAS_ENN",
+          "net_id": 17,
+          "rc_model": "reduced",
+          "integrity": {
+            "open": {
+              "status": "pass",
+              "reason": null,
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 5.077991,
+              "computed_ff": 5.077991,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 0.0,
+              "metal_resistance_ohm": 2017.3461,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 3,
+              "non_gate_terminals": [
+                "$7.S",
+                "$9.D",
+                "$8.S"
+              ],
+              "details_truncated": false,
+              "reason": "reduced network: the legs come from the solved resistance graph, not the lumped role sum"
+            }
+          }
+        },
+        {
+          "net": "CL_CMP",
+          "net_id": 11,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 49.556818,
+              "computed_ff": 49.556818,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 295.3624,
+              "metal_resistance_ohm": 3443.9187,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 1,
+              "non_gate_terminal_count": 5,
+              "non_gate_terminals": [
+                "$5.D",
+                "$198.A",
+                "$147.B",
+                "$24.D",
+                "$33.D"
+              ],
+              "details_truncated": false,
+              "reason": null
+            }
+          }
+        },
+        {
+          "net": "CL_SNS",
+          "net_id": 13,
+          "rc_model": "reduced",
+          "integrity": {
+            "open": {
+              "status": "pass",
+              "reason": null,
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 21.130621,
+              "computed_ff": 21.130621,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 1189.588,
+              "metal_resistance_ohm": 2657.3378,
+              "poly_dead_end_ohm": 1189.588,
+              "gate_terminal_count": 2,
+              "non_gate_terminal_count": 2,
+              "non_gate_terminals": [
+                "$17.D",
+                "$32.D"
+              ],
+              "details_truncated": false,
+              "reason": "reduced network: the legs come from the solved resistance graph, not the lumped role sum"
+            }
+          }
+        },
+        {
+          "net": "EA_CZ",
+          "net_id": 2,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 374.848681,
+              "computed_ff": 374.848681,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 8.5445,
+              "metal_resistance_ohm": 521.9906,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 91,
+              "non_gate_terminals": [
+                "$149.A",
+                "$98.B",
+                "$202.A",
+                "$138.B",
+                "$134.B",
+                "$118.B",
+                "$135.B",
+                "$136.B",
+                "$137.B",
+                "$120.B",
+                "$142.B",
+                "$125.B",
+                "$141.B",
+                "$116.B",
+                "$128.B",
+                "$127.B",
+                "$126.B",
+                "$117.B",
+                "$124.B",
+                "$123.B"
+              ],
+              "details_truncated": true,
+              "reason": null
+            }
+          }
+        },
+        {
+          "net": "EA_D1",
+          "net_id": 15,
+          "rc_model": "reduced",
+          "integrity": {
+            "open": {
+              "status": "pass",
+              "reason": null,
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 21.557911,
+              "computed_ff": 21.557911,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 4895.223,
+              "metal_resistance_ohm": 2233.7345,
+              "poly_dead_end_ohm": 4895.223,
+              "gate_terminal_count": 2,
+              "non_gate_terminal_count": 2,
+              "non_gate_terminals": [
+                "$27.D",
+                "$11.D"
+              ],
+              "details_truncated": false,
+              "reason": "reduced network: the legs come from the solved resistance graph, not the lumped role sum"
+            }
+          }
+        },
+        {
+          "net": "EA_D2",
+          "net_id": 16,
+          "rc_model": "reduced",
+          "integrity": {
+            "open": {
+              "status": "pass",
+              "reason": null,
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 24.784459,
+              "computed_ff": 24.784459,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 4895.223,
+              "metal_resistance_ohm": 3303.3773,
+              "poly_dead_end_ohm": 4895.223,
+              "gate_terminal_count": 2,
+              "non_gate_terminal_count": 3,
+              "non_gate_terminals": [
+                "$31.D",
+                "$28.D",
+                "$13.D"
+              ],
+              "details_truncated": false,
+              "reason": "reduced network: the legs come from the solved resistance graph, not the lumped role sum"
+            }
+          }
+        },
+        {
+          "net": "EA_OUT",
+          "net_id": 22,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 520.606765,
+              "computed_ff": 520.606765,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 15072.026,
+              "metal_resistance_ohm": 15113.6869,
+              "poly_dead_end_ohm": 15063.4815,
+              "gate_terminal_count": 51,
+              "non_gate_terminal_count": 6,
+              "non_gate_terminals": [
+                "$12.D",
+                "$22.D",
+                "$34.D",
+                "$202.B",
+                "$39.D",
+                "$30.D"
+              ],
+              "details_truncated": false,
+              "reason": null
+            }
+          }
+        },
+        {
+          "net": "EA_TAIL",
+          "net_id": 3,
+          "rc_model": "reduced",
+          "integrity": {
+            "open": {
+              "status": "pass",
+              "reason": null,
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 17.202097,
+              "computed_ff": 17.202097,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 0.0,
+              "metal_resistance_ohm": 7210.162,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 4,
+              "non_gate_terminals": [
+                "$26.D",
+                "$27.S",
+                "$31.S",
+                "$28.S"
+              ],
+              "details_truncated": false,
+              "reason": "reduced network: the legs come from the solved resistance graph, not the lumped role sum"
+            }
+          }
+        },
+        {
+          "net": "EN",
+          "net_id": 18,
+          "rc_model": "reduced",
+          "integrity": {
+            "open": {
+              "status": "pass",
+              "reason": null,
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 43.238079,
+              "computed_ff": 43.238079,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 3544.3486,
+              "metal_resistance_ohm": 2084.7229,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 12,
+              "non_gate_terminal_count": 0,
+              "non_gate_terminals": [],
+              "details_truncated": false,
+              "reason": "reduced network: the legs come from the solved resistance graph, not the lumped role sum"
+            }
+          }
+        },
+        {
+          "net": "ENB",
+          "net_id": 14,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 16.455462,
+              "computed_ff": 16.455462,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 295.3624,
+              "metal_resistance_ohm": 2309.4801,
+              "poly_dead_end_ohm": 295.3624,
+              "gate_terminal_count": 1,
+              "non_gate_terminal_count": 2,
+              "non_gate_terminals": [
+                "$3.D",
+                "$35.D"
+              ],
+              "details_truncated": false,
+              "reason": null
+            }
+          }
+        },
+        {
+          "net": "FB",
+          "net_id": 21,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 21.222556,
+              "computed_ff": 21.222556,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 1218.9894,
+              "metal_resistance_ohm": 2798.4773,
+              "poly_dead_end_ohm": 1201.9003,
+              "gate_terminal_count": 1,
+              "non_gate_terminal_count": 2,
+              "non_gate_terminals": [
+                "$207.B",
+                "$201.B"
+              ],
+              "details_truncated": false,
+              "reason": null
+            }
+          }
+        },
+        {
+          "net": "NB",
+          "net_id": 23,
+          "rc_model": "reduced",
+          "integrity": {
+            "open": {
+              "status": "pass",
+              "reason": null,
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 41.057355,
+              "computed_ff": 41.057355,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 2994.8268,
+              "metal_resistance_ohm": 1181.3713,
+              "poly_dead_end_ohm": 2986.2823,
+              "gate_terminal_count": 4,
+              "non_gate_terminal_count": 2,
+              "non_gate_terminals": [
+                "$7.D",
+                "$200.A"
+              ],
+              "details_truncated": false,
+              "reason": "reduced network: the legs come from the solved resistance graph, not the lumped role sum"
+            }
+          }
+        },
+        {
+          "net": "N_FBB",
+          "net_id": 25,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 12.399798,
+              "computed_ff": 12.399798,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 17.0891,
+              "metal_resistance_ohm": 2263.3308,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 2,
+              "non_gate_terminals": [
+                "$206.B",
+                "$204.A"
+              ],
+              "details_truncated": false,
+              "reason": null
+            }
+          }
+        },
+        {
+          "net": "PB",
+          "net_id": 12,
+          "rc_model": "reduced",
+          "integrity": {
+            "open": {
+              "status": "pass",
+              "reason": null,
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 25.3399,
+              "computed_ff": 25.3399,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 4895.223,
+              "metal_resistance_ohm": 3577.7929,
+              "poly_dead_end_ohm": 4895.223,
+              "gate_terminal_count": 2,
+              "non_gate_terminal_count": 3,
+              "non_gate_terminals": [
+                "$23.D",
+                "$29.D",
+                "$14.D"
+              ],
+              "details_truncated": false,
+              "reason": "reduced network: the legs come from the solved resistance graph, not the lumped role sum"
+            }
+          }
+        },
+        {
+          "net": "RC_A",
+          "net_id": 7,
+          "rc_model": "reduced",
+          "integrity": {
+            "open": {
+              "status": "pass",
+              "reason": null,
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 34.703821,
+              "computed_ff": 34.703821,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 2998.5946,
+              "metal_resistance_ohm": 6473.8876,
+              "poly_dead_end_ohm": 2998.5946,
+              "gate_terminal_count": 3,
+              "non_gate_terminal_count": 4,
+              "non_gate_terminals": [
+                "$15.D",
+                "$42.D",
+                "$40.D",
+                "$44.D"
+              ],
+              "details_truncated": false,
+              "reason": "reduced network: the legs come from the solved resistance graph, not the lumped role sum"
+            }
+          }
+        },
+        {
+          "net": "RC_B",
+          "net_id": 5,
+          "rc_model": "reduced",
+          "integrity": {
+            "open": {
+              "status": "pass",
+              "reason": null,
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 31.377667,
+              "computed_ff": 31.377667,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 2403.8007,
+              "metal_resistance_ohm": 6502.4005,
+              "poly_dead_end_ohm": 2403.8007,
+              "gate_terminal_count": 2,
+              "non_gate_terminal_count": 4,
+              "non_gate_terminals": [
+                "$43.D",
+                "$41.D",
+                "$45.D",
+                "$16.D"
+              ],
+              "details_truncated": false,
+              "reason": "reduced network: the legs come from the solved resistance graph, not the lumped role sum"
+            }
+          }
+        },
+        {
+          "net": "RC_TAIL",
+          "net_id": 6,
+          "rc_model": "reduced",
+          "integrity": {
+            "open": {
+              "status": "pass",
+              "reason": null,
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 7.890662,
+              "computed_ff": 7.890662,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 0.0,
+              "metal_resistance_ohm": 4134.573,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 3,
+              "non_gate_terminals": [
+                "$4.D",
+                "$15.S",
+                "$16.S"
+              ],
+              "details_truncated": false,
+              "reason": "reduced network: the legs come from the solved resistance graph, not the lumped role sum"
+            }
+          }
+        },
+        {
+          "net": "SS",
+          "net_id": 30,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 62.329302,
+              "computed_ff": 62.329302,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 1201.9003,
+              "metal_resistance_ohm": 2497.3887,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 1,
+              "non_gate_terminal_count": 10,
+              "non_gate_terminals": [
+                "$6.D",
+                "$36.D",
+                "$196.A",
+                "$145.B",
+                "$146.B",
+                "$143.B",
+                "$144.B",
+                "$197.A",
+                "$195.A",
+                "$194.A"
+              ],
+              "details_truncated": false,
+              "reason": null
+            }
+          }
+        },
+        {
+          "net": "TS_CMP",
+          "net_id": 4,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 57.13517,
+              "computed_ff": 57.13517,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 295.3624,
+              "metal_resistance_ohm": 6266.851,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 1,
+              "non_gate_terminal_count": 6,
+              "non_gate_terminals": [
+                "$2.D",
+                "$46.D",
+                "$148.B",
+                "$199.A",
+                "$47.D",
+                "$25.D"
+              ],
+              "details_truncated": false,
+              "reason": null
+            }
+          }
+        },
+        {
+          "net": "TS_MID",
+          "net_id": 8,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 28.621131,
+              "computed_ff": 28.621131,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 2447.6115,
+              "metal_resistance_ohm": 6729.6886,
+              "poly_dead_end_ohm": 2447.6115,
+              "gate_terminal_count": 1,
+              "non_gate_terminal_count": 2,
+              "non_gate_terminals": [
+                "$18.S",
+                "$19.D"
+              ],
+              "details_truncated": false,
+              "reason": null
+            }
+          }
+        },
+        {
+          "net": "TS_REF",
+          "net_id": 10,
+          "rc_model": "reduced",
+          "integrity": {
+            "open": {
+              "status": "pass",
+              "reason": null,
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 21.13176,
+              "computed_ff": 21.13176,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 2403.8007,
+              "metal_resistance_ohm": 2962.2553,
+              "poly_dead_end_ohm": 2403.8007,
+              "gate_terminal_count": 2,
+              "non_gate_terminal_count": 2,
+              "non_gate_terminals": [
+                "$1.D",
+                "$38.D"
+              ],
+              "details_truncated": false,
+              "reason": "reduced network: the legs come from the solved resistance graph, not the lumped role sum"
+            }
+          }
+        },
+        {
+          "net": "TS_SNS",
+          "net_id": 9,
+          "rc_model": "reduced",
+          "integrity": {
+            "open": {
+              "status": "pass",
+              "reason": null,
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 35.346851,
+              "computed_ff": 35.346851,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 3649.5118,
+              "metal_resistance_ohm": 4936.4513,
+              "poly_dead_end_ohm": 3649.5118,
+              "gate_terminal_count": 2,
+              "non_gate_terminal_count": 2,
+              "non_gate_terminals": [
+                "$37.D",
+                "$18.D"
+              ],
+              "details_truncated": false,
+              "reason": "reduced network: the legs come from the solved resistance graph, not the lumped role sum"
+            }
+          }
+        },
+        {
+          "net": "VIN",
+          "net_id": 31,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 1624.349461,
+              "computed_ff": 1624.349461,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 8.5445,
+              "metal_resistance_ohm": 162128.6517,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 158,
+              "non_gate_terminals": [
+                "$20.B",
+                "$20.S",
+                "$21.B",
+                "$21.S",
+                "$23.B",
+                "$23.S",
+                "$26.B",
+                "$26.S",
+                "$27.B",
+                "$29.B",
+                "$29.S",
+                "$32.B",
+                "$32.S",
+                "$34.B",
+                "$34.S",
+                "$36.B",
+                "$36.S",
+                "$37.B",
+                "$37.S",
+                "$38.B"
+              ],
+              "details_truncated": true,
+              "reason": null
+            }
+          }
+        },
+        {
+          "net": "VOUT",
+          "net_id": 1,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 1957.039399,
+              "computed_ff": 1957.039399,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 8.5445,
+              "metal_resistance_ohm": 153112.0125,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 141,
+              "non_gate_terminals": [
+                "$149.B",
+                "$98.A",
+                "$48.D",
+                "$205.B",
+                "$89.D",
+                "$91.D",
+                "$90.D",
+                "$92.D",
+                "$93.D",
+                "$94.D",
+                "$95.D",
+                "$96.D",
+                "$97.D",
+                "$88.D",
+                "$80.D",
+                "$66.D",
+                "$65.D",
+                "$64.D",
+                "$63.D",
+                "$62.D"
+              ],
+              "details_truncated": true,
+              "reason": null
+            }
+          }
+        },
+        {
+          "net": "VREF",
+          "net_id": 26,
+          "rc_model": "lumped",
+          "integrity": {
+            "open": {
+              "status": "not_applicable",
+              "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+              "disconnected_count": 0,
+              "disconnected_terminals": [],
+              "details_truncated": false
+            },
+            "islands": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "orphan_nodes": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "suspicious_resistors": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "short_candidates": {
+              "count": 0,
+              "details": [],
+              "details_truncated": false,
+              "reason": null
+            },
+            "capacitance": {
+              "status": "pass",
+              "declared_ff": 3.795205,
+              "computed_ff": 3.795205,
+              "delta_ff": 0.0,
+              "reason": null,
+              "tolerance": {
+                "absolute_ff": 1e-06,
+                "relative": 1e-09
+              }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 1201.9003,
+              "metal_resistance_ohm": 173.9881,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 1,
+              "non_gate_terminal_count": 0,
+              "non_gate_terminals": [],
+              "details_truncated": false,
+              "reason": "no non-gate leg: every leg is a MOS gate, so the poly term is each leg's own lead resistance"
+            }
+          }
+        }
+      ]
+    },
+    "resistance_graph": {
+      "r_cut_ohm": 9.3,
+      "resistance_network": true,
+      "caps": {
+        "max_terminals": 512,
+        "max_cells": 4096,
+        "max_nodes": 5000,
+        "max_edges": 20000
+      },
+      "graph_derived_nets": 19,
+      "legacy_nets": 12,
+      "nets": [
+        {
+          "net": "\\$27",
+          "net_id": 27,
+          "resistance_source": "graph",
+          "selected_resistance_ohm": 78.24317439444883,
+          "legacy_resistance_ohm": 45.0164,
+          "fallback_reason": null,
+          "terminals": [
+            "device@3.6400,4.9000",
+            "device@3.6400,7.5000"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              78.24317439444883
+            ],
+            [
+              78.24317439444883,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "scalar",
+            "resistor_count": null,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "\\$28",
+          "net_id": 28,
+          "resistance_source": "graph",
+          "selected_resistance_ohm": 78.24317439444897,
+          "legacy_resistance_ohm": 45.0164,
+          "fallback_reason": null,
+          "terminals": [
+            "device@93.6400,11.1000",
+            "device@93.6400,13.7000"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              78.24317439444897
+            ],
+            [
+              78.24317439444897,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "scalar",
+            "resistor_count": null,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "\\$29",
+          "net_id": 29,
+          "resistance_source": "graph",
+          "selected_resistance_ohm": 78.24317439444883,
+          "legacy_resistance_ohm": 45.0164,
+          "fallback_reason": null,
+          "terminals": [
+            "device@3.6400,17.3000",
+            "device@3.6400,19.9000"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              78.24317439444883
+            ],
+            [
+              78.24317439444883,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "scalar",
+            "resistor_count": null,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "0",
+          "net_id": 32,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 3451.7093,
+          "legacy_resistance_ohm": 3451.7093,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@3.6400,13.7000",
+            "via@106.3800,1.7500",
+            "via@118.8800,5.1500",
+            "via@126.6600,5.1500",
+            "via@167.1400,0.6500",
+            "via@170.7800,1.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              1777.0825534899902,
+              1922.6661923090319,
+              1925.9078613824388,
+              1722.6547917014288,
+              1748.5882290714767
+            ],
+            [
+              1777.0825534899902,
+              0.0,
+              905.5952726969367,
+              908.8369417642721,
+              705.5838720751258,
+              731.5173094446532
+            ],
+            [
+              1922.6661923090319,
+              905.5952726969367,
+              0.0,
+              1044.003918795398,
+              840.7508491109843,
+              866.6842864804398
+            ],
+            [
+              1925.9078613824388,
+              908.8369417642721,
+              1044.003918795398,
+              0.0,
+              837.5091846640357,
+              863.4426220337095
+            ],
+            [
+              1722.6547917014288,
+              705.5838720751258,
+              840.7508491109843,
+              837.5091846640357,
+              0.0,
+              626.4562182032037
+            ],
+            [
+              1748.5882290714767,
+              731.5173094446532,
+              866.6842864804398,
+              863.4426220337095,
+              626.4562182032037,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "legacy",
+            "resistor_count": null,
+            "fallback_reason": "terminal_mismatch"
+          }
+        },
+        {
+          "net": "AMP_ENN",
+          "net_id": 20,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 11403.3919,
+          "legacy_resistance_ohm": 11403.3919,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "via@127.5800,5.1500",
+            "via@130.3000,5.1500",
+            "via@137.4400,5.1500",
+            "via@144.5800,5.1500",
+            "via@151.7200,5.1500",
+            "via@158.8600,10.1500",
+            "via@163.0000,0.9500",
+            "via@181.5600,40.1500",
+            "via@188.7000,0.3600",
+            "via@193.8400,0.6500",
+            "via@208.2600,0.4000"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              1904.2212330588231,
+              1907.1963235807573,
+              1910.171323438816,
+              1913.146323431473,
+              2160.7386940633387,
+              1712.3648299198157,
+              3637.871408277136,
+              1694.5376062337973,
+              1710.5767194302355,
+              1704.5511437465234
+            ],
+            [
+              1904.2212330588231,
+              0.0,
+              1906.063887059377,
+              1909.0388869359087,
+              1912.0138869295831,
+              2159.606257567766,
+              1711.2323934205233,
+              3636.738971736097,
+              1693.4051697376638,
+              1709.4442829321822,
+              1703.4187072504162
+            ],
+            [
+              1907.1963235807573,
+              1906.063887059377,
+              0.0,
+              1906.0639770572568,
+              1909.0389770707582,
+              2156.6313477074605,
+              1708.25748356015,
+              3633.7640618822597,
+              1690.430259877306,
+              1706.4693730724596,
+              1700.4437973903168
+            ],
+            [
+              1910.171323438816,
+              1909.0388869359087,
+              1906.0639770572568,
+              0.0,
+              1906.063977191623,
+              2153.65634784789,
+              1705.282483701289,
+              3630.789062028508,
+              1687.4552600200666,
+              1703.4943732149598,
+              1697.4687975331437
+            ],
+            [
+              1913.146323431473,
+              1912.0138869295831,
+              1909.0389770707582,
+              1906.063977191623,
+              0.0,
+              2150.681347838403,
+              1702.3074837089628,
+              3627.814062005447,
+              1684.4802600277205,
+              1700.5193732230457,
+              1694.4937975411647
+            ],
+            [
+              2160.7386940633387,
+              2159.606257567766,
+              2156.6313477074605,
+              2153.65634784789,
+              2150.681347838403,
+              0.0,
+              1943.949854296567,
+              3869.456432737677,
+              1926.1226307168724,
+              1942.1617439114834,
+              1936.1361682295665
+            ],
+            [
+              1712.3648299198157,
+              1711.2323934205233,
+              1708.25748356015,
+              1705.282483701289,
+              1702.3074837089628,
+              1943.949854296567,
+              0.0,
+              3417.6325683683817,
+              1474.2987663694505,
+              1490.3378795647402,
+              1484.3123038825047
+            ],
+            [
+              3637.871408277136,
+              3636.738971736097,
+              3633.7640618822597,
+              3630.789062028508,
+              3627.814062005447,
+              3869.456432737677,
+              3417.6325683683817,
+              0.0,
+              3384.338677685372,
+              3400.3777908989373,
+              3394.352215216947
+            ],
+            [
+              1694.5376062337973,
+              1693.4051697376638,
+              1690.430259877306,
+              1687.4552600200666,
+              1684.4802600277205,
+              1926.1226307168724,
+              1474.2987663694505,
+              3384.338677685372,
+              0.0,
+              1451.0939892891502,
+              1445.068413660019
+            ],
+            [
+              1710.5767194302355,
+              1709.4442829321822,
+              1706.4693730724596,
+              1703.4943732149598,
+              1700.5193732230457,
+              1942.1617439114834,
+              1490.3378795647402,
+              3400.3777908989373,
+              1451.0939892891502,
+              0.0,
+              1456.824193310699
+            ],
+            [
+              1704.5511437465234,
+              1703.4187072504162,
+              1700.4437973903168,
+              1697.4687975331437,
+              1694.4937975411647,
+              1936.1361682295665,
+              1484.3123038825047,
+              3394.352215216947,
+              1445.068413660019,
+              1456.824193310699,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "reduced",
+            "resistor_count": 55,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "BIASP",
+          "net_id": 19,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 12093.2412,
+          "legacy_resistance_ohm": 12093.2412,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@226.1100,0.1500",
+            "device@248.9500,0.1500",
+            "device@286.9300,0.1500",
+            "device@301.8500,0.1500",
+            "device@309.4900,0.1500",
+            "device@313.6300,0.1500",
+            "via@123.9400,4.1500",
+            "via@226.8200,5.1500",
+            "via@230.4600,5.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              576.2991627379434,
+              579.0097752565813,
+              582.7175179892348,
+              584.7637452177385,
+              588.8831129476033,
+              1168.1238808597102,
+              1174.773775273104,
+              1176.290503205889
+            ],
+            [
+              576.2991627379434,
+              0.0,
+              582.608251327572,
+              586.3159940626849,
+              588.362221288121,
+              592.4815890195257,
+              1190.755690289806,
+              1196.8139259083841,
+              1195.2973126383783
+            ],
+            [
+              579.0097752565813,
+              582.608251327572,
+              0.0,
+              557.3766061795768,
+              559.4228334075505,
+              563.5422011379313,
+              1193.4663023803876,
+              1199.5245380314173,
+              1198.0079247619353
+            ],
+            [
+              582.7175179892348,
+              586.3159940626849,
+              557.3766061795768,
+              0.0,
+              550.6972430621634,
+              554.8166108162609,
+              1197.1740454051937,
+              1203.232281037714,
+              1201.715667768006
+            ],
+            [
+              584.7637452177385,
+              588.362221288121,
+              559.4228334075505,
+              550.6972430621634,
+              0.0,
+              550.4961712320479,
+              1199.220272612202,
+              1205.278508245516,
+              1203.7618949752293
+            ],
+            [
+              588.8831129476033,
+              592.4815890195257,
+              563.5422011379313,
+              554.8166108162609,
+              550.4961712320479,
+              0.0,
+              1203.3396405045269,
+              1209.3978761294456,
+              1207.8812628600149
+            ],
+            [
+              1168.1238808597102,
+              1190.755690289806,
+              1193.4663023803876,
+              1197.1740454051937,
+              1199.220272612202,
+              1203.3396405045269,
+              0.0,
+              1789.230310535837,
+              1790.7470305994798
+            ],
+            [
+              1174.773775273104,
+              1196.8139259083841,
+              1199.5245380314173,
+              1203.232281037714,
+              1205.278508245516,
+              1209.3978761294456,
+              1789.230310535837,
+              0.0,
+              1796.8052662061125
+            ],
+            [
+              1176.290503205889,
+              1195.2973126383783,
+              1198.0079247619353,
+              1201.715667768006,
+              1203.7618949752293,
+              1207.8812628600149,
+              1790.7470305994798,
+              1796.8052662061125,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "reduced",
+            "resistor_count": 36,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "BIAS_ENN",
+          "net_id": 17,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 2017.346,
+          "legacy_resistance_ohm": 2017.346,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "via@114.7400,2.1500",
+            "via@119.8000,5.1500",
+            "via@122.5200,4.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              1435.0493140364788,
+              1387.256921698557
+            ],
+            [
+              1435.0493140364788,
+              0.0,
+              1531.9279186213662
+            ],
+            [
+              1387.256921698557,
+              1531.9279186213662,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "reduced",
+            "resistor_count": 3,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "CL_CMP",
+          "net_id": 11,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 3739.2811,
+          "legacy_resistance_ohm": 3739.2811,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@290.8200,0.1500",
+            "device@290.8200,20.1500",
+            "via@164.4200,0.9500",
+            "via@241.3800,1.1500",
+            "via@287.6400,5.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              0.0,
+              1351.5977150531346,
+              1329.3097144686917,
+              1505.7375142609299
+            ],
+            [
+              null,
+              1351.5977150531346,
+              0.0,
+              2072.9079185705205,
+              2287.885718534213
+            ],
+            [
+              null,
+              1329.3097144686917,
+              2072.9079185705205,
+              0.0,
+              2265.597718418945
+            ],
+            [
+              null,
+              1505.7375142609299,
+              2287.885718534213,
+              2265.597718418945,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "legacy",
+            "resistor_count": null,
+            "fallback_reason": "terminal_mismatch"
+          }
+        },
+        {
+          "net": "CL_SNS",
+          "net_id": 13,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 3846.9258,
+          "legacy_resistance_ohm": 3846.9258,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@159.5700,0.1500",
+            "device@163.7100,0.1500",
+            "via@160.2800,10.1500",
+            "via@283.5000,0.5700"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              559.3915968276774,
+              1694.6968399130456,
+              1277.4169121900982
+            ],
+            [
+              559.3915968276774,
+              0.0,
+              1688.1655067577635,
+              1268.0272389473498
+            ],
+            [
+              1694.6968399130456,
+              1688.1655067577635,
+              0.0,
+              2406.19082169901
+            ],
+            [
+              1277.4169121900982,
+              1268.0272389473498,
+              2406.19082169901,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "reduced",
+            "resistor_count": 6,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "EA_CZ",
+          "net_id": 2,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 530.5352,
+          "legacy_resistance_ohm": 530.5352,
+          "fallback_reason": "graph_status_skipped",
+          "terminals": [
+            "device@3.6400,1.3000"
+          ],
+          "pair_resistance_ohm": [],
+          "network": {
+            "written": "legacy",
+            "resistor_count": null,
+            "fallback_reason": "graph_status_skipped"
+          }
+        },
+        {
+          "net": "EA_D1",
+          "net_id": 15,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 7128.9576,
+          "legacy_resistance_ohm": 7128.9576,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@132.5100,0.1500",
+            "device@139.6500,0.1500",
+            "via@134.7200,5.1500",
+            "via@255.3000,5.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              560.01908083608,
+              1284.8758266874477,
+              1335.1174031631947
+            ],
+            [
+              560.01908083608,
+              0.0,
+              1286.0108366961467,
+              1332.1440795602487
+            ],
+            [
+              1284.8758266874477,
+              1286.0108366961467,
+              0.0,
+              2061.1091598513526
+            ],
+            [
+              1335.1174031631947,
+              1332.1440795602487,
+              2061.1091598513526,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "reduced",
+            "resistor_count": 6,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "EA_D2",
+          "net_id": 16,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 8198.6003,
+          "legacy_resistance_ohm": 8198.6003,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@146.7900,0.1500",
+            "device@153.9300,0.1500",
+            "via@149.0000,5.1500",
+            "via@260.4400,5.1500",
+            "via@279.8600,5.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              560.6857487469547,
+              1339.1038996794773,
+              1385.537257804485,
+              1393.62880787867
+            ],
+            [
+              560.6857487469547,
+              0.0,
+              1340.2389101074955,
+              1382.5639347483552,
+              1390.6554848179717
+            ],
+            [
+              1339.1038996794773,
+              1340.2389101074955,
+              0.0,
+              2165.090419264314,
+              2173.1819693346984
+            ],
+            [
+              1385.537257804485,
+              1382.5639347483552,
+              2165.090419264314,
+              0.0,
+              2126.7486605487993
+            ],
+            [
+              1393.62880787867,
+              1390.6554848179717,
+              2173.1819693346984,
+              2126.7486605487993,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "reduced",
+            "resistor_count": 10,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "EA_OUT",
+          "net_id": 22,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 30185.7129,
+          "legacy_resistance_ohm": 30185.7129,
+          "fallback_reason": "graph_too_large",
+          "terminals": [],
+          "pair_resistance_ohm": [],
+          "network": {
+            "written": "legacy",
+            "resistor_count": null,
+            "fallback_reason": "graph_too_large"
+          }
+        },
+        {
+          "net": "EA_TAIL",
+          "net_id": 3,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 7210.162,
+          "legacy_resistance_ohm": 7210.162,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "via@250.1600,20.1500",
+            "via@252.8800,5.1500",
+            "via@258.0200,5.1500",
+            "via@277.4400,5.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              4254.907169904488,
+              4257.048962006451,
+              4265.139727049214
+            ],
+            [
+              4254.907169904488,
+              0.0,
+              3522.0726862074853,
+              3530.1634513117287
+            ],
+            [
+              4257.048962006451,
+              3522.0726862074853,
+              0.0,
+              3528.021909941217
+            ],
+            [
+              4265.139727049214,
+              3530.1634513117287,
+              3528.021909941217,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "reduced",
+            "resistor_count": 6,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "EN",
+          "net_id": 18,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 5629.0714,
+          "legacy_resistance_ohm": 5629.0714,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@119.3400,0.1500",
+            "device@127.1200,0.1500",
+            "device@167.6000,0.1500",
+            "device@230.0000,0.1500",
+            "device@233.6400,0.1500",
+            "device@237.2800,0.1500",
+            "device@240.9200,0.1500",
+            "device@244.5600,0.1500",
+            "device@294.4600,0.1500",
+            "device@341.7200,0.1500",
+            "device@345.3600,0.1500",
+            "device@353.1400,0.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              557.0436833277302,
+              570.1603916359547,
+              599.9102615896846,
+              601.4267655655339,
+              599.6100729077923,
+              601.126739436961,
+              602.6435662668009,
+              623.4353968272384,
+              643.1268988444403,
+              644.6434974544628,
+              647.8836742409273
+            ],
+            [
+              557.0436833277302,
+              0.0,
+              566.9203748919111,
+              596.6702449098207,
+              598.1867488888669,
+              596.3700562394018,
+              597.886722771475,
+              599.4035496043264,
+              620.1953801968418,
+              639.8868822313867,
+              641.4034808436055,
+              644.6436576297657
+            ],
+            [
+              570.1603916359547,
+              566.9203748919111,
+              0.0,
+              576.0536199442355,
+              577.5701239238455,
+              575.7534312728375,
+              577.2700978057524,
+              578.7869246382962,
+              599.5787552295741,
+              619.2702572648309,
+              620.7868558748869,
+              624.0270326620445
+            ],
+            [
+              599.9102615896846,
+              596.6702449098207,
+              576.0536199442355,
+              0.0,
+              555.319993668762,
+              553.5033012488573,
+              555.0199677814909,
+              556.5367946146133,
+              577.3286252064553,
+              597.0201272423949,
+              598.536725852566,
+              601.7769026397903
+            ],
+            [
+              601.4267655655339,
+              598.1867488888669,
+              577.5701239238455,
+              555.319993668762,
+              0.0,
+              551.9864717522581,
+              553.50313851119,
+              555.0199653438708,
+              575.8117959393687,
+              595.503297975942,
+              597.0198965871284,
+              600.2600733749173
+            ],
+            [
+              599.6100729077923,
+              596.3700562394018,
+              575.7534312728375,
+              553.5033012488573,
+              551.9864717522581,
+              0.0,
+              548.6531120858676,
+              550.1699391457265,
+              570.9617697391831,
+              590.6532717766647,
+              592.1698703877712,
+              595.410047176667
+            ],
+            [
+              601.126739436961,
+              597.886722771475,
+              577.2700978057524,
+              555.0199677814909,
+              553.50313851119,
+              548.6531120858676,
+              0.0,
+              548.6532723829959,
+              569.4451032059019,
+              589.1366052423754,
+              590.6532038530198,
+              593.8933806398323
+            ],
+            [
+              602.6435662668009,
+              599.4035496043264,
+              578.7869246382962,
+              556.5367946146133,
+              555.0199653438708,
+              550.1699391457265,
+              548.6532723829959,
+              0.0,
+              567.9285965401975,
+              587.6200985758036,
+              589.1366971872097,
+              592.3768739741432
+            ],
+            [
+              623.4353968272384,
+              620.1953801968418,
+              599.5787552295741,
+              577.3286252064553,
+              575.8117959393687,
+              570.9617697391831,
+              569.4451032059019,
+              567.9285965401975,
+              0.0,
+              566.8285958301304,
+              568.3451944405177,
+              571.5853712282295
+            ],
+            [
+              643.1268988444403,
+              639.8868822313867,
+              619.2702572648309,
+              597.0201272423949,
+              595.503297975942,
+              590.6532717766647,
+              589.1366052423754,
+              587.6200985758036,
+              566.8285958301304,
+              0.0,
+              548.6533628991062,
+              551.8935399181827
+            ],
+            [
+              644.6434974544628,
+              641.4034808436055,
+              620.7868558748869,
+              598.536725852566,
+              597.0198965871284,
+              592.1698703877712,
+              590.6532038530198,
+              589.1366971872097,
+              568.3451944405177,
+              548.6533628991062,
+              0.0,
+              550.3768051542104
+            ],
+            [
+              647.8836742409273,
+              644.6436576297657,
+              624.0270326620445,
+              601.7769026397903,
+              600.2600733749173,
+              595.410047176667,
+              593.8933806398323,
+              592.3768739741432,
+              571.5853712282295,
+              551.8935399181827,
+              550.3768051542104,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "reduced",
+            "resistor_count": 66,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "ENB",
+          "net_id": 14,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 2604.8425,
+          "legacy_resistance_ohm": 2604.8425,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@171.2400,0.1500",
+            "device@171.2400,2.1500",
+            "pin:ENB@168.0600,-15.0000",
+            "via@168.0600,0.6500",
+            "via@294.9200,1.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              0.0,
+              277.5445541718191,
+              1332.32989105092,
+              1406.972389385821
+            ],
+            [
+              null,
+              277.5445541718191,
+              0.0,
+              1054.7853368791502,
+              1132.0477653857092
+            ],
+            [
+              null,
+              1332.32989105092,
+              1054.7853368791502,
+              0.0,
+              2186.8331014317714
+            ],
+            [
+              null,
+              1406.972389385821,
+              1132.0477653857092,
+              2186.8331014317714,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "legacy",
+            "resistor_count": null,
+            "fallback_reason": "pair_resistance_unavailable"
+          }
+        },
+        {
+          "net": "FB",
+          "net_id": 21,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 4017.4667,
+          "legacy_resistance_ohm": 4017.4667,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@254.0900,0.1500",
+            "device@254.0900,10.1500",
+            "device@93.6400,17.3000",
+            "device@93.6400,4.9000",
+            "pin:FB@93.8350,-7.0000"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              0.0,
+              2149.4818139019126,
+              1150.018085157602,
+              343.20384189632546
+            ],
+            [
+              null,
+              2149.4818139019126,
+              0.0,
+              2614.766311454371,
+              1807.9520681939898
+            ],
+            [
+              null,
+              1150.018085157602,
+              2614.766311454371,
+              0.0,
+              806.8142426584374
+            ],
+            [
+              null,
+              343.20384189632546,
+              1807.9520681939898,
+              806.8142426584374,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "legacy",
+            "resistor_count": null,
+            "fallback_reason": "pair_resistance_unavailable"
+          }
+        },
+        {
+          "net": "NB",
+          "net_id": 23,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 4176.1981,
+          "legacy_resistance_ohm": 4176.1981,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@1.1400,165.3100",
+            "device@115.4500,0.1500",
+            "device@123.2300,0.1500",
+            "device@194.5500,0.1500",
+            "device@209.4700,0.1500",
+            "via@116.1600,2.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              432.11015448786543,
+              437.01894476591673,
+              463.81890303303726,
+              470.44062049031237,
+              480.44763332295315
+            ],
+            [
+              432.11015448786543,
+              0.0,
+              548.2410976776822,
+              575.041055939568,
+              581.6627733968148,
+              591.669779801193
+            ],
+            [
+              437.01894476591673,
+              548.2410976776822,
+              0.0,
+              573.4665129052596,
+              580.0882303626463,
+              595.9869098583347
+            ],
+            [
+              463.81890303303726,
+              575.041055939568,
+              573.4665129052596,
+              0.0,
+              547.4548552318327,
+              622.7868680752699
+            ],
+            [
+              470.44062049031237,
+              581.6627733968148,
+              580.0882303626463,
+              547.4548552318327,
+              0.0,
+              629.4085855478484
+            ],
+            [
+              480.44763332295315,
+              591.669779801193,
+              595.9869098583347,
+              622.7868680752699,
+              629.4085855478484,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "reduced",
+            "resistor_count": 15,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "N_FBB",
+          "net_id": 25,
+          "resistance_source": "graph",
+          "selected_resistance_ohm": 2287.4524698442574,
+          "legacy_resistance_ohm": 2280.4198,
+          "fallback_reason": null,
+          "terminals": [
+            "device@3.6400,11.1000",
+            "device@93.6400,7.5000"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              2287.4524698442574
+            ],
+            [
+              2287.4524698442574,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "scalar",
+            "resistor_count": null,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "PB",
+          "net_id": 12,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 8473.0159,
+          "legacy_resistance_ohm": 8473.0159,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@265.3700,0.1500",
+            "device@272.5100,0.1500",
+            "via@156.1400,5.1500",
+            "via@237.7400,1.1500",
+            "via@267.5800,10.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              569.6857176994356,
+              1442.091736701614,
+              1212.3890387005683,
+              1642.117571535079
+            ],
+            [
+              569.6857176994356,
+              0.0,
+              1445.0653373506748,
+              1215.362639340069,
+              1643.2495057301742
+            ],
+            [
+              1442.091736701614,
+              1445.0653373506748,
+              0.0,
+              2064.7436590415277,
+              2517.497192093098
+            ],
+            [
+              1212.3890387005683,
+              1215.362639340069,
+              2064.7436590415277,
+              0.0,
+              2287.79449383009
+            ],
+            [
+              1642.117571535079,
+              1643.2495057301742,
+              2517.497192093098,
+              2287.79449383009,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "reduced",
+            "resistor_count": 10,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "RC_A",
+          "net_id": 7,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 9472.4823,
+          "legacy_resistance_ohm": 9472.4823,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@321.9100,0.1500",
+            "device@337.3300,0.1500",
+            "device@349.2500,0.1500",
+            "via@200.4000,5.1500",
+            "via@323.1200,5.1500",
+            "via@333.4000,8.6500",
+            "via@342.1800,1.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              572.9052776750872,
+              571.0061857695757,
+              1930.6866805134616,
+              1880.5617589040198,
+              2056.077952528465,
+              1692.8006418067594
+            ],
+            [
+              572.9052776750872,
+              0.0,
+              567.4980750245202,
+              1940.0285698004745,
+              1888.895316349853,
+              2055.8448417394793,
+              1689.2925310338069
+            ],
+            [
+              571.0061857695757,
+              567.4980750245202,
+              0.0,
+              1938.1294786240433,
+              1886.99622511205,
+              2053.945750539325,
+              1683.3517731466427
+            ],
+            [
+              1930.6866805134616,
+              1940.0285698004745,
+              1938.1294786240433,
+              0.0,
+              3247.685052831588,
+              3423.2012449271783,
+              3059.9239342043174
+            ],
+            [
+              1880.5617589040198,
+              1888.895316349853,
+              1886.99622511205,
+              3247.685052831588,
+              0.0,
+              3372.067991521464,
+              3008.790680799176
+            ],
+            [
+              2056.077952528465,
+              2055.8448417394793,
+              2053.945750539325,
+              3423.2012449271783,
+              3372.067991521464,
+              0.0,
+              3175.740206775721
+            ],
+            [
+              1692.8006418067594,
+              1689.2925310338069,
+              1683.3517731466427,
+              3059.9239342043174,
+              3008.790680799176,
+              3175.740206775721,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "reduced",
+            "resistor_count": 21,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "RC_B",
+          "net_id": 5,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 8906.2011,
+          "legacy_resistance_ohm": 8906.2011,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@327.0500,0.1500",
+            "device@332.1900,0.1500",
+            "via@205.5400,5.1500",
+            "via@328.2600,5.1500",
+            "via@338.5400,8.6500",
+            "via@345.8200,1.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              569.2886411216119,
+              1984.9147522383942,
+              1934.7898243284217,
+              2110.306026673939,
+              1746.4036056643383
+            ],
+            [
+              569.2886411216119,
+              0.0,
+              1989.9733369821165,
+              1938.8400771545819,
+              2111.081278009131,
+              1747.178857009429
+            ],
+            [
+              1984.9147522383942,
+              1989.9733369821165,
+              0.0,
+              3355.474521555779,
+              3530.9907223815935,
+              3167.088301369461
+            ],
+            [
+              1934.7898243284217,
+              1938.8400771545819,
+              3355.474521555779,
+              0.0,
+              3479.8574625223628,
+              3115.955041511607
+            ],
+            [
+              2110.306026673939,
+              2111.081278009131,
+              3530.9907223815935,
+              3479.8574625223628,
+              0.0,
+              3282.9045761301754
+            ],
+            [
+              1746.4036056643383,
+              1747.178857009429,
+              3167.088301369461,
+              3115.955041511607,
+              3282.9045761301754,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "reduced",
+            "resistor_count": 15,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "RC_TAIL",
+          "net_id": 6,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 4134.573,
+          "legacy_resistance_ohm": 4134.573,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "via@195.2600,0.6500",
+            "via@197.9800,5.1500",
+            "via@203.1200,5.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              2869.7858779557473,
+              2871.926723591743
+            ],
+            [
+              2869.7858779557473,
+              0.0,
+              3090.9138399602193
+            ],
+            [
+              2871.926723591743,
+              3090.9138399602193,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "reduced",
+            "resistor_count": 3,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "SS",
+          "net_id": 30,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 3699.2892,
+          "legacy_resistance_ohm": 3699.2892,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@278.6500,0.1500",
+            "device@278.6500,10.1500",
+            "via@171.7000,1.1500",
+            "via@306.0600,0.6500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              0.0,
+              1457.777430810998,
+              1400.2188736443684
+            ],
+            [
+              null,
+              1457.777430810998,
+              0.0,
+              2297.765317698343
+            ],
+            [
+              null,
+              1400.2188736443684,
+              2297.765317698343,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "legacy",
+            "resistor_count": null,
+            "fallback_reason": "terminal_mismatch"
+          }
+        },
+        {
+          "net": "TS_CMP",
+          "net_id": 4,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 6562.2134,
+          "legacy_resistance_ohm": 6562.2134,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@317.5200,0.1500",
+            "device@317.5200,20.1500",
+            "via@210.6800,0.4000",
+            "via@245.0200,1.1500",
+            "via@349.9600,1.1500",
+            "via@353.6000,1.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              0.0,
+              1804.8311013494647,
+              1826.9724135402937,
+              1810.2807365000026,
+              1811.7972878434045
+            ],
+            [
+              null,
+              1804.8311013494647,
+              0.0,
+              2998.5838915649915,
+              3042.3088814440503,
+              3043.8254327886666
+            ],
+            [
+              null,
+              1826.9724135402937,
+              2998.5838915649915,
+              0.0,
+              3064.4501953811987,
+              3065.9667467252652
+            ],
+            [
+              null,
+              1810.2807365000026,
+              3042.3088814440503,
+              3064.4501953811987,
+              0.0,
+              3022.2417350493447
+            ],
+            [
+              null,
+              1811.7972878434045,
+              3043.8254327886666,
+              3065.9667467252652,
+              3022.2417350493447,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "legacy",
+            "resistor_count": null,
+            "fallback_reason": "terminal_mismatch"
+          }
+        },
+        {
+          "net": "TS_MID",
+          "net_id": 8,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 9177.3001,
+          "legacy_resistance_ohm": 9177.3001,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@183.7700,0.1500",
+            "device@183.7700,80.1500",
+            "pin:TS_MID@174.4200,-16.6000",
+            "via@174.4200,40.1500",
+            "via@185.9800,40.1500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              0.0,
+              313.9034444191046,
+              3408.889558622991,
+              3405.9319497748425
+            ],
+            [
+              null,
+              313.9034444191046,
+              0.0,
+              3094.986114192184,
+              3099.790102113929
+            ],
+            [
+              null,
+              3408.889558622991,
+              3094.986114192184,
+              0.0,
+              6194.776216468963
+            ],
+            [
+              null,
+              3405.9319497748425,
+              3099.790102113929,
+              6194.776216468963,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "legacy",
+            "resistor_count": null,
+            "fallback_reason": "pair_resistance_unavailable"
+          }
+        },
+        {
+          "net": "TS_REF",
+          "net_id": 10,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 5366.0559,
+          "legacy_resistance_ohm": 5366.0559,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@189.9100,0.1500",
+            "device@204.3300,0.1500",
+            "via@191.1200,0.3600",
+            "via@314.3400,3.6500"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              564.2456792949819,
+              1534.0956289532865,
+              1746.0663863326247
+            ],
+            [
+              564.2456792949819,
+              0.0,
+              1543.0892260925943,
+              1744.0516487568696
+            ],
+            [
+              1534.0956289532865,
+              1543.0892260925943,
+              0.0,
+              2724.909933827026
+            ],
+            [
+              1746.0663863326247,
+              1744.0516487568696,
+              2724.909933827026,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "reduced",
+            "resistor_count": 6,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "TS_SNS",
+          "net_id": 9,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 8585.9631,
+          "legacy_resistance_ohm": 8585.9631,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@176.6300,0.1500",
+            "device@199.1900,0.1500",
+            "via@178.8400,40.1500",
+            "via@310.2000,0.7750"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              600.5367194018683,
+              3460.1588193865455,
+              1588.5718999355984
+            ],
+            [
+              600.5367194018683,
+              0.0,
+              3438.144739943933,
+              1549.5994868391754
+            ],
+            [
+              3460.1588193865455,
+              3438.144739943933,
+              0.0,
+              4426.179920401727
+            ],
+            [
+              1588.5718999355984,
+              1549.5994868391754,
+              4426.179920401727,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "reduced",
+            "resistor_count": 6,
+            "fallback_reason": null
+          }
+        },
+        {
+          "net": "VIN",
+          "net_id": 31,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 162137.1962,
+          "legacy_resistance_ohm": 162137.1962,
+          "fallback_reason": "graph_too_large",
+          "terminals": [],
+          "pair_resistance_ohm": [],
+          "network": {
+            "written": "legacy",
+            "resistor_count": null,
+            "fallback_reason": "graph_too_large"
+          }
+        },
+        {
+          "net": "VOUT",
+          "net_id": 1,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 153120.557,
+          "legacy_resistance_ohm": 153120.557,
+          "fallback_reason": "graph_too_large",
+          "terminals": [],
+          "pair_resistance_ohm": [],
+          "network": {
+            "written": "legacy",
+            "resistor_count": null,
+            "fallback_reason": "graph_too_large"
+          }
+        },
+        {
+          "net": "VREF",
+          "net_id": 26,
+          "resistance_source": "legacy",
+          "selected_resistance_ohm": 1375.8883,
+          "legacy_resistance_ohm": 1375.8883,
+          "fallback_reason": "terminal_count_not_two",
+          "terminals": [
+            "device@259.2300,0.1500",
+            "device@259.2300,10.1500",
+            "pin:VREF@259.2300,-23.0000"
+          ],
+          "pair_resistance_ohm": [
+            [
+              0.0,
+              null,
+              null
+            ],
+            [
+              null,
+              0.0,
+              283.1042602077052
+            ],
+            [
+              null,
+              283.1042602077052,
+              0.0
+            ]
+          ],
+          "network": {
+            "written": "legacy",
+            "resistor_count": null,
+            "fallback_reason": "pair_resistance_unavailable"
+          }
+        }
+      ]
+    }
+  },
+  "tops": null,
+  "body_bias": {
+    "status": "biased",
+    "unbiased_device_count": 0,
+    "unbiased_nets": [],
+    "unbiased_pmos_body_nets": []
+  },
+  "measurement": {
+    "mode": "extract-only",
+    "command": null,
+    "timeout_s": null,
+    "sides": null
+  },
+  "testbenches": [],
+  "corner_count": 0,
+  "delta": [],
+  "coverage": {
+    "testbenches": 0,
+    "delta_rows": 0,
+    "corners_compared": 0,
+    "schema_version": 1,
+    "known": true,
+    "checked": [],
+    "skipped": [],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": true,
+    "nothing_checked_reasons": [
+      "no_delta_rows"
+    ]
+  },
+  "passed": 0,
+  "failed": 0,
+  "errored": 0,
+  "schematic_failed": 0,
+  "pin_count_mismatch": null,
+  "backend_failure": null,
+  "unfinished": [],
+  "flat_dut_mismatch": null,
+  "pin_order_mismatch": null,
+  "model_mismatch": null,
+  "instance_params_not_carried": null,
+  "device_delta": null,
+  "flatten_schematic": false,
+  "schematic_flatten": null,
+  "provenance": {
+    "klt_version": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klt_reinstall_spec": "klayout-tools==0.10.10",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:51Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sky130",
+      "content_hash": "sha256:293a797ec83ffe99843aefb706a2af006bb4a99ebb918687cc7f4ada0c7fa257",
+      "released": true,
+      "options": {
+        "parasitic_corner": "nominal"
+      },
+      "options_explicit": {
+        "parasitic_corner": false
+      },
+      "options_hash": "sha256:a433e944a4ca6fd4ae89a3d0239b2c0eb35742dd4ccc3b013da947e9d8c0913d"
+    },
+    "input": {
+      "content_hash": "sha256:17a62621c095ebb70c78a8b8e9a1fa830d0efb11f75ff8e8b6f6c4ed0c3a4ba9",
+      "role": "layout"
+    },
+    "klayout_version_mismatch": false
+  }
+}
