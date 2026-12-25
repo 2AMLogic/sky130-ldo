@@ -3,7 +3,7 @@
 The Loom Guide maintains this backlog snapshot from GitHub lifecycle labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T07:46:56Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T09:31:15Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -31,8 +31,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#1034**: Enable/shutdown: clear the solver diagnostics that fail 9 of 45 corners while every measurement is in bounds
-- **#1036**: Remove three unread names in sim/bin (_temp_of, HESR_BASELINE, duplicate DESIGN_LABEL)
+- **#1033**: Item 7: re-run the resistance-graph recheck on the compact core with a klt build that carries both upstream changes
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -44,7 +43,7 @@ Human-approved issues (`loom:issue`) ready for implementation — excluding held
 
 Issues currently being built (`loom:building`).
 
-- **#1033**: Item 7: re-run the resistance-graph recheck on the compact core with a klt build that carries both upstream changes
+_None._
 
 ## PRs Awaiting Review
 
@@ -89,8 +88,8 @@ _None._
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
 | Important | 6 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
-| In Progress (`loom:building`) | 1 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
