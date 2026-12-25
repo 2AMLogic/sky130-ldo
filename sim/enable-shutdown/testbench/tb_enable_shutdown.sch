@@ -52,9 +52,9 @@ v {xschem version=3.4.7 file_version=1.2
 * ---------------------------------------------------------------------
 * How EN carries two different values at once
 * ---------------------------------------------------------------------
-* VEN is written as `dc 0 pwl(0 0 100u 0 101u 'vsup' ... )`: ngspice uses
-* the DC value for `op`/`dc` analyses and the time-dependent function for
-* `tran` (including a transient's own t = 0 operating point). So the same
+* VEN is written as `dc 0 pwl(0 0 100u 0 101u 'vsup' ... )`. ngspice uses
+* the DC value for all three `op` solves and the initial operating point
+* of `tran` (#177), then follows the PWL during the transient. So the same
 * source gives the three `op` legs a statically-disabled block (EN = 0),
 * and gives the transient leg a full enable -> shutdown CYCLE: EN is 0 at
 * t = 0, rises at t = 100 us, the block starts up and regulates, and EN
@@ -173,3 +173,9 @@ to 1m for the two forced legs: VOUT held at 0V (the Vin->Vout leakage
 measurement) and then at 1.8V (the disabled-state load at the nominal
 output). i(vforce) > 0 means the block is delivering current into the
 forced node.} 1250 -230 0 0 0.2 0.2 {}
+
+* ---- disabled operating points (issue #1034, initial-condition contract #171) ----
+* At EN=0 M_ENP through M_ENP5 pull these five gates up to VIN. Give Newton
+* that starting guess, released before measurement. Leave VOUT, FB and N_FBB
+* free because the same card serves the free, grounded and 1.8 V output legs.
+C {devices/code_shown.sym} -700 -100 0 0 {name=IC_SEED only_toplevel=false value=".nodeset v(xldo.EA_OUT)=\{vsup\} v(xldo.BIASP)=\{vsup\} v(xldo.CL_CMP)=\{vsup\} v(xldo.TS_CMP)=\{vsup\} v(xldo.PB)=\{vsup\}"}

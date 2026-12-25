@@ -401,7 +401,7 @@ def _pinned_netlist_spec(exp: Experiment) -> tuple[type, str, str, tuple[str, ..
                 "chained-steps baseline", (bpd.NODESET_CARD,))
     if is_chained_steps(exp) and is_enable_shutdown(exp):
         return (bes.EnableShutdownTranslationError, "an enable/shutdown chained-step request",
-                "chained-steps baseline", ())
+                "chained-steps baseline", (bes.NODESET_CARD,))
     if is_chained_steps(exp):
         return (bcl.CurrentLimitTranslationError, "a current-limit chained-step request",
                 "chained-steps baseline", (bcl.NODESET_CARD,))
@@ -411,7 +411,7 @@ def _pinned_netlist_spec(exp: Experiment) -> tuple[type, str, str, tuple[str, ..
 def _check_pinned_netlist(exp: Experiment, body: list[str]) -> None:
     """The shared stimulus-pin netlist gate for every pinned batch adapter:
     `blr.check_netlist` (issue #379) over the adapter's pinned stimulus, and
-    -- where the adapter seeds a dc leg -- its IC_SEED `.nodeset` card pinned
+    -- where the adapter seeds a solve -- its IC_SEED `.nodeset` card pinned
     verbatim (issue #647, `pinned_extra`). The spec is
     `_pinned_netlist_spec`'s; the refusal names the adapter's own baseline."""
     allowed = BATCH_ALLOWLIST[exp.slug]

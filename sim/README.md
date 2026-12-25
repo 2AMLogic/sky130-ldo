@@ -1434,8 +1434,13 @@ row (`-1e6*op1.i(vvin)` -> `-1e6*i(vvin)`) plus a top-level `meas_<name>` row
 graded locally with the manifest's bounds. The manifest is pinned by digest and
 the request netlist's `VVIN`, `VEN` (DC 0 + full PWL), `VVREF`, `COUT`, `RESR`,
 `RLOAD`, `RFORCE` and `VFORCE` lines are pinned verbatim
-(`BATCH_ALLOWLIST["enable-shutdown"]`); `sim/tests/test_batch_enable_shutdown_755.py`
-is headless. A `klt sim --dry-run` accepts the translated request; the
+(`BATCH_ALLOWLIST["enable-shutdown"]`). The adapter also requires exactly
+one copy of `batch_enable_shutdown.NODESET_CARD` (#1034). It seeds the five
+shutdown clamps at VIN for all four solves, leaving VOUT and the divider
+free to follow the forcing branch. The [diagnostic replay and seed controls](enable-shutdown/diagnostics/issue-1034/README.md)
+cover the nine historical failures and three clean controls.
+`sim/tests/test_batch_enable_shutdown_755.py` is headless.
+A `klt sim --dry-run` accepts the translated request. The
 chained-step alter carry-over and a live paired comparison against the local
 backend are not exercised by the headless tests.
 

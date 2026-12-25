@@ -67,7 +67,9 @@ PINNED = {
     "iq": ("iq endpoint baseline", "an endpoint request", None),
     "loop-gain": ("ac-leg-grid baseline", "an AC leg-grid request", blg.NODESET_CARD),
     "psrr-dc": ("chained-steps baseline", "a psrr-dc chained-step request", bpd.NODESET_CARD),
-    "enable-shutdown": ("chained-steps baseline", "an enable/shutdown chained-step request", None),
+    "enable-shutdown": (
+        "chained-steps baseline", "an enable/shutdown chained-step request", bes.NODESET_CARD,
+    ),
     "current-limit": (
         "chained-steps baseline", "a current-limit chained-step request", bcl.NODESET_CARD,
     ),

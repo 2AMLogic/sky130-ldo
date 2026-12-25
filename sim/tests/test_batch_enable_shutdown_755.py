@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import sys
 import unittest
+from pathlib import Path
 
 from _batch_test_harness import SIM_DIR, BatchHarness, FakeChainedKlt
 from _endpoint_adapter_contract import (
@@ -34,7 +35,7 @@ import batch_line_regulation as blr  # noqa: E402
 
 SLUG = "enable-shutdown"
 
-ES_NETLIST = baseline_netlist(SLUG)
+ES_NETLIST = baseline_netlist(SLUG, extra=(bes.NODESET_CARD,))
 
 
 def healthy_values(p: str, t: float, vsup: float) -> dict[str, float]:
@@ -120,6 +121,8 @@ class TestEnableShutdownAdapter(
         for req in reqs:
             self.assertEqual(len(req["analysis_steps"]), 4)
             self.assertEqual(len(req["measurements"]), 8)
+            netlist = Path(req["netlist"]).read_text().splitlines()
+            self.assertEqual(netlist.count(bes.NODESET_CARD), 1)
 
     # -- grading ----------------------------------------------------------------
     def test_healthy_values_pass(self):
@@ -207,6 +210,13 @@ class TestEnableShutdownAdapter(
 
     def test_en_stimulus_change_refused_before_submission(self):
         self.refused_netlist(ES_NETLIST.replace("2m 'vsup' 2.001m 0", "3m 'vsup' 3.001m 0"))
+
+    def test_missing_shutdown_seed_refused_before_submission(self):
+        self.refused_netlist(baseline_netlist(SLUG), "pinned card")
+
+    def test_changed_shutdown_seed_refused_before_submission(self):
+        self.refused_netlist(ES_NETLIST.replace("v(xldo.EA_OUT)={vsup}", "v(xldo.EA_OUT)=0"),
+                             ".nodeset is not allowed")
 
     def test_forcing_element_change_refused_before_submission(self):
         for old, new in (("RFORCE VOUT VF 1e12 m=1", "RFORCE VOUT VF 1k m=1"),
