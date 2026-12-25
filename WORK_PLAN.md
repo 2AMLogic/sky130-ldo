@@ -3,7 +3,7 @@
 The Loom Guide maintains this backlog snapshot from GitHub lifecycle labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T09:31:15Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T13:00:40Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -24,14 +24,13 @@ _None._
 - **#550**: Re-run signoff-graded benches made stale by the integrated comparator (split from #548) *(held)*
 - **#629**: characterization.md Output row reads PASS on light-load-only evidence; record 20261115-133911-1caff9b9 is full-load evidence against that same window
 - **#691**: Stability: screen a compensation candidate that closes the 10-300 uA band at both C_out endpoints and the 0.33 uF / 50 mA shortfall (follow-on to #370) *(held)*
-- **#1033**: Item 7: re-run the resistance-graph recheck on the compact core with a klt build that carries both upstream changes
 - **#1034**: Enable/shutdown: clear the solver diagnostics that fail 9 of 45 corners while every measurement is in bounds
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#1033**: Item 7: re-run the resistance-graph recheck on the compact core with a klt build that carries both upstream changes
+- **#1034**: Enable/shutdown: clear the solver diagnostics that fail 9 of 45 corners while every measurement is in bounds
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -70,7 +69,6 @@ Issues carrying `loom:curated`.
 - **#691**: Stability: screen a compensation candidate that closes the 10-300 uA band at both C_out endpoints and the 0.33 uF / 50 mA shortfall (follow-on to #370) *(curated)* *(held)*
 - **#919**: Finish the 15-corner staircase of the re-centred thermal comparator (ratio 1.85, M_TSPR 11 um) *(curated)* *(held)*
 - **#986**: ci(pdk-smoke): characterization --check cannot run on a GitHub-hosted runner: the artifact broker admits tailnet peers only *(curated)* *(held)*
-- **#1033**: Item 7: re-run the resistance-graph recheck on the compact core with a klt build that carries both upstream changes *(curated)*
 - **#1034**: Enable/shutdown: clear the solver diagnostics that fail 9 of 45 corners while every measurement is in bounds *(curated)*
 
 ## Proposed (Architect / Hermit)
@@ -87,13 +85,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 6 |
+| Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
 | In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 11 |
+| Curated | 10 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

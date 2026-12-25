@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-25
 
+- **PR #1041**: Item 7: resistance-graph recheck on the compact core; VIN/VOUT still not graph-derived
+- **Issue #1033** (closed): Item 7: re-run the resistance-graph recheck on the compact core with a klt build that carries both upstream changes
 - **PR #1038**: sim/bin: remove three unread module-level names
 - **PR #1039**: fix(sim): seed the disabled operating points in enable-shutdown
 - **Issue #1036** (closed): Remove three unread names in sim/bin (_temp_of, HESR_BASELINE, duplicate DESIGN_LABEL)
