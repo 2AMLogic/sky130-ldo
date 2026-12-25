@@ -7,8 +7,14 @@ from __future__ import annotations
 
 import sys
 import unittest
+from pathlib import Path
 
-from test_corner_run import SIM_DIR
+from _paired_compare_contract import (
+    CliContractMixin,
+    EndpointRemoteEngineContractMixin,
+    write_endpoint_responses,
+)
+SIM_DIR = Path(__file__).resolve().parent.parent
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import compare_line_regulation_paired as cmp
@@ -84,6 +90,32 @@ class CompareTests(unittest.TestCase):
 
     def test_mismatched_spec_verdicts_are_unresolved(self):
         self.assertEqual(self.run_cmp(rp=True, lp=False)["verdict"], "unresolved")
+
+
+class RemoteEngineTests(EndpointRemoteEngineContractMixin, unittest.TestCase):
+    """Issue #768: the fleet version is the one all four responses agree on."""
+
+    CMP = cmp
+
+
+class CliTests(CliContractMixin, unittest.TestCase):
+    """Both legs start with matching endpoints and FAIL grades."""
+
+    CMP = cmp
+    UNEXPECTED_NAME = "tran1.extra"
+    WRONG_STEP_NAME = "tran2.vout_1ma_lo"
+
+    def write_fixture(self, d, environment, change=None):
+        v = values()
+        write_endpoint_responses(
+            d, cmp.ENDPOINT_CARDS, [environment] * len(cmp.ENDPOINT_CARDS), v, change
+        )
+        (d / "local").mkdir()
+        (d / "local" / "corner-run.log").write_text(
+            "[    1/1] tt_27c_3v30 FAIL "
+            + ", ".join(f"{k}={x!r}" for k, x in v.items())
+            + "\n"
+        )
 
 
 if __name__ == "__main__":

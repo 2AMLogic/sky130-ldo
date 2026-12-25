@@ -4,13 +4,13 @@
 # T1 item 11 (power delivery, structural) is graded from (issue #112).
 #
 # Usage:
-#   layout/bin/setup-venv.sh --requirements layout/erc-requirements.txt
+#   layout/bin/setup-venv.sh
 #   layout/bin/run-ldo-erc-flow.sh
 #   layout/bin/run-ldo-erc-flow.sh --layout-record 20260825-123551-3b4e121
 #
-# Requires layout/.venv-erc (its own pin -- see layout/erc-requirements.txt
-# for why the ERC flow has a separate pin from DRC/LVS) and a landed ldo-core
-# layout record (layout/ldo-core/reports/LATEST). No PDK install is needed:
+# Requires layout/.venv (the single pin in layout/requirements.txt, shared
+# with the DRC/LVS/PEX flows) and a landed ldo-core layout record
+# (layout/ldo-core/reports/LATEST). No PDK install is needed:
 # `klt erc --pdk sky130` reads its antenna-limit table from klt's own
 # built-in transcription of SkyWater's published rule tables, not from a
 # local PDK tree.
@@ -31,8 +31,9 @@
 # also mutates the committed spec four ways and records that the mutation
 # DOES fire:
 #
-#   C1  substrate_tie's asserted well box moved into the poly-resistor
-#       field, where no tap is drawn        -> expect erc.missing_tie
+#   C1  substrate_tie's asserted well box moved onto the straight bias
+#       resistor laid over the rails, where no tap is drawn
+#                                            -> expect erc.missing_tie
 #   C2  nwell_tie's tap required to reach `0` instead of `VIN`
 #                                            -> expect erc.missing_tie
 #   C3  a supply net name no layer carries   -> expect erc.unconnected_net
@@ -50,7 +51,7 @@ set -euo pipefail
 # flow_require_pdk on purpose -- see the "No PDK install is needed" note above.
 source "$(dirname "${BASH_SOURCE[0]}")/_flow_common.sh"
 BLOCK_DIR="$LAYOUT_DIR/ldo-core"
-VENV="$LAYOUT_DIR/.venv-erc"
+VENV="$LAYOUT_DIR/.venv"
 KLT="$VENV/bin/klt"
 CELL=ldo_core
 PDK=sky130
@@ -64,8 +65,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-flow_require_klt run-ldo-erc-flow.sh "$KLT" \
-  "layout/bin/setup-venv.sh --requirements layout/erc-requirements.txt"
+flow_require_klt run-ldo-erc-flow.sh "$KLT"
 
 [[ -n "$LAYOUT_RECORD_ID" ]] || LAYOUT_RECORD_ID="$(cat "$BLOCK_DIR/reports/LATEST")"
 LAYOUT_RECORD_DIR="$BLOCK_DIR/reports/$LAYOUT_RECORD_ID"
@@ -146,7 +146,9 @@ def tie(spec, name):
 
 
 c1 = copy.deepcopy(base)
-tie(c1, "substrate_tie")["well_boxes"] = [[1000.0, -0.5, 1100.0, 80.5]]
+# Over the straight bias resistor above the rails (y 164.0..166.6 um on the
+# #461 floorplan): poly-resistor field, no substrate-bodied device, no tap.
+tie(c1, "substrate_tie")["well_boxes"] = [[100.0, 163.0, 200.0, 167.5]]
 
 c2 = copy.deepcopy(base)
 tie(c2, "nwell_tie")["net"] = "0"
@@ -155,7 +157,11 @@ c3 = copy.deepcopy(base)
 c3["nets"].append({"name": "VDDA", "kind": "supply"})
 
 c4 = copy.deepcopy(base)
-c4.pop("devices", None)
+# Drop only the poly-resistor body definition: that is what lets the
+# ground-to-VOUT short through the resistor bank be seen. The MiM carve-outs
+# stay, otherwise a via3 on a capacitor plate reads as a met3-met4 connection
+# through the dielectric and shorts every capacitor for the wrong reason.
+c4["devices"] = [d for d in base.get("devices", []) if d.get("name") != "poly_res"]
 c4["nets"].append({"name": "VOUT", "kind": "supply"})
 
 for name, spec in (("C1", c1), ("C2", c2), ("C3", c3), ("C4", c4)):

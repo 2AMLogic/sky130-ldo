@@ -18,6 +18,24 @@ nothing is submitted; #586 pinned that for the bias grid against its committed
 `requests/` as a test). The drivers keep their own script paths, CLIs, grids,
 grading and record rendering.
 
+The request persistence -- the paired `requests/<key>.spice` deck and
+`<key>.json` request every case is written as -- is likewise the one copy,
+`write_request()` (#1016): it had been re-written in each driver, including the
+`rcz-shelf-691.py` screen (#691), with argument orders that had already drifted.
+Its golden check is the committed `requests/` tree of a record each driver
+minted: `sim/tests/test_fleet_campaign_574.py` replays every driver offline
+against the netlist body embedded in its own decks and rebuilds each tree
+byte-for-byte.
+
+The loop-gain bench's per-leg netlist edit is the one copy too,
+`edit_loop_gain_leg()` (#1022): the `COUT` / `HESR` / `RLOAD` card rewrites
+were written out in each of the four AC drivers -- all of them already
+importing this module -- so a bench change to the capacitor, ESR or load
+wiring was four edits, and a missed one left two campaigns simulating
+different circuits under the same leg label. Each caller keeps its own probe
+insertion and candidate edits ahead of it; the committed `requests/` trees
+rebuild byte-for-byte through the helper.
+
 Row shaping deliberately stays with each caller: the records' `summary.json`
 formats differ (three flatten measurements into the row, one nests them under
 `"measurements"`; the bias grid drops `key`, which its committed rows never
@@ -46,7 +64,7 @@ REPO = SIM.parent
 if str(HERE) not in sys.path:  # so the sibling-module imports below resolve
     sys.path.insert(0, str(HERE))
 
-from _record_common import klt_binary, run_klt_sim  # noqa: E402
+from _klt_sim import klt_binary, run_klt_sim  # noqa: E402
 from xschem_exprs import eval_xschem_exprs  # noqa: E402
 
 # ngspice process-corner sections in the order the records tabulate them.
@@ -103,21 +121,24 @@ def preamble(
     if out.exists() and not allow_existing:
         sys.exit(f"refusing to overwrite existing record {out}")
     pdk = json.loads((SIM / "pdk.json").read_text())
-    pdk_root = os.environ.get("PDK_ROOT") or str(Path.home() / ".volare")
+    pdk_root = os.environ.get("PDK_ROOT") or str(Path.home() / ".ciel")
     return pdk, pdk_root, {**os.environ, "PDK_ROOT": pdk_root}
 
 
-def netlist(tb: str, outdir: Path, pdk_root: str, patch: Path | None = None) -> str:
+def netlist(
+    tb: str, outdir: Path, pdk_root: str, patch: Path | None = None, *, repo: Path = REPO
+) -> str:
     """Netlist testbench `tb` and return its body (repo-relative, no `.end`).
 
-    `patch`, when given, is a candidate patch applied to the repo for netlisting
-    only and reverted afterwards (the production schematic is never left edited).
+    `repo` supplies the testbench and schematic. A candidate `patch` is applied
+    there for netlisting and reverted afterwards.
     The raw `klt netlist` output lands in `outdir` and is removed again before
     returning -- every caller deleted it immediately; only the body is used.
     """
-    raw = outdir / f"{tb}.raw.spice"
+    raw = outdir.resolve() / f"{tb}.raw.spice"
+    sim = repo / "sim"
     if patch is not None:
-        p = run(["git", "-C", str(REPO), "apply", str(patch)])
+        p = run(["git", "-C", str(repo), "apply", str(patch)])
         if p.returncode:
             sys.exit(f"cannot apply candidate patch: {p.stderr}")
     try:
@@ -127,27 +148,30 @@ def netlist(tb: str, outdir: Path, pdk_root: str, patch: Path | None = None) -> 
                 "netlist",
                 "--allow-unevaluated-expr",
                 "--rcfile",
-                str(SIM / "xschemrc"),
+                str(sim / "xschemrc"),
                 "--pdk",
                 "sky130A",
                 "--pdk-root",
-                pdk_root,
+                str(Path(pdk_root).expanduser().resolve()),
                 "-o",
                 str(raw),
                 str(
-                    SIM
+                    sim
                     / tb.replace("tb_", "").replace("_", "-")
                     / "testbench"
                     / f"{tb}.sch"
                 ),
-            ]
+            ],
+            cwd=repo,
         )
         if p.returncode:
             sys.exit(f"klt netlist failed: {p.stdout} {p.stderr}")
     finally:
         if patch is not None:
-            run(["git", "-C", str(REPO), "apply", "-R", str(patch)])
-    text = raw.read_text().replace(str(REPO) + os.sep, "")
+            reverted = run(["git", "-C", str(repo), "apply", "-R", str(patch)])
+            if reverted.returncode:
+                sys.exit(f"cannot revert candidate patch: {reverted.stderr}")
+    text = raw.read_text().replace(str(repo) + os.sep, "")
     raw.unlink()
     text, _ = eval_xschem_exprs(text)
     if "expr(" in text:
@@ -181,6 +205,21 @@ def insert_in_subckt(body: str, line: str) -> str:
 def insert_loop_gain_probe(body: str) -> str:
     """Add the `LOOP_GAIN_PROBE` VCVS inside the LDO subckt (instrumentation only)."""
     return insert_in_subckt(body, LOOP_GAIN_PROBE)
+
+
+def edit_loop_gain_leg(body: str, cout: str, rload: str, esr: float) -> str:
+    """Rewrite the loop-gain bench's `COUT`, `HESR` and `RLOAD` cards for one
+    AC leg (the local `alter` cards, expressed as a netlist edit).
+
+    `cout` and `rload` are SPICE literals, spelled as the caller's grid spells
+    them; `esr` is a number, written with the `:g` literal the committed decks
+    hold. The three cards keep their positions and every other line is left
+    alone. A bench change to the capacitor, ESR or load wiring is made here,
+    once, for every AC driver (issue #1022).
+    """
+    b = sub_line(body, "COUT", f"COUT VOUT VESR {cout} m=1")
+    b = sub_line(b, "HESR", f"HESR VESRS 0 VESRSENSE {esr:g}")
+    return sub_line(b, "RLOAD", f"RLOAD VOUT 0 {rload} m=1")
 
 
 def deck(body: str, vsup: float) -> str:
@@ -239,8 +278,45 @@ def base_request(
     return req
 
 
+def write_request(
+    out: Path,
+    key: str,
+    body: str,
+    vsup: float,
+    pdk: dict,
+    corners: list[tuple[str, float]],
+    **req_kw,
+) -> Path:
+    """Persist one case as the paired `requests/<key>.spice` deck and
+    `requests/<key>.json` request under `out`, and return the request's path
+    for the caller's job tuple.
+
+    The file naming and the JSON serialization (two-space indent, one final
+    newline, the resolved absolute deck path as `netlist`) are part of the
+    records' reproducibility, so they live here once (issue #1016: five
+    hand-written copies of this sequence had spread across the drivers).
+    `req_kw` are `base_request`'s own request arguments, forwarded as the
+    caller passes them: the single `analysis` + `meas` pair and an explicit
+    `shape` build equal requests in a different key order, and the committed
+    records hold both.
+    """
+    net = out / "requests" / f"{key}.spice"
+    net.write_text(deck(body, vsup))
+    rp = out / "requests" / f"{key}.json"
+    rp.write_text(
+        json.dumps(base_request(net.resolve(), pdk, corners, **req_kw), indent=2) + "\n"
+    )
+    return rp
+
+
 def submit(key: str, req_path: Path, out: Path, env: dict) -> dict:
-    """Submit one request to the batch fleet; never falls back to a local run."""
+    """Submit one request to the batch fleet; never falls back to a local run.
+
+    A JSON error envelope without a `corners` list is refused by
+    `run_klt_sim`'s default `require_corners` -- after the raw
+    `klt.stdout`/`klt.stderr` are persisted in `out / "responses" / key` --
+    and comes back as `{"key": ..., "error": ...}`, never as a sim result.
+    """
     od = out / "responses" / key
     od.mkdir(parents=True)
     try:
@@ -250,7 +326,6 @@ def submit(key: str, req_path: Path, out: Path, env: dict) -> dict:
             "batch",
             env["PDK_ROOT"],
             klt_exe=klt_binary("submit batch grids"),
-            require_corners=False,
         )
     except RuntimeError as exc:
         return {"key": key, "error": str(exc)[-1500:] or "no JSON from klt sim"}
@@ -287,7 +362,8 @@ def submit_all(
             resp = r["resp"]
             job = resp.get("environment", {}).get("remote", {}).get("job_id")
             print(
-                f"{k}: {resp['status']} ({resp['corner_count']} corners) job {job}",
+                f"{k}: {resp.get('status', 'unknown')} "
+                f"({resp.get('corner_count', len(resp['corners']))} corners) job {job}",
                 flush=True,
             )
             yield k, m, resp, job

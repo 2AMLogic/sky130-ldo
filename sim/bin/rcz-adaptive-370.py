@@ -159,16 +159,16 @@ def with_load(body: str, new: str) -> str:
 def req_ac(body, design, leg, corners, out: Path, pdk, prefix="ac"):
     _cl, cv, esr, _ll, rl, label = leg
     b = fc.insert_loop_gain_probe(variant(body, design))
-    b = fc.sub_line(b, "COUT", f"COUT VOUT VESR {cv} m=1")
-    b = fc.sub_line(b, "HESR", f"HESR VESRS 0 VESRSENSE {esr:g}")
-    b = with_load(b, f"RLOAD VOUT 0 {rl} m=1")
-    return _write(
+    b = fc.edit_loop_gain_leg(b, cv, rl, esr)
+    key = f"{prefix}__{design}__{label.replace('/', '_')}"
+    return key, fc.write_request(
         out,
-        f"{prefix}__{design}__{label.replace('/', '_')}",
+        key,
         b,
+        VSUP,
         pdk,
         corners,
-        {
+        shape={
             "analysis": {"kind": "ac", "args": "dec 30 1e-2 1e9"},
             "measurements": fc.LOOP_TRANSFER_MEAS,
         },
@@ -207,7 +207,10 @@ def req_op(body, design, out: Path, pdk):
         }
         for k, v in OP_LOADS.items()
     ]
-    return _write(out, f"op__{design}", b, pdk, OP_CORNERS, {"analysis_steps": steps})
+    key = f"op__{design}"
+    return key, fc.write_request(
+        out, key, b, VSUP, pdk, OP_CORNERS, shape={"analysis_steps": steps}
+    )
 
 
 def tran_cards() -> list[tuple[str, str]]:
@@ -237,26 +240,16 @@ def req_tran(body, design, case, out: Path, pdk):
         }
         for cl, cv in CAPS
     ]
-    return _write(
+    key = f"tran__{design}__{case}"
+    return key, fc.write_request(
         out,
-        f"tran__{design}__{case}",
+        key,
         b,
+        VSUP,
         pdk,
         [("tt", 27.0), ("ss", -40.0), ("ff", 125.0)] and OP_CORNERS,
-        {"analysis_steps": steps},
-        cout_literal=True,
+        shape={"analysis_steps": steps},
     )
-
-
-def _write(
-    out: Path, key: str, body: str, pdk, corners, shape: dict, cout_literal=False
-):
-    net = out / "requests" / f"{key}.spice"
-    net.write_text(fc.deck(body, VSUP))
-    req = fc.base_request(net.resolve(), pdk, corners, shape=shape)
-    rp = out / "requests" / f"{key}.json"
-    rp.write_text(json.dumps(req, indent=2) + "\n")
-    return key, rp
 
 
 # ---------------------------------------------------------------- grading

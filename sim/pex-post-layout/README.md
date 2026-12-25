@@ -455,7 +455,78 @@ not cleared. A `klt` pin bump is now *necessary but not sufficient* — at
 `0.9.2` (as at `0.9.1`) it would change one small-signal net's R and leave
 the full-load
 rows non-physical (a pin bump remains out of scope here). The 27 legacy
-nets' mechanism is unknowable until #5747's per-net reason exists.
+nets' mechanism was unknowable until #5747's per-net reason existed — it
+does now (merged as #6130, 2026-11-17); see the 2026-11-20 update below.
+
+**Update (2026-11-20, issue #690): the per-net reasons are measured — `VIN`
+and `VOUT` fall back with `graph_too_large`, not `terminal_count_not_two`.**
+Extraction only, same GDS/flags as the 2026-11-14 legs, on the first build
+carrying #6130 (no release does yet; pinned 2AMLogic/klayout-tools `main` @
+`6bd18bbc8637`, klt `0.9.3.dev2575+g6bd18bbc8637`, throwaway `uvx` env — the
+repo pin is untouched). Evidence:
+`diagnostics/20261120-223209-542c11e1-rgraph-recheck/` (pex + companion
+`klt extract` legs, per-net tables, and the layout-free reproduction behind
+the new upstream filing).
+
+- Reason census (28 nets): 1 graph (still only `N_FBB`), 22
+  `terminal_count_not_two` (graphs all `ok` — the #5894-curation inference of
+  the two-terminal selection rule is confirmed for these), 3
+  `graph_too_large` (`VIN`, `VOUT`, `EA_OUT`), 1 `graph_status_skipped`
+  (`EA_CZ`, single-terminal), 1 `pair_resistance_unavailable` (`VREF`,
+  disconnected pair).
+- **The rails never reach the terminal-count check** (caps as read on the
+  2026-11-20 diagnostic's build, `6bd18bbc8637`). `VIN`: 77 terminals over
+  the `MAX_GRAPH_TERMINALS = 64` cap. `VOUT`: ≤ 64 terminals, but its
+  `metal1` polygon needs up to 85,680 mesh cells (metal2: 12,876) against
+  `DEFAULT_MAX_DECOMPOSITION_CELLS = 4096`. Those caps were keyword-only
+  parameters on `build_resistance_graph` that no `klt extract`/`klt pex`
+  flag could raise at that build — filed generically as
+  [klayout-tools#6964](https://github.com/2AMLogic/klayout-tools/issues/6964)
+  (the `klt power` verb got its own knob in #3124; the graph was the
+  remaining capped surface at that build).
+- Upstream mapping as filed on 2026-11-20 (replacing the closed
+  #2391/#2458/#5747 as *the* covers for item 7's tool gap) — **all three
+  have since closed as completed**, so none of them is an open blocker:
+  `graph_too_large` →
+  [klayout-tools#6964](https://github.com/2AMLogic/klayout-tools/issues/6964)
+  (filed from that diagnostic as the actual `VIN`/`VOUT` blocker; closed
+  2026-11-23); `terminal_count_not_two` →
+  [klayout-tools#6899](https://github.com/2AMLogic/klayout-tools/issues/6899)
+  (opt-in graph netlist mode, explicitly reachable from `klt pex` — #5894 /
+  PR #6053 echo and document only and do not remove it; closed 2026-11-24);
+  `via_resistance_unknown` did not appear here (`--resistance-graph-r-cut
+  9.3` stamps every landing) — that mechanism is
+  [klayout-tools#6917](https://github.com/2AMLogic/klayout-tools/issues/6917),
+  #6899's declared dependency (closed 2026-11-22). A per-net census table
+  was posted on #5894 as cross-confirmation of its inferred selection rule.
+  The closures alone do not meet the re-mint condition below. The local
+  recheck they called for has since run; see the 2026-12-25 update below.
+- **Re-mint condition (unchanged in substance, now with named
+  prerequisites):** a klt build on which `VIN` and `VOUT` are graph-derived
+  and the 45 full-load rows return a physical extracted `VOUT` — which needs
+  #6964 (caps reachable), #6899 (a graph-derived value for a ≥3-terminal net
+  reaching the written netlist) and a per-cut value (r-cut flag or #6917's
+  deck values). Then the 45-corner record mints via the batch backend
+  (sharding per closed #623) as a *new* append-only record, and the item-7
+  citation moves through its own issue — nothing was re-pointed here.
+
+**Update (2026-12-25, issue #1033): rechecked on the compact core — `VIN` and
+`VOUT` are still not graph-derived.** Extraction only, `klt` 0.10.10 with
+`--resistance-graph --resistance-network`, on
+`layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.gds`. Evidence:
+`diagnostics/20261225-100407-a892db98-rgraph-recheck/`.
+
+- At default caps **19 of 31 nets are graph-derived**; `VIN` and `VOUT` both
+  fall back with `graph_too_large`.
+- With the terminal, node and edge caps raised (mesh-cell cap at default), 20
+  of 31 are graph-derived; the one net that moves is `EA_OUT`.
+- With all four caps raised the extraction **did not finish** in 6000 s and
+  wrote no report, so neither rail has a graph-derived value or a fallback
+  reason from that leg.
+- Item 7 now waits upstream on
+  [klayout-tools#11173](https://github.com/2AMLogic/klayout-tools/issues/11173).
+  The re-mint condition above is **still unmet**: no bench was run, no record
+  was minted and no citation moved.
 
 **Limits are declared as of this record (issue #154).** All three measurements
 now carry `limits`, so a `delta[]` row's `pass` means the extracted value sits

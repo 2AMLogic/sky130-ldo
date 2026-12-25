@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from test_corner_run import _batch_backend, corner_run
+from _batch_test_harness import _batch_backend, corner_run
 
 CAP = (
     "batch-fleet-provision.sh launch failed (exit 1): 8 instance(s) already "

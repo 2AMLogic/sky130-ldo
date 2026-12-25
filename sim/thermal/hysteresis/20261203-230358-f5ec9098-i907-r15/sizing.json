@@ -1,0 +1,28 @@
+{
+  "issue": 907,
+  "variant": "r15",
+  "sizing": {
+    "rcc_w": 15.0,
+    "tspr_w": 7.0
+  },
+  "load_width_ratio": 1.5,
+  "edit_notes": [
+    "resized XM_RCC1: W=17 -> 15 um (ad/as/pd/ps/nrd/nrs regenerated), L=2 nf=2 and connections unchanged",
+    "resized XM_RCC2: W=17 -> 15 um (ad/as/pd/ps/nrd/nrs regenerated), L=2 nf=2 and connections unchanged"
+  ],
+  "variant_invariant_problems": [],
+  "xschem_expr_substitutions": 0,
+  "note": "issue #907 comparator sizing study on the bench's own DR-005 procedure (run_hysteresis.py / batch_thermal_staircase.py, issues #511/#541), reused as is; only the DUT sizing differs (variant, sizing above; netlist.diff in this directory). Measurement only: states are recorded, no spec row, target or bound is applied or relaxed.",
+  "pairing": {
+    "source_commit": "f5ec90983e4f764169bc6ceb2ff38541a2d584d8",
+    "driver_sha256": "cf78f95f344f159013fa6506af1cfd6d46e07a6682d2d9817b705655f67ab7e5",
+    "sizing_variants_py_sha256": "76fe1d7bb1461210509b730d94c7032b306eadca15b16ded2560dd462aa79f83",
+    "run_hysteresis_py_sha256": "8c808a0c59566648ea434b333b3d60adcfce5e796f8169636f9fe9e7cbc6966a",
+    "batch_thermal_staircase_py_sha256": "b5cd7eb12ba29ffbd0ca2a3ffd76ada13f65b63faf592d5eac871e29393bcdf2",
+    "testbench_sha256": "138f832a42b41064db6c75816ad5a6db7904e162ea793e5588be4503b4143ea1",
+    "dut_sch_sha256": "1378c2d440e6ffc2224091972a162357c2634600e6e56cb51e4d6f96159fd2e3",
+    "prod_netlist_sha256": "df78e054e429b23e609de809883d636d273b7060c9ba37ce2f019f3d6cdfd768",
+    "variant_netlist_sha256": "79751ad53a0cbfed6c5a724f0915e811df32cdd4da1d694e992e7d418c59cf02"
+  },
+  "command": "python3 sim/thermal/run_sizing.py --variant r15 --corners tt:3.30 --max-in-flight 2"
+}

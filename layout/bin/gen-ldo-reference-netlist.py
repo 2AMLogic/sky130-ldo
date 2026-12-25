@@ -47,11 +47,12 @@ way. The resistor bulk terminal -- which `klt extract` reports but a
 schematic netlist does not carry as a separate node -- is supplied through
 `request.reference.device_bulk` instead (see `run-ldo-lvs-flow.sh`).
 
-Capacitors (`C_COMP`, `C_CL`, `C_SS`) are dropped: no `klt gen`
-capacitor/MiM generator exists at this repo's pinned `klt` commit (see
-`layout/ldo-core/floorplan.md`'s "Known gap"), so none are drawn in the
-layout and including them in the reference would only add a redundant,
-already-documented mismatch dimension.
+Capacitors (`C_COMP`, `C_CL`, `C_SS`, `C_TS`) are stated as the layout
+draws them (issue #461): each schematic capacitor is one element per sky130
+MiM class carrying half the schematic value, because `_ldo_caps.py` draws
+every one as a `cap_mim_m3_1` unit directly under a `cap_mim_m3_2` unit of
+the same footprint, in parallel. The values are the schematic's, not the
+drawn geometry's, so the compare still verifies the plate sizing.
 
 MOS body terminals are passed through unchanged: this schematic ties every
 NMOS body to one net (`0`) and every PMOS body to one net (`VIN`), and the
@@ -66,6 +67,7 @@ import argparse
 import sys
 from pathlib import Path
 
+import _cap_rail_plan
 from _netlist_common import _merge_continuations, parse_x_card
 
 MOS_MODEL_MAP = {
@@ -76,6 +78,41 @@ RES_MODEL_MAP = {
     "sky130_fd_pr__res_high_po": "res_high_po",
     "sky130_fd_pr__res_xhigh_po": "res_xhigh_po",
 }
+
+
+def capacitor_models(deck_name: str) -> list[str]:
+    """The two sky130 MiM classes a stacked unit extracts as, from `klt`'s
+    own curated extraction deck -- the same source the layout side is
+    extracted with."""
+    try:
+        from klayout_tools.decks import get_extraction_deck
+    except ImportError as exc:  # pragma: no cover - environment error path
+        raise SystemExit(
+            "gen-ldo-reference-netlist.py: needs `klt` importable (run it with "
+            "layout/.venv/bin/python -- see layout/bin/run-ldo-lvs-flow.sh): "
+            f"{exc}"
+        ) from exc
+    deck = get_extraction_deck(deck_name)
+    return [c.name for c in deck.capacitors if c.name in (
+        "sky130_fd_pr__model__cap_mim", "sky130_fd_pr__model__cap_mim_m4"
+    )]
+
+
+def parse_capacitors(netlist_lines: list[str]) -> list[tuple[str, str, str, str]]:
+    """Every top-level ``C<name> n1 n2 value`` card as ``(name, n1, n2, value)``,
+    the value token kept verbatim so the reference states the schematic's own
+    figure."""
+    caps = []
+    for line in netlist_lines:
+        if not line.startswith("C"):
+            continue
+        fields = line.split()
+        if len(fields) < 4:
+            continue
+        if any(f.lower().startswith("m=") and f.split("=", 1)[1] != "1" for f in fields[4:]):
+            raise SystemExit(f"{fields[0]}: a capacitor multiplier is not supported by the reference")
+        caps.append((fields[0][1:], fields[1], fields[2], fields[3]))
+    return caps
 
 
 def resistor_models(deck_name: str) -> dict[str, tuple[float, float, float]]:
@@ -124,10 +161,9 @@ def translate(
         "`klt extract`'s",
         "* generic nfet/pfet classes; resistor model names already match "
         "flavor-specific",
-        "* classes. Capacitors are dropped (no klt gen capacitor generator "
-        "exists --",
-        "* see layout/ldo-core/floorplan.md's Known gap). Regenerate rather "
-        "than hand-edit.",
+        "* classes. Each capacitor is one element per sky130 MiM class at half "
+        "the schematic value (the layout draws it as stacked parallel units, "
+        "issue #461). Regenerate rather than hand-edit.",
         f".SUBCKT {subckt_name} {' '.join(ports)}",
     ]
 
@@ -179,13 +215,24 @@ def translate(
                 f"L={l_um:g}U W={w_um:g}U A={area_um2:g}P P={perimeter_um:g}U"
             )
 
+    mim_classes = capacitor_models(deck_name)
+    if len(mim_classes) != 2:
+        raise SystemExit(
+            "gen-ldo-reference-netlist.py: expected the two sky130 MiM classes in "
+            f"the {deck_name} extraction deck, found {mim_classes}"
+        )
+    for name, n1, n2, value in parse_capacitors(lines):
+        half = _cap_rail_plan.parse_value(value) / 2.0
+        for cls in mim_classes:
+            suffix = "M3" if cls.endswith("cap_mim") else "M4"
+            out.append(f"C{name}_{suffix} {n1} {n2} {half:.6e} {cls}")
+
     out.append(f".ENDS {subckt_name}")
 
     if skipped:
         print(
             f"gen-ldo-reference-netlist.py: {len(skipped)} device line(s) "
-            "had no recognized MOS/resistor model and were dropped "
-            "(expected for capacitors -- see module docstring):",
+            "had no recognized MOS/resistor model and were dropped:",
             file=sys.stderr,
         )
         for s in skipped:

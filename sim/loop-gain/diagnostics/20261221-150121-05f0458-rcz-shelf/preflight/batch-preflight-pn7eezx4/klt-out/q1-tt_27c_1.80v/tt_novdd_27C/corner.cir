@@ -1,0 +1,18 @@
+* klt sim -- generated corner deck, do not edit
+.lib /opt/pdk/sky130A/libs.tech/combined/sky130.lib.spice tt
+.include /home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-691/sim/loop-gain/diagnostics/20261221-150121-05f0458-rcz-shelf/preflight/batch-preflight-pn7eezx4/klt-requests/q1-tt_27c_1.80v.spice
+.temp 27.0
+.control
+save all
+op 
+echo klt_expr_begin meas_vgs
+let meas_vgs = v(vg)
+print meas_vgs
+echo klt_expr_end
+echo klt_expr_begin meas_isup
+let meas_isup = -i(v1)
+print meas_isup
+echo klt_expr_end
+quit
+.endc
+.end

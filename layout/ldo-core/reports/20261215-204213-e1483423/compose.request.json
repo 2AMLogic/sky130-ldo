@@ -1,0 +1,499 @@
+{
+  "schema": "klt.gen_compose.request/1",
+  "pdk": {
+    "variant": "sky130A"
+  },
+  "blocks": [
+    {
+      "id": "M_BIASN1",
+      "generator_report": "gen.M_BIASN1.json"
+    },
+    {
+      "id": "M_ENN",
+      "generator_report": "gen.M_ENN.json"
+    },
+    {
+      "id": "M_BIASN2",
+      "generator_report": "gen.M_BIASN2.json"
+    },
+    {
+      "id": "M_ENN2",
+      "generator_report": "gen.M_ENN2.json"
+    },
+    {
+      "id": "M_MIR1",
+      "generator_report": "gen.M_MIR1.json"
+    },
+    {
+      "id": "M_MIR2",
+      "generator_report": "gen.M_MIR2.json"
+    },
+    {
+      "id": "M_MIR3",
+      "generator_report": "gen.M_MIR3.json"
+    },
+    {
+      "id": "M_MIR4",
+      "generator_report": "gen.M_MIR4.json"
+    },
+    {
+      "id": "M_CLN1",
+      "generator_report": "gen.M_CLN1.json"
+    },
+    {
+      "id": "M_CLN2",
+      "generator_report": "gen.M_CLN2.json"
+    },
+    {
+      "id": "M_INVN",
+      "generator_report": "gen.M_INVN.json"
+    },
+    {
+      "id": "M_SSDIS",
+      "generator_report": "gen.M_SSDIS.json"
+    },
+    {
+      "id": "M_TSD1",
+      "generator_report": "gen.M_TSD1.json"
+    },
+    {
+      "id": "M_TSD2",
+      "generator_report": "gen.M_TSD2.json"
+    },
+    {
+      "id": "M_TSR1",
+      "generator_report": "gen.M_TSR1.json"
+    },
+    {
+      "id": "M_RCTAIL",
+      "generator_report": "gen.M_RCTAIL.json"
+    },
+    {
+      "id": "M_RCN1",
+      "generator_report": "gen.M_RCN1.json"
+    },
+    {
+      "id": "M_RCN2",
+      "generator_report": "gen.M_RCN2.json"
+    },
+    {
+      "id": "M_RCOS",
+      "generator_report": "gen.M_RCOS.json"
+    },
+    {
+      "id": "M_BIASP1",
+      "generator_report": "gen.M_BIASP1.json"
+    },
+    {
+      "id": "M_ENP2",
+      "generator_report": "gen.M_ENP2.json"
+    },
+    {
+      "id": "M_ENP",
+      "generator_report": "gen.M_ENP.json"
+    },
+    {
+      "id": "M_ENP5",
+      "generator_report": "gen.M_ENP5.json"
+    },
+    {
+      "id": "M_ENP3",
+      "generator_report": "gen.M_ENP3.json"
+    },
+    {
+      "id": "M_ENP4",
+      "generator_report": "gen.M_ENP4.json"
+    },
+    {
+      "id": "M_TAIL",
+      "generator_report": "gen.M_TAIL.json"
+    },
+    {
+      "id": "M_IN1",
+      "generator_report": "gen.M_IN1.json"
+    },
+    {
+      "id": "M_IN2",
+      "generator_report": "gen.M_IN2.json"
+    },
+    {
+      "id": "M_MIRP1",
+      "generator_report": "gen.M_MIRP1.json"
+    },
+    {
+      "id": "M_MIRP2",
+      "generator_report": "gen.M_MIRP2.json"
+    },
+    {
+      "id": "M_IN2S",
+      "generator_report": "gen.M_IN2S.json"
+    },
+    {
+      "id": "M_SENSE",
+      "generator_report": "gen.M_SENSE.json"
+    },
+    {
+      "id": "M_CLP",
+      "generator_report": "gen.M_CLP.json"
+    },
+    {
+      "id": "M_CLIM",
+      "generator_report": "gen.M_CLIM.json"
+    },
+    {
+      "id": "M_INVP",
+      "generator_report": "gen.M_INVP.json"
+    },
+    {
+      "id": "M_SSCHG",
+      "generator_report": "gen.M_SSCHG.json"
+    },
+    {
+      "id": "M_TSPS",
+      "generator_report": "gen.M_TSPS.json"
+    },
+    {
+      "id": "M_TSPR",
+      "generator_report": "gen.M_TSPR.json"
+    },
+    {
+      "id": "M_TSHUT",
+      "generator_report": "gen.M_TSHUT.json"
+    },
+    {
+      "id": "M_RCD1",
+      "generator_report": "gen.M_RCD1.json"
+    },
+    {
+      "id": "M_RCD2",
+      "generator_report": "gen.M_RCD2.json"
+    },
+    {
+      "id": "M_RCC1",
+      "generator_report": "gen.M_RCC1.json"
+    },
+    {
+      "id": "M_RCC2",
+      "generator_report": "gen.M_RCC2.json"
+    },
+    {
+      "id": "M_RCEA",
+      "generator_report": "gen.M_RCEA.json"
+    },
+    {
+      "id": "M_RCEB",
+      "generator_report": "gen.M_RCEB.json"
+    },
+    {
+      "id": "M_RCOP",
+      "generator_report": "gen.M_RCOP.json"
+    },
+    {
+      "id": "M_RCEO",
+      "generator_report": "gen.M_RCEO.json"
+    },
+    {
+      "id": "M_PASS",
+      "generator_report": "gen.M_PASS.json"
+    },
+    {
+      "id": "R_CZ",
+      "generator_report": "gen.R_CZ.json"
+    },
+    {
+      "id": "R_FB_B",
+      "generator_report": "gen.R_FB_B.json",
+      "orientation": "mirror_x"
+    },
+    {
+      "id": "R_FB_C",
+      "generator_report": "gen.R_FB_C.json"
+    },
+    {
+      "id": "R_FB_A",
+      "generator_report": "gen.R_FB_A.json",
+      "orientation": "rotate_180"
+    },
+    {
+      "id": "R_BIAS",
+      "generator_report": "gen.R_BIAS.json",
+      "orientation": "mirror_x"
+    }
+  ],
+  "placement": {
+    "strategy": "explicit",
+    "order": [
+      "M_BIASN1",
+      "M_ENN",
+      "M_BIASN2",
+      "M_ENN2",
+      "M_MIR1",
+      "M_MIR2",
+      "M_MIR3",
+      "M_MIR4",
+      "M_CLN1",
+      "M_CLN2",
+      "M_INVN",
+      "M_SSDIS",
+      "M_TSD1",
+      "M_TSD2",
+      "M_TSR1",
+      "M_RCTAIL",
+      "M_RCN1",
+      "M_RCN2",
+      "M_RCOS",
+      "M_BIASP1",
+      "M_ENP2",
+      "M_ENP",
+      "M_ENP5",
+      "M_ENP3",
+      "M_ENP4",
+      "M_TAIL",
+      "M_IN1",
+      "M_IN2",
+      "M_MIRP1",
+      "M_MIRP2",
+      "M_IN2S",
+      "M_SENSE",
+      "M_CLP",
+      "M_CLIM",
+      "M_INVP",
+      "M_SSCHG",
+      "M_TSPS",
+      "M_TSPR",
+      "M_TSHUT",
+      "M_RCD1",
+      "M_RCD2",
+      "M_RCC1",
+      "M_RCC2",
+      "M_RCEA",
+      "M_RCEB",
+      "M_RCOP",
+      "M_RCEO",
+      "M_PASS",
+      "R_CZ",
+      "R_FB_B",
+      "R_FB_C",
+      "R_FB_A",
+      "R_BIAS"
+    ],
+    "origins_um": {
+      "M_BIASN1": {
+        "x": 114.53,
+        "y": 0.15
+      },
+      "M_ENN": {
+        "x": 118.67,
+        "y": 0.15
+      },
+      "M_BIASN2": {
+        "x": 122.31,
+        "y": 0.15
+      },
+      "M_ENN2": {
+        "x": 126.45,
+        "y": 0.15
+      },
+      "M_MIR1": {
+        "x": 130.09,
+        "y": 0.15
+      },
+      "M_MIR2": {
+        "x": 137.23000000000002,
+        "y": 0.15
+      },
+      "M_MIR3": {
+        "x": 144.37000000000003,
+        "y": 0.15
+      },
+      "M_MIR4": {
+        "x": 151.51000000000005,
+        "y": 0.15
+      },
+      "M_CLN1": {
+        "x": 158.65000000000006,
+        "y": 0.15
+      },
+      "M_CLN2": {
+        "x": 162.79000000000008,
+        "y": 0.15
+      },
+      "M_INVN": {
+        "x": 166.9300000000001,
+        "y": 0.15
+      },
+      "M_SSDIS": {
+        "x": 170.5700000000001,
+        "y": 0.15
+      },
+      "M_TSD1": {
+        "x": 174.21000000000012,
+        "y": 0.15
+      },
+      "M_TSD2": {
+        "x": 181.35000000000014,
+        "y": 0.15
+      },
+      "M_TSR1": {
+        "x": 188.49000000000015,
+        "y": 0.15
+      },
+      "M_RCTAIL": {
+        "x": 193.63000000000017,
+        "y": 0.15
+      },
+      "M_RCN1": {
+        "x": 197.77000000000018,
+        "y": 0.15
+      },
+      "M_RCN2": {
+        "x": 202.9100000000002,
+        "y": 0.15
+      },
+      "M_RCOS": {
+        "x": 208.0500000000002,
+        "y": 0.15
+      },
+      "M_BIASP1": {
+        "x": 225.19000000000023,
+        "y": 0.15
+      },
+      "M_ENP2": {
+        "x": 229.33000000000024,
+        "y": 0.15
+      },
+      "M_ENP": {
+        "x": 232.97000000000025,
+        "y": 0.15
+      },
+      "M_ENP5": {
+        "x": 236.61000000000027,
+        "y": 0.15
+      },
+      "M_ENP3": {
+        "x": 240.25000000000028,
+        "y": 0.15
+      },
+      "M_ENP4": {
+        "x": 243.8900000000003,
+        "y": 0.15
+      },
+      "M_TAIL": {
+        "x": 247.5300000000003,
+        "y": 0.15
+      },
+      "M_IN1": {
+        "x": 252.67000000000033,
+        "y": 0.15
+      },
+      "M_IN2": {
+        "x": 257.8100000000003,
+        "y": 0.15
+      },
+      "M_MIRP1": {
+        "x": 262.9500000000003,
+        "y": 0.15
+      },
+      "M_MIRP2": {
+        "x": 270.09000000000026,
+        "y": 0.15
+      },
+      "M_IN2S": {
+        "x": 277.23000000000025,
+        "y": 0.15
+      },
+      "M_SENSE": {
+        "x": 282.37000000000023,
+        "y": 0.15
+      },
+      "M_CLP": {
+        "x": 286.0100000000002,
+        "y": 0.15
+      },
+      "M_CLIM": {
+        "x": 290.1500000000002,
+        "y": 0.15
+      },
+      "M_INVP": {
+        "x": 293.7900000000002,
+        "y": 0.15
+      },
+      "M_SSCHG": {
+        "x": 297.4300000000002,
+        "y": 0.15
+      },
+      "M_TSPS": {
+        "x": 308.57000000000016,
+        "y": 0.15
+      },
+      "M_TSPR": {
+        "x": 312.71000000000015,
+        "y": 0.15
+      },
+      "M_TSHUT": {
+        "x": 316.85000000000014,
+        "y": 0.15
+      },
+      "M_RCD1": {
+        "x": 320.4900000000001,
+        "y": 0.15
+      },
+      "M_RCD2": {
+        "x": 325.6300000000001,
+        "y": 0.15
+      },
+      "M_RCC1": {
+        "x": 330.7700000000001,
+        "y": 0.15
+      },
+      "M_RCC2": {
+        "x": 335.9100000000001,
+        "y": 0.15
+      },
+      "M_RCEA": {
+        "x": 341.05000000000007,
+        "y": 0.15
+      },
+      "M_RCEB": {
+        "x": 344.69000000000005,
+        "y": 0.15
+      },
+      "M_RCOP": {
+        "x": 348.33000000000004,
+        "y": 0.15
+      },
+      "M_RCEO": {
+        "x": 352.47,
+        "y": 0.15
+      },
+      "M_PASS": {
+        "x": 356.11,
+        "y": 0.15
+      },
+      "R_CZ": {
+        "x": 3.25,
+        "y": 1.09
+      },
+      "R_FB_B": {
+        "x": 94.03,
+        "y": 4.69
+      },
+      "R_FB_C": {
+        "x": 3.25,
+        "y": 10.89
+      },
+      "R_FB_A": {
+        "x": 94.03,
+        "y": 20.11
+      },
+      "R_BIAS": {
+        "x": 371.53000000000003,
+        "y": 165.13482558139535
+      }
+    }
+  },
+  "options": {
+    "cell_name": "ldo_core",
+    "output": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-461/layout/ldo-core/reports/20261215-204213-e1483423/ldo_core.placed.gds"
+  }
+}

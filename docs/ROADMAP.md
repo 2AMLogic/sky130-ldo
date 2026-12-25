@@ -2,8 +2,15 @@
 
 A 3.3 V-in / 1.8 V-out / 0-50 mA low-dropout regulator on the sky130 open PDK,
 designed forward from a ratified spec through the open flow (xschem, ngspice, `klt`).
+It is a port of gf180-ldo, kept at parity so that the same block on two PDKs is
+the portability proof ([`README.md`](../README.md#port-parity-with-gf180-ldo)).
+The deliverable it is driving toward is evidence tier T1: all 11 `klt signoff`
+items met. The two still unmet are full corner verification against the
+ratified [`spec/target-spec.md`](../spec/target-spec.md) and post-layout
+verification.
 
-Status as of 2026-11-13, `main` @ `8aebd9b8`.
+Status as of 2026-12-21, `main` @ `f1bcb7dc`. This file orders the work; it is
+not evidence.
 
 Verdicts of record: [`measurements/characterization.md`](../measurements/characterization.md)
 per row, [`signoff/records/t1-tier-report.json`](../signoff/records/t1-tier-report.json)
@@ -11,120 +18,178 @@ per T1 item. Where this file disagrees with them, it is stale.
 
 ## Where it stands
 
-**Evidence ladder: `tier: null`, T1 9 of 11 items met** (`klt signoff` 0.9.0).
-Met: 1 design sources, 2 layout, 3 DRC clean, 4 LVS clean, 6 Monte Carlo
-evidence, 8 characterization report, 9 testbenches, 10 repo hygiene, 11 power
-delivery. Unmet, both `check_failed`: **5** (full corner verification against
-the ratified spec) and **7** (post-layout verification).
-[`signoff/README.md`](../signoff/README.md) has the per-item reading.
+**Evidence ladder: `tier: null`, T1 9 of 11 items met.** Met: 1 design sources,
+2 layout, 3 DRC clean, 4 LVS clean, 6 Monte Carlo evidence, 8 characterization
+report, 9 testbenches, 10 repo hygiene, 11 power delivery. Unmet, both
+`check_failed`: **5** (full corner verification against the ratified spec) and
+**7** (post-layout verification).
+[`signoff/README.md`](../signoff/README.md#why-each-item-reads-the-way-it-does)
+has the per-item reading.
 
-**Item 5, row by row** (verdict and freshness are separate facts):
+**Spec rows.** The [characterization report](../measurements/characterization.md#per-spec-row-characterization)
+reads 9 FAIL, 3 PASS, 1 PARTIAL, 3 N/A. PASS: Output, Line regulation, Area.
+PARTIAL: Current limit (the electrical clamp passes; continuous-short survival
+is unqualified). FAIL: Dropout, Load regulation, Load transient, PSRR, Iq,
+Startup, Enable/shutdown, Thermal (DR-005 nominal) and Stability.
 
-| Row | Verdict | Record state |
-|---|---|---|
-| Output, Line regulation, Current limit, Startup, Enable/shutdown | PASS | STALE against the current schematic |
-| Thermal | PASS, 15/15 corners | integrated-comparator hysteresis record (PR #555, #559) |
-| Dropout @ 50 mA | FAIL | STALE, single-corner subset |
-| Load regulation 44/45, Load transient 0/45, PSRR 0/45, Iq 36/45, Stability 7/45 | FAIL | STALE |
-| Area | FAIL, 0.4519 mm² against < 0.1 mm² | fresh (GDS sha256) |
+**Every electrical row reads `STALE`.** The schematic last changed on
+2026-12-13, when the DR-013 bias was adopted in the schematic of record (#1001).
+Every record a row cites predates that: the newest is Thermal's, dated
+2026-12-03, and the newest record under any `sim/<bench>/records/` is dated
+2026-12-04. So no row, passing or failing, is qualified on the current
+schematic.
 
-The staleness has one cause: the regenerative thermal comparator was integrated
-into the schematic (#230), so earlier netlist snapshots no longer match. The
-layout was brought current on 2026-11-12: core regenerated, DRC clean on both
-decks, LVS match, items 3, 4 and 11 re-pinned (PR #557, #566).
+**One newer campaign exists, and the report does not count it.** On 2026-12-07,
+[`sim/bias-retopo/20261207-highvin-iq-968`](../sim/bias-retopo/20261207-highvin-iq-968/record.md)
+measured the bias that #1001 later adopted, as a candidate patch on the
+schematic of that date: 0 of 63 full-load Iq points above 30 µA, worst case
+29.4 µA. It was run with `--no-write`, so it minted no `sim/iq/records/` entry.
+It is candidate evidence, and the Iq row stays FAIL and `STALE` on its
+2026-11-05 record. The campaign's PSRR and loop-gain legs still fail their
+bounds.
 
-**Item 7**: the post-layout record `20261022-232148-56dd87fe` is STALE against
-the regenerated GDS and has no single PASS/FAIL. On the current `klt` pin every
-net fell back to the legacy lumped-R model (`unsupported_geometry`; see
-[`sim/pex-post-layout/README.md`](../sim/pex-post-layout/README.md)). The two
-upstream issues that file names (klayout-tools#2391, #2458) are closed, nothing
-here has re-measured since, and no open issue tracks item 7.
+**Layout is current.** The compact core landed on 2026-12-15 (#461): DRC clean
+on both decks, LVS match, and Area passes at 0.0841 mm² against < 0.1 mm² with
+all four capacitors drawn (record
+[`20261215-204251-e1483423`](../layout/ldo-core/reports/20261215-204251-e1483423/record.md)).
+Items 2, 3, 4 and 11 are pinned to that one GDS.
 
-**Decision records**: DR-001 to DR-006 and DR-013 (bias re-topology, per its
-2026-11-04 amendment) are ratified. DR-007 to DR-012 are `proposed`; DR-008 to
-DR-012 need fresh ratification under the #301 ruling. DR-014 is PR #569.
+**Item 7** still cites an errored `klt pex` run on an older GDS, and the
+post-layout leg has not been re-cut on the compact core. The 2026-12-25
+[resistance-graph recheck](../sim/pex-post-layout/diagnostics/20261225-100407-a892db98-rgraph-recheck/README.md)
+(#1033, `klt` 0.10.10) found 19 of 31 nets graph-derived at default caps, with
+`VIN` and `VOUT` both `graph_too_large`. With the caps raised the extraction did
+not finish in 6000 s
+([klayout-tools#11173](https://github.com/2AMLogic/klayout-tools/issues/11173)).
+Item 7 stays unmet (see also
+[`signoff/README.md`](../signoff/README.md#what-would-move-the-needle)).
+
+**Decision records** ([index](../spec/decision-records/README.md)): DR-001 to
+DR-006 are ratified, and DR-013 is ratified by its 2026-11-04 status amendment.
+DR-007 to DR-012, DR-014 and DR-015 read `proposed`; DR-008 to DR-012 need
+fresh ratification under the #301 ruling.
 
 ## Now
 
-Can start today, one pull request each.
-
-1. **Make the README's ladder paragraph match the verdict of record.**
-   `README.md` says "T1 5/11", as do two passages of `signoff/README.md`. Done
-   when all say 9/11, a unit test fails if the count drifts again, and the item
-   10 attestation is re-minted for the changed `README.md`. No issue yet.
-2. **Re-measure what blocks item 7.** Run the extraction step alone (no corner
-   grid) on the current `LATEST` GDS, at the repo's pin and at the newest `klt`
-   release, and count graph-derived nets (0 of 28 on the last record). Done
-   when a diagnostic record exists under `sim/pex-post-layout/diagnostics/` and
-   both READMEs name the current blocker. No issue yet.
-3. **Finish the #301 wording.** `README.md`, `spec/target-spec.md` (two places)
-   and `CLAUDE.md` still say DR-009 "ratifies on" merge; the ruling says fresh
-   ratification. Done when `grep -n 'ratifies on' README.md CLAUDE.md
-   spec/target-spec.md` is empty. Issue #301 (in progress; the DR-009 file
-   itself is PR #573, approved and held).
-4. **Re-probe the batch backend for the parked runs.** #375 and #327 are parked
-   on a runner/client version mismatch seen on 2026-10-11, yet batch records
-   were minted on 2026-11-12 (PR #556, #561). Done when
-   `python3 sim/bin/batch-preflight.py` exits 0 and #375's paired local/remote
-   dropout check is recorded, or the current refusal is written on the issue.
-   Issue #375 (still labelled blocked; needs release).
+- **Stability: screen a compensation candidate** that closes the 10-300 µA band
+  at both C_out endpoints and the 0.33 µF / 50 mA shortfall. Issue #691, released
+  to the build queue on 2026-12-21 and in progress. It is the one failing row
+  with design work under way.
+- **Qualify the Output row's verdict.** It reads PASS on a single-point Monte
+  Carlo record while a full-load record fails the same window at 3 of 45
+  corners. Issue #629; its fix, PR #633, is red in CI and held for an operator
+  ruling on which evidence the item-5 rows cite (see Blocked).
 
 ## Next
 
-- **Fresh records for Dropout, Line regulation, Load regulation, Iq, Load
-  transient.** The runs exist in PR #561. Done when it merges with item-5
-  envelopes that verify. Issue #550; waits on the #565 decision.
-- **Fresh records for the benches with no batch route** (`psrr-dc`,
-  `loop-gain`, `startup`, `enable-shutdown`, `current-limit`). Done when each
-  has a record whose netlist snapshot matches the current schematic. Waits on
-  the #554 route decision; #177 (current-limit seeding) rides on the same route.
-  `mc-output-accuracy` already has one (`20261112-110113-820ba8b3`, PR #556)
-  that the report does not cite yet (#503).
-- **45-corner schematic-side PEX leg** on the regenerated layout: a new record
-  compared with baseline `20260924-230726-a947aa8`. Issue #327; after Now 4.
-- **PSRR on its binding capacitor condition**: add the DR-014 legs to
-  `sim/psrr-dc/experiment.json`. Issue #314; after PR #569 is ratified.
-- **Bias re-topology, second candidate.** PR #537 attributed the DR-013
-  candidate's ten full-load Iq exceedances as 7 pre-existing and 3 caused,
-  which under the ruling on #467 means a new candidate aimed at high-VIN Iq.
-  Done when it has a record on the same 63-point matrix. Issue #467, whose
-  scope must be rewritten first. **Area** follows it: the routed core with all
-  four capacitors under 0.1 mm², layout records re-minted (#461, #458).
-- **Load-transient window grid** (C_out/ESR x 45 PVT). #345; after Now 4.
+- **Fresh records on the current schematic.** #550 already owns five of them:
+  its acceptance criteria require new Dropout, Line regulation, Load
+  regulation, Load transient and Iq records whose netlist matches a live
+  netlist of the current DUT. The runs it has are in PR #561, dated 2026-11-12,
+  so they predate the 2026-12-13 schematic change (see Blocked and the first
+  open question). The other six signoff-graded benches got graded fleet records
+  under #554 (closed 2026-12-21). Those also predate the change, and with #554
+  closed only the parent tracker #548 still names those benches. Reconciling
+  the report stays with #548 and #550.
+- **Finish the 15-corner staircase of the re-centred thermal comparator**
+  (ratio 1.85, `M_TSPR` 11 µm). Provisional bounds exist at all 15 corners.
+  Issue #919; needs an enrolled batch submitter.
+- **Reconcile the load-transient window grid** (C_out/ESR x 45 PVT). The grid
+  has run; what is left of issue #345 is landing its record and pins, which
+  waits on PR #561 (see Blocked).
 
 ## Later
 
-- **Close the failing electrical rows.** Dropout, Load regulation, Load
-  transient, PSRR, Stability and Iq fail, and their design issues (#115 to
-  #121) are all closed. First: once fresh records exist, which failures share a
-  cause? #114 suggests stability first; that coupling is unconfirmed.
-- **PSRR and Stability topology** (DR-007, proposed 2026-09-14). First: is its
-  recommendation still the one to ratify after DR-013 and DR-014?
+- **Close the failing electrical rows.** Item 5 is "a design program, not a
+  manifest problem" ([`signoff/README.md`](../signoff/README.md#what-would-move-the-needle)).
+  The original design issues (#115 to #121) are all closed. Open issues aimed
+  at a circuit change exist for two rows only: Stability (#691, a compensation
+  candidate) and Thermal (#919, the re-centred comparator). Open issues that
+  track measurements cover four more failing rows: #550 owns fresh Dropout,
+  Load regulation, Load transient and Iq records, and #345 owns the
+  load-transient C_out/ESR window grid. Both are parked on PR #561. PSRR,
+  Startup and Enable/shutdown have no open issue of their own; only the parent
+  tracker #548 still names their benches. #114 suggests stability first; that
+  coupling is unconfirmed.
+- **PSRR and Stability topology** (DR-007, proposed 2026-09-14), pending its own
+  ratification through the two-key market-comparison mechanism.
 
 ## Blocked and waiting
 
-On a maintainer decision:
+On the tool:
 
-- #565: how item-5 envelopes read records whose JSON lives only in the artifact
-  store (holds PR #561 and #550; #503 is the same gap in the report generator).
-- #554: batch route for the benches without one.
-- PR #569 (DR-014), PR #573 (DR-009 wording): approved, held because merging
-  ratifies. #301: fresh ratification of DR-008 to DR-012. #467: re-scope.
+- Item 7 waits on klayout-tools#11173: the power rails' resistance graphs do not
+  finish once the build caps admit them. The re-mint condition is unchanged:
+  `VIN` and `VOUT` graph-derived, and a physical extracted `VOUT` on the 45
+  full-load rows.
+
+On an operator decision:
+
+- #301: fresh ratification of DR-008 to DR-012 (labelled important).
+- PR #561 (closes #550): has carried an operator hold since 2026-11-12, placed
+  when the item-5 envelope generator could not wrap its store-held records.
+  That limitation is historical. The operator chose the store-backed record
+  format in #565 (closed 2026-11-23), and #652 delivered the generator. The
+  hold label is still on the PR. What remains is integration, recorded on #550
+  and in #565's closing note: bring the PR up to current `main`, generate the
+  five envelopes on a broker-connected host, and verify the pins. Its records
+  now also predate the schematic change (first open question).
+- PR #633 (#629): held since 2026-11-16 for a ruling on which evidence the
+  item-5 rows should cite. Its regenerated report moves PSRR, Iq and Stability
+  from 45-corner campaigns to newer subset records. The hold also named the
+  generator limitation above, which #652 removed; the evidence question is
+  separate, and no ruling on it is recorded on the PR.
 - #416: the n=4000 folded-resistor Monte Carlo job failed at startup and its
   log is not readable by an agent.
-- #345 (upstream blocker closed without a fix), #131 (close the thermal epic
-  or not), #576 (collapse the three `klt` pins), #336 (startup at the ESR boundaries).
 
-On a tool: `startup`'s monotonicity check needs raw traces from the batch path
-(#554 names klayout-tools#3360, now closed; not re-verified here).
+On PR #561:
 
-**No issue is labelled ready today.** What can be drawn is Now 1 and 2 once
-filed, and Now 3 and 4, existing issues (one in progress, one parked).
+- #550: the five reruns under Next.
+- #345: the load-transient window grid. The fleet-runner decision block still
+  in its body was resolved by the operator on 2026-10-16. The grid then ran:
+  the 2026-11-12 record in PR #561 has 18 fleet jobs covering all 45 corners
+  and six C_out/ESR legs, and grades FAIL. The issue is parked on the PR so
+  that record and its signoff pins can be reconciled there.
+
+On another repository:
+
+- #986: the store-backed `characterization --check` cannot reach the artifact
+  broker from a hosted runner or a batch job; parked on 2am#9626.
+
+Living tracker, never promoted: #114 (gap to T1). Its body was last re-verified
+on 2026-09-27 and still reads "6 of 12 rows FAIL".
 
 ## Not planned
 
-- Relaxing a ratified row to make a result pass (`CLAUDE.md`).
+- Relaxing a ratified row to make a result pass ([`CLAUDE.md`](../CLAUDE.md)).
 - An output-noise measurement (the spec waives the row) or a yield target (the
   spec ratifies none; item 6 reads `reported`).
-- Folding `R_BIAS` to meet the Area row: ruled out on #461 (fails #263's gate).
+- Folding `R_BIAS` to meet the Area row: DR-013 keeps it one straight body.
+- A programmable output: the spec table marks that stretch "deferred".
 - Evidence tiers above T1: nothing here has been fabricated.
+
+## Open direction questions
+
+1. #550 already requires fresh Dropout, Line regulation, Load regulation, Load
+   transient and Iq records that match the current DUT, but the runs it has, in
+   PR #561, are dated 2026-11-12 and predate the 2026-12-13 schematic change.
+   Should PR #561 be rebuilt on fresh runs, or landed as it stands with the
+   reruns to follow? And who takes the other six benches (PSRR, Stability,
+   Startup, Enable/shutdown, Current limit, Output), whose #554 records also
+   predate the change?
+2. Seven failing rows have no open issue aimed at a circuit change (Dropout,
+   Load regulation, Load transient, PSRR, Iq, Startup, Enable/shutdown). Four
+   of them do have open measurement issues: #550 for Dropout, Load regulation,
+   Load transient and Iq, and #345 for the load-transient window grid. Iq also
+   differs in kind: the report's row is FAIL and `STALE` on a 2026-11-05 record
+   that predates the adopted bias, while the 2026-12-07 candidate campaign
+   measured that bias at 0 of 63 full-load points above 30 µA. That is
+   candidate evidence and not a graded record, so whether Iq needs more than
+   #550's fresh record is open. In what order should the other six be taken up,
+   and does any wait on #691's stability result?
+3. Should item 7's wait on klayout-tools#11173 get a tracking issue in this
+   repository, or stay recorded only here and in `signoff/README.md`?
+4. Is DR-007's recommendation still the one to ratify after DR-013 and DR-014?
+5. `README.md` and `CLAUDE.md` both carry a "Private, for now" section, and the
+   repository is publicly visible. Should those sections be rewritten, and by
+   whom?

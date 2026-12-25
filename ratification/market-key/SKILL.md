@@ -180,11 +180,51 @@ would otherwise duplicate them inline.
 
 Post a single PR review comment with this structure.
 
+**Length budget: 4000 characters for the whole review, counted from the
+review heading.** The ratification lane that posts this review keeps the
+head of the text — the heading and the verdict line — and replaces
+everything past the 4000th character with a truncation notice. That clamp is
+why the sections below are in this order and must stay in it: the overall
+verdict, then `### Requested changes`, then the relax check, the per-row
+findings and the row classification, and only then the wide evidence tables
+(comp table, per-row reasoning, sources). Written in that order, a review
+that runs over budget loses evidence tables, never a finding. Count the
+rendered review before posting. Over budget, shorten the comp table and the
+per-row reasoning first (abbreviate cells, cite rather than quote), and when
+the review is being written to a file — an evidence document the session can
+create — move them into it and link it from the review, under a title of its
+own rather than the review heading. Never drop or shorten a Requested-changes
+line or a per-row finding to fit: a cut table is recoverable from the cited
+sources, a missing finding is not.
+
 ```markdown
 <!-- RATIFY-KEY: market verdict=<competitive|adequate-for-catalog|uncompetitive|escalate> block=<repo>#<PR-or-issue> reviewer=<agent-id> date=<ISO-8601> -->
 ## Market-key review: <block name / class>
 
 **Overall verdict:** <one of the four above>, one sentence why.
+
+### Requested changes
+
+<One line per finding the PR must address: under `uncompetitive`, every
+`uncompetitive` row, by row #, and the public floor it misses; under
+`escalate`, the Step 5 question the PR must answer — each line a clause of
+roughly 100 characters rather than a paragraph, so that many failing rows
+still fit. Under `competitive` or `adequate-for-catalog`, `none`: gaps to
+best-in-class are stated in the per-row findings, not requested.>
+
+- Row <#> (`uncompetitive`): <which public floor it misses> — <what would clear it>
+...
+
+### Relax-after-measured-FAIL check
+<only if applicable — see Step 5>
+
+### Per-row findings
+
+<every in-scope row, one line each>
+
+| # | Row | Verdict |
+|---|---|---|
+...
 
 ### Row classification
 
@@ -201,9 +241,6 @@ Post a single PR review comment with this structure.
 | # | Row | Verdict | Reasoning |
 |---|---|---|---|
 ...
-
-### Relax-after-measured-FAIL check
-<only if applicable — see Step 5>
 
 ### Sources
 

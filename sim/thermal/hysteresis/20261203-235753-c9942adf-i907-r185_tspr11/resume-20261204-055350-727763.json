@@ -1,0 +1,94 @@
+{
+  "command": "python3 sim/thermal/run_sizing.py --variant r185_tspr11 --grid-top ff:185 --capacity-wait-s 600 --resume sim/thermal/hysteresis/20261203-235753-c9942adf-i907-r185_tspr11",
+  "tools": {
+    "ngspice": "ngspice-47 : Circuit level simulation program",
+    "xschem": "XSCHEM V3.4.7",
+    "platform": "Linux 7.0.0-1018-aws x86_64",
+    "python": "3.12.3",
+    "declared": {
+      "ngspice": "42",
+      "xschem": "3.4.4"
+    },
+    "on_baseline": false
+  },
+  "measurement_settings": {
+    "corners": [
+      [
+        "tt",
+        2.97
+      ],
+      [
+        "ss",
+        2.97
+      ],
+      [
+        "ff",
+        2.97
+      ],
+      [
+        "sf",
+        2.97
+      ],
+      [
+        "fs",
+        2.97
+      ],
+      [
+        "tt",
+        3.3
+      ],
+      [
+        "ss",
+        3.3
+      ],
+      [
+        "ff",
+        3.3
+      ],
+      [
+        "sf",
+        3.3
+      ],
+      [
+        "fs",
+        3.3
+      ],
+      [
+        "tt",
+        3.63
+      ],
+      [
+        "ss",
+        3.63
+      ],
+      [
+        "ff",
+        3.63
+      ],
+      [
+        "sf",
+        3.63
+      ],
+      [
+        "fs",
+        3.63
+      ]
+    ],
+    "bisection_tol_c": 0.3125,
+    "grid_top_c": {
+      "ff": 185.0
+    }
+  },
+  "pdk_pin": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "pairing": {
+    "source_commit": "2b969a03546f4363ae7b8c36be528d323fa53687",
+    "driver_sha256": "e8f28827a65504b833ad5f473e8871aa6865f08d80d6c0f7733ee080ae007686",
+    "sizing_variants_py_sha256": "76fe1d7bb1461210509b730d94c7032b306eadca15b16ded2560dd462aa79f83",
+    "run_hysteresis_py_sha256": "efbcdad15842a3ca6b78c80358ff164705f349d5e4a4797f088e48cbf86371dc",
+    "batch_thermal_staircase_py_sha256": "e03183bb200822ce18c595c0266eea53f774e7562c94533b827d6556586e2aff",
+    "testbench_sha256": "138f832a42b41064db6c75816ad5a6db7904e162ea793e5588be4503b4143ea1",
+    "dut_sch_sha256": "1378c2d440e6ffc2224091972a162357c2634600e6e56cb51e4d6f96159fd2e3",
+    "prod_netlist_sha256": "df78e054e429b23e609de809883d636d273b7060c9ba37ce2f019f3d6cdfd768",
+    "variant_netlist_sha256": "6351ecf9796408d60fe76c03e64ce94779a4cb2f98a2a38ebb2a9cb9c399ee32"
+  }
+}

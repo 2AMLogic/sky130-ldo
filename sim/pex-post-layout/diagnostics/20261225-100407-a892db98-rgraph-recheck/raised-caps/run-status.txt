@@ -1,0 +1,12 @@
+leg: raised-caps
+started_utc: 2026-12-25T10:20:10Z (klt's own output-directory lock timestamp)
+limit: timeout 6000 s
+exit_status: 124 (killed at the limit)
+wall_seconds: 6000
+stdout: empty (no JSON report, so no pex.json is kept)
+stderr: empty (pex.stderr.log)
+netlist: none written
+An earlier attempt with the same flags was stopped by the agent harness after
+about 1200 s, also with no output.
+Other runs of this diagnostic shared the (16-thread, shared) host for part of
+the time; the process ran on one core.

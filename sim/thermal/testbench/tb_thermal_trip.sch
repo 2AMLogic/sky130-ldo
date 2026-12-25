@@ -182,11 +182,11 @@ C {devices/vsource.sym} -400 -300 0 0 {name=VEN value="dc 'vsup' PWL(0 0 2u 0 3u
 C {devices/lab_pin.sym} -400 -330 0 0 {name=p3 lab=EN}
 C {devices/lab_pin.sym} -400 -270 0 0 {name=p4 lab=0}
 
-* ---- #230: transient-staircase disturbance on the sense node (zero in DC) ----
-C {devices/isource.sym} -50 -150 0 0 {name=IX value="PWL(0 0 20u 0 21u 'ix_amp' 40u 'ix_amp' 41u 0)"}
+* ---- #230 / #908: transient-staircase disturbance on the sense node (zero in DC) ----
+C {devices/isource.sym} -50 -150 0 0 {name=IX value="PWL(0 0 'ix_t1' 0 'ix_t1_end' 'ix_amp' 'ix_t2' 'ix_amp' 'ix_t2_end' 0)"}
 C {devices/lab_pin.sym} -50 -180 0 0 {name=p_ix_p lab=xldo.TS_SNS}
 C {devices/lab_pin.sym} -50 -120 0 0 {name=p_ix_n lab=0}
-T {IX: removable physical disturbance current at the sense node TS_SNS (flat hierarchical name xldo.TS_SNS), 20..40us, then GONE. ix_amp > 0 sinks current (sense looks HOTTER: seeds the TRIPPED state); ix_amp < 0 injects (looks COLDER: seeds the UNTRIPPED state); 0 = none (default; the DC corner deck, whose PWL evaluates to 0 at t=0, is unaffected). Observations after 41us are the circuit HOLDING the driven state at that temperature (issue #230, sim/thermal/run_hysteresis.py).} -50 -100 0 0 0.2 0.2 {}
+T {IX: removable physical disturbance current at the sense node TS_SNS (flat hierarchical name xldo.TS_SNS), ix_t1..ix_t2 (default 20..40us via PARAM_DEFAULTS), then GONE. ix_amp > 0 sinks current (sense looks HOTTER: seeds the TRIPPED state); ix_amp < 0 injects (looks COLDER: seeds the UNTRIPPED state); 0 = none (default; the DC corner deck, whose PWL evaluates to 0 at t=0, is unaffected). Observations after ix_t2_end are the circuit HOLDING the driven state at that temperature (issue #230, #908, sim/thermal/run_hysteresis.py).} -50 -100 0 0 0.2 0.2 {}
 
 * ---- VREF (fixed placeholder, see design/README.md interface caveat) ----
 C {devices/vsource.sym} -200 -300 0 0 {name=VVREF value=1.2 savecurrent=true}
@@ -210,13 +210,16 @@ C {devices/lab_pin.sym} 600 -220 0 0 {name=p14 lab=0}
 T {R_ESR: 10mOhm -- a representative point inside DR-002's proposed
 0-500mOhm window (no minimum ESR); not a sweep of the window itself} 640 -300 0 0 0.2 0.2 {}
 
-* ---- load: fixed 1.8kOhm (~1mA at the light-load OP), same point
-*        design/README.md's own thermal-shutdown screening OP check uses ----
-C {devices/res.sym} 900 -300 0 0 {name=RLOAD value=1.8k m=1}
+* ---- load: parameterized rload (default 1.8kOhm ~1mA light load via PARAM_DEFAULTS;
+*        issue #908 overrides rload=36 for 50mA rated-load VOUT turn-off/recovery) ----
+C {devices/res.sym} 900 -300 0 0 {name=RLOAD value='rload' m=1}
 C {devices/lab_pin.sym} 900 -330 0 0 {name=p15 lab=VOUT}
 C {devices/lab_pin.sym} 900 -270 0 0 {name=p16 lab=0}
-T {R_LOAD: 1.8kOhm, ~1mA class at VOUT~1.8V -- same load point
-design/README.md's thermal-shutdown OP check and psrr-dc use} 940 -300 0 0 0.2 0.2 {}
+T {R_LOAD: 'rload' (default 1.8kOhm, ~1mA class at VOUT~1.8V via PARAM_DEFAULTS;
+overridden to 36 Ohm for 50mA rated-load VOUT grading under issue #908)} 940 -300 0 0 0.2 0.2 {}
+
+* ---- default load and disturbance-pulse timing (issue #908; preserves light-load default) ----
+C {devices/code_shown.sym} -700 -20 0 0 {name=PARAM_DEFAULTS only_toplevel=false value=".param rload=1.8k ix_t1=20u ix_t1_end=21u ix_t2=40u ix_t2_end=41u"}
 
 * ---- the ascending sweep's own starting state (issue #178, contract #171) ----
 C {devices/code_shown.sym} -700 -100 0 0 {name=IC_SEED only_toplevel=false value=".nodeset v(VOUT)=1.8008 v(xldo.FB)=1.2007 v(xldo.N_FBB)=0.6004 v(xldo.EA_OUT)=\{vsup-0.813\} v(xldo.EA_CZ)=\{vsup-0.813\} v(xldo.SS)=\{vsup-0.0002\} v(xldo.BIASP)=\{vsup-0.973\} v(xldo.NB)=0.8039 v(xldo.EA_TAIL)=2.4637 v(xldo.TS_CMP)=\{vsup-0.0003\} v(xldo.TS_SNS)=1.4628 v(xldo.TS_REF)=1.1359 v(xldo.AMP_ENN)=0.0025"}

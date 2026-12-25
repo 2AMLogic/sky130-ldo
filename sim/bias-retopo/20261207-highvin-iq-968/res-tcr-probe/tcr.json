@@ -1,0 +1,13 @@
+{
+  "netlist": "tcr.spice",
+  "engine": "ngspice",
+  "models": {"pdk": "sky130A", "lib": "libs.tech/combined/sky130.lib.spice"},
+  "corners": {"process": ["tt"], "temperature_c": [-40, 27, 125]},
+  "analysis": {"kind": "dc", "args": "V1 0 2 1"},
+  "measurements": [
+    {"name": "r_xhigh_w035_l370_kohm", "spice": ".meas dc r_xhigh_w035_l370_kohm find v(nx) at=1", "unit": "kohm"},
+    {"name": "r_high_w042_l1500_kohm", "spice": ".meas dc r_high_w042_l1500_kohm find v(ny) at=1", "unit": "kohm"},
+    {"name": "r_xhigh_w042_l211_kohm", "spice": ".meas dc r_xhigh_w042_l211_kohm find v(nz) at=1", "unit": "kohm"},
+    {"name": "r_xhigh_w042_l750_kohm", "spice": ".meas dc r_xhigh_w042_l750_kohm find v(nw) at=1", "unit": "kohm"}
+  ]
+}

@@ -24,18 +24,46 @@ import collections
 import sys
 from pathlib import Path
 
-from _record_common import _load, provenance
+from _layout_record_common import _load, provenance
 
-#: Schematic elements with no drawn counterpart, and why. Capacitors have no
-#: `klt gen` generator at this repo's pinned `klt` commit (filed upstream as
-#: klayout-tools#1117); `gen-ldo-reference-netlist.py` drops them from the
-#: reference for the same reason, so the compare stays symmetric.
-CAPS_NOT_DRAWN_REASON = (
-    "the schematic's MiM capacitors are not drawn and are dropped from the "
-    "reference on both sides -- `klt gen` has no capacitor/MiM generator at "
-    "this repo's pinned commit "
-    "(https://github.com/2AMLogic/klayout-tools/issues/1117)"
+#: How the schematic's capacitors take part in the compare (issue #461).
+CAPS_DRAWN_NOTE = (
+    "each capacitor is drawn as stacked parallel MiM units and is stated in "
+    "the reference as one element per sky130 MiM class at half the schematic "
+    "value"
 )
+
+#: The klt deck's two sky130 MiM classes -- the only classes a
+#: `device.parameter_tolerated` entry is accepted on. The capacitors are
+#: sized on the manufacturing grid and reproduce their value to within
+#: 0.04 %, never exactly; every other class must still compare exactly.
+CAPACITOR_CLASSES = frozenset(
+    {"sky130_fd_pr__model__cap_mim", "sky130_fd_pr__model__cap_mim_m4"}
+)
+
+
+def _device_class(entry: dict) -> str:
+    """The device class a mismatch entry names (`device.class` on a
+    per-device entry, `class` on a per-class one), lowercased."""
+    device = entry.get("device")
+    if isinstance(device, dict):
+        return str(device.get("class") or "").lower()
+    return str(entry.get("class") or "").lower()
+
+
+def tolerated_outside_capacitors(lvs: dict) -> list[dict]:
+    """`device.parameter_tolerated` entries on any non-capacitor class.
+
+    The request's `parameter_tolerance` is a single number for the whole
+    compare, so the scope the header promises (capacitors only) is enforced
+    here rather than by klt.
+    """
+    return [
+        m
+        for m in lvs.get("mismatches", [])
+        if m.get("category") == "device.parameter_tolerated"
+        and _device_class(m) not in CAPACITOR_CLASSES
+    ]
 
 
 def lvs_is_match(status: object) -> bool:
@@ -71,6 +99,17 @@ def main() -> int:
 
     status = lvs.get("status")
     is_match = lvs_is_match(status)
+    try:
+        control = _load(out_dir / "lvs-neg-cap.json")
+    except (OSError, ValueError):
+        control = {}
+    control_fired = control.get("status") == "mismatch"
+    stray = tolerated_outside_capacitors(lvs)
+    cap_entries = [
+        m
+        for m in lvs.get("mismatches", [])
+        if m.get("category") == "device.parameter_tolerated" and m not in stray
+    ]
 
     lines: list[str] = []
     a = lines.append
@@ -78,9 +117,9 @@ def main() -> int:
     a("")
     a(
         "`klt extract` + `klt lvs` against the LDO core layout (issue #17's "
-        "driver), comparing `layout/ldo-core/reports/"
-        f"{args.layout_record_id}/{args.cell_name}.gds` against a reference "
-        "netlist mechanically translated from "
+        "driver), comparing the netlist `klt extract` read from "
+        f"`layout/ldo-core/reports/{args.layout_record_id}/{args.cell_name}.gds` "
+        "against a reference netlist mechanically translated from "
         "`design/ldo_3v3in_1v8out.sch`'s own xschem netlist by "
         "`layout/bin/gen-ldo-reference-netlist.py`. Both sides are derived "
         "from that one netlist -- the layout's device set comes from it too "
@@ -88,9 +127,18 @@ def main() -> int:
         "silently describe a different circuit than the schematic."
     )
     a("")
-    a(verdict_heading(is_match))
+    a(verdict_heading(is_match and not stray and control_fired))
     a("")
     a(f"- [{'x' if is_match else ' '}] `klt lvs` reports `status: match`")
+    a(
+        f"- [{'x' if not stray else ' '}] no `device.parameter_tolerated` entry "
+        f"on a non-capacitor class ({len(stray)} found) -- the 0.1 % tolerance "
+        "scopes the grid-sized MiM capacitors only"
+    )
+    a(
+        f"- [{'x' if control_fired else ' '}] negative control: C_COMP perturbed "
+        f"by 2 % reports `{control.get('status')}` (must be `mismatch`)"
+    )
     a("")
     if not is_match:
         a(
@@ -105,17 +153,18 @@ def main() -> int:
     a("## Flow")
     a("")
     a(
-        "1. `xschem -n -q -x -s -o ... design/ldo_3v3in_1v8out.sch` -- "
-        "headless netlist, same invocation `design/README.md`'s "
-        "\"Validating this schematic\" section documents."
+        "1. `klt netlist -o <file.spice> --rcfile sim/xschemrc "
+        "design/ldo_3v3in_1v8out.sch` -- headless netlist, same "
+        "invocation `design/README.md`'s \"Validating this schematic\" "
+        "section documents."
     )
     a(
         "2. `layout/bin/gen-ldo-reference-netlist.py` translates that "
         "netlist into an LVS reference (MOS model names -> `klt extract`'s "
         "generic `nfet`/`pfet` classes, `W_total = W * mult`; each "
         "resistor's expected `R`/`A`/`P` computed from its drawn geometry "
-        "using `klt`'s own deck constants; capacitors dropped -- "
-        f"{CAPS_NOT_DRAWN_REASON})."
+        "using `klt`'s own deck constants; capacitors stated as the layout "
+        f"draws them -- {CAPS_DRAWN_NOTE})."
     )
     a(
         f"3. `klt extract {args.cell_name}.gds --deck sky130 --top "
@@ -123,11 +172,12 @@ def main() -> int:
         "every other labelled net stays an internal node)."
     )
     a(
-        "4. `klt lvs` (extracted layout vs. the translated reference), with "
-        "`options.combine_devices`, `layout.declared_pins` and "
-        "`reference.device_bulk` -- see `run-ldo-lvs-flow.sh`'s header for "
-        "what each one reconciles and why. Every one of them is disclosed "
-        "as its own `warning` entry in `lvs.json`."
+        "4. `klt lvs` (`layout.netlist`: the extracted netlist vs. the "
+        "translated reference), with `options.combine_devices`, "
+        "`layout.declared_pins`, `reference.device_bulk` and "
+        "`options.parameter_tolerance` -- see `run-ldo-lvs-flow.sh`'s header "
+        "for what each one reconciles and why. Every one of them is "
+        "disclosed as its own `warning` entry in `lvs.json`."
     )
     a("")
     a("## Results")
@@ -140,6 +190,38 @@ def main() -> int:
         f"net_count={extract.get('net_count')}, pin_count={extract.get('pin_count')}, "
         f"device_counts={extract.get('device_counts')} |"
     )
+    a(
+        "| LVS negative control (C_COMP +2 %) | "
+        f"{control.get('status')} | mismatch_count={control.get('mismatch_count')}, "
+        f"category_counts={control.get('category_counts')} |"
+    )
+    a("")
+    coverage = [
+        c for c in lvs.get("device_parameter_coverage", []) if c.get("device_kind") == "capacitor"
+    ]
+    if coverage:
+        a("### Capacitor compare")
+        a("")
+        a("| Class | Layout devices | Reference devices | Compared | Max tolerated C error |")
+        a("| --- | --- | --- | --- | --- |")
+        for c in coverage:
+            errs = [
+                float((m.get("details") or {}).get("relative_delta") or 0.0)
+                for m in cap_entries
+                if _device_class(m) == c["class"].lower()
+            ]
+            a(
+                f"| `{c['class']}` | {c.get('layout_devices')} | {c.get('reference_devices')} | "
+                f"{', '.join(c.get('compared') or [])} | {100 * max(errs, default=0.0):.4f}% |"
+            )
+        a("")
+        a(
+            "The capacitors are the only class compared to a tolerance: their "
+            "plates are sized on the 0.005 um grid, so the drawn value "
+            "reproduces the schematic value to within 0.04 %. Every other "
+            "class compared exactly."
+        )
+        a("")
     counts = lvs.get("counts", {})
     a(
         "| LVS | "
@@ -223,11 +305,16 @@ def main() -> int:
     a("- [`reference.spice`](reference.spice) -- translated LVS reference")
     a(f"- [`extract.json`](extract.json), [`{args.cell_name}.extract.spice`]({args.cell_name}.extract.spice)")
     a("- [`lvs.request.json`](lvs.request.json), [`lvs.json`](lvs.json)")
+    a(
+        "- [`reference.neg-cap.spice`](reference.neg-cap.spice), "
+        "[`lvs-neg-cap.request.json`](lvs-neg-cap.request.json), "
+        "[`lvs-neg-cap.json`](lvs-neg-cap.json) -- the capacitor negative control"
+    )
     a("- [`report.md`](report.md) -- `klt report --format github-summary` rendering of `lvs.json`")
     a("")
 
     print("\n".join(lines))
-    return 0 if is_match else 1
+    return 0 if (is_match and not stray and control_fired) else 1
 
 
 if __name__ == "__main__":

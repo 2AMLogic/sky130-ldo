@@ -1,0 +1,31 @@
+SIZE VOUT {'terminals': 51, 'ports': 51, 'landings': 5884, 'pieces': 101989, 'max_cells_per_polygon': {'poly': 15, 'metal0': 306, 'metal1': 68428, 'metal2': 12629, 'metal3': 1645, 'metal4': 2425, 'metal5': 561}}
+SIZE EA_CZ {'terminals': 1, 'ports': 1, 'landings': 5, 'pieces': 134, 'max_cells_per_polygon': {'poly': 15, 'metal0': 24, 'metal1': 36, 'metal2': 30, 'metal3': 15, 'metal4': 14}}
+SIZE EA_TAIL {'terminals': 4, 'ports': 4, 'landings': 4, 'pieces': 123, 'max_cells_per_polygon': {'metal0': 24, 'metal1': 27}}
+SIZE TS_CMP {'terminals': 6, 'ports': 6, 'landings': 11, 'pieces': 310, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 76, 'metal2': 30, 'metal3': 15, 'metal4': 14}}
+SIZE RC_B {'terminals': 6, 'ports': 6, 'landings': 12, 'pieces': 319, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 65, 'metal2': 15}}
+SIZE RC_TAIL {'terminals': 3, 'ports': 3, 'landings': 3, 'pieces': 93, 'max_cells_per_polygon': {'metal0': 24, 'metal1': 21}}
+SIZE RC_A {'terminals': 7, 'ports': 7, 'landings': 16, 'pieces': 408, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 75, 'metal2': 15}}
+SIZE TS_MID {'terminals': 5, 'ports': 5, 'landings': 6, 'pieces': 192, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 65, 'metal2': 15}}
+SIZE TS_SNS {'terminals': 4, 'ports': 4, 'landings': 10, 'pieces': 251, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 45, 'metal2': 15}}
+SIZE TS_REF {'terminals': 4, 'ports': 4, 'landings': 10, 'pieces': 251, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 45, 'metal2': 15}}
+SIZE CL_CMP {'terminals': 5, 'ports': 5, 'landings': 10, 'pieces': 276, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 66, 'metal2': 30, 'metal3': 15, 'metal4': 14}}
+SIZE PB {'terminals': 5, 'ports': 5, 'landings': 11, 'pieces': 285, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 55, 'metal2': 15}}
+SIZE CL_SNS {'terminals': 4, 'ports': 4, 'landings': 10, 'pieces': 251, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 45, 'metal2': 15}}
+SIZE ENB {'terminals': 5, 'ports': 5, 'landings': 6, 'pieces': 192, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 65, 'metal2': 15}}
+SIZE EA_D1 {'terminals': 4, 'ports': 4, 'landings': 10, 'pieces': 251, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 45, 'metal2': 15}}
+SIZE EA_D2 {'terminals': 5, 'ports': 5, 'landings': 11, 'pieces': 285, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 55, 'metal2': 15}}
+SIZE BIAS_ENN {'terminals': 3, 'ports': 3, 'landings': 3, 'pieces': 93, 'max_cells_per_polygon': {'metal0': 24, 'metal1': 21}}
+SIZE EN {'terminals': 12, 'ports': 12, 'landings': 48, 'pieces': 1023, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 75, 'metal2': 15}}
+SIZE BIASP {'terminals': 9, 'ports': 9, 'landings': 27, 'pieces': 641, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 95, 'metal2': 15}}
+SIZE AMP_ENN {'terminals': 11, 'ports': 11, 'landings': 11, 'pieces': 333, 'max_cells_per_polygon': {'metal0': 24, 'metal1': 69}}
+SIZE FB {'terminals': 5, 'ports': 5, 'landings': 8, 'pieces': 253, 'max_cells_per_polygon': {'poly': 15, 'metal0': 50, 'metal1': 65, 'metal2': 15}}
+SIZE EA_OUT {'terminals': 57, 'ports': 57, 'landings': 211, 'pieces': 4763, 'max_cells_per_polygon': {'poly': 15, 'metal0': 24, 'metal1': 575, 'metal2': 15}}
+SIZE NB {'terminals': 6, 'ports': 6, 'landings': 19, 'pieces': 561, 'max_cells_per_polygon': {'poly': 15, 'metal0': 25, 'metal1': 181, 'metal2': 15}}
+SIZE N_FBB {'terminals': 2, 'ports': 2, 'landings': 4, 'pieces': 113, 'max_cells_per_polygon': {'poly': 15, 'metal0': 34, 'metal1': 15}}
+SIZE VREF {'terminals': 3, 'ports': 3, 'landings': 4, 'pieces': 110, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 35, 'metal2': 15}}
+SIZE $27 {'terminals': 2, 'ports': 2, 'landings': 2, 'pieces': 45, 'max_cells_per_polygon': {'poly': 15, 'metal0': 15}}
+SIZE $28 {'terminals': 2, 'ports': 2, 'landings': 2, 'pieces': 45, 'max_cells_per_polygon': {'poly': 15, 'metal0': 15}}
+SIZE $29 {'terminals': 2, 'ports': 2, 'landings': 2, 'pieces': 45, 'max_cells_per_polygon': {'poly': 15, 'metal0': 15}}
+SIZE SS {'terminals': 4, 'ports': 4, 'landings': 9, 'pieces': 242, 'max_cells_per_polygon': {'poly': 14, 'metal0': 24, 'metal1': 56, 'metal2': 30, 'metal3': 15, 'metal4': 14}}
+SIZE VIN {'terminals': 77, 'ports': 77, 'landings': 4537, 'pieces': 91754, 'max_cells_per_polygon': {'poly': 15, 'metal0': 306, 'metal1': 722, 'metal2': 19044, 'metal3': 15517, 'metal4': 275, 'metal5': 63}}
+SIZE 0 {'terminals': 6, 'ports': 6, 'landings': 103, 'pieces': 2358, 'max_cells_per_polygon': {'poly': 15, 'metal0': 34, 'metal1': 91, 'metal2': 36, 'metal3': 1044, 'metal4': 715, 'metal5': 195}}

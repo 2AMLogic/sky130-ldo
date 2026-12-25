@@ -1,0 +1,113 @@
+name: PDK smoke
+
+# The PDK-gated harness smoke test: the job that does the work, and nothing
+# else. Its only trigger is `workflow_call` -- never a PR event of its own
+# (#982) -- and it has two callers, each a bare `uses:` stub:
+#
+#   - ci.yml's `pdk-smoke` job calls this workflow on its nightly schedule,
+#     on manual dispatch, and on a PR that already carries the
+#     `run-pdk-smoke` label when it opens/synchronizes/reopens. The
+#     caller's job-level `if` owns that gate; it is the original smoke job's
+#     gate, unchanged (#707).
+#   - pdk-smoke-on-demand.yml's `on-demand-label-gate` job calls it on a PR `labeled`
+#     event: adding `run-pdk-smoke` to an open PR runs smoke immediately on
+#     the PR (on GitHub's test merge commit of its head and base).
+#
+# The label gate must live in the caller, not in this job (#982). A job-level
+# `if` that evaluates false does not withhold a check run: GitHub still
+# publishes one, `skipped`, under the job's own name, and the PR check
+# rollup that `gh pr checks` and `loom-daemon forge wait-checks` read shows
+# a workflow's newest check run under a name in place of any earlier one.
+# Until #982 this file also carried `pull_request: labeled` and gated this
+# job on `github.event.label.name`, so every unrelated label write
+# (loom:reviewing, loom:pr, ...) published a `skipped` check run under
+# this job's name and replaced an earlier red smoke result on the same
+# head: both readers then called the PR green (PR #980, head 8db8302e).
+# Called from a stub, this job's result is published as
+# `<stub name> / <name below>`, and only when the job actually runs: ci.yml's
+# stub is `pdk-smoke`, the on-demand stub is `on-demand-label-gate`. A
+# skipped stub publishes only its own bare name (skipped), a context that
+# carries no other result.
+
+on:
+  workflow_call: {}
+
+jobs:
+  pdk-smoke:
+    name: PDK-gated harness smoke test (nightly / workflow_dispatch / 'run-pdk-smoke' label)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build pinned ngspice + xschem
+        run: |
+          .github/scripts/install-ngspice
+          .github/scripts/install-xschem
+
+      # issue #639: xschem is source-built at the fleet pin (3.4.7) by
+      # .github/scripts/install-xschem, exported to later steps via
+      # GITHUB_PATH. issue #645: ngspice (47) is source-built from the
+      # sha256-pinned upstream release by .github/scripts/install-ngspice the
+      # same way, so neither tool comes from apt. Log what resolved, against
+      # what sim/pdk.json declares; selftest --require-pdk below FAILs on
+      # drift (issue #291).
+      - name: Show resolved toolchain versions vs sim/pdk.json
+        run: |
+          python3 -c "import json;print('declared:', json.load(open('sim/pdk.json')).get('tools'))"
+          echo "ngspice on PATH: $(command -v ngspice)"
+          ngspice -v | head -n 2
+          xschem --version | head -n 1
+
+      - name: Install ciel
+        # ciel, not volare: the maintained successor (same open_pdks build
+        # format and CLI shape); volare's PDK release feed stopped in Aug 2025
+        # (DR-015 / issue #767). Same pin (2.6.1) the eda-sim image and
+        # gf180-trng's pdk-nightly.yml carry.
+        run: python3 -m pip install --disable-pip-version-check "ciel==2.6.1"
+
+      - name: Fetch + enable pinned sky130 PDK
+        env:
+          # Rate-limit headroom for the GitHub API calls ciel makes. httpx
+          # drops the Authorization header on the cross-host redirect to the
+          # release asset CDN, so the token never leaves github.com (same
+          # wiring as gf180-trng's pdk-nightly.yml).
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          commit="$(python3 -c "import json;print(json.load(open('sim/pdk.json'))['open_pdks_commit'])")"
+          # Leaving PDK_ROOT unset is load-bearing: ciel installs to
+          # ~/.ciel/<variant>, the store sim/pdk.json's default_pdk_root names,
+          # but would install to $PDK_ROOT instead if it were set.
+          ciel enable --pdk-family sky130 -l sky130_fd_pr "$commit"
+
+      - name: Run sim/selftest.sh --quick --require-pdk
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          sim/selftest.sh --quick --require-pdk
+
+      - name: Upload harness diagnostics (scratch netlist, decks, ngspice logs)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdk-smoke-diagnostics
+          path: |
+            sim/build/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
+
+      # The byte-exact characterization check,
+      # `measurements/build_characterization_report.py --check`, is
+      # deliberately not a step here: it fetches every store-only record twin
+      # through `klt artifact get`, and the artifact broker admits tailnet
+      # peers only, so it cannot pass on a GitHub-hosted runner however the
+      # toolchain is installed (#981 gave the step a pinned klt; it then failed
+      # one call later, #986). It runs on the Spot batch fleet instead:
+      # `signoff/characterization-fleet-check.sh`, described in sim/README.md
+      # under "Evidence bytes go to the artifact store". The headless `checks`
+      # job keeps the offline citation check (`check:characterization` in
+      # package.json), which never compares report content (#948).

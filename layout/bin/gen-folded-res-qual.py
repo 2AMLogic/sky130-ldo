@@ -50,7 +50,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from _record_common import run_klt_json
+from _layout_record_common import run_klt_json
 
 #: li1 drawing / label, licon, tap -- sky130 GDS layer numbers, the same ones
 #: `gen-ldo-blocks.py` draws its routing and body ties on.

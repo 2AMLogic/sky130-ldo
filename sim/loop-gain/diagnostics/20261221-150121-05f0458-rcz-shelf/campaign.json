@@ -1,0 +1,18 @@
+{
+  "preflight_submission_ids": [
+    "klt-sim-b55b293a69c0"
+  ],
+  "dut_sha": "05f045819c7834650d89ff04c2995509a04b009e",
+  "klt": "klt 0.10.10.dev224+g6ef075de1b30",
+  "mechanism": "Split R_CZ into 26 and 806 \u00b5m xhigh_po sections and shunt the longer section with 18 pF. Below the nominal 1.9 kHz bypass pole the series length approaches the 832 \u00b5m light-load repair. Above the pole the bypass impedance falls toward a 26 \u00b5m residual. The lower crossover at 4.7 \u00b5F should retain more resistance in the 10\u2013300 \u00b5A band. The faster 0.33 \u00b5F loop should see less, including at 50 mA. The passive branch uses no switch, bias current source or CL_SNS connection.",
+  "preflight": {
+    "client_klt_version": "0.10.10.dev224+g6ef075de1b30",
+    "exit": 0,
+    "job_id": "klt-sim-b55b293a69c0",
+    "job_state": "done",
+    "reason": "",
+    "runner_compatibility": "match",
+    "runner_klt_version": "0.10.0"
+  },
+  "errors": {}
+}

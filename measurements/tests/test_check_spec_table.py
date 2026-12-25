@@ -14,6 +14,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -300,6 +301,15 @@ class BaseTests(Base):
     def test_missing_ref_fails_closed(self):
         self.r.bootstrap()
         self.bad("--check", "--base", "nope", msg="git")
+
+    def test_empty_base_fails_closed(self):
+        # merge queue (#668): an event whose base sha arrives EMPTY must fail
+        # explicitly here too, never fall into run_check's `base_ref is None`
+        # current-tree branch (an empty string is not None). Mirrors
+        # sky130-comparator#332's "merge_group without a base fails
+        # explicitly"; the workflow guards the same thing in shell.
+        self.r.bootstrap()
+        self.bad("--check", "--base", "", msg="git merge-base")
 
     def test_table_and_lock_edit_with_old_dr_fails(self):
         self.r.bootstrap()
@@ -814,6 +824,98 @@ class NoteTests(Base):
         self.bad("--write", msg="duplicate ratified note id")
         self.r.write("README.md", TABLE.replace("Notes — these are part", "Other — these are part"))
         self.bad("--write", msg="notes section")
+
+
+class CiWorkflowMergeGroupTests(unittest.TestCase):
+    """The current-tree and PR/merge-queue authorization gates (#618, #668, #994)."""
+
+    def setUp(self):
+        self.text = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.command = "python3 spec/check_spec_table.py --check"
+        self.steps = self.text.split("\n      - ")
+        spec_steps = [step for step in self.steps if self.command in step]
+        self.assertEqual(len(spec_steps), 1)
+        self.step = spec_steps[0]
+        self.shell = self.step.split("run: |\n", 1)[1]
+
+    def _merge_group_block(self) -> str:
+        """Text of the merge_group trigger entry: from its `key:` line
+        through its indented continuations, up to the next key. Text-level,
+        no YAML dependency; empty when the entry is absent."""
+        lines = self.text.splitlines(keepends=True)
+        try:
+            start = lines.index("  merge_group:\n")
+        except ValueError:
+            return ""
+        out = []
+        for ln in lines[start + 1:]:
+            if ln.strip() and not ln.startswith("    "):
+                break  # next key (or comment) at or above trigger level
+            out.append(ln)
+        return "".join(out)
+
+    def test_merge_group_trigger_declared(self):
+        self.assertIn("  merge_group:", self.text)
+        block = self._merge_group_block()
+        self.assertTrue(block, "merge_group trigger entry not found in ci.yml")
+        self.assertIn("types: [checks_requested]", block)
+        # no path/branch filters narrow the trigger away from the queue —
+        # scoped to the merge_group entry, not the whole file
+        self.assertNotIn("paths:", block)
+        self.assertNotIn("branches:", block)
+
+    def test_spec_table_step_selects_base_from_env(self):
+        self.assertIn("PR_BASE: ${{ github.event.pull_request.base.sha }}", self.step)
+        self.assertIn("MG_BASE: ${{ github.event.merge_group.base_sha }}", self.step)
+
+    def test_no_context_interpolated_into_gate_command(self):
+        # the base reaches the gate through env, never `${{ }}` on the
+        # command line — any spelling: bare, single- or double-quoted
+        self.assertNotIn("${{", self.shell)
+
+    def test_only_pr_and_merge_group_run_standalone_check(self):
+        self.assertIn(
+            "        if: github.event_name == 'pull_request' || "
+            "github.event_name == 'merge_group'",
+            self.step.splitlines(),
+        )
+        self.assertEqual(self.step.count(self.command), 1)
+        npm_steps = [
+            step
+            for step in self.steps
+            if "        run: npm run check:ci" in step.splitlines()
+        ]
+        self.assertEqual(len(npm_steps), 1)
+        self.assertNotIn("\n        if:", npm_steps[0])
+        scripts = json.loads((REPO / "package.json").read_text())["scripts"]
+        self.assertEqual(scripts["check:ci"].split(" && ").count(self.command), 1)
+
+    def test_authorization_requires_the_events_own_base(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        repo = Repo(Path(tmp.name))
+        checker = "spec/check_spec_table.py"
+        repo.write(checker, (REPO / checker).read_text())
+        repo.bootstrap()
+        sha = repo.git("rev-parse", "HEAD")
+        cases = [
+            (sha, 0, f"vs merge-base {sha[:12]}"),
+            ("", 1, "event carries no base sha"),
+        ]
+        for event, key in (("pull_request", "PR_BASE"), ("merge_group", "MG_BASE")):
+            env = dict(os.environ, GITHUB_EVENT_NAME=event, PR_BASE=sha, MG_BASE=sha)
+            for base, status, message in cases:
+                with self.subTest(event=event, base=base):
+                    env[key] = base
+                    result = subprocess.run(
+                        ["bash", "-ec", self.shell],
+                        cwd=repo.root,
+                        env=env,
+                        text=True,
+                        capture_output=True,
+                    )
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    self.assertIn(message, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":
