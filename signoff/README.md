@@ -1226,3 +1226,12 @@ post-layout (item 7) leg has not been re-cut on the compact core, and no record
 measures the overlay's coupling or the loop's behaviour with the real
 parasitics — that electrical requalification is separate work. No ratified
 bound, spec row, DR or sim record changed.
+
+## Note from #629 (single-point-MC qualifier on the Output row, item 8 re-pinned)
+
+The rollup now reads `**PASS** (single-point MC)` on the Output row, and its
+evidence detail names the record's single `mc_corner` point. No cited record,
+row verdict or item-5 citation moved. Only item 8's pin moved
+(`artifact-pins.json`, `block-manifest.json`,
+`evidence/characterization.generic.json`), and
+`records/t1-tier-report.json` was regenerated to match.
