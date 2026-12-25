@@ -62,13 +62,13 @@ DRC/LVS/post-layout PEX substantiate that the routed layout matches the schemati
 
 | Check | Verdict (record's own) | Record | Freshness |
 |---|---|---|---|
-| DRC (issue #16) | **PASS** (curated deck: status=clean, violation_count=0; official deck `sky130A_mr.drc`: clean, 0 markers across 244 declared rule categories) | [`20261215-204213-e1483423`](../layout/ldo-core/reports/20261215-204213-e1483423/record.md) | STALE |
-| LVS (issue #17) | **MATCH** (status=match, mismatch_count=12) | [`20261215-204244-e1483423`](../layout/ldo-core/reports/20261215-204244-e1483423/record.md) | STALE |
+| DRC (issue #16) | **PASS** (curated deck: status=clean, violation_count=0; official deck `sky130A_mr.drc`: clean, 0 markers across 244 declared rule categories) | [`20261215-204213-e1483423`](../layout/ldo-core/reports/20261215-204213-e1483423/record.md) | fresh |
+| LVS (issue #17) | **MATCH** (status=match, mismatch_count=12) | [`20261215-204244-e1483423`](../layout/ldo-core/reports/20261215-204244-e1483423/record.md) | fresh |
 | Post-layout PEX (issue #20) | see detail — no single PASS/FAIL ([caveat](../sim/pex-post-layout/README.md)) | [`20261117-233532-f4ac4ea6`](../sim/pex-post-layout/records/20261117-233532-f4ac4ea6.md) | STALE |
 
 Post-layout PEX detail (record `20261117-233532-f4ac4ea6`): `klt sim` (schematic-side leg, standalone): status=fail, corners=45, passed=42, failed=3, errored=0; `klt pex` (schematic + extracted legs + delta): status=fail, passed=41, failed=94, errored=0, pin_count_mismatch=None. This paragraph is generated from the record's own `- Result:` lines and carries no hand-written triage beyond them — the per-record narrative (`klt` pin, per-corner root-cause attribution, upstream/repo-local issue cross-references) is hand-maintained in [`sim/pex-post-layout/README.md`](../sim/pex-post-layout/README.md) instead, so do not hand-edit it in here.
 
-DRC freshness detail (record `20261215-204213-e1483423`): STALE (record cites commit `cf790e5e`; the schematic has since moved to `a09aa83f`).
+DRC freshness detail (record `20261215-204213-e1483423`): fresh (fresh (record cites commit `cf790e5e`, matching the schematic's current last-touching commit); fresh (`ldo_core.gds` hashes to both the curated deck's recorded input content_hash and the official deck's recorded input_sha256)).
 
 ## Limitations
 
