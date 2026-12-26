@@ -29,6 +29,7 @@ import re
 import shlex
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
 
@@ -50,11 +51,24 @@ def pct(x: float, d: int = 4) -> str:
     return f"{x * 100:+.{d}f} %"
 
 
-def run_sim(klt: str, req: Path, backend: str, env: dict, attach: str | None = None) -> tuple[dict | None, str, int]:
+def sim_cmd(klt: str, req: Path, backend: str, attach: str | None = None,
+            wait_s: int = 0, max_units: int = 0) -> list[str]:
+    """`klt sim` argv. Capacity wait and job splitting are batch-only; the
+    wait is not sent with `--attach`, which launches nothing."""
     cmd = [*shlex.split(klt), "sim", str(req), "--backend", backend, "--format", "json"]
+    if backend == "batch":
+        if max_units:
+            cmd += ["--max-units-per-job", str(max_units)]
+        if wait_s and not attach:
+            cmd += ["--wait-for-capacity", str(wait_s)]
     if attach:
         cmd += ["--attach", attach]
-    proc = sh(cmd, env=env)
+    return cmd
+
+
+def run_sim(klt: str, req: Path, backend: str, env: dict, attach: str | None = None,
+            wait_s: int = 0, max_units: int = 0) -> tuple[dict | None, str, int]:
+    proc = sh(sim_cmd(klt, req, backend, attach, wait_s, max_units), env=env)
     try:
         rep = json.loads(proc.stdout) if proc.stdout.strip() else None
     except json.JSONDecodeError:
@@ -204,7 +218,12 @@ def main() -> int:
     ap.add_argument("--out-root", type=Path, default=QUAL_DIR / "pvt-reports")
     ap.add_argument("--backend", default=os.environ.get("KLT_SIM_BACKEND", "batch"))
     ap.add_argument("--klt", default="klt")
-    ap.add_argument("--pdk-root", type=Path, default=Path(os.environ.get("PDK_ROOT", Path.home() / ".volare")))
+    ap.add_argument("--pdk-root", type=Path, default=Path(os.environ.get("PDK_ROOT", Path.home() / ".ciel")))
+    ap.add_argument("--wait-for-capacity", type=int, default=600,
+                    help="batch: seconds each launch waits out a fleet capacity refusal")
+    ap.add_argument("--max-units-per-job", type=int, default=1500,
+                    help="batch: split each request so a job fits the fleet's whole-job ceiling (0 = no split; "
+                         "must be 0 with --resume-from of jobs that were submitted unsplit)")
     ap.add_argument("--measure-form", choices=("expr", "meas"), default="expr",
                     help="'meas' = `.meas dc` cards, for older klt clients without measurements[].expr")
     ap.add_argument("--resume-from", type=Path,
@@ -273,8 +292,27 @@ def main() -> int:
         (out / "RESUMED_FROM").write_text(f"{prior.name}\n")
         jobs = [j for j in jobs if j[0] != "det"]
     shards: list[dict] = []
-    for name, req in jobs:
-        rep, msg, rc = run_sim(args.klt, req, args.backend, env, attach_ids.get(name.removeprefix("mc-")))
+    # A resume re-attaches to jobs submitted unsplit, so it must not re-plan a split.
+    max_units = 0 if args.resume_from else args.max_units_per_job
+
+    def submit(job: tuple[str, Path]) -> tuple[dict | None, str, int]:
+        name, req = job
+        return run_sim(args.klt, req, args.backend, env, attach_ids.get(name.removeprefix("mc-")),
+                       args.wait_for_capacity, max_units)
+
+    # det first (a cheap fail-fast), then the MC process shards side by side on
+    # the batch fleet (a local backend stays one at a time).
+    head = [j for j in jobs if j[0] == "det"]
+    tail = [j for j in jobs if j[0] != "det"]
+    width = len(tail) if args.backend == "batch" and tail else 1
+
+    def results():
+        for job in head:
+            yield job, submit(job)
+        with ThreadPoolExecutor(max_workers=width) as pool:
+            yield from zip(tail, pool.map(submit, tail))
+
+    for (name, req), (rep, msg, rc) in results():
         if rep is None:
             summary.update(status="BLOCKED", blocked_reason=f"{name}: klt sim --backend {args.backend} failed (rc {rc}): {msg}",
                            provenance={"klt": klt_ver, "backend": args.backend, "git_sha": git_sha})
