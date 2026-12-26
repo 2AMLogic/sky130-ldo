@@ -1087,12 +1087,15 @@ bound, DUT or `experiment.json` bound changed, and the #171 gate's markers are
 unchanged.
 
 What moved: 36/45 → 41/45 corners PASS, with no bound exceeded in either
-record. The nine corners the superseded record flagged are clean with the
-seed. Four corners that record passed unseeded now trip the gate, each on
+record. The two records did not run the same DUT: the `20261124` record
+predates the DR-013 bias change (`34e49b92`), which the `20261226` record
+includes. The delta is therefore not attributable to the seed alone. The nine
+corners the superseded record flagged are clean in the new run. Four corners
+that record passed now trip the gate, each on
 `Warning: Dynamic gmin stepping failed`: `tt_27c_2.97v` and `ss_27c_3.30v`
 (the transient's initial point and the free-output `op`), `ff_125c_2.97v` and
-`fs_-40c_2.97v` (the 1.8 V-held `op` only). The seed moves the solver
-diagnostics; it does not clear them. The row's Freshness flips STALE → fresh
+`fs_-40c_2.97v` (the 1.8 V-held `op` only). Unseeded controls for these four on
+the current DUT are scoped to #1050. The row's Freshness flips STALE → fresh
 because the new record was netlisted from the current testbench. `sim/README.md`
 → "Enable/shutdown on the batch backend" carries the per-step attribution and
 the value comparison.
