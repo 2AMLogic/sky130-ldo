@@ -17,8 +17,9 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from _batch_test_harness import SIM_DIR, BatchHarness, FakeChainedKlt
+from _batch_test_harness import SIM_DIR, BatchHarness, FakeChainedKlt, HarnessErr
 from _endpoint_adapter_contract import (
     BackendContract,
     EndpointShapeGate,
@@ -30,6 +31,7 @@ from _endpoint_adapter_contract import (
 )
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
+import _batch_normalize  # noqa: E402
 import batch_psrr_dc as bpd  # noqa: E402
 
 SLUG = "psrr-dc"
@@ -218,6 +220,61 @@ class TestPsrrDcAdapter(
                                  {"tt_27c_3.30v": "FAIL", "tt_125c_3.30v": "PASS"},
                                  (mangle, order))
                 self.assertIn("klt diagnostic", err)
+
+    # -- issue #1052: the gated index is the one the grader reads ---------------
+    def test_one_response_is_indexed_once(self):
+        # The completion gate at entry already matched the response's corners
+        # to the request's points; the grader then matched them a second time
+        # before grading. The two-point fixture travels in ONE klt response,
+        # so the indexer runs exactly once for it, and the verdicts still
+        # come out in request point order whichever way the response lists
+        # its corners.
+        real = _batch_normalize._index_response_corners
+        for order in ("as-built", "reversed"):
+            def mutate(resp, req, order=order):
+                if order == "reversed":
+                    resp["corners"].reverse()
+            with mock.patch.object(
+                _batch_normalize, "_index_response_corners", wraps=real
+            ) as indexer:
+                self.fake = self.make_fake(mutate=mutate)
+                rc, out, _ = self.run_main("--backend", "batch", *TWO_POINT)
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(len(self.requests()), 1, order)
+            self.assertEqual(indexer.call_count, 1, order)
+            self.assertEqual(_corner_verdicts(out),
+                             {"tt_27c_3.30v": "PASS", "tt_125c_3.30v": "PASS"}, order)
+            self.assertEqual(list(_corner_verdicts(out)),
+                             ["tt_27c_3.30v", "tt_125c_3.30v"], order)
+
+    def test_structural_refusals_keep_their_reason_and_gate_order(self):
+        # The refusals stay the gate's own, in its order: the remote job's
+        # completion is judged before any corner is looked at (a running job
+        # carrying a malformed entry refuses as running), then the malformed /
+        # unexpected / duplicate / missing-corner checks, each with its message.
+        for name, mutate, reason in (
+            ("malformed", lambda r, q: r["corners"][0].pop("status"),
+             "malformed corner entry #0 in response"),
+            ("unexpected", lambda r, q: r["corners"][0].update(process="ss"),
+             "unexpected corner ('ss', 27.0) in response"),
+            ("duplicate", lambda r, q: r["corners"].append(dict(r["corners"][0])),
+             "duplicate corner ('tt', 27.0) in response"),
+            ("missing", lambda r, q: r["corners"].pop(),
+             "response is missing corner(s) [('tt', 125.0)]"),
+        ):
+            self.fake = self.make_fake(mutate=mutate)
+            err, _, _ = self.run_main("--backend", "batch", *TWO_POINT, expect_exit=HarnessErr)
+            self.assertIn(reason, str(err), name)
+            self.assertNotIn("is not a completed run", str(err), name)
+
+        def running_and_malformed(resp, req):
+            resp["environment"]["remote"].update(state="running", exit_code="")
+            resp["corners"][0].pop("status")
+
+        self.fake = self.make_fake(mutate=running_and_malformed)
+        err, _, _ = self.run_main("--backend", "batch", *TWO_POINT, expect_exit=HarnessErr)
+        self.assertIn("is not a completed run", str(err))
+        self.assertNotIn("malformed corner entry", str(err))
 
     # -- refusals -----------------------------------------------------------------
     def test_deck_shape_refusals(self):
