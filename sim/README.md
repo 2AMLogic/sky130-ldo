@@ -1477,16 +1477,19 @@ card change was uncommitted when the run started. Results:
   1.8076-1.8214 V inside its 1.764-1.836 V window and `vout_hold_2ms_v`
   1.8065-1.8203 V above its 1.764 V floor (no upper bound).
 - **Verdict delta vs the superseded record**: 41/45 -> 45/45 PASS, same DUT,
-  same engine build, same PDK pin; only the card differs. `leak_vin_vout_ua`,
-  `vout_pre_disable_v`, `vout_hold_2ms_v`, `vout_disabled_static_v` and
-  `ivout_held_1v8_ua` are identical at every corner at the record's print
-  precision, and the three shutdown-current rows differ by at most 1.7e-7 µA.
+  same engine build, same PDK pin; only the card differs. At the JSON
+  envelopes' recorded precision, `leak_vin_vout_ua`, `vout_disabled_static_v`
+  and `ivout_held_1v8_ua` are identical at every corner.
+  `vout_pre_disable_v` and `vout_hold_2ms_v` differ at `fs_-40c_2.97v` only
+  (1.811018 -> 1.811020 V, +2 µV, and 1.809817 -> 1.809818 V, +1 µV; both
+  inside their bounds, and not visible in the rounded Markdown values). The
+  three shutdown-current rows differ by at most 1.7e-7 µA (about 0.17 pA).
 - **The card is a hint, not a force**: appending the wrong seed
   `v(VOUT)=1.8` leaves every solve at the seven probed corners plain Newton
   and returns the same eight measurements to within 0.0114 pA and 0 µV.
 - The gate, `SOLVER_DIAGNOSTIC_MARKERS`, the `experiment.json` bounds, the
   deck and the ratified row are unchanged. The only electrical input that
-  moved is the IC_SEED card, five nodes to nineteen.
+  moved is the IC_SEED card, five nodes to eighteen.
 
 **Status (2026-12-26): record `20261226-102236-2fae481c7`, FAIL, 41/45
 corners PASS** (`--supersedes 20261124-042548-d0bee518`; JSON twin store-only,

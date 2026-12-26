@@ -1099,8 +1099,9 @@ Enable / shutdown row's verdict moves **FAIL → PASS** and the rollup is
 (`signoff/evidence/item5-enable-shutdown-20261226-145358-33c32880.sim.json`);
 the superseded envelopes stay in place, append-only. In
 `records/t1-tier-report.json` only item 5's enable-shutdown citation (now
-`met`) and its `failed_citations` / `failed_rows` lists, and item 8's
-`content_hash`, differ from the previous report; item 5 stays `unmet`, so the
+`met`), its `failed_citations` / `failed_rows` lists and its `row_sources`
+(which gains `enable-shutdown`), and item 8's `content_hash`, differ from the
+previous report; item 5 stays `unmet`, so the
 headline stays 9/11, `tier: null`. No spec row, DR, ratified bound, DUT,
 `experiment.json` bound or gate marker changed.
 
@@ -1108,9 +1109,12 @@ What moved: 41/45 → 45/45 corners PASS, with no bound exceeded in either
 record. No stored log carries a `SOLVER_DIAGNOSTIC_MARKERS` line; 42 corners
 are plain Newton at all four solves and three (`fs_125c_2.97v`;
 `fs_125c_3.30v` and `tt_125c_3.30v` at `tran1` and `op1`) complete through a
-dynamic gmin stepping, which the gate does not flag. Five of the eight
-measurements are identical to the superseded record at every corner and the
-three shutdown-current rows differ by at most 1.7e-7 µA. A wrong-seed control
+dynamic gmin stepping, which the gate does not flag. At the JSON envelopes'
+recorded precision, three of the eight measurements are identical to the
+superseded record at every corner. `vout_pre_disable_v` and `vout_hold_2ms_v`
+differ at `fs_-40c_2.97v` only (+2 µV and +1 µV, both inside their bounds;
+the rounded Markdown values do not show it), and the three shutdown-current
+rows differ by at most 1.7e-7 µA (about 0.17 pA). A wrong-seed control
 (`v(VOUT)=1.8` appended) leaves every probed solve plain Newton and returns the
 same measurements, so the card is a starting guess and not a forced result.
 The record was minted with the card edit uncommitted (the harness stamps the
