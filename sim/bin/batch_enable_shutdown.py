@@ -62,9 +62,16 @@ OP_STEP_NAMES = ("op1", "op2", "op3")
 
 # IC_SEED in tb_enable_shutdown.sch. EN is low at all four operating
 # points, but the output and its divider taps move with the forcing branch.
+# Issues #1034 (five shutdown clamps) and #1050 (the disabled state's
+# pseudo-grounds, sense taps and rail-pinned nodes).
 NODESET_CARD = (
     ".nodeset v(xldo.EA_OUT)={vsup} v(xldo.BIASP)={vsup} v(xldo.CL_CMP)={vsup} "
-    "v(xldo.TS_CMP)={vsup} v(xldo.PB)={vsup}"
+    "v(xldo.TS_CMP)={vsup} v(xldo.PB)={vsup} v(xldo.NB)={vsup} v(xldo.EA_CZ)={vsup} "
+    "v(xldo.ENB)={vsup} v(xldo.SS)=0 v(xldo.RC_A)={vsup} v(xldo.RC_B)={vsup} "
+    "v(xldo.AMP_ENN)={0.8121*vsup-0.4375} v(xldo.BIAS_ENN)={0.8229*vsup-0.2708} "
+    "v(xldo.CL_SNS)={0.6672*vsup} v(xldo.RC_TAIL)={0.8122*vsup-0.4395} "
+    "v(xldo.TS_SNS)={0.2912*vsup+0.0472} v(xldo.TS_MID)={0.2087*vsup-0.0519} "
+    "v(xldo.TS_REF)={vsup/2}"
 )
 
 # `alter rforce = 1m` (op2) then `alter vforce = 1.8` (op3), pinned by value.

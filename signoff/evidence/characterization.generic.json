@@ -2,12 +2,12 @@
   "kind": "generic",
   "provenance": {
     "input": {
-      "content_hash": "sha256:a7ef5972a58f621b2e7661d7a2432d858409b28f14c79743c08c5df718672d0a",
+      "content_hash": "sha256:e99d052089a4d599888c601941bcc6a2d936f2b07460ddf09d8c81593ea9b90b",
       "role": "source"
     }
   },
   "schema_version": 1,
   "source": "measurements/characterization.md",
   "status": "pass",
-  "summary": "Item 8 is met. The pinned report cites the November campaigns for Load transient, PSRR and Stability and the December campaign for Enable / shutdown. All four fail. Four of 45 Enable/shutdown corners tripped the solver-diagnostic gate on the ciel PDK; the nine that tripped it on the superseded record are clean. All bounded shutdown current and leakage measurements met their limits. The report grades 9 FAIL, 3 PASS, 1 PARTIAL and 3 N/A. Area passes: the compact core measures 0.084136 mm2 against the ratified < 0.1 mm2 with all four capacitors drawn. Thermal grades DR-005 nominal FAIL, comparator bounds PARTIAL (29/30 resolved). Current limit is PARTIAL. Its electrical clamp passed the 2 ms test at imposed junction temperature. Continuous-short survival across assemblies remains unqualified."
+  "summary": "Item 8 is met. The pinned report cites the November campaigns for Load transient, PSRR and Stability, which all fail, and the December Enable / shutdown campaign (record 20261226-145358-33c32880, issue #1050), which passes: 45 of 45 corners, no solver-diagnostic gate hit in any stored log, every bounded shutdown current and leakage measurement inside its limit. The report grades 8 FAIL, 4 PASS, 1 PARTIAL and 3 N/A. Area passes: the compact core measures 0.084136 mm2 against the ratified < 0.1 mm2 with all four capacitors drawn. Thermal grades DR-005 nominal FAIL, comparator bounds PARTIAL (29/30 resolved). Current limit is PARTIAL. Its electrical clamp passed the 2 ms test at imposed junction temperature. Continuous-short survival across assemblies remains unqualified."
 }
