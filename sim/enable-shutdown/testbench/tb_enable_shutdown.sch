@@ -174,8 +174,14 @@ measurement) and then at 1.8V (the disabled-state load at the nominal
 output). i(vforce) > 0 means the block is delivering current into the
 forced node.} 1250 -230 0 0 0.2 0.2 {}
 
-* ---- disabled operating points (issue #1034, initial-condition contract #171) ----
-* At EN=0 M_ENP through M_ENP5 pull these five gates up to VIN. Give Newton
-* that starting guess, released before measurement. Leave VOUT, FB and N_FBB
-* free because the same card serves the free, grounded and 1.8 V output legs.
-C {devices/code_shown.sym} -700 -100 0 0 {name=IC_SEED only_toplevel=false value=".nodeset v(xldo.EA_OUT)=\{vsup\} v(xldo.BIASP)=\{vsup\} v(xldo.CL_CMP)=\{vsup\} v(xldo.TS_CMP)=\{vsup\} v(xldo.PB)=\{vsup\}"}
+* ---- disabled operating points (issues #1034 and #1050, contract #171) ----
+* At EN=0 M_ENP through M_ENP5 pull EA_OUT, BIASP, CL_CMP, TS_CMP and PB up to
+* VIN (issue #1034). Issue #1050 adds the nodes the disabled state leaves to
+* gmin and leakage: the two switched-off pseudo-grounds (AMP_ENN, BIAS_ENN)
+* and the sense taps hanging from them, each written as its TT / 27 C
+* disabled-state value fitted over the three supply corners, plus the nodes
+* pinned to a rail. Every value is a starting guess, released before
+* measurement. VOUT, FB, N_FBB (they follow the forcing branch) and the
+* error amplifier's EA_TAIL / EA_D1 / EA_D2 (they move with FB at 125 C) stay
+* unseeded.
+C {devices/code_shown.sym} -700 -100 0 0 {name=IC_SEED only_toplevel=false value=".nodeset v(xldo.EA_OUT)=\{vsup\} v(xldo.BIASP)=\{vsup\} v(xldo.CL_CMP)=\{vsup\} v(xldo.TS_CMP)=\{vsup\} v(xldo.PB)=\{vsup\} v(xldo.NB)=\{vsup\} v(xldo.EA_CZ)=\{vsup\} v(xldo.ENB)=\{vsup\} v(xldo.SS)=0 v(xldo.RC_A)=\{vsup\} v(xldo.RC_B)=\{vsup\} v(xldo.AMP_ENN)=\{0.8121*vsup-0.4375\} v(xldo.BIAS_ENN)=\{0.8229*vsup-0.2708\} v(xldo.CL_SNS)=\{0.6672*vsup\} v(xldo.RC_TAIL)=\{0.8122*vsup-0.4395\} v(xldo.TS_SNS)=\{0.2912*vsup+0.0472\} v(xldo.TS_MID)=\{0.2087*vsup-0.0519\} v(xldo.TS_REF)=\{vsup/2\}"}

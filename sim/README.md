@@ -1435,14 +1435,58 @@ graded locally with the manifest's bounds. The manifest is pinned by digest and
 the request netlist's `VVIN`, `VEN` (DC 0 + full PWL), `VVREF`, `COUT`, `RESR`,
 `RLOAD`, `RFORCE` and `VFORCE` lines are pinned verbatim
 (`BATCH_ALLOWLIST["enable-shutdown"]`). The adapter also requires exactly
-one copy of `batch_enable_shutdown.NODESET_CARD` (#1034). It seeds the five
-shutdown clamps at VIN for all four solves, leaving VOUT and the divider
-free to follow the forcing branch. The [diagnostic replay and seed controls](enable-shutdown/diagnostics/issue-1034/README.md)
-cover the nine historical failures and three clean controls.
+one copy of `batch_enable_shutdown.NODESET_CARD` (#1034, widened by #1050).
+It seeds the five shutdown clamps at VIN, the rail-pinned nodes, and the
+disabled state's two pseudo-grounds and sense taps at their tt / 27 °C
+values, for all four solves; VOUT, the divider taps and the error
+amplifier's floating trio stay unseeded. The [diagnostic replay and seed controls](enable-shutdown/diagnostics/issue-1034/README.md)
+cover the nine historical failures and three clean controls; the [#1050 attribution and release controls](enable-shutdown/diagnostics/issue-1050/README.md)
+cover the four corners the five-clamp card flagged.
 `sim/tests/test_batch_enable_shutdown_755.py` is headless.
 A `klt sim --dry-run` accepts the translated request. The
 chained-step alter carry-over and a live paired comparison against the local
 backend are not exercised by the headless tests.
+
+**Status (2026-12-26, issue #1050): record `20261226-145358-33c32880`, PASS,
+45/45 corners PASS** (`--supersedes 20261226-102236-2fae481c7`; JSON twin
+store-only, issue #436). `batch-preflight.py` exited 0 (job
+`klt-sim-8974c51b5675`, runner klt 0.10.0, compatibility `match`) and the
+matrix ran as 3 chained-steps requests, one per supply (jobs
+`klt-sim-558ff36f4e99` / `klt-sim-b5faf1bdc773` / `klt-sim-031aedc0a644`,
+ngspice-47 on the Spot fleet), on the declared toolchain (ngspice 47, xschem
+3.4.7, sky130A `f6eeac7d`). The harness stamped the tree dirty: the IC_SEED
+card change was uncommitted when the run started. Results:
+
+- **Solver-diagnostic gate: 0/45.** No stored log carries a
+  `SOLVER_DIAGNOSTIC_MARKERS` line and no `true gmin stepping` note appears
+  anywhere in the matrix. 42 corners are plain Newton at all four steps.
+  Three use a dynamic gmin stepping that completes, which the gate does not
+  flag: `fs_125c_2.97v` at every step, `fs_125c_3.30v` and `tt_125c_3.30v`
+  at `tran1` and `op1` only.
+- **Attribution of the superseded record's four failures** (the control it
+  lacked; [#1050 note](enable-shutdown/diagnostics/issue-1050/README.md)).
+  On the superseded record's own request netlists, with no card at all,
+  `tt_27c_2.97v`, `ss_27c_3.30v` and `ff_125c_2.97v` are clear of the gate,
+  so the five-clamp card caused those three. `fs_-40c_2.97v` fails at `op3`
+  with and without the card, and without it `tran1` and `op1` also raise
+  `out of range for ^`. All four are plain Newton at every step under the
+  current card.
+- Every measured value stays inside its ratified bound: worst shutdown Iq
+  `0.117 µA` static and `0.0612 µA` after the edge (bound 3 µA), worst
+  Vin->Vout leakage `0.152 µA` (bound 1 µA), `vout_pre_disable_v`
+  1.8076-1.8214 V inside its 1.764-1.836 V window and `vout_hold_2ms_v`
+  1.8065-1.8203 V above its 1.764 V floor (no upper bound).
+- **Verdict delta vs the superseded record**: 41/45 -> 45/45 PASS, same DUT,
+  same engine build, same PDK pin; only the card differs. `leak_vin_vout_ua`,
+  `vout_pre_disable_v`, `vout_hold_2ms_v`, `vout_disabled_static_v` and
+  `ivout_held_1v8_ua` are identical at every corner at the record's print
+  precision, and the three shutdown-current rows differ by at most 1.7e-7 µA.
+- **The card is a hint, not a force**: appending the wrong seed
+  `v(VOUT)=1.8` leaves every solve at the seven probed corners plain Newton
+  and returns the same eight measurements to within 0.0114 pA and 0 µV.
+- The gate, `SOLVER_DIAGNOSTIC_MARKERS`, the `experiment.json` bounds, the
+  deck and the ratified row are unchanged. The only electrical input that
+  moved is the IC_SEED card, five nodes to nineteen.
 
 **Status (2026-12-26): record `20261226-102236-2fae481c7`, FAIL, 41/45
 corners PASS** (`--supersedes 20261124-042548-d0bee518`; JSON twin store-only,
@@ -1464,7 +1508,8 @@ full-matrix run with the IC_SEED card (issue #1034, PR #1039). Results:
   Whether the seed causes these four is not established: the superseded record
   ran a different bias circuit (see the verdict delta below), and the unseeded
   controls on the current DUT in that directory do not include these four
-  points. The missing controls are scoped to issue #1050.
+  points. The missing controls are issue #1050's, recorded in the block
+  above.
 - Every measured value stays inside its ratified bound at all 45 corners: worst
   shutdown Iq `0.117 µA` static and `0.0612 µA` after the edge (bound 3 µA),
   worst Vin->Vout leakage `0.152 µA` (bound 1 µA), `vout_pre_disable_v`
