@@ -85,35 +85,43 @@ def dotted(doc, path):
     return cur
 
 
-def _store_manifest_entry(root: pathlib.Path, rel: str) -> tuple[str, str] | None:
-    """`(manifest_relpath, sha256)` of the committed store manifest entry for `rel`.
+def _store_manifest_index(root: pathlib.Path) -> dict[str, tuple[str, str]]:
+    """`{artifact name: (manifest_relpath, sha256)}` over the committed store manifests.
 
     Store-held evidence (the batch backend's netlist snapshots and record
     JSON twins) intentionally has no committed bytes -- a tracked file that
     duplicates a stored object is what scripts/check_artifact_manifests.py
     exists to reject -- so offline verification reads the digest from the
     committed manifests/artifacts/*.manifest.json entry naming the object,
-    the same claim `klt artifact get` sha-verifies a fetch against. The
-    manifest's own path is returned alongside the digest so failure reports
-    can name where the digest came from rather than implying a re-hash.
-    Returns None when no manifest lists the path with a well-formed digest.
+    the same claim `klt artifact get` sha-verifies a fetch against.
+
+    One verification run asks about every store-held pin, so the manifest
+    directory is walked and each manifest parsed exactly once per run
+    (issue #1053) rather than once per pin. An artifact keeps the FIRST
+    entry that names it with a well-formed digest -- manifests in sorted
+    order, each manifest's entries in order, which is the entry the per-pin
+    scan used to stop at -- so a later manifest never overrides an earlier
+    claim and an entry with a malformed digest is skipped as before. The
+    manifest's own path travels with the digest so failure reports can name
+    where the digest came from rather than implying a re-hash. An unreadable
+    manifest contributes nothing (`_store_manifest.manifest_entries`'s
+    contract); no manifests directory yields an empty index, which leaves
+    every store-held pin unverified exactly as before.
     """
     manifests_dir = root / "manifests" / "artifacts"
     if not manifests_dir.is_dir():
-        return None
+        return {}
+    index: dict[str, tuple[str, str]] = {}
     for manifest in sorted(manifests_dir.glob("*.manifest.json")):
+        manifest_relpath = manifest.relative_to(root).as_posix()
         for entry in manifest_entries(manifest):
-            if entry.get("name") == rel:
-                digest = normalize_sha256(entry.get("sha256"))
-                if digest is not None:
-                    return (manifest.relative_to(root).as_posix(), digest)
-    return None
-
-
-def _store_manifest_digest(root: pathlib.Path, rel: str) -> str | None:
-    """The sha256 a committed artifact-store manifest records for `rel`."""
-    found = _store_manifest_entry(root, rel)
-    return found[1] if found is not None else None
+            name = entry.get("name")
+            if not isinstance(name, str):
+                continue
+            digest = normalize_sha256(entry.get("sha256"))
+            if digest is not None:
+                index.setdefault(name, (manifest_relpath, digest))
+    return index
 
 
 def verify_input_set(pin, item: str, expected: str, root: pathlib.Path) -> list[str]:
@@ -185,6 +193,10 @@ def verify(manifest, pins, root: pathlib.Path, *, counts=None) -> list[str]:
         counts.setdefault("store", 0)
     failures: list[str] = []
     evidence = manifest.get("evidence") or {}
+    # The committed store manifests, read once per run on the first pin that
+    # needs the store fallback: a run whose pinned artifacts are all
+    # committed never opens the manifest directory at all (#1053).
+    store_index: dict[str, tuple[str, str]] | None = None
 
     # Every item the manifest cites must appear in the pin file, so a new
     # citation cannot be added without also declaring what artifact it is
@@ -239,7 +251,9 @@ def verify(manifest, pins, root: pathlib.Path, *, counts=None) -> list[str]:
             # the artifact" reads the digest from the committed store
             # manifest naming it -- the same committed claim `klt artifact
             # get` sha-verifies every fetch against.
-            found = _store_manifest_entry(root, pin["artifact"])
+            if store_index is None:
+                store_index = _store_manifest_index(root)
+            found = store_index.get(pin["artifact"])
             if found is None:
                 failures.append(
                     f"item {item}: artifact {pin['artifact']!r} does not exist "

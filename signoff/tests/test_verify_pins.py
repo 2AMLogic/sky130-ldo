@@ -20,6 +20,7 @@ check.sh's later `klt signoff --manifest` stages cannot run there.
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import subprocess
@@ -27,6 +28,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SIGNOFF_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = SIGNOFF_DIR.parent
@@ -436,11 +438,12 @@ class TestStoreHeldPins(unittest.TestCase):
         # Only the batch-backend shape counts: the artifact is absent from
         # the tree AND a committed store manifest lists it. Local-backend
         # snapshots are legitimately committed on disk and verify by re-hash.
+        index = verify_pins._store_manifest_index(REPO_ROOT)
         return [
             p for p in pins
             if "/netlist-snapshots/" in str(p.get("artifact", ""))
             and not (REPO_ROOT / str(p["artifact"])).is_file()
-            and verify_pins._store_manifest_digest(REPO_ROOT, str(p["artifact"])) is not None
+            and str(p["artifact"]) in index
         ]
 
     def test_the_premise_holds_snapshots_are_store_held(self):
@@ -451,6 +454,7 @@ class TestStoreHeldPins(unittest.TestCase):
         the mutations stop exercising the fallback and silently pass for
         the on-disk reason instead.
         """
+        index = verify_pins._store_manifest_index(REPO_ROOT)
         pins = self._store_held_pins(_pins())
         self.assertTrue(
             pins, "no pin names a netlist snapshot -- the store-held "
@@ -463,8 +467,8 @@ class TestStoreHeldPins(unittest.TestCase):
                 f"{rel} is committed again -- committed bytes duplicating a "
                 f"stored object is what check-artifact-manifests forbids",
             )
-            self.assertIsNotNone(
-                verify_pins._store_manifest_digest(REPO_ROOT, rel),
+            self.assertIn(
+                rel, index,
                 f"{rel} is not on disk and no committed store manifest lists "
                 f"it, so its pin cannot verify at all",
             )
@@ -682,68 +686,279 @@ class TestVerificationStrengthReporting(unittest.TestCase):
         self.assertIn("klt + store access", proc.stdout)
 
 
-class TestStoreManifestDigest(unittest.TestCase):
-    """Unit coverage for the digest lookup the fallback rests on."""
+class TestStoreManifestIndex(unittest.TestCase):
+    """Unit coverage for the one-read-per-run lookup the fallback rests on.
 
-    def _fabricated(self, entries: list) -> Path:
+    `verify()` builds the index on the first store-held pin and answers
+    every later one from it (#1053), so each rule the retired per-pin scan
+    applied has to hold for the index as a whole: exact-name keying, the
+    shared digest normalizer, and first-*usable*-entry precedence in sorted
+    manifest and entry order.
+    """
+
+    NAME = "sim/bench/netlist-snapshots/rid.spice"
+    GOOD = "a" * 64
+    OTHER = "b" * 64
+    MANIFEST = "bench-rid.manifest.json"
+
+    def _root(self, *manifests: tuple[str, object]) -> Path:
+        """A temp root holding `manifests/artifacts/<filename>` per pair.
+
+        A list body is written as the manifest's `entries`; a str or bytes
+        body is written verbatim (malformed manifests); `None` makes a
+        directory wearing the manifest suffix.
+        """
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
         d = root / "manifests" / "artifacts"
         d.mkdir(parents=True)
-        (d / "bench-rid.manifest.json").write_text(
-            json.dumps({"entries": entries})
-        )
+        for filename, body in manifests:
+            path = d / filename
+            if body is None:
+                path.mkdir()
+            elif isinstance(body, list):
+                path.write_text(json.dumps({"entries": body}))
+            elif isinstance(body, bytes):
+                path.write_bytes(body)
+            else:
+                path.write_text(body)
         return root
 
-    def test_returns_the_recorded_digest(self):
-        root = self._fabricated([
-            {"name": "sim/bench/netlist-snapshots/rid.spice",
-             "sha256": "a" * 64, "size": 100},
-        ])
+    def _lookup(self, root: Path, name: str | None = None):
+        return verify_pins._store_manifest_index(root).get(name or self.NAME)
+
+    def test_returns_the_recorded_digest_and_the_manifest_it_came_from(self):
+        root = self._root((self.MANIFEST, [
+            {"name": self.NAME, "sha256": self.GOOD, "size": 100},
+        ]))
         self.assertEqual(
-            verify_pins._store_manifest_digest(
-                root, "sim/bench/netlist-snapshots/rid.spice"),
-            "a" * 64,
+            self._lookup(root),
+            (f"manifests/artifacts/{self.MANIFEST}", self.GOOD),
         )
 
     def test_the_prefixed_spelling_normalises_to_the_same_digest(self):
-        root = self._fabricated([
-            {"name": "sim/bench/netlist-snapshots/rid.spice",
-             "sha256": f"sha256:{'a' * 64}", "size": 100},
-        ])
-        self.assertEqual(
-            verify_pins._store_manifest_digest(
-                root, "sim/bench/netlist-snapshots/rid.spice"),
-            "a" * 64,
-        )
+        root = self._root((self.MANIFEST, [
+            {"name": self.NAME, "sha256": f"sha256:{self.GOOD}", "size": 100},
+        ]))
+        self.assertEqual(self._lookup(root)[1], self.GOOD)
 
-    def test_unknown_path_returns_none(self):
-        root = self._fabricated([
+    def test_an_uppercase_padded_spelling_normalises_too(self):
+        root = self._root((self.MANIFEST, [
+            {"name": self.NAME, "sha256": f"  sha256:{self.GOOD.upper()} "},
+        ]))
+        self.assertEqual(self._lookup(root)[1], self.GOOD)
+
+    def test_unknown_path_is_not_in_the_index(self):
+        root = self._root((self.MANIFEST, [
             {"name": "sim/bench/netlist-snapshots/other.spice",
-             "sha256": "a" * 64, "size": 100},
-        ])
-        self.assertIsNone(
-            verify_pins._store_manifest_digest(
-                root, "sim/bench/netlist-snapshots/rid.spice"),
+             "sha256": self.GOOD, "size": 100},
+        ]))
+        self.assertIsNone(self._lookup(root))
+
+    def test_a_malformed_digest_is_not_indexed(self):
+        """Absent or malformed is unverified, never a comparable value."""
+        for bad in ("TBD", "sha256:TBD", "sha256:", 7, None, self.GOOD[:32]):
+            with self.subTest(sha256=bad):
+                root = self._root((self.MANIFEST, [
+                    {"name": self.NAME, "sha256": bad, "size": 100},
+                ]))
+                self.assertIsNone(self._lookup(root))
+        root = self._root((self.MANIFEST, [{"name": self.NAME, "size": 100}]))
+        self.assertIsNone(self._lookup(root))
+
+    def test_a_malformed_digest_does_not_hide_a_later_usable_entry(self):
+        """First *usable* entry wins: a malformed digest is skipped, not final."""
+        root = self._root(
+            ("a-first.manifest.json", [{"name": self.NAME, "sha256": "TBD"}]),
+            ("b-second.manifest.json", [{"name": self.NAME, "sha256": self.GOOD}]),
+        )
+        self.assertEqual(
+            self._lookup(root),
+            ("manifests/artifacts/b-second.manifest.json", self.GOOD),
         )
 
-    def test_malformed_digest_returns_none(self):
-        root = self._fabricated([
-            {"name": "sim/bench/netlist-snapshots/rid.spice",
-             "sha256": "TBD", "size": 100},
-        ])
-        self.assertIsNone(
-            verify_pins._store_manifest_digest(
-                root, "sim/bench/netlist-snapshots/rid.spice"),
+    def test_duplicate_names_within_a_manifest_keep_the_first_entry(self):
+        root = self._root((self.MANIFEST, [
+            {"name": self.NAME, "sha256": self.GOOD},
+            {"name": self.NAME, "sha256": self.OTHER},
+        ]))
+        self.assertEqual(self._lookup(root)[1], self.GOOD)
+
+    def test_duplicate_names_across_manifests_keep_the_sorted_first(self):
+        """Written in reverse on purpose: the glob's sorted order decides."""
+        root = self._root(
+            ("z-later.manifest.json", [{"name": self.NAME, "sha256": self.OTHER}]),
+            ("a-earlier.manifest.json", [{"name": self.NAME, "sha256": self.GOOD}]),
+        )
+        self.assertEqual(
+            self._lookup(root),
+            ("manifests/artifacts/a-earlier.manifest.json", self.GOOD),
         )
 
-    def test_no_manifests_dir_returns_none(self):
+    def test_names_are_matched_exactly_and_only_strings_are_indexed(self):
+        suffix_only = "netlist-snapshots/rid.spice"
+        backup = self.NAME + ".bak"
+        root = self._root((self.MANIFEST, [
+            {"name": suffix_only, "sha256": self.GOOD},
+            {"name": backup, "sha256": self.GOOD},
+            {"name": [self.NAME], "sha256": self.GOOD},
+            {"name": 7, "sha256": self.GOOD},
+            {"name": None, "sha256": self.GOOD},
+        ]))
+        where = f"manifests/artifacts/{self.MANIFEST}"
+        self.assertEqual(verify_pins._store_manifest_index(root), {
+            suffix_only: (where, self.GOOD),
+            backup: (where, self.GOOD),
+        })
+        self.assertIsNone(self._lookup(root))
+
+    def test_no_manifests_dir_gives_an_empty_index(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertIsNone(
-                verify_pins._store_manifest_digest(
-                    Path(tmp), "sim/bench/netlist-snapshots/rid.spice"),
+            self.assertEqual(verify_pins._store_manifest_index(Path(tmp)), {})
+
+    def test_an_empty_manifests_dir_gives_an_empty_index(self):
+        self.assertEqual(verify_pins._store_manifest_index(self._root()), {})
+
+    def test_unreadable_manifests_contribute_nothing(self):
+        """The shared parser's whole "unreadable" union, plus non-object
+        members: none of them stops the readable manifest from being read."""
+        root = self._root(
+            ("a-invalid-json.manifest.json", '{"entries": ['),
+            ("b-not-utf8.manifest.json", b"\xff\xfe\x00manifest"),
+            ("c-not-an-object.manifest.json", "[1, 2]"),
+            ("d-entries-not-a-list.manifest.json", '{"entries": {"name": "x"}}'),
+            ("e-directory.manifest.json", None),
+            ("f-readable.manifest.json",
+             ["stray", 7, None, {"name": self.NAME, "sha256": self.GOOD}]),
+        )
+        self.assertEqual(
+            self._lookup(root),
+            ("manifests/artifacts/f-readable.manifest.json", self.GOOD),
+        )
+
+    def test_only_files_with_the_manifest_suffix_are_read(self):
+        root = self._root(
+            ("other.json", [{"name": self.NAME, "sha256": self.GOOD}]),
+            ("bench-rid.manifest.json.bak", [{"name": self.NAME, "sha256": self.GOOD}]),
+            ("bench-rid.manifest.json", [{"name": self.NAME, "sha256": self.OTHER}]),
+        )
+        self.assertEqual(self._lookup(root)[1], self.OTHER)
+        with mock.patch.object(
+            verify_pins, "manifest_entries", wraps=verify_pins.manifest_entries,
+        ) as parser:
+            verify_pins._store_manifest_index(root)
+        self.assertEqual(
+            parser.call_args_list,
+            [mock.call(root / "manifests" / "artifacts" / "bench-rid.manifest.json")],
+        )
+
+
+class TestStoreManifestsAreReadOncePerRun(unittest.TestCase):
+    """Issue #1053: the fallback consults ONE index per verification run.
+
+    The per-pin scan re-walked and re-parsed the manifest directory for
+    every store-held pin -- 117 parses across 22 manifests on the tree this
+    was filed against. The index is built on the first pin that needs it, so
+    a run parses each manifest exactly once, and a run whose pinned artifacts
+    are all committed never builds it at all.
+    """
+
+    def test_each_manifest_is_parsed_exactly_once_per_run(self):
+        pins = _pins()
+        store_held = [p for p in pins if not (REPO_ROOT / str(p["artifact"])).is_file()]
+        self.assertGreaterEqual(
+            len(store_held), 2,
+            "fixture drained: with a single store-held pin the retired "
+            "per-pin scan would also parse each manifest at most once, so "
+            "this test would no longer catch the regression",
+        )
+        parsed: list[Path] = []
+        real = verify_pins.manifest_entries
+
+        def counting(path):
+            parsed.append(path)
+            return real(path)
+
+        with mock.patch.object(verify_pins, "manifest_entries", counting):
+            self.assertEqual(_verify(_manifest(), pins), [])
+
+        manifests = sorted(
+            (REPO_ROOT / "manifests" / "artifacts").glob("*.manifest.json")
+        )
+        self.assertTrue(manifests, "fixture drained: no committed store manifests")
+        self.assertEqual(
+            parsed, manifests,
+            "every store manifest parsed exactly once, in sorted order, for "
+            "the whole run",
+        )
+
+    def _scratch(self, store_digest: str, *, committed: bool) -> tuple[dict, list[dict], Path]:
+        """A one-pin scratch root whose artifact is listed in a store
+        manifest recording `store_digest` for it, and is committed on disk
+        only when `committed`."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        content = b"evidence bytes"
+        digest = hashlib.sha256(content).hexdigest()
+        root = Path(tmp.name)
+        (root / "env.json").write_text("{}")
+        if committed:
+            (root / "snap.spice").write_bytes(content)
+        store = root / "manifests" / "artifacts"
+        store.mkdir(parents=True)
+        (store / "bench-rid.manifest.json").write_text(json.dumps({"entries": [
+            {"name": "snap.spice", "sha256": store_digest, "size": len(content)},
+        ]}))
+        manifest = {"evidence": {"1": {"file": "env.json"}}}
+        pins = [{
+            "item": 1, "artifact": "snap.spice",
+            "sha256": f"sha256:{digest}", "cited_envelope": "env.json",
+        }]
+        return manifest, pins, root
+
+    def test_an_all_on_disk_run_never_builds_the_index(self):
+        """Committed bytes win (#1053's on-disk precedence): the manifests
+        are present, they list the artifact, and they disagree -- and none
+        of that is read."""
+        forbidden = AssertionError(
+            "an all-on-disk run must not touch the store manifests"
+        )
+        manifest, pins, root = self._scratch("0" * 64, committed=True)
+        with mock.patch.object(
+            verify_pins, "_store_manifest_index", side_effect=forbidden,
+        ) as index, mock.patch.object(
+            verify_pins, "manifest_entries", side_effect=forbidden,
+        ) as parser:
+            counts: dict = {}
+            self.assertEqual(
+                verify_pins.verify(manifest, pins, root, counts=counts), [],
             )
+            index.assert_not_called()
+            parser.assert_not_called()
+        self.assertEqual(counts, {"disk": 1, "store": 0})
+
+    def test_the_index_is_local_to_one_run(self):
+        """Nothing survives a run: a manifest edited between two
+        verifications is re-read, so no run answers from a stale index."""
+        good = hashlib.sha256(b"evidence bytes").hexdigest()
+        manifest, pins, root = self._scratch(good, committed=False)
+        counts: dict = {}
+        self.assertEqual(
+            verify_pins.verify(manifest, pins, root, counts=counts), [],
+        )
+        self.assertEqual(counts, {"disk": 0, "store": 1})
+        (root / "manifests" / "artifacts" / "bench-rid.manifest.json").write_text(
+            json.dumps({"entries": [
+                {"name": "snap.spice", "sha256": "0" * 64, "size": 14},
+            ]})
+        )
+        failures = verify_pins.verify(manifest, pins, root)
+        self.assertTrue(failures, failures)
+        self.assertTrue(
+            any("bench-rid.manifest.json" in f and "0" * 64 in f for f in failures),
+            failures,
+        )
 
 
 if __name__ == "__main__":
