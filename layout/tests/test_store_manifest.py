@@ -64,6 +64,20 @@ class TestManifestEntries(unittest.TestCase):
         path = self._manifest(b"\xff\xfe")
         self.assertEqual(_store_manifest.manifest_entries(path), [])
 
+    def test_decoder_limit_failures_are_empty(self):
+        """Valid JSON the decoder refuses to load is unreadable too.
+
+        An over-long integer raises a plain ValueError (not a
+        JSONDecodeError); very deep nesting raises RecursionError.
+        """
+        for label, raw in (
+            ("long integer", '{"entries": [], "meta": ' + "9" * 5000 + "}"),
+            ("deep nesting", "[" * 200_000 + "]" * 200_000),
+        ):
+            with self.subTest(label):
+                path = self._manifest(raw)
+                self.assertEqual(_store_manifest.manifest_entries(path), [])
+
     def test_top_level_list_is_empty(self):
         """JSON that parses but is not an object has no `entries` to read."""
         path = self._manifest(json.dumps([1, 2, 3]))
