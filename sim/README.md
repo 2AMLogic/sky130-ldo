@@ -1444,6 +1444,46 @@ A `klt sim --dry-run` accepts the translated request. The
 chained-step alter carry-over and a live paired comparison against the local
 backend are not exercised by the headless tests.
 
+**Status (2026-12-26): record `20261226-102236-2fae481c7`, FAIL, 41/45
+corners PASS** (`--supersedes 20261124-042548-d0bee518`; JSON twin store-only,
+issue #436). `batch-preflight.py` exited 0 (job `klt-sim-854852af6f64`, runner
+klt 0.10.0, compatibility `match`) and the matrix ran as 3 chained-steps
+requests, one per supply (jobs `klt-sim-b29aeaf85e73` / `klt-sim-9b38681fac0d`
+/ `klt-sim-12b4c62bef28`, ngspice-47 on the Spot fleet), on the declared
+toolchain (ngspice 47, xschem 3.4.7, sky130A `f6eeac7d`). This is the first
+full-matrix run with the IC_SEED card (issue #1034, PR #1039). Results:
+
+- **Solver-diagnostic gate: 4/45 corners FAIL, every one from a diagnostic,
+  none from a bound.** All nine corners flagged in the superseded record are
+  clean in this run. The four failures are corners that record passed, and each
+  raises `Warning: Dynamic gmin stepping failed` (the solve then completes by
+  true gmin stepping): `tt_27c_2.97v` and `ss_27c_3.30v` at the `tran1`
+  initial point and `op1`; `ff_125c_2.97v` and `fs_-40c_2.97v` at `op3` only.
+  The step attribution reads the `klt_step_begin` index of each stored engine
+  log, as [the replay](enable-shutdown/diagnostics/issue-1034/README.md) does.
+  Whether the seed causes these four is not established: the superseded record
+  ran a different bias circuit (see the verdict delta below), and the unseeded
+  controls on the current DUT in that directory do not include these four
+  points. The missing controls are scoped to issue #1050.
+- Every measured value stays inside its ratified bound at all 45 corners: worst
+  shutdown Iq `0.117 µA` static and `0.0612 µA` after the edge (bound 3 µA),
+  worst Vin->Vout leakage `0.152 µA` (bound 1 µA), `vout_pre_disable_v`
+  1.8076-1.8214 V inside its 1.764-1.836 V window and `vout_hold_2ms_v`
+  1.8065-1.8203 V above its 1.764 V floor (no upper bound).
+- **Verdict delta vs the superseded record**: 36/45 -> 41/45 PASS. The two
+  records ran the same engine version (ngspice-47) but **not the same DUT**,
+  so the delta is not attributable to the seed alone. The superseded record
+  predates the DR-013 bias change (`34e49b92`: `R_BIAS` `res_high_po`
+  W=0.42 L=1500, `M_BIASN2` `mult=1`); this record includes it
+  (`res_xhigh_po` W=0.35 L=370, `mult=2`). The superseded record is also
+  stamped open_pdks `c6d73a35`, this one `f6eeac7d`. Across the 45 corners of
+  the two item-5 envelopes, `vout_pre_disable_v` differs by at most 0.825 mV
+  (`ss_27c_2.97v`: 1.813449 -> 1.814274 V) and `ivout_held_1v8_ua` is equal
+  at every corner. The worst post-edge shutdown current change is 1.150428 nA
+  (`ss_125c_3.30v`: 7.281346 -> 8.431774 nA); both values meet the 3 µA bound.
+  The gate, `SOLVER_DIAGNOSTIC_MARKERS`, the `experiment.json` bounds and the
+  ratified row are unchanged.
+
 **Status (2026-11-24): record `20261124-042548-d0bee518`, FAIL, 36/45
 corners PASS** (`--supersedes 20260825-111526-933dfdd`; JSON twin store-only,
 issue #436). `batch-preflight.py` exited 0 (job `klt-sim-89e458932ca4`, runner
