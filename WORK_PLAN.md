@@ -3,12 +3,12 @@
 The Loom Guide maintains this backlog snapshot from GitHub lifecycle labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T15:46:29Z (snapshot; compare against live labels)_
+_Generated: 2026-12-26T20:26:54Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#1044**: docs(spec): fresh ratification of DR-008 (thermal θJA constraint) *(held: champion merge-risk hold)*
+_None._
 
 ## Very Important
 
@@ -21,9 +21,7 @@ _None._
 `loom:important`; taken before unlabelled work.
 
 - **#301**: spec: decide whether DR-008 through DR-012 ratified on merge
-- **#550**: Re-run signoff-graded benches made stale by the integrated comparator (split from #548) *(held)*
-- **#629**: characterization.md Output row reads PASS on light-load-only evidence; record 20261115-133911-1caff9b9 is full-load evidence against that same window
-- **#1034**: Enable/shutdown: clear the solver diagnostics that fail 9 of 45 corners while every measurement is in bounds *(held)*
+- **#919**: Finish the 15-corner staircase of the re-centred thermal comparator (ratio 1.85, M_TSPR 11 um) *(held)*
 
 ## Ready
 
@@ -35,26 +33,25 @@ _None._
 
 `loom:issue` issues an open linked PR already holds — native admission would refuse them (`OPEN_PR`); listed with the PR and its stage, not counted above.
 
-- **#629**: characterization.md Output row reads PASS on light-load-only evidence; record 20261115-133911-1caff9b9 is full-load evidence against that same window — open PR #633 (in review)
+_None._
 
 ## In Progress
 
 Issues currently being built (`loom:building`).
 
 - **#301**: spec: decide whether DR-008 through DR-012 ratified on merge
-- **#416**: Re-run folded-resistor MC at n>=1000 to firm up M2 sigma-ratio gate
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#633**: fix: qualify single-point-MC verdicts in the characterization rollup
+- **#1047**: fix(layout): let the folded-res driver run the n=4000 matrix; BLOCKED record (fleet capacity)
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#1044**: docs(spec): fresh ratification of DR-008 (thermal θJA constraint) *(held: champion merge-risk hold)*
+_None._
 
 ## Proposed
 
@@ -62,17 +59,13 @@ Issues carrying `loom:curated`.
 
 - **#114**: Gap to T1: 6 of 12 ratified rows FAIL — replacement tracker (#58 closed on child-completion, not on verdict) *(curated)* *(held)*
 - **#301**: spec: decide whether DR-008 through DR-012 ratified on merge *(curated)*
-- **#345**: Load transient: mint the COUT/ESR window-grid x 45 PVT campaign via --backend batch (blocked on fleet runner update) *(curated)* *(held)*
-- **#416**: Re-run folded-resistor MC at n>=1000 to firm up M2 sigma-ratio gate *(curated)*
-- **#550**: Re-run signoff-graded benches made stale by the integrated comparator (split from #548) *(curated)* *(held)*
-- **#629**: characterization.md Output row reads PASS on light-load-only evidence; record 20261115-133911-1caff9b9 is full-load evidence against that same window *(curated)*
+- **#416**: Re-run folded-resistor MC at n>=1000 to firm up M2 sigma-ratio gate *(curated)* *(held)*
 - **#919**: Finish the 15-corner staircase of the re-centred thermal comparator (ratio 1.85, M_TSPR 11 um) *(curated)* *(held)*
 - **#986**: ci(pdk-smoke): characterization --check cannot run on a GitHub-hosted runner: the artifact broker admits tailnet peers only *(curated)* *(held)*
-- **#1034**: Enable/shutdown: clear the solver diagnostics that fail 9 of 45 corners while every measurement is in bounds *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
-- **#1043**: Remove the one-off guard fixture check scripts/check-guard-unresolved-var.sh (#235 deliverable) *(hermit)* *(held)*
+_None._
 
 ## Epics
 
@@ -82,15 +75,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 4 |
+| Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 2 |
+| In Progress (`loom:building`) | 1 |
+| Held, no other bucket | 1 |
 | PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 9 |
-| Architect / Hermit proposals | 1 |
+| Approved PRs awaiting merge | 0 |
+| Curated | 5 |
+| Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
