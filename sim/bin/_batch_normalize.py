@@ -196,32 +196,20 @@ def _batch_corner_result(
     }
 
 
-def normalize_batch_response(
-    exp: Experiment, group: BatchGroup, response: dict, outdir: Path, timeout: int,
+def _grade_indexed_corners(
+    exp: Experiment, group: BatchGroup, index: tuple[dict, dict], outdir: Path, timeout: int,
     corner_reasons=None,
 ) -> tuple[list[dict], dict[str, str]]:
-    """Validate one response against its request and grade each point locally.
-
-    Structure problems (missing/duplicate/unexpected/malformed points) raise
-    HarnessError -- there is no trustworthy result to record. Per-point
-    problems (errored/inconclusive corner, absent or non-finite value, absent
-    log) become recorded FAIL results. klt's own verdict is never consulted;
-    limits, spread and the solver-diagnostic gate are the harness's own.
-    `corner_reasons(corner response) -> list[str]`, when given, appends each
-    corner's own extra FAIL reasons read from its raw response entry: the
-    chained grader's worker-error and step-result checks ride along here, on
-    the corner the validated process/temperature pairing already identified
-    (issue #808 -- the worker's `corner_id` stays provenance, never a key).
-    Returns (results in request point order, {corner id: engine log text}).
-    """
+    """The grading loop `normalize_batch_response` runs over a response that
+    is already matched to the request's points -- `_index_response_corners`'s
+    (or `_gate_response`'s) `(want, seen)` -- so an adapter that gated the
+    response itself (`normalize_chained_response`, issue #1052) grades from
+    that one index instead of matching the same corners a second time. Each
+    request point is graded in order from its own raw entry; `corner_reasons`
+    rides along as documented on `normalize_batch_response`. Returns
+    (results in request point order, {corner id: engine log text})."""
+    want, seen = index
     cold_start = group.leg is None and is_cold_start_crossing(exp)
-    if cold_start:
-        # An unfinished / incompatible / unidentified remote job is never a
-        # result (issue #374): abort, no record, no fallback. Only that
-        # adapter also reads the klt error diagnostics per corner.
-        want, seen = _gate_response(group, response)
-    else:
-        want, seen = _index_response_corners(group, response)
     if cold_start:
         wanted = [(m, batch_dropout.klt_result_name(m.name)) for m in exp.measurements]
     elif group.leg is None:
@@ -256,6 +244,36 @@ def normalize_batch_response(
 
         results.append(_result_from_part(part, checks, timeout))
     return results, logs
+
+
+def normalize_batch_response(
+    exp: Experiment, group: BatchGroup, response: dict, outdir: Path, timeout: int,
+    corner_reasons=None,
+) -> tuple[list[dict], dict[str, str]]:
+    """Validate one response against its request and grade each point locally.
+
+    Structure problems (missing/duplicate/unexpected/malformed points) raise
+    HarnessError -- there is no trustworthy result to record. Per-point
+    problems (errored/inconclusive corner, absent or non-finite value, absent
+    log) become recorded FAIL results. klt's own verdict is never consulted;
+    limits, spread and the solver-diagnostic gate are the harness's own.
+    `corner_reasons(corner response) -> list[str]`, when given, appends each
+    corner's own extra FAIL reasons read from its raw response entry: the
+    chained grader's worker-error and step-result checks ride along the same
+    grading loop (`_grade_indexed_corners`, which that adapter enters with the
+    index its own completion gate built, issue #1052), on the corner the
+    validated process/temperature pairing already identified (issue #808 --
+    the worker's `corner_id` stays provenance, never a key).
+    Returns (results in request point order, {corner id: engine log text}).
+    """
+    if group.leg is None and is_cold_start_crossing(exp):
+        # An unfinished / incompatible / unidentified remote job is never a
+        # result (issue #374): abort, no record, no fallback. Only that
+        # adapter also reads the klt error diagnostics per corner.
+        index = _gate_response(group, response)
+    else:
+        index = _index_response_corners(group, response)
+    return _grade_indexed_corners(exp, group, index, outdir, timeout, corner_reasons)
 
 
 def normalize_startup_response(
@@ -449,7 +467,8 @@ def normalize_chained_response(
     per-corner grading -- the request's own `meas_<name>` derived results --
     with the endpoint adapters' strictness: an unfinished / incompatible /
     unidentified remote job is never a result (the same completion gate at
-    entry the other batch normalizers apply, issue #374), a klt-side error
+    entry the other batch normalizers apply, issue #374 -- and the corner
+    index that gate builds is the one graded, issue #1052), a klt-side error
     diagnostic or a failed step is a reason the corner cannot PASS, and the
     response's result
     set is checked by NAME and COUNT against the request -- every step card
@@ -465,9 +484,10 @@ def normalize_chained_response(
     corner's diagnostics onto whichever entry came last). The worker id is
     still recorded, as provenance only.
     """
-    # The completion gate at entry; normalize_batch_response indexes the
-    # corners itself (it gates completion only for the cold-start crossing).
-    _gate_response(group, response)
+    # The completion gate at entry (issue #374) also matches the response's
+    # corners to the request's points: the grader reads that one index
+    # (issue #1052) rather than matching the same corners a second time.
+    index = _gate_response(group, response)
     legs = chained_deck(exp)
     expected = chained_module(exp).step_result_names(legs) + [
         f"meas_{m.name}" for m in exp.measurements
@@ -495,9 +515,7 @@ def normalize_chained_response(
                     f"result {want!r} reported {got} time(s) in klt sim response (expected once)")
         return reasons
 
-    return normalize_batch_response(
-        exp, group, response, outdir, timeout, corner_reasons=chained_corner_reasons,
-    )
+    return _grade_indexed_corners(exp, group, index, outdir, timeout, chained_corner_reasons)
 
 
 def normalize_ac_grid_response(

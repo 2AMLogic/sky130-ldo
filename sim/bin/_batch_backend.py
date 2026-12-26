@@ -62,6 +62,7 @@ from _batch_adapters import (  # noqa: F401  (re-exported: _batch_backend.<name>
 from _batch_normalize import (  # noqa: F401  (re-exported for existing callers)
     _corner_part,
     _finalize_corner_parts,
+    _grade_indexed_corners,
     finalize_ac_grid_results,
     finalize_endpoint_results,
     merge_leg_parts,
@@ -294,8 +295,9 @@ def run_batch(
                 # The chained legs are ONE klt request, so one response
                 # covers all three steps of a corner and
                 # normalize_chained_response -- completion gate at entry like
-                # the other batch normalizers, then normalize_batch_response's
-                # per-corner grading -- is the right reader for it.
+                # the other batch normalizers, then the shared per-corner
+                # grading over that gate's corner index -- is the right
+                # reader for it.
                 res, lg = normalize_chained_response(exp, group, response, outdir, timeout)
             elif endpoint_mode:
                 res, lg = normalize_endpoint_response(exp, group, response, outdir)

@@ -112,10 +112,11 @@ class TestModuleLayout(unittest.TestCase):
             "finalize_endpoint_results", "normalize_chained_response", "normalize_ac_grid_response",
             "finalize_ac_grid_results", "merge_leg_parts",
         }
+        shared = ("_corner_part", "_finalize_corner_parts", "_grade_indexed_corners")
         self.assertEqual(set(_batch_normalize.__all__), public)
-        for name in public | {"_corner_part", "_finalize_corner_parts"}:
+        for name in public | set(shared):
             self.assertEqual(getattr(_batch_normalize, name).__module__, "_batch_normalize", name)
-        for name in ("_corner_part", "_finalize_corner_parts"):
+        for name in shared:
             self.assertIs(getattr(_batch_backend, name), getattr(_batch_normalize, name), name)
         self.assertEqual(_imports(_batch_normalize) & {"_klt_sim", "json", "subprocess"}, set())
 
