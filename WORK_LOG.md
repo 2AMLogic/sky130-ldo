@@ -9,8 +9,31 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-12-26
+
+- **Issue #1043** (closed): Remove the one-off guard fixture check scripts/check-guard-unresolved-var.sh (#235 deliverable)
+- **PR #1058**: chore(scripts): remove the one-off guard fixture check (#1043)
+- **PR #1057**: chore(loom): resync installed Loom to v0.20.187
+- **Issue #1050** (closed): enable-shutdown: the five-clamp seed moves the #171 diagnostics to four new corners (record 20261226-102236-2fae481c7, 41/45)
+- **PR #1056**: fix(sim): widen enable-shutdown's IC_SEED seed; 45/45 record and seed attribution (#1050)
+- **Issue #1052** (closed): Reuse the validated corner index when grading chained batch responses
+- **PR #1055**: refactor(sim): grade chained batch responses from the completion gate's corner index
+- **Issue #1053** (closed): Read committed artifact manifests once per signoff pin check
+- **PR #1054**: perf(signoff): read committed store manifests once per signoff pin check
+- **Issue #1034** (closed): Enable/shutdown: clear the solver diagnostics that fail 9 of 45 corners while every measurement is in bounds
+- **PR #1051**: feat(sim): record the seeded 45-corner enable/shutdown matrix and re-pin items 5 and 8 (#1034)
+- **Issue #548** (closed): Downstream evidence: re-run the benches made stale by the integrated comparator (split from #231 AC3)
+- **Issue #345** (closed): Load transient: mint the COUT/ESR window-grid x 45 PVT campaign via --backend batch (blocked on fleet runner update)
+- **Issue #1046** (closed): Iq row pin (#503 ruling) suppresses a newer full-matrix record: revisit
+- **PR #1049**: chore(loom): resync installed Loom to v0.20.186
+
 ### 2026-12-25
 
+- **PR #1048**: chore(loom): resync installed Loom to v0.20.184
+- **Issue #550** (closed): Re-run signoff-graded benches made stale by the integrated comparator (split from #548)
+- **PR #561**: sim: re-run five batch benches on integrated comparator; refresh characterization and item 8 pin
+- **Issue #629** (closed): characterization.md Output row reads PASS on light-load-only evidence; record 20261115-133911-1caff9b9 is full-load evidence against that same window
+- **PR #633**: fix: qualify single-point-MC verdicts in the characterization rollup
 - **Issue #691** (closed): Stability: screen a compensation candidate that closes the 10-300 uA band at both C_out endpoints and the 0.33 uF / 50 mA shortfall (follow-on to #370)
 - **PR #1041**: Item 7: resistance-graph recheck on the compact core; VIN/VOUT still not graph-derived
 - **Issue #1033** (closed): Item 7: re-run the resistance-graph recheck on the compact core with a klt build that carries both upstream changes
