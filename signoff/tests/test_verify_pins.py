@@ -938,6 +938,37 @@ class TestStoreManifestsAreReadOncePerRun(unittest.TestCase):
             parser.assert_not_called()
         self.assertEqual(counts, {"disk": 1, "store": 0})
 
+    # Lists the pinned artifact, but the whole file is past the decoder's
+    # integer-conversion limit, so none of it is readable.
+    OVER_LIMIT = (
+        '{"entries": [{"name": "snap.spice", "sha256": "' + "0" * 64 + '"}], '
+        '"size": ' + "9" * 5000 + "}"
+    )
+
+    def test_an_unreadable_trailing_manifest_does_not_abort_the_run(self):
+        good = hashlib.sha256(b"evidence bytes").hexdigest()
+        manifest, pins, root = self._scratch(good, committed=False)
+        (root / "manifests" / "artifacts" / "z-trailing.manifest.json").write_text(
+            self.OVER_LIMIT
+        )
+        counts: dict = {}
+        self.assertEqual(
+            verify_pins.verify(manifest, pins, root, counts=counts), [],
+        )
+        self.assertEqual(counts, {"disk": 0, "store": 1})
+
+    def test_evidence_held_only_by_an_unreadable_manifest_is_missing(self):
+        good = hashlib.sha256(b"evidence bytes").hexdigest()
+        manifest, pins, root = self._scratch(good, committed=False)
+        (root / "manifests" / "artifacts" / "bench-rid.manifest.json").write_text(
+            self.OVER_LIMIT
+        )
+        self.assertEqual(
+            verify_pins.verify(manifest, pins, root),
+            ["item 1: artifact 'snap.spice' does not exist (neither committed "
+             "nor listed in a manifests/artifacts store manifest)"],
+        )
+
     def test_the_index_is_local_to_one_run(self):
         """Nothing survives a run: a manifest edited between two
         verifications is re-read, so no run answers from a stale index."""
