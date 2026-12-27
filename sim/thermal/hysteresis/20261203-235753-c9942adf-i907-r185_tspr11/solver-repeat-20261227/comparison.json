@@ -1,0 +1,622 @@
+{
+  "run": "20261203-235753-c9942adf-i907-r185_tspr11",
+  "n_points": 20,
+  "n_requests": 20,
+  "held_agreements": 20,
+  "disagreements": 0,
+  "max_abs_ts_cmp_delta_v": 0.0,
+  "worker_ngspice_sha256": [
+    "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+  ],
+  "worker_ngspice_creation_date": [
+    "Mon Dec  7 11:16:27 UTC 2026"
+  ],
+  "local_ngspice": "ngspice-47 : Circuit level simulation program",
+  "submitter_klt": "klt 0.10.14.dev1239+ga53d10ccab03",
+  "pdk_pin": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "capacity_wait_s": 1800,
+  "note": "Probe, not a measurement record: re-runs 2026-12-03 staircase points on today's worker and compares them with their point records; writes nothing under points/.",
+  "rows": [
+    {
+      "point": "ff_2.97V_cold_exc_157.5C",
+      "process": "ff",
+      "supply_v": 2.97,
+      "scenario": "cold_exc",
+      "temp_c": 157.5,
+      "held_20261203": false,
+      "held_repeat": false,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 1.027908,
+        "ts_cmp_39": 2.930505,
+        "ts_cmp_90": 0.002986439
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 1.027908,
+        "ts_cmp_39": 2.930505,
+        "ts_cmp_90": 0.002986439
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-1d055d348ea2",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "ff_2.97V_hot_142.5C",
+      "process": "ff",
+      "supply_v": 2.97,
+      "scenario": "hot",
+      "temp_c": 142.5,
+      "held_20261203": true,
+      "held_repeat": true,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 2.919086,
+        "ts_cmp_39": 0.6620973,
+        "ts_cmp_90": 0.003299957
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 2.919086,
+        "ts_cmp_39": 0.6620973,
+        "ts_cmp_90": 0.003299957
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-3a574b8469fe",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "ff_3.30V_cold_exc_152.5C",
+      "process": "ff",
+      "supply_v": 3.3,
+      "scenario": "cold_exc",
+      "temp_c": 152.5,
+      "held_20261203": false,
+      "held_repeat": false,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 1.107118,
+        "ts_cmp_39": 3.257324,
+        "ts_cmp_90": 0.003144249
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 1.107118,
+        "ts_cmp_39": 3.257324,
+        "ts_cmp_90": 0.003144249
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-ed523aca27c9",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "ff_3.30V_hot_137.5C",
+      "process": "ff",
+      "supply_v": 3.3,
+      "scenario": "hot",
+      "temp_c": 137.5,
+      "held_20261203": true,
+      "held_repeat": true,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 3.246961,
+        "ts_cmp_39": 0.698238,
+        "ts_cmp_90": 0.003366698
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 3.246961,
+        "ts_cmp_39": 0.698238,
+        "ts_cmp_90": 0.003366698
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-04bed95acf87",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "fs_2.97V_cold_exc_158.75C",
+      "process": "fs",
+      "supply_v": 2.97,
+      "scenario": "cold_exc",
+      "temp_c": 158.75,
+      "held_20261203": false,
+      "held_repeat": false,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 1.444022,
+        "ts_cmp_39": 2.932593,
+        "ts_cmp_90": 0.003501616
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 1.444022,
+        "ts_cmp_39": 2.932593,
+        "ts_cmp_90": 0.003501616
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-1267720b3b26",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "fs_2.97V_hot_143.75C",
+      "process": "fs",
+      "supply_v": 2.97,
+      "scenario": "hot",
+      "temp_c": 143.75,
+      "held_20261203": false,
+      "held_repeat": false,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 2.921392,
+        "ts_cmp_39": 1.128234,
+        "ts_cmp_90": 2.5953
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 2.921392,
+        "ts_cmp_39": 1.128234,
+        "ts_cmp_90": 2.5953
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-bacbfac8fae5",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "fs_3.30V_cold_exc_152.5C",
+      "process": "fs",
+      "supply_v": 3.3,
+      "scenario": "cold_exc",
+      "temp_c": 152.5,
+      "held_20261203": true,
+      "held_repeat": true,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 1.560657,
+        "ts_cmp_39": 3.259669,
+        "ts_cmp_90": 3.182925
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 1.560657,
+        "ts_cmp_39": 3.259669,
+        "ts_cmp_90": 3.182925
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-09b7fa3926c5",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "fs_3.63V_cold_exc_146.25C",
+      "process": "fs",
+      "supply_v": 3.63,
+      "scenario": "cold_exc",
+      "temp_c": 146.25,
+      "held_20261203": false,
+      "held_repeat": false,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 1.675887,
+        "ts_cmp_39": 3.586536,
+        "ts_cmp_90": 0.4646507
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 1.675887,
+        "ts_cmp_39": 3.586536,
+        "ts_cmp_90": 0.4646507
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-da85c851dda6",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "sf_2.97V_cold_exc_145C",
+      "process": "sf",
+      "supply_v": 2.97,
+      "scenario": "cold_exc",
+      "temp_c": 145.0,
+      "held_20261203": true,
+      "held_repeat": true,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 0.8442284,
+        "ts_cmp_39": 2.923765,
+        "ts_cmp_90": 2.590309
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 0.8442284,
+        "ts_cmp_39": 2.923765,
+        "ts_cmp_90": 2.590309
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-854e203d8ae2",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "sf_3.30V_hot_130C",
+      "process": "sf",
+      "supply_v": 3.3,
+      "scenario": "hot",
+      "temp_c": 130,
+      "held_20261203": true,
+      "held_repeat": true,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 0.8984249,
+        "ts_cmp_39": 0.002916089,
+        "ts_cmp_90": 0.00304758
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 0.8984249,
+        "ts_cmp_39": 0.002916089,
+        "ts_cmp_90": 0.00304758
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-96ed9233af5b",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "sf_3.63V_cold_exc_133.75C",
+      "process": "sf",
+      "supply_v": 3.63,
+      "scenario": "cold_exc",
+      "temp_c": 133.75,
+      "held_20261203": false,
+      "held_repeat": false,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 0.9719827,
+        "ts_cmp_39": 3.491443,
+        "ts_cmp_90": 0.003317574
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 0.9719827,
+        "ts_cmp_39": 3.491443,
+        "ts_cmp_90": 0.003317574
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-d1e4398beef6",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "sf_3.63V_hot_130C",
+      "process": "sf",
+      "supply_v": 3.63,
+      "scenario": "hot",
+      "temp_c": 130,
+      "held_20261203": true,
+      "held_repeat": true,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 0.967215,
+        "ts_cmp_39": 0.003165118,
+        "ts_cmp_90": 0.003288515
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 0.967215,
+        "ts_cmp_39": 0.003165118,
+        "ts_cmp_90": 0.003288515
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-1a81d36db97b",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "ss_2.97V_hot_131.25C",
+      "process": "ss",
+      "supply_v": 2.97,
+      "scenario": "hot",
+      "temp_c": 131.25,
+      "held_20261203": false,
+      "held_repeat": false,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 2.898285,
+        "ts_cmp_39": 0.9437759,
+        "ts_cmp_90": 2.219837
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 2.898285,
+        "ts_cmp_39": 0.9437759,
+        "ts_cmp_90": 2.219837
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-34aa83f00663",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "ss_3.30V_cold_exc_138.75C",
+      "process": "ss",
+      "supply_v": 3.3,
+      "scenario": "cold_exc",
+      "temp_c": 138.75,
+      "held_20261203": true,
+      "held_repeat": true,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 1.397784,
+        "ts_cmp_39": 3.193913,
+        "ts_cmp_90": 2.853742
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 1.397784,
+        "ts_cmp_39": 3.193913,
+        "ts_cmp_90": 2.853742
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-3616a966760b",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "ss_3.30V_hot_130C",
+      "process": "ss",
+      "supply_v": 3.3,
+      "scenario": "hot",
+      "temp_c": 130,
+      "held_20261203": true,
+      "held_repeat": true,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 1.394834,
+        "ts_cmp_39": 0.003080569,
+        "ts_cmp_90": 0.003208425
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 1.394834,
+        "ts_cmp_39": 0.003080569,
+        "ts_cmp_90": 0.003208425
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-f5205c5f4ebe",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "ss_3.63V_hot_130C",
+      "process": "ss",
+      "supply_v": 3.63,
+      "scenario": "hot",
+      "temp_c": 130,
+      "held_20261203": true,
+      "held_repeat": true,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 1.500137,
+        "ts_cmp_39": 0.00336961,
+        "ts_cmp_90": 0.003483217
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 1.500137,
+        "ts_cmp_39": 0.00336961,
+        "ts_cmp_90": 0.003483217
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-c093b70748fe",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "tt_2.97V_hot_137.5C",
+      "process": "tt",
+      "supply_v": 2.97,
+      "scenario": "hot",
+      "temp_c": 137.5,
+      "held_20261203": true,
+      "held_repeat": true,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 2.912277,
+        "ts_cmp_39": 0.8088588,
+        "ts_cmp_90": 0.002981861
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 2.912277,
+        "ts_cmp_39": 0.8088588,
+        "ts_cmp_90": 0.002981861
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-cbfb4c0b0e7c",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "tt_3.30V_cold_exc_146.25C",
+      "process": "tt",
+      "supply_v": 3.3,
+      "scenario": "cold_exc",
+      "temp_c": 146.25,
+      "held_20261203": false,
+      "held_repeat": false,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 1.25584,
+        "ts_cmp_39": 3.254992,
+        "ts_cmp_90": 0.003159369
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 1.25584,
+        "ts_cmp_39": 3.254992,
+        "ts_cmp_90": 0.003159369
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-93086d9b4c8f",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "tt_3.63V_cold_exc_140C",
+      "process": "tt",
+      "supply_v": 3.63,
+      "scenario": "cold_exc",
+      "temp_c": 140,
+      "held_20261203": false,
+      "held_repeat": false,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 1.345976,
+        "ts_cmp_39": 3.579415,
+        "ts_cmp_90": 0.003342069
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 1.345976,
+        "ts_cmp_39": 3.579415,
+        "ts_cmp_90": 0.003342069
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-baf71fd9e200",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    },
+    {
+      "point": "tt_3.63V_hot_130C",
+      "process": "tt",
+      "supply_v": 3.63,
+      "scenario": "hot",
+      "temp_c": 130,
+      "held_20261203": true,
+      "held_repeat": true,
+      "ts_cmp_v_20261203": {
+        "ts_cmp_19": 1.340716,
+        "ts_cmp_39": 0.003117546,
+        "ts_cmp_90": 0.003245647
+      },
+      "ts_cmp_v_repeat": {
+        "ts_cmp_19": 1.340716,
+        "ts_cmp_39": 0.003117546,
+        "ts_cmp_90": 0.003245647
+      },
+      "max_abs_ts_cmp_delta_v": 0.0,
+      "extract_problems": [],
+      "job_id": "klt-sim-01d7b450c2e0",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev1239+ga53d10ccab03",
+      "runner_compatibility": "match",
+      "engine_build_comparison": "mismatch",
+      "pdk_stamp_comparison": "match",
+      "worker_ngspice_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "corner_status": "pass"
+    }
+  ],
+  "failures": []
+}
