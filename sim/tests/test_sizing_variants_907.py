@@ -653,7 +653,7 @@ class TestSizingRunProvenance(unittest.TestCase):
             pvt = cs.rec_dir("r185_tspr11", latest=True, pvt=True)
             self.assertNotEqual(pvt, nominal)
             self.assertEqual(set(cs.load(nominal)["corners"]), {cs.NOMINAL})
-            self.assertEqual(cs.points_view(pvt)["n_points"], 285)
+            self.assertEqual(cs.points_view(pvt)["n_points"], 555)  # 285 recorded by #907 + 270 by the #919 resume
             ctrl = cs.rec_dir("prod", pvt=True)
             result = cs.load(ctrl)
             sp = cs.supplementary(["r185"], ctrl, result, cs.variant_view(ctrl, result))["r185"]

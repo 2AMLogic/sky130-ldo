@@ -1,0 +1,66 @@
+{
+  "netlist": "/home/ubuntu/GitHub/sky130-ldo/.loom/worktrees/issue-919/sim/thermal/hysteresis/20261203-235753-c9942adf-i907-r185_tspr11/solver-repeat-20261227/requests/tt_3.63V_cold_exc.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/combined/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      "tt"
+    ],
+    "temperature_c": [
+      140
+    ]
+  },
+  "analysis_steps": [
+    {
+      "name": "tran1",
+      "analysis": {
+        "kind": "tran",
+        "args": "400n 170u uic"
+      },
+      "measurements": [
+        {
+          "name": "ts_cmp_19",
+          "spice": ".meas tran ts_cmp_19 find v(xldo.ts_cmp) at=19u",
+          "unit": "V"
+        },
+        {
+          "name": "ts_cmp_39",
+          "spice": ".meas tran ts_cmp_39 find v(xldo.ts_cmp) at=39u",
+          "unit": "V"
+        },
+        {
+          "name": "ts_cmp_90",
+          "spice": ".meas tran ts_cmp_90 find v(xldo.ts_cmp) at=90u",
+          "unit": "V"
+        }
+      ]
+    }
+  ],
+  "options": {
+    "timeout_s": 900,
+    "keep_artifacts": true,
+    "ngspice_init": [
+      "* ngspice init settings for the sky130 PDK model libraries.",
+      "*",
+      "* The corner runner copies this file into its scratch run directory as",
+      "* `.spiceinit` before invoking ngspice, so runs do not depend on whatever",
+      "* happens to be in ~/.spiceinit. To drive ngspice by hand with the same",
+      "* settings, copy this file to `.spiceinit` in your working directory.",
+      "*",
+      "* Same settings as the sibling sky130-bandgap harness (same PDK, same pin):",
+      "* derived from the PDK's own libs.tech/ngspice/spinit, kept in-repo so the",
+      "* settings a record was produced under are versioned with the harness.",
+      "set ngbehavior=hsa     ; HSPICE-ish compatibility, required to read PDK libs",
+      "set skywaterpdk        ; skip some checks for faster lib loading",
+      "set ng_nomodcheck      ; do not check model parameters",
+      "option noinit          ; do not dump operating point data into the log",
+      "option klu             ; KLU direct linear solver"
+    ]
+  },
+  "batch": {
+    "capacity_wait_s": 1800
+  }
+}
