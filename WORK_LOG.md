@@ -9,6 +9,10 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-12-27
+
+- **PR #1061**: docs(sim): finish the 15-corner staircase of the re-centred thermal comparator (ratio 1.85, M_TSPR 11 um)
+
 ### 2026-12-26
 
 - **Issue #1043** (closed): Remove the one-off guard fixture check scripts/check-guard-unresolved-var.sh (#235 deliverable)
@@ -597,11 +601,4 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 - **Issue #459** (closed): T1 item 5 area: budget with all four capacitors, go figure or draft floor DR (part of #458)
 - **PR #457**: refactor(sim): remove unused apply_cap_point from psrr cap sweep
 - **Issue #455** (closed): Remove apply_cap_point: unused per-process netlist rewriter in psrr_cap_sweep.py
-
-### 2026-10-27
-
-- **PR #454**: refactor(tests): share one hyphenated-script loader per sim/layout tests tree
-- **Issue #453** (closed): Consolidate duplicated hyphenated-script module loader across ~28 test modules
-- **PR #450**: feat(signoff): wrap PVT records into klt sim envelopes for T1 item 5
-- **Issue #449** (closed): T1 item 5 (Full corner verification): emit klt sim envelopes for every ratified row so failures are graded, not no_evidence
 
