@@ -792,11 +792,46 @@ class FoldedResPvtBatchTests(unittest.TestCase):
                 yield out
 
     def test_split_fits_the_job_ceiling(self):
-        for n in (29, 500, 580):
+        for n in (1, 29, fr_pvt.DEFAULT_MAX_UNITS):
             self.assertLessEqual(n * fr_pvt.unit_timeout_s(n) + 120, 3600)
         self.assertEqual(fr_pvt.unit_timeout_s(0), 120)
-        with self.assertRaises(SystemExit):
-            fr_pvt.unit_timeout_s(4000)
+        for n in (fr_pvt.DEFAULT_MAX_UNITS + 1, 500, 4000):
+            with self.assertRaises(SystemExit):
+                fr_pvt.unit_timeout_s(n)
+
+    def test_default_timeout_has_headroom_over_measured_corners(self):
+        slowest_s = 16.555  # mc-ll_mm of record 20261017-031511-76e0ba72
+        self.assertGreaterEqual(fr_pvt.unit_timeout_s(fr_pvt.DEFAULT_MAX_UNITS), 3 * slowest_s)
+
+    def test_late_wave_keeps_its_wait_on_a_request_wide_budget(self):
+        # The pinned klt's rule: a job launching `elapsed` s into the request
+        # may wait `budget - elapsed`. 207 jobs at a cap of 8 = 26 waves.
+        budget = fr_pvt.capacity_budget_s(600, 12000, 58, 8)
+        for elapsed in (600, 25 * fr_pvt.JOB_CEILING_S):
+            self.assertGreaterEqual(budget - elapsed, 600)
+        self.assertEqual(fr_pvt.capacity_budget_s(600, 63, 58, 8), 600)  # one wave
+        self.assertEqual(fr_pvt.capacity_budget_s(0, 12000, 58, 8), 0)
+
+    def test_timed_out_det_corner_stops_before_monte_carlo(self):
+        submits = []
+
+        def fake_sim(cmd):
+            submits.append(cmd)
+            req = json.loads(Path(cmd[cmd.index("sim") + 1]).read_text())
+            full = [{"name": m["name"], "value": 1.0} for m in req["measurements"]]
+            corners = [{"corner_id": f"c{i}", "measurements": full if i else []} for i in range(63)]
+            rep = {"status": "error", "corner_count": 63, "environment": {}, "corners": corners}
+            return subprocess.CompletedProcess(cmd, 4, json.dumps(rep), "")
+
+        with self.driver(sim=fake_sim) as out:
+            self.assertEqual(fr_pvt.main(), 1)
+            self.assertEqual(len(submits), 1)
+            (rec,) = out.iterdir()
+            self.assertTrue((rec / "det.report.json").exists())
+            summary = json.loads((rec / "summary.json").read_text())
+            self.assertEqual(summary["status"], "INVALID")
+            self.assertIn("1 units lack a full measurement set", summary["blocked_reason"])
+            self.assertFalse((out / "LATEST").exists())
 
     def test_jobs_in_flight_are_capped_across_all_requests(self):
         lock = threading.Lock()
@@ -815,14 +850,16 @@ class FoldedResPvtBatchTests(unittest.TestCase):
             rep = {"status": "pass", "corner_count": 0, "environment": {}, "corners": []}
             return subprocess.CompletedProcess(cmd, 0, json.dumps(rep), "")
 
-        with self.driver(sim=fake_sim):
-            # the empty stand-in reports fail the unit count after every submit
-            with self.assertRaisesRegex(SystemExit, "unit counts"):
+        with self.driver(sim=fake_sim), \
+                mock.patch.object(fr_pvt, "report_problem", return_value=""), \
+                mock.patch.object(fr_pvt.pvt, "corner_values", side_effect=SystemExit("all submitted")):
+            with self.assertRaisesRegex(SystemExit, "all submitted"):
                 fr_pvt.main()
         self.assertEqual(len(submits), 6)  # det + five MC process shards
         self.assertEqual(max(peaks), 8)
-        for cmd in submits:
-            self.assertEqual(cmd[cmd.index("--wait-for-capacity") + 1], "600")
+        waits = [int(cmd[cmd.index("--wait-for-capacity") + 1]) for cmd in submits]
+        self.assertEqual(waits[0], 600)  # det: two jobs, one wave
+        self.assertEqual(waits[1:], [fr_pvt.capacity_budget_s(600, 12000, 58, 8)] * 5)
 
     def test_uncapped_job_count_is_rejected(self):
         with self.driver("--max-concurrent-jobs", "0"):

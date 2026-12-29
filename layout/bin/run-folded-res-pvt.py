@@ -47,6 +47,11 @@ DEFAULT_MATRIX = "layout/folded-res-qual/pvt/matrix.json"
 JOB_CEILING_S = 3600
 JOB_OVERHEAD_S = 120
 UNIT_TIMEOUT_S = 120
+# A split may not lower the per-unit timeout below this. The corners of record
+# 20261017-031511-76e0ba72 ran 10.7-16.6 s each (the report's runtime_s, which
+# times the same ngspice process the timeout applies to).
+MIN_UNIT_TIMEOUT_S = 60
+DEFAULT_MAX_UNITS = (JOB_CEILING_S - JOB_OVERHEAD_S) // MIN_UNIT_TIMEOUT_S
 
 
 def unit_timeout_s(max_units: int) -> int:
@@ -54,9 +59,35 @@ def unit_timeout_s(max_units: int) -> int:
     if not max_units:
         return UNIT_TIMEOUT_S
     t = min(UNIT_TIMEOUT_S, (JOB_CEILING_S - JOB_OVERHEAD_S) // max_units)
-    if max_units < 0 or t < 1:
-        raise SystemExit(f"--max-units-per-job {max_units} cannot fit the {JOB_CEILING_S} s job ceiling")
+    if max_units < 0 or t < MIN_UNIT_TIMEOUT_S:
+        raise SystemExit(f"--max-units-per-job {max_units} cannot give each unit {MIN_UNIT_TIMEOUT_S} s within the "
+                         f"{JOB_CEILING_S} s job ceiling (at most {DEFAULT_MAX_UNITS})")
     return t
+
+
+def capacity_budget_s(wait_s: int, units: int, max_units: int, max_jobs: int) -> int:
+    """`--wait-for-capacity` for one request, such that a queued job still has
+    `wait_s` left when it launches. The pinned klt counts that budget from the
+    start of the whole request, not per job, so the budget also covers the
+    earlier waves (each job bounded by the job ceiling). A newer klt counts it
+    per job, and there each launch may wait this long."""
+    if not (wait_s and max_units):
+        return wait_s
+    jobs = -(-units // max_units)
+    waves = -(-jobs // max_jobs)
+    return waves * wait_s + (waves - 1) * JOB_CEILING_S
+
+
+def report_problem(rep: dict, units: int, measurements: int) -> str:
+    """Why a report cannot be judged ('' if it can): every requested unit must
+    be there with every measurement."""
+    points = pvt.corner_values(rep)
+    bad = [c for c, v in points if len(v) != measurements]
+    if bad:
+        return f"{len(bad)} units lack a full measurement set (first: {bad[0]})"
+    if len(points) != units:
+        return f"unit count {len(points)}, expected {units}"
+    return ""
 
 
 def lost_shard_reason(rep: dict) -> str:
@@ -251,8 +282,8 @@ def main() -> int:
     ap.add_argument("--klt", default="klt")
     ap.add_argument("--pdk-root", type=Path, default=Path(os.environ.get("PDK_ROOT", Path.home() / ".ciel")))
     ap.add_argument("--wait-for-capacity", type=int, default=600,
-                    help="batch: seconds each launch waits out a fleet capacity refusal")
-    ap.add_argument("--max-units-per-job", type=int, default=500,
+                    help="batch: seconds (at least) each launch waits out a fleet capacity refusal")
+    ap.add_argument("--max-units-per-job", type=int, default=DEFAULT_MAX_UNITS,
                     help="batch: split each request into jobs of at most this many units, lowering the per-unit "
                          "timeout so a job fits the fleet's whole-job ceiling (0 = no split; ignored with "
                          "--resume-from, which re-attaches to unsplit jobs)")
@@ -343,24 +374,39 @@ def main() -> int:
         jobs = [j for j in jobs if j[0] != "det"]
     shards: list[dict] = []
 
+    nvar = len(pvt.variants(matrix))
+    mcm = matrix["monte_carlo"]
+    exp_det = len(matrix["deterministic"]["process"]) * len(matrix["deterministic"]["temperature_c"]) * len(matrix["devices"][0]["op_v"])
+    exp_shard = len(mcm["temperature_c"]) * mcm["n"]  # one process per MC request
+
+    def stop(status: str, reason: str, code: int) -> int:
+        summary.update(status=status, blocked_reason=reason,
+                       provenance={"klt": klt_ver, "backend": args.backend, "git_sha": git_sha})
+        (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+        (out / "record.md").write_text(render(summary))
+        print(reason, file=sys.stderr)
+        return code
+
+    if prior_det is not None:
+        problem = report_problem(prior_det, exp_det, nvar)
+        if problem:
+            return stop("INVALID", f"det (reused from {args.resume_from.name}): {problem}", 1)
+
     # One request at a time, so klt's per-request job cap is the cap for the
     # whole run. det comes first (a cheap fail-fast), and a refused or failed
     # request stops the run before the later ones are submitted.
     for name, req in jobs:
+        units = exp_det if name == "det" else exp_shard
+        wait_s = capacity_budget_s(args.wait_for_capacity, units, max_units, args.max_concurrent_jobs)
         rep, msg, rc = run_sim(args.klt, req, args.backend, env, attach_ids.get(name.removeprefix("mc-")),
-                               args.wait_for_capacity, max_units, args.max_concurrent_jobs)
+                               wait_s, max_units, args.max_concurrent_jobs)
         lost = lost_shard_reason(rep) if rep is not None else ""
         if lost:
             # keep what did run as evidence, then record the refusal
             (out / f"{name}.report.json.gz").write_bytes(gzip.compress(json.dumps(rep, indent=1).encode()))
             rep, msg = None, lost
         if rep is None:
-            summary.update(status="BLOCKED", blocked_reason=f"{name}: klt sim --backend {args.backend} failed (rc {rc}): {msg}",
-                           provenance={"klt": klt_ver, "backend": args.backend, "git_sha": git_sha})
-            (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
-            (out / "record.md").write_text(render(summary))
-            print(summary["blocked_reason"], file=sys.stderr)
-            return 2
+            return stop("BLOCKED", f"{name}: klt sim --backend {args.backend} failed (rc {rc}): {msg}", 2)
         raw = json.dumps(rep, indent=1).encode()
         if name == "det":
             reports["det"] = rep
@@ -369,6 +415,10 @@ def main() -> int:
             shards.append(rep)
             (out / f"{name}.report.json.gz").write_bytes(gzip.compress(raw))
         print(f"{name}: {rep['corner_count']} units, status {rep['status']}, env.remote={rep['environment'].get('remote')}")
+        # judged here, so a failed request stops the run before the next is submitted
+        problem = report_problem(rep, units, nvar)
+        if problem:
+            return stop("INVALID", f"{name} (rc {rc}): {problem}", 1)
     if prior_det is not None:
         reports["det"] = prior_det
         (out / "det.report.json").write_text(json.dumps(prior_det, indent=1))
@@ -379,16 +429,6 @@ def main() -> int:
 
     det_pts = pvt.corner_values(reports["det"])
     mc_pts = pvt.corner_values(reports["mc"])
-    nvar = len(pvt.variants(matrix))
-    for label, pts in (("det", det_pts), ("mc", mc_pts)):
-        bad = [c for c, v in pts if len(v) != nvar]
-        if bad:
-            raise SystemExit(f"{label}: {len(bad)} units lack a full measurement set (first: {bad[0]})")
-    exp_det = len(matrix["deterministic"]["process"]) * len(matrix["deterministic"]["temperature_c"]) * len(matrix["devices"][0]["op_v"])
-    mcm = matrix["monte_carlo"]
-    exp_mc = len(mcm["process"]) * len(mcm["temperature_c"]) * mcm["n"]
-    if len(det_pts) != exp_det or len(mc_pts) != exp_mc:
-        raise SystemExit(f"unit counts det {len(det_pts)}/{exp_det} mc {len(mc_pts)}/{exp_mc}")
 
     det = pvt.det_shifts(det_pts, matrix, tol)
     groups = pvt.mc_groups(mc_pts)
