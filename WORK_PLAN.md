@@ -3,7 +3,7 @@
 The Loom Guide maintains this backlog snapshot from GitHub lifecycle labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-29T06:51:23Z (snapshot; compare against live labels)_
+_Generated: 2026-12-29T14:20:56Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -20,31 +20,36 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
+- **#1069**: Refresh the AC, transient, startup and current-limit records on the current schematic
+- **#1068**: Screen the next loop-compensation candidate after the resistor-shelf trial
+- **#1067**: Refresh the DC, Iq and output-accuracy records on the current schematic
 - **#301**: spec: decide whether DR-008 through DR-012 ratified on merge
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#1067**: Refresh the DC, Iq and output-accuracy records on the current schematic
 
 ## Issues with Open PRs (Not Dispatchable)
 
 `loom:issue` issues an open linked PR already holds — native admission would refuse them (`OPEN_PR`); listed with the PR and its stage, not counted above.
 
-_None._
+- **#1068**: Screen the next loop-compensation candidate after the resistor-shelf trial *(#1071, review requested)*
 
 ## In Progress
 
 Issues currently being built (`loom:building`).
 
+- **#1069**: Refresh the AC, transient, startup and current-limit records on the current schematic
 - **#301**: spec: decide whether DR-008 through DR-012 ratified on merge
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#1072**: sim: refresh the Output (mismatch MC) record on the current schematic (partial #1067)
+- **#1071**: sim: follow-on R_CZ screen driver and candidate selection model (#1068)
 
 ## Approved (Awaiting Merge)
 
@@ -60,11 +65,15 @@ Issues carrying `loom:curated`.
 - **#301**: spec: decide whether DR-008 through DR-012 ratified on merge *(curated)*
 - **#416**: Re-run folded-resistor MC at n>=1000 to firm up M2 sigma-ratio gate *(curated)*
 - **#986**: ci(pdk-smoke): characterization --check cannot run on a GitHub-hosted runner: the artifact broker admits tailnet peers only *(curated)* *(held)*
+- **#1067**: Refresh the DC, Iq and output-accuracy records on the current schematic *(curated)*
+- **#1068**: Screen the next loop-compensation candidate after the resistor-shelf trial *(curated)*
+- **#1069**: Refresh the AC, transient, startup and current-limit records on the current schematic *(curated)*
 
 ## Proposed (Architect / Hermit)
 
 _None._
 
+- **#1070**: Share the saved worker metadata projection in the two thermal point writers *(hermit)*
 ## Epics
 
 _None._
@@ -75,13 +84,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 0 |
-| Important | 1 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
+| Important | 4 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 1 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 2 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 4 |
-| Architect / Hermit proposals | 0 |
+| Curated | 7 |
+| Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

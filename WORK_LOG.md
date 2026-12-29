@@ -11,6 +11,7 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-29
 
+- **PR #1066**: docs: Guide document maintenance update
 - **PR #1065**: chore(loom): resync installed Loom to v0.20.200
 - **PR #1064**: chore(loom): resync installed Loom to v0.20.199
 - **Issue #919** (closed): Finish the 15-corner staircase of the re-centred thermal comparator (ratio 1.85, M_TSPR 11 um)
