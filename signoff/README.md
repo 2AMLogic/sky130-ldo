@@ -1321,3 +1321,18 @@ row verdict or item-5 citation moved. Only item 8's pin moved
 (`artifact-pins.json`, `block-manifest.json`,
 `evidence/characterization.generic.json`), and
 `records/t1-tier-report.json` was regenerated to match.
+
+## Note from #1067 (Output row refreshed; four corner benches still stale)
+
+`sim/mc-output-accuracy` was re-run on the current schematic (record
+`20261229-121406-a7cd4462`, N=200, seed 20260817, supersedes
+`20261112-110113-820ba8b3`). The Output row stays **PASS** and its Freshness
+moves STALE -> fresh. Old -> new: mean 1.80218 -> 1.80043 V, stddev 8.32 ->
+8.12 mV, min 1.77889 -> 1.77142 V, max 1.82778 -> 1.82278 V. Only item 8 is
+re-pinned. Item 5 grades Output from the current-limit envelope and item 6
+cites its own yield chain, so neither moves.
+
+Dropout, line regulation, load regulation and Iq were **not** refreshed: the
+shared batch fleet refused or timed out their launches. No record was written
+for them, and their citations, envelopes and the Iq `RECORD_OVERRIDES` pin are
+unchanged. They remain open under #1067.
