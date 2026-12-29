@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "sha256": "c9f8f0ae8a512e24ea08114edbc4f941470ddce18ed8ee411f18d7cec2152949",
+      "size": 2987,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.15.dev965+g3666c94f6c85",
+        "loom.repo": "2AMLogic/sky130-ldo",
+        "commit": "a7cd44623373dad86b5b6882518314317af8ac79"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-ldo/c9/c9f8f0ae8a512e24ea08114edbc4f941470ddce18ed8ee411f18d7cec2152949",
+      "name": "sim/mc-output-accuracy/klt-requests/20261229-121406-a7cd4462.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "1b00aad7bdb2ed9bca6c1e5015bd5e0879890d3e087fc72497e9714f1a854a78",
+      "size": 203855,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.15.dev965+g3666c94f6c85",
+        "loom.repo": "2AMLogic/sky130-ldo",
+        "commit": "a7cd44623373dad86b5b6882518314317af8ac79"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-ldo/1b/1b00aad7bdb2ed9bca6c1e5015bd5e0879890d3e087fc72497e9714f1a854a78",
+      "name": "sim/mc-output-accuracy/klt-responses/20261229-121406-a7cd4462.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "88e2b2220f10e3044a3b6ca0f854058f81400b2f50da6f48fcede9000aa0bc07",
+      "size": 8494,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.15.dev965+g3666c94f6c85",
+        "loom.repo": "2AMLogic/sky130-ldo",
+        "commit": "a7cd44623373dad86b5b6882518314317af8ac79"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-ldo/88/88e2b2220f10e3044a3b6ca0f854058f81400b2f50da6f48fcede9000aa0bc07",
+      "name": "sim/mc-output-accuracy/netlist-snapshots/20261229-121406-a7cd4462.spice"
+    },
+    {
+      "sha256": "3cba9b2583d7736993a427ffc59940a94fe6154204289a52a42a02042371389b",
+      "size": 227709,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.15.dev965+g3666c94f6c85",
+        "loom.repo": "2AMLogic/sky130-ldo",
+        "commit": "a7cd44623373dad86b5b6882518314317af8ac79"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-ldo/3c/3cba9b2583d7736993a427ffc59940a94fe6154204289a52a42a02042371389b",
+      "name": "sim/mc-output-accuracy/records/20261229-121406-a7cd4462.json",
+      "media_type": "application/json"
+    }
+  ]
+}
