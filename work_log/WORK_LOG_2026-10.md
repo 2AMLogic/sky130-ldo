@@ -2,6 +2,15 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-28
+
+- **PR #463**: layout(area-study): four-capacitor core area budget for current schematic
+- **PR #462**: docs(signoff): describe area declared gap as a failing lower-bound row
+- **Issue #460** (closed): signoff: state item 5 area is a failing row, not an unexpressible gap (part of #458)
+- **Issue #459** (closed): T1 item 5 area: budget with all four capacitors, go figure or draft floor DR (part of #458)
+- **PR #457**: refactor(sim): remove unused apply_cap_point from psrr cap sweep
+- **Issue #455** (closed): Remove apply_cap_point: unused per-process netlist rewriter in psrr_cap_sweep.py
+
 ### 2026-10-27
 
 - **PR #454**: refactor(tests): share one hyphenated-script loader per sim/layout tests tree

@@ -9,6 +9,16 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-12-29
+
+- **PR #1065**: chore(loom): resync installed Loom to v0.20.200
+- **PR #1064**: chore(loom): resync installed Loom to v0.20.199
+- **Issue #919** (closed): Finish the 15-corner staircase of the re-centred thermal comparator (ratio 1.85, M_TSPR 11 um)
+
+### 2026-12-28
+
+- **PR #1063**: chore(loom): resync installed Loom to v0.20.196
+
 ### 2026-12-27
 
 - **PR #1061**: docs(sim): finish the 15-corner staircase of the re-centred thermal comparator (ratio 1.85, M_TSPR 11 um)
@@ -592,13 +602,4 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 ### 2026-10-31
 
 - **PR #473**: Bump Repo Skills 0.24.7 -> 0.25.1
-
-### 2026-10-28
-
-- **PR #463**: layout(area-study): four-capacitor core area budget for current schematic
-- **PR #462**: docs(signoff): describe area declared gap as a failing lower-bound row
-- **Issue #460** (closed): signoff: state item 5 area is a failing row, not an unexpressible gap (part of #458)
-- **Issue #459** (closed): T1 item 5 area: budget with all four capacitors, go figure or draft floor DR (part of #458)
-- **PR #457**: refactor(sim): remove unused apply_cap_point from psrr cap sweep
-- **Issue #455** (closed): Remove apply_cap_point: unused per-process netlist rewriter in psrr_cap_sweep.py
 
