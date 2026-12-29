@@ -206,7 +206,7 @@ def tran_result(m):
     )
 
 
-def survivor_tables(out, lines):
+def survivor_tables(out, lines, cand="shelf"):
     iq_rows, tran_rows = [], []
     lines.extend(
         [
@@ -219,7 +219,7 @@ def survivor_tables(out, lines):
     for process, temp in adaptive.OP_CORNERS:
         for load, iload in (("0mA", 0.0), ("50mA", 0.05)):
             pair = {}
-            for design in screen.DESIGNS:
+            for design in ("baseline", cand):
                 m, job, reason = survivor_corner(out, f"iq__{design}", process, temp)
                 vin_current = m.get(f"iq_{load}.ivin")
                 iq = None
@@ -238,7 +238,7 @@ def survivor_tables(out, lines):
                     "reason": reason,
                     "job_id": job,
                 }
-            b, c = (pair[d]["iq_uA"] for d in screen.DESIGNS)
+            b, c = (pair[d]["iq_uA"] for d in ("baseline", cand))
             delta = None if b is None or c is None else c - b
             passed = delta is not None and c < 30
             iq_rows.append(
@@ -269,7 +269,7 @@ def survivor_tables(out, lines):
         for case in ("r1to50mA", "f50to1mA"):
             pair = {
                 d: survivor_corner(out, f"{case}__{d}", process, temp, transient=True)
-                for d in screen.DESIGNS
+                for d in ("baseline", cand)
             }
             for cap, _ in adaptive.CAPS:
                 cells, results = [], {}
@@ -287,7 +287,7 @@ def survivor_tables(out, lines):
                             else ("unrecovered" if grade["valid"] else "invalid")
                         )
                     )
-                c = results["shelf"]
+                c = results[cand]
                 passed = (
                     results["baseline"]["valid"]
                     and c["valid"]
