@@ -117,6 +117,17 @@ class TestResume(IqHarness):
                 self.assertEqual(second.calls, [])
                 path.write_text(original)
 
+    def test_an_interrupted_launch_without_a_receipt_is_not_resubmitted(self):
+        first, run_dir, _ = self.fail_first_run(fail_at=3)
+        outdir = run_dir / "klt-out" / first.keys()[2]
+        (outdir / "report.json").write_text(json.dumps(
+            {"error": {"code": "batch_client_interrupted", "message": "job klt-sim-abc"}}))
+        second = FlakyKlt(self, self.pin)
+        with self.assertRaises(corner_run.HarnessError) as ctx:
+            self.run_batch_cli(second, "--resume-from", str(run_dir), "--no-write")
+        self.assertIn("klt-sim-abc", str(ctx.exception))
+        self.assertEqual(second.calls, [])
+
     def test_resume_needs_the_batch_backend_and_a_run_dir(self):
         for args in (["--backend", "batch", "--resume-from", str(self.tmp)],
                      ["--resume-from", str(self.tmp)]):

@@ -330,6 +330,20 @@ def unfinished_units(response: dict) -> list[str]:
     return out
 
 
+def interrupted_launch(outdir: Path) -> str | None:
+    """klt's message when it was stopped mid-launch and left no receipt. The
+    job may exist, and `klt sim --resume` would submit a second one."""
+    if (outdir / "batch-receipt.json").exists():
+        return None
+    try:
+        error = json.loads((outdir / "report.json").read_text())["error"]
+        if error["code"] == "batch_client_interrupted":
+            return str(error.get("message"))
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
 def saved_response(outdir: Path) -> tuple[dict, dict] | None:
     """The usable (response, meta) an earlier run left in `outdir`, else None."""
     try:
@@ -390,6 +404,13 @@ def run_batch(
             if saved is not None:
                 response, meta = saved
             else:
+                stopped = interrupted_launch(outdir) if resume_dir is not None else None
+                if stopped:
+                    raise HarnessError(
+                        f"request {group.key}: not resubmitting after an interrupted launch: "
+                        f"{stopped}\n  once that job is cancelled or known not to run, delete "
+                        f"{outdir / 'report.json'} and resume again"
+                    )
                 response, meta = run_klt_batch(
                     request_path, outdir, pdk.root, resume=resume_dir is not None
                 )

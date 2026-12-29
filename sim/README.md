@@ -752,6 +752,10 @@ scratch run dir. The error message names that dir; repeat the same command with
 - pass the same original dir again if a resumed run also fails. The record
   lists the job id of every request, and each response gets the same PDK check.
 
+If klt was stopped (SIGTERM) during a launch and left no receipt, the resume is
+refused for that request: check or cancel the job it names, then delete the
+`klt-out/<group>/report.json` named in the error.
+
 If klt keeps reporting `batch_launch_unknown` for a job, check it with `klt sim
 --job-status`; delete that request's `klt-out/<group>/` only once you know the
 job will not run. Requests set `batch.launch_timeout_s` to 3600 (klt's default
