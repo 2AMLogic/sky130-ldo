@@ -746,7 +746,9 @@ scratch run dir. The error message names that dir; repeat the same command with
   with corners the fleet never delivered (`lost_shard` or a `batch_*`
   diagnostic) is not usable;
 - the other requests run under `klt sim --resume` in their earlier outdir, so
-  a launch that klt could not confirm is collected rather than repeated;
+  a launch that klt could not confirm is collected rather than repeated. A
+  request the earlier run never launched has no checkpoint there, and is
+  expected to launch as new (the unit tests' fake klt does not exercise this);
 - if any request's netlist or content differs from what that run wrote
   (ignoring the `batch` submission knobs), the resume is refused;
 - pass the same original dir again if a resumed run also fails. The record
