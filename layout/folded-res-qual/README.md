@@ -236,8 +236,12 @@ The pinned klt requires units x per-unit timeout + 120 s to fit the 3600 s
 whole-job ceiling, which gives 60 s per unit (the n=200 record's corners ran
 10.7-16.6 s each) and 1037 jobs in all, so expect a run of many hours. Each
 launch waits for fleet capacity for at least `--wait-for-capacity` (default
-600 s); because the pinned klt counts that budget from the start of a request,
-the driver enlarges it to cover the earlier waves. A launch still refused when
-its wait runs out mints a BLOCKED record. No n=4000 run has completed, so the
+600 s). That per-launch count needs klt 0.10.0 or later: the layout flow's pin
+in `layout/requirements.txt` counts one budget from the start of a request, so
+the driver refuses to submit a multi-wave split with it (the fleet workers' klt
+is new enough). A launch still refused when its wait runs out mints a BLOCKED
+record, and nothing more is submitted. A report with any unit that did not
+pass, or that is not the requested one, mints an INVALID record and stops the
+run. No n=4000 run has completed, so the
 split is unconfirmed on the fleet. `--pdk-root` defaults to `$PDK_ROOT`,
 else `~/.ciel`, the store holding the `sim/pdk.json` pin.

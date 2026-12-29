@@ -172,6 +172,28 @@ def corner_values(report: dict[str, Any]) -> list[tuple[str, dict[str, float]]]:
     return out
 
 
+UnitKey = tuple  # (process, temperature_c, ((source, volts), ...), sample_index | None)
+
+
+def unit_key(corner: dict[str, Any]) -> UnitKey:
+    """Which simulation a report corner is, from its structured fields."""
+    mc = corner.get("monte_carlo") or {}
+    supply = tuple(sorted((corner.get("supply_v") or {}).items()))
+    return corner.get("process"), corner.get("temperature_c"), supply, mc.get("sample_index")
+
+
+def expected_units(request: dict[str, Any]) -> list[UnitKey]:
+    """The `unit_key` of every simulation a det or MC request declares
+    (`supply_v` sources step together, by index)."""
+    corners = request["corners"]
+    supply = corners.get("supply_v") or {}
+    steps = [tuple(sorted(zip(supply, vals))) for vals in zip(*supply.values())] if supply else [()]
+    mc = request.get("monte_carlo")
+    samples = range(mc["n"]) if mc else [None]
+    return [(p, t, v, i) for p in corners["process"] for t in corners["temperature_c"]
+            for v in steps for i in samples]
+
+
 def split_corner_id(cid: str) -> tuple[str, str, str, str | None]:
     """``tt/1.620V/27C[/mc3]`` -> (process, voltage_token, temp_token, mc|None)."""
     parts = cid.split("/")

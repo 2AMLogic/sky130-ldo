@@ -20,6 +20,7 @@ from __future__ import annotations
 import contextlib
 import io
 import hashlib
+import gzip
 import json
 import shutil
 import subprocess
@@ -761,15 +762,25 @@ class FoldedResPvtSimCmdTests(unittest.TestCase):
         self.assertNotIn("--max-units-per-job", local)
 
 
+def _passing_report(cmd):
+    """A complete, passing report for the request named in a `klt sim` argv."""
+    req = json.loads(Path(cmd[cmd.index("sim") + 1]).read_text())
+    values = [{"name": m["name"], "value": 1.0} for m in req["measurements"]]
+    corners = [{"corner_id": f"c{i}", "status": "pass", "process": p, "temperature_c": t, "supply_v": dict(v),
+                "monte_carlo": None if s is None else {"sample_index": s}, "measurements": values}
+               for i, (p, t, v, s) in enumerate(fr_pvt.pvt.expected_units(req))]
+    return {"status": "pass", "corner_count": len(corners), "environment": {}, "corners": corners}
+
+
 class FoldedResPvtBatchTests(unittest.TestCase):
     @contextlib.contextmanager
-    def driver(self, *extra, sim=None):
+    def driver(self, *extra, sim=None, version="klt 0.10.16"):
         """argv, a stand-in PDK and a stubbed `sh` for running the n=4000 matrix
         through main(). No test here may reach a real klt: it would submit to
         the fleet. `sim(cmd)` answers `klt sim`; without it such a call fails."""
         def fake_sh(cmd, **kw):
             if "sim" not in cmd:
-                return subprocess.CompletedProcess(cmd, 0, "klt x", "")
+                return subprocess.CompletedProcess(cmd, 0, version, "")
             if sim is None:
                 raise AssertionError(f"unexpected klt sim call: {cmd}")
             return sim(cmd)
@@ -803,14 +814,74 @@ class FoldedResPvtBatchTests(unittest.TestCase):
         slowest_s = 16.555  # mc-ll_mm of record 20261017-031511-76e0ba72
         self.assertGreaterEqual(fr_pvt.unit_timeout_s(fr_pvt.DEFAULT_MAX_UNITS), 3 * slowest_s)
 
-    def test_late_wave_keeps_its_wait_on_a_request_wide_budget(self):
-        # The pinned klt's rule: a job launching `elapsed` s into the request
-        # may wait `budget - elapsed`. 207 jobs at a cap of 8 = 26 waves.
-        budget = fr_pvt.capacity_budget_s(600, 12000, 58, 8)
-        for elapsed in (600, 25 * fr_pvt.JOB_CEILING_S):
-            self.assertGreaterEqual(budget - elapsed, 600)
-        self.assertEqual(fr_pvt.capacity_budget_s(600, 63, 58, 8), 600)  # one wave
-        self.assertEqual(fr_pvt.capacity_budget_s(0, 12000, 58, 8), 0)
+    def test_only_a_per_job_wait_client_counts_as_one(self):
+        for line in ("klt 0.10.0", "klt 0.10.16.dev346+g0863f12a16ff", "klt 1.0.0.dev1"):
+            self.assertTrue(fr_pvt.waits_per_job(line), line)
+        for line in ("klt 0.7.1.dev2457+gdc136150a49e", "klt 0.10.0.dev3+gabc", "klt x", ""):
+            self.assertFalse(fr_pvt.waits_per_job(line), line)
+
+    def test_run_wide_budget_client_is_refused_before_any_submit(self):
+        # the layout pin would give the second wave no wait at all
+        with self.driver(version="klt 0.7.1.dev2457+gdc136150a49e") as out:
+            with self.assertRaisesRegex(SystemExit, "gives each job its own"):
+                fr_pvt.main()
+            self.assertFalse(out.exists())
+
+    def test_errored_corner_with_values_stops_before_monte_carlo(self):
+        submits = []
+
+        def fake_sim(cmd):
+            submits.append(cmd)
+            rep = _passing_report(cmd)
+            rep["status"] = rep["corners"][0]["status"] = "error"
+            rep["corners"][0]["diagnostics"] = [{"severity": "error", "code": "analysis_aborted"}]
+            return subprocess.CompletedProcess(cmd, 4, json.dumps(rep), "")
+
+        with self.driver(sim=fake_sim) as out:
+            self.assertEqual(fr_pvt.main(), 1)
+            self.assertEqual(len(submits), 1)
+            (rec,) = out.iterdir()
+            self.assertIn("analysis_aborted", (rec / "det.report.json").read_text())
+            summary = json.loads((rec / "summary.json").read_text())
+            self.assertEqual(summary["status"], "INVALID")
+            self.assertIn("1 units did not pass", summary["blocked_reason"])
+            self.assertFalse((out / "LATEST").exists())
+
+    def test_report_for_other_units_is_rejected(self):
+        baseline = LAYOUT / "folded-res-qual" / "pvt-reports" / "20261017-031511-76e0ba72"
+        det = json.loads((baseline / "det.report.json").read_text())
+        det_req = json.loads((baseline / "det.request.json").read_text())
+        self.assertEqual(fr_pvt.report_problem(det, det_req), "")
+        tt = json.loads(gzip.decompress((baseline / "mc-tt_mm.report.json.gz").read_bytes()))
+        requests = {p: json.loads((baseline / f"mc-{p}.request.json").read_text()) for p in ("tt_mm", "ss_mm")}
+        self.assertEqual(fr_pvt.report_problem(tt, requests["tt_mm"]), "")
+        self.assertIn("600 requested units are absent", fr_pvt.report_problem(tt, requests["ss_mm"]))
+        tt["corners"][1] = tt["corners"][0]  # same count, one sample twice
+        self.assertIn("1 requested units are absent", fr_pvt.report_problem(tt, requests["tt_mm"]))
+
+    def test_bad_resume_manifest_submits_nothing(self):
+        processes = ["tt_mm", "ss_mm", "ff_mm", "ll_mm", "hh_mm"]
+        good = {p: f"klt-sim-{p}" for p in processes}
+        bad = {
+            "missing": {p: v for p, v in good.items() if p != "tt_mm"},
+            "duplicate": dict(good, ss_mm=good["tt_mm"]),
+            "empty": dict(good, tt_mm=""),
+            "extra": dict(good, sf_mm="klt-sim-y"),
+        }
+        for name, ids in bad.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as d:
+                (Path(d) / "mc-jobs.json").write_text(json.dumps(ids))
+                with self.driver("--resume-from", d) as out:
+                    with self.assertRaisesRegex(SystemExit, "one distinct job id"):
+                        fr_pvt.main()
+                    self.assertFalse(out.exists())
+
+    def test_worker_pdk_is_reported_apart_from_the_submitter_pin(self):
+        remote = {"worker_environment": {"pdk": {"stamp_text": "open_pdks aaaa"},
+                                         "pdk_stamp_comparison": {"status": "mismatch"}}}
+        text = fr_pvt.worker_pdk([remote, remote], "bbbb")
+        self.assertEqual(text, "open_pdks aaaa (DIFFERS from pin); klt worker/submitter comparison: mismatch")
+        self.assertIn("no worker PDK stamp", fr_pvt.worker_pdk(None, "bbbb"))
 
     def test_timed_out_det_corner_stops_before_monte_carlo(self):
         submits = []
@@ -858,8 +929,7 @@ class FoldedResPvtBatchTests(unittest.TestCase):
         self.assertEqual(len(submits), 6)  # det + five MC process shards
         self.assertEqual(max(peaks), 8)
         waits = [int(cmd[cmd.index("--wait-for-capacity") + 1]) for cmd in submits]
-        self.assertEqual(waits[0], 600)  # det: two jobs, one wave
-        self.assertEqual(waits[1:], [fr_pvt.capacity_budget_s(600, 12000, 58, 8)] * 5)
+        self.assertEqual(waits, [600] * 6)  # the configured wait, per launch
 
     def test_uncapped_job_count_is_rejected(self):
         with self.driver("--max-concurrent-jobs", "0"):
