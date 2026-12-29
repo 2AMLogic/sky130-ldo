@@ -517,6 +517,7 @@ mutation tables, card lists and grading maths stay in its own file (issue #587).
 | `--author`, `--timeout` | record author (default `git config user.email`), per-corner ngspice timeout |
 | `--allow-pdk-mismatch` | run against a non-pinned PDK; the record flags it |
 | `--backend {local,batch}` | `local` (default) runs ngspice here. `batch` is the opt-in `klt sim` batch backend, **`sim/pdk-smoke`, the `sim/load-transient` window grid, the validated `sim/dropout-vs-load` cold-start crossing, the validated `sim/line-regulation` / `sim/load-regulation` / `sim/iq` endpoints and the validated `sim/startup` ramp-trace grid only** — see "Batch backend" below |
+| `--resume-from RUN_DIR` | batch only: finish an earlier failed run — see "Finishing a failed run" below |
 | `--dry-run` | netlist, print the corner list and one deck, run nothing, write nothing (with `--backend batch`: print the `klt sim` requests, submit nothing) |
 | `--no-write` | run every corner for real (ngspice included) but skip writing an evidence record — for CI/selftest liveness runs that should not mint new evidence on every push |
 
@@ -735,6 +736,32 @@ and graders the runner and the backend share — `Experiment`, `Corner`,
 `Measurement`, `Pdk`, `HarnessError`, `grade_bounds()`, `window_legs()`,
 `leg_values()`, `detect_solver_diagnostic()` — live in `sim/bin/_corner_model.py`;
 neither of those two modules imports the other.
+
+**Finishing a failed run (`--resume-from`, issue #1067).** A batch run that
+fails partway writes no record, but keeps each delivered response in its
+scratch run dir. The error message names that dir; repeat the same command with
+`--resume-from <run dir>`:
+
+- a request with a usable saved response is not submitted again. A response
+  with corners the fleet never delivered (`lost_shard` or a `batch_*`
+  diagnostic) is not usable;
+- the other requests run under `klt sim --resume` in their earlier outdir, so
+  a launch that klt could not confirm is collected rather than repeated. A
+  request the earlier run never launched has no checkpoint there, and is
+  expected to launch as new (the unit tests' fake klt does not exercise this);
+- if any request's netlist or content differs from what that run wrote
+  (ignoring the `batch` submission knobs), the resume is refused;
+- pass the same original dir again if a resumed run also fails. The record
+  lists the job id of every request, and each response gets the same PDK check.
+
+If klt was stopped (SIGTERM) during a launch and left no receipt, the resume is
+refused for that request: check or cancel the job it names, then delete the
+`klt-out/<group>/report.json` named in the error.
+
+If klt keeps reporting `batch_launch_unknown` for a job, check it with `klt sim
+--job-status`; delete that request's `klt-out/<group>/` only once you know the
+job will not run. Requests set `batch.launch_timeout_s` to 3600 (klt's default
+is 900).
 
 **Batch backend modules (issues #831 and #891).** The four modules form an
 acyclic chain from `_batch_allowlist` through `_batch_adapters` and
