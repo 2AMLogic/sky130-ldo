@@ -766,8 +766,10 @@ def _passing_report(cmd):
     """A complete, passing report for the request named in a `klt sim` argv."""
     req = json.loads(Path(cmd[cmd.index("sim") + 1]).read_text())
     values = [{"name": m["name"], "value": 1.0} for m in req["measurements"]]
+    draws = fr_pvt.pvt.expected_draws(req) if req.get("monte_carlo") else {}
     corners = [{"corner_id": f"c{i}", "status": "pass", "process": p, "temperature_c": t, "supply_v": dict(v),
-                "monte_carlo": None if s is None else {"sample_index": s}, "measurements": values}
+                "monte_carlo": None if s is None else {"sample_index": s, **draws[(p, t, v, s)]},
+                "measurements": values}
                for i, (p, t, v, s) in enumerate(fr_pvt.pvt.expected_units(req))]
     return {"status": "pass", "corner_count": len(corners), "environment": {}, "corners": corners}
 
@@ -923,6 +925,7 @@ class FoldedResPvtBatchTests(unittest.TestCase):
 
         with self.driver(sim=fake_sim), \
                 mock.patch.object(fr_pvt, "report_problem", return_value=""), \
+                mock.patch.object(fr_pvt, "failed_controls", return_value=""), \
                 mock.patch.object(fr_pvt.pvt, "corner_values", side_effect=SystemExit("all submitted")):
             with self.assertRaisesRegex(SystemExit, "all submitted"):
                 fr_pvt.main()
@@ -930,6 +933,95 @@ class FoldedResPvtBatchTests(unittest.TestCase):
         self.assertEqual(max(peaks), 8)
         waits = [int(cmd[cmd.index("--wait-for-capacity") + 1]) for cmd in submits]
         self.assertEqual(waits, [600] * 6)  # the configured wait, per launch
+
+    def test_passing_control_stops_before_monte_carlo_and_keeps_latest(self):
+        submits = []
+
+        def fake_sim(cmd):
+            submits.append(cmd)  # every chain equals the unsplit one, controls included
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(_passing_report(cmd)), "")
+
+        with self.driver(sim=fake_sim) as out:
+            out.mkdir()
+            (out / "LATEST").write_text("previous\n")
+            self.assertEqual(fr_pvt.main(), 1)
+            self.assertEqual(len(submits), 1)
+            (rec,) = [p for p in out.iterdir() if p.is_dir()]
+            summary = json.loads((rec / "summary.json").read_text())
+            self.assertEqual(summary["status"], "INVALID")
+            self.assertIn("PASSED the deterministic criterion", summary["blocked_reason"])
+            self.assertEqual((out / "LATEST").read_text(), "previous\n")
+
+    def replay_resume(self, mutate=lambda prior: None):
+        """Resume the committed n=200 record through main(), answering each
+        attach with its archived report. Returns (exit, record summary,
+        requests attached, LATEST written)."""
+        baseline = LAYOUT / "folded-res-qual" / "pvt-reports" / "20261017-031511-76e0ba72"
+        tol = json.loads((baseline / "summary.json").read_text())["tolerance"]
+        attached = []
+
+        def fake_sim(cmd):
+            name = Path(cmd[cmd.index("sim") + 1]).name.removesuffix(".request.json")
+            self.assertIn("--attach", cmd)
+            attached.append(name)
+            raw = gzip.decompress((baseline / f"{name}.report.json.gz").read_bytes())
+            return subprocess.CompletedProcess(cmd, 0, raw.decode(), "")
+
+        with tempfile.TemporaryDirectory() as d:
+            prior = Path(d) / "prior"
+            shutil.copytree(baseline, prior)
+            mutate(prior)
+            with self.driver("--matrix", str(prior / "matrix.json"), "--measure-form", "meas",
+                             "--resume-from", str(prior), sim=fake_sim) as out, \
+                    mock.patch.object(fr_pvt.fra, "tolerance", side_effect=[tol["R_BIAS"], tol["R_FB_A"]]):
+                code = fr_pvt.main()
+                (rec,) = [p for p in out.iterdir() if p.is_dir()]
+                return code, json.loads((rec / "summary.json").read_text()), attached, (out / "LATEST").exists()
+
+    def test_resume_of_the_committed_record_completes(self):
+        code, summary, attached, latest = self.replay_resume()
+        self.assertEqual((code, summary["status"], len(attached), latest), (0, "COMPLETE", 5, True))
+
+    def test_resume_under_another_seed_is_refused(self):
+        def reseed(prior, names=()):
+            m = json.loads((prior / "matrix.json").read_text())
+            m["monte_carlo"]["seed"] += 1
+            (prior / "matrix.json").write_text(json.dumps(m))
+            for path in names:
+                req = json.loads((prior / path).read_text())
+                req["monte_carlo"]["seed"] += 1
+                (prior / path).write_text(json.dumps(req))
+
+        # only the matrix changed: the prior requests give it away, nothing is attached
+        with self.assertRaisesRegex(SystemExit, "differs from the request"):
+            self.replay_resume(reseed)
+        # request files rewritten too: the returned draws still give it away
+        names = [f"mc-{p}.request.json" for p in ("tt_mm", "ss_mm", "ff_mm", "ll_mm", "hh_mm")]
+        code, summary, attached, latest = self.replay_resume(lambda prior: reseed(prior, names))
+        self.assertEqual((code, summary["status"], attached, latest), (1, "INVALID", ["mc-tt_mm"], False))
+        self.assertIn("600 units were not drawn with the seeds", summary["blocked_reason"])
+
+    def test_cached_det_report_with_a_renamed_measurement_attaches_nothing(self):
+        def rename(prior):
+            rep = json.loads((prior / "det.report.json").read_text())
+            rep["corners"][0]["measurements"][-1]["name"] = "renamed"
+            (prior / "det.report.json").write_text(json.dumps(rep))
+
+        code, summary, attached, latest = self.replay_resume(rename)
+        self.assertEqual((code, summary["status"], attached, latest), (1, "INVALID", [], False))
+        self.assertIn("undeclared ['renamed']", summary["blocked_reason"])
+
+    def test_split_run_worker_stamps_are_read_from_fleet_entries(self):
+        def job(stamp):
+            return {"worker_environment": {"pdk": {"stamp_text": stamp},
+                                           "pdk_stamp_comparison": {"status": "match"}}}
+
+        # det: one split report; MC: one split report per process
+        text = fr_pvt.worker_pdk({"fleet": [job("open_pdks aaaa"), job("open_pdks aaaa")]}, "aaaa")
+        self.assertEqual(text, "open_pdks aaaa (matches pin); klt worker/submitter comparison: match")
+        text = fr_pvt.worker_pdk([{"fleet": [job("open_pdks aaaa"), None]}, {"fleet": [job("open_pdks cccc")]}], "aaaa")
+        for part in ("aaaa (matches pin)", "no worker PDK stamp reported", "cccc (DIFFERS from pin)"):
+            self.assertIn(part, text)
 
     def test_uncapped_job_count_is_rejected(self):
         with self.driver("--max-concurrent-jobs", "0"):

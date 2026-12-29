@@ -15,7 +15,7 @@ append-only record under ``layout/folded-res-qual/pvt-reports/<id>/``:
 
 Standard library + a ``klt`` on PATH. Exit 0 = study complete (any mix of
 QUALIFIED / not qualified is a finding); 1 = invalid study (control passed,
-missing data); 2 = backend blocked.
+missing or mismatched data; ``LATEST`` is not moved); 2 = backend blocked.
 """
 
 from __future__ import annotations
@@ -85,10 +85,12 @@ def report_problem(rep: dict, request: dict) -> str:
     no other, must be there with every measurement, from a simulation klt
     graded as passing. An errored corner can still carry numbers."""
     points = pvt.corner_values(rep)
-    measurements = len(request["measurements"])
-    bad = [c for c, v in points if len(v) != measurements]
+    names = {m["name"] for m in request["measurements"]}
+    bad = [(c, v) for c, v in points if set(v) != names]
     if bad:
-        return f"{len(bad)} units lack a full measurement set (first: {bad[0]})"
+        cid, got = bad[0]
+        return (f"{len(bad)} units lack a full measurement set (first: {cid}; missing "
+                f"{sorted(names - set(got))[:3]}, undeclared {sorted(set(got) - names)[:3]})")
     failed = [c for c in rep["corners"] if c.get("status") != "pass"]
     if failed:
         codes = sorted({d.get("code", "?") for c in failed for d in c.get("diagnostics", [])})
@@ -103,7 +105,36 @@ def report_problem(rep: dict, request: dict) -> str:
     if missing:
         return (f"{len(missing)} requested units are absent (other units were returned in their place; "
                 f"first missing: {sorted(missing, key=repr)[0]})")
+    if request.get("monte_carlo"):
+        draws = pvt.expected_draws(request)
+        wrong = [c["corner_id"] for c in rep["corners"]
+                 if {k: (c.get("monte_carlo") or {}).get(k) for k in draws[pvt.unit_key(c)]} != draws[pvt.unit_key(c)]]
+        if wrong:
+            return (f"{len(wrong)} units were not drawn with the seeds of this request's base seed "
+                    f"{request['monte_carlo']['seed']} (first: {wrong[0]})")
     return ""
+
+
+def check_prior_requests(prior: Path, requests: dict[str, dict]) -> None:
+    """The results a resume reuses must have been asked for by the same requests
+    this run records (the per-unit timeout, which changes no result, aside)."""
+    def asked(req: dict) -> dict:
+        return {**req, "options": {k: v for k, v in req.get("options", {}).items() if k != "timeout_s"}}
+
+    for name, req in requests.items():
+        path = prior / f"{name}.request.json"
+        if not path.exists() or asked(json.loads(path.read_text())) != asked(req):
+            raise SystemExit(f"--resume-from {prior}: {path.name} is missing or differs from the request this "
+                             "matrix and tooling generate; refusing to mix")
+
+
+def failed_controls(det_report: dict, matrix: dict, tol: dict) -> str:
+    """Why the deterministic report invalidates the study ('' if it does not):
+    a known nonequivalent control passed. Needs no Monte Carlo result."""
+    det = pvt.det_shifts(pvt.corner_values(det_report), matrix, tol)
+    controls = {d["schematic_device"]: d["control_segments"] for d in matrix["devices"]}
+    decision = control_decision(pvt.qualification(det, {}, matrix), controls)
+    return "" if decision.ok else decision.message
 
 
 def load_attach_ids(path: Path, processes: list[str]) -> dict[str, str]:
@@ -121,9 +152,14 @@ def load_attach_ids(path: Path, processes: list[str]) -> dict[str, str]:
 def worker_pdk(remote, pin: str) -> str:
     """The PDK the fleet workers report having run, as opposed to the
     submitter's install. `remote` is one report's `environment.remote`, or a
-    list of them."""
+    list of them; a split run's holds one entry per job under `fleet`."""
+    def workers(r):
+        if isinstance(r, list):
+            return [w for x in r for w in workers(x)]
+        return workers(r["fleet"]) if r and "fleet" in r else [r]
+
     seen = []
-    for r in remote if isinstance(remote, list) else [remote]:
+    for r in workers(remote):
         env = (r or {}).get("worker_environment") or {}
         pdk = env.get("pdk") or {}
         stamp = pdk.get("stamp_text")
@@ -385,8 +421,13 @@ def main() -> int:
     mcm = matrix["monte_carlo"]
     # MC goes out as one request per process section so each fleet job fits its time limit.
     requests = {"det": det_req, **{f"mc-{p}": mc_request([p]) for p in mcm["process"]}}
-    attach_ids = (load_attach_ids(args.resume_from / "mc-jobs.json", mcm["process"])
-                  if args.resume_from else {})
+    attach_ids = {}
+    if args.resume_from:
+        attach_ids = load_attach_ids(args.resume_from / "mc-jobs.json", mcm["process"])
+        check_prior_requests(args.resume_from, requests)
+        if (args.resume_from / "deck.cir").read_text() != pvt.build_deck(matrix, args.measure_form):
+            raise SystemExit(f"--resume-from {args.resume_from}: deck.cir differs from the one this tooling generates; "
+                             "refusing to mix")
     env = dict(os.environ)
     env["PDK_ROOT"] = str(args.pdk_root)
     klt_ver = "" if args.dry_run else sh([*shlex.split(args.klt), "--version"]).stdout.strip()
@@ -425,14 +466,11 @@ def main() -> int:
     prior_det = None
     if args.resume_from:
         prior = args.resume_from
-        if (prior / "deck.cir").read_text() != (out / "deck.cir").read_text():
-            raise SystemExit(f"--resume-from {prior}: deck.cir differs from the one this tooling generates; refusing to mix")
         prior_det = json.loads((prior / "det.report.json").read_text())
         (out / "mc-jobs.json").write_text(json.dumps(attach_ids, indent=2) + "\n")
         (out / "RESUMED_FROM").write_text(f"{prior.name}\n")
         jobs = [j for j in jobs if j[0] != "det"]
     shards: list[dict] = []
-
 
     def stop(status: str, reason: str, code: int) -> int:
         summary.update(status=status, blocked_reason=reason,
@@ -443,7 +481,7 @@ def main() -> int:
         return code
 
     if prior_det is not None:
-        problem = report_problem(prior_det, det_req)
+        problem = report_problem(prior_det, det_req) or failed_controls(prior_det, matrix, tol)
         if problem:
             (out / "det.report.json").write_text(json.dumps(prior_det, indent=1))
             return stop("INVALID", f"det (reused from {args.resume_from.name}): {problem}", 1)
@@ -472,6 +510,8 @@ def main() -> int:
         print(f"{name}: {rep['corner_count']} units, status {rep['status']}, env.remote={rep['environment'].get('remote')}")
         # judged here, so a failed request stops the run before the next is submitted
         problem = report_problem(rep, requests[name])
+        if not problem and name == "det":
+            problem = failed_controls(rep, matrix, tol)
         if problem:
             return stop("INVALID", f"{name} (rc {rc}): {problem}", 1)
     if prior_det is not None:

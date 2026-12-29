@@ -241,7 +241,11 @@ in `layout/requirements.txt` counts one budget from the start of a request, so
 the driver refuses to submit a multi-wave split with it (the fleet workers' klt
 is new enough). A launch still refused when its wait runs out mints a BLOCKED
 record, and nothing more is submitted. A report with any unit that did not
-pass, or that is not the requested one, mints an INVALID record and stops the
-run. No n=4000 run has completed, so the
+pass, or that is not the requested one (measurement names, units and, for MC,
+the per-sample seeds klt derives from the base seed), mints an INVALID record
+and stops the run; so does a deterministic report in which a nonequivalent
+control passes. An INVALID record leaves `pvt-reports/LATEST` alone.
+`--resume-from` also requires the prior record's `det` and `mc-<process>`
+request files to match what this run generates. No n=4000 run has completed, so the
 split is unconfirmed on the fleet. `--pdk-root` defaults to `$PDK_ROOT`,
 else `~/.ciel`, the store holding the `sim/pdk.json` pin.

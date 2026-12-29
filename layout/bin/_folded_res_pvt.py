@@ -8,6 +8,7 @@ committed before any run; nothing here may loosen them.
 
 from __future__ import annotations
 
+import hashlib
 import math
 import statistics
 from typing import Any
@@ -192,6 +193,27 @@ def expected_units(request: dict[str, Any]) -> list[UnitKey]:
     samples = range(mc["n"]) if mc else [None]
     return [(p, t, v, i) for p in corners["process"] for t in corners["temperature_c"]
             for v in steps for i in samples]
+
+
+def _derive_seed(*parts: object) -> int:
+    """klt's `derive_mc_seed`: SHA-256 of the colon-joined parts, mod 2**31 - 1."""
+    digest = hashlib.sha256(":".join(map(str, parts)).encode()).digest()
+    return int.from_bytes(digest[:4], "big") % 2_147_483_647
+
+
+def expected_draws(request: dict[str, Any]) -> dict[UnitKey, dict[str, int]]:
+    """The seeds klt must report for every sample of an MC request (its default
+    `per_corner` scope and `derived` mode: keyed by the corner's position in the
+    request, so they depend on the base seed and on the request's shape)."""
+    mc = request["monte_carlo"]
+    out = {}
+    for i, key in enumerate(expected_units(request)):
+        corner, sample = i // mc["n"], key[-1]
+        process = _derive_seed(mc["seed"], "process", corner, sample if mc["vary"] in ("process", "both") else "fixed")
+        mismatch = _derive_seed(mc["seed"], "mismatch", corner, sample if mc["vary"] in ("mismatch", "both") else "fixed")
+        out[key] = {"seed": _derive_seed(mc["seed"], "rndseed", process, mismatch) or 1,
+                    "process_seed": process, "mismatch_seed": mismatch}
+    return out
 
 
 def split_corner_id(cid: str) -> tuple[str, str, str, str | None]:
