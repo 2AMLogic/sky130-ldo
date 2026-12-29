@@ -83,8 +83,8 @@ def op_key(stage, design):
     return f"{stage}__{design}__op"
 
 
-def ac_requests(out, pdk, body, stage, design):
-    probed = fc.insert_loop_gain_probe(variant(body, design))
+def ac_requests(out, pdk, body, stage, design, vary=None):
+    probed = fc.insert_loop_gain_probe((vary or variant)(body, design))
     shape = {
         "analysis": {"kind": "ac", "args": "dec 30 1e-2 1e9"},
         "measurements": fc.LOOP_TRANSFER_MEAS,
@@ -100,7 +100,7 @@ def ac_requests(out, pdk, body, stage, design):
     return jobs
 
 
-def op_requests(out, pdk, body, stage, design):
+def op_requests(out, pdk, body, stage, design, vary=None):
     """The DC bias VOUT of every load the AC grid linearizes around, for one design.
 
     COUT and the ESR sense do not move the bias, so one reset step per load covers the grid.
@@ -116,7 +116,7 @@ def op_requests(out, pdk, body, stage, design):
         for load in LOADS
     ]
     b = fc.sub_line(
-        fc.insert_loop_gain_probe(variant(body, design)),
+        fc.insert_loop_gain_probe((vary or variant)(body, design)),
         "RLOAD",
         "RLOAD VOUT 0 1800 m=1",
     )
@@ -127,9 +127,9 @@ def op_requests(out, pdk, body, stage, design):
     return [(key, path)]
 
 
-def survivor_requests(out, pdk, body, design):
+def survivor_requests(out, pdk, body, design, vary=None):
     """Run paired Iq and both directions of the load step only after both AC gates."""
-    b = fc.sub_line(variant(body, design), "HESR", "HESR VESRS 0 VESRSENSE 0.01")
+    b = fc.sub_line((vary or variant)(body, design), "HESR", "HESR VESRS 0 VESRSENSE 0.01")
     b = fc.sub_line(b, "COUT", "COUT VOUT VESR 4.7u m=1")
     steps = [
         {
@@ -275,9 +275,9 @@ def bias_reason(out, stage, design, load, process, temp):
     return None
 
 
-def ac_rows(out, stage, meta):
+def ac_rows(out, stage, meta, designs=DESIGNS):
     rows = []
-    for design, (cap, esr, load) in itertools.product(DESIGNS, grid(stage)):
+    for design, (cap, esr, load) in itertools.product(designs, grid(stage)):
         key = key_for(stage, design, cap, esr, load)
         resp = response(out, key)
         if "corners" not in resp:
