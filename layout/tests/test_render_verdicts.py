@@ -808,7 +808,12 @@ class FoldedResPvtBatchTests(unittest.TestCase):
         for n in (1, 29, fr_pvt.DEFAULT_MAX_UNITS):
             self.assertLessEqual(n * fr_pvt.unit_timeout_s(n) + 120, 3600)
         self.assertEqual(fr_pvt.unit_timeout_s(0), 120)
-        for n in (fr_pvt.DEFAULT_MAX_UNITS + 1, 500, 4000):
+        # above the serial bound the job states its own wall bound instead
+        for n in (fr_pvt.DEFAULT_MAX_UNITS + 1, 1500, fr_pvt.MAX_STATED_BOUND_UNITS):
+            self.assertEqual(fr_pvt.unit_timeout_s(n), 120)
+            self.assertEqual(fr_pvt.job_batch_block(n), {"job_timeout_s": 3600})
+        self.assertEqual(fr_pvt.job_batch_block(fr_pvt.DEFAULT_MAX_UNITS), {})
+        for n in (-1, fr_pvt.MAX_STATED_BOUND_UNITS + 1, 4000):
             with self.assertRaises(SystemExit):
                 fr_pvt.unit_timeout_s(n)
 
@@ -933,6 +938,43 @@ class FoldedResPvtBatchTests(unittest.TestCase):
         self.assertEqual(max(peaks), 8)
         waits = [int(cmd[cmd.index("--wait-for-capacity") + 1]) for cmd in submits]
         self.assertEqual(waits, [600] * 6)  # the configured wait, per launch
+
+    def test_parallel_mc_shares_the_job_cap_and_resumes_a_lost_request(self):
+        lock = threading.Lock()
+        live: list[int] = []
+        peaks, submits = [], []
+        lost = {"severity": "error", "code": "lost_shard", "message": "interrupted"}
+
+        def fake_sim(cmd):
+            name = Path(cmd[cmd.index("sim") + 1]).name
+            cap = int(cmd[cmd.index("--max-concurrent-jobs") + 1])
+            with lock:
+                submits.append((name, cap, "--resume" in cmd))
+                live.append(cap)
+                peaks.append(sum(live))
+            time.sleep(0.05)
+            with lock:
+                live.remove(cap)
+            rep = {"status": "pass", "corner_count": 1, "environment": {}, "corners": [{}]}
+            if name == "mc-ss_mm.request.json" and "--resume" not in cmd:
+                rep["corners"] = [{"diagnostics": [lost]}]
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(rep), "")
+
+        with self.driver("--parallel-mc", "--max-concurrent-jobs", "20", "--max-units-per-job", "1500",
+                         "--resume-retries", "1", sim=fake_sim) as out, \
+                mock.patch.object(fr_pvt, "report_problem", return_value=""), \
+                mock.patch.object(fr_pvt, "failed_controls", return_value=""), \
+                mock.patch.object(fr_pvt.pvt, "corner_values", side_effect=SystemExit("all submitted")):
+            with self.assertRaisesRegex(SystemExit, "all submitted"):
+                fr_pvt.main()
+            (rec,) = out.iterdir()
+            req = json.loads((rec / "mc-tt_mm.request.json").read_text())
+        self.assertEqual(req["batch"], {"job_timeout_s": 3600})
+        self.assertEqual(submits[0], ("det.request.json", 20, False))  # det alone, first
+        self.assertEqual({c for _, c, _ in submits[1:]}, {4})
+        self.assertLessEqual(max(peaks), 20)
+        self.assertEqual([n for n, _, resumed in submits if resumed], ["mc-ss_mm.request.json"])
+        self.assertEqual(len(submits), 7)
 
     def test_passing_control_stops_before_monte_carlo_and_keeps_latest(self):
         submits = []

@@ -29,6 +29,7 @@ import re
 import shlex
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
 
@@ -54,14 +55,27 @@ MIN_UNIT_TIMEOUT_S = 60
 DEFAULT_MAX_UNITS = (JOB_CEILING_S - JOB_OVERHEAD_S) // MIN_UNIT_TIMEOUT_S
 
 
+# A job runs its units concurrently (8 workers on a 16-vCPU instance), so the
+# serial bound above overstates its wall time about eightfold. A cap above
+# DEFAULT_MAX_UNITS states the job ceiling itself as batch.job_timeout_s
+# instead. 1600 units x 17 s / 8 workers = 3400 s still fits the ceiling.
+MAX_STATED_BOUND_UNITS = 1600
+
+
+def job_batch_block(max_units: int) -> dict:
+    """The request's `batch` block for a split of `max_units` ({} if the serial
+    bound of the per-unit timeout already fits)."""
+    return {"job_timeout_s": JOB_CEILING_S} if max_units > DEFAULT_MAX_UNITS else {}
+
+
 def unit_timeout_s(max_units: int) -> int:
     """Per-unit timeout that lets a job of `max_units` fit the job ceiling."""
-    if not max_units:
+    if not max_units or DEFAULT_MAX_UNITS < max_units <= MAX_STATED_BOUND_UNITS:
         return UNIT_TIMEOUT_S
     t = min(UNIT_TIMEOUT_S, (JOB_CEILING_S - JOB_OVERHEAD_S) // max_units)
     if max_units < 0 or t < MIN_UNIT_TIMEOUT_S:
         raise SystemExit(f"--max-units-per-job {max_units} cannot give each unit {MIN_UNIT_TIMEOUT_S} s within the "
-                         f"{JOB_CEILING_S} s job ceiling (at most {DEFAULT_MAX_UNITS})")
+                         f"{JOB_CEILING_S} s job ceiling (at most {MAX_STATED_BOUND_UNITS})")
     return t
 
 
@@ -213,8 +227,10 @@ def sim_cmd(klt: str, req: Path, backend: str, attach: str | None = None,
 
 
 def run_sim(klt: str, req: Path, backend: str, env: dict, attach: str | None = None,
-            wait_s: int = 0, max_units: int = 0, max_jobs: int = 0) -> tuple[dict | None, str, int]:
-    proc = sh(sim_cmd(klt, req, backend, attach, wait_s, max_units, max_jobs), env=env)
+            wait_s: int = 0, max_units: int = 0, max_jobs: int = 0,
+            resume: bool = False) -> tuple[dict | None, str, int]:
+    cmd = sim_cmd(klt, req, backend, attach, wait_s, max_units, max_jobs)
+    proc = sh(cmd + (["--resume"] if resume else []), env=env)
     try:
         rep = json.loads(proc.stdout) if proc.stdout.strip() else None
     except json.JSONDecodeError:
@@ -375,8 +391,13 @@ def main() -> int:
                          "timeout so a job fits the fleet's whole-job ceiling (0 = no split; ignored with "
                          "--resume-from, which re-attaches to unsplit jobs)")
     ap.add_argument("--max-concurrent-jobs", type=int, default=8,
-                    help="batch: cap on split jobs in flight across the whole run (at least 1); requests "
-                         "are submitted one at a time, so this is also each request's klt cap")
+                    help="batch: cap on split jobs in flight across the whole run (at least 1); divided "
+                         "between the MC requests under --parallel-mc")
+    ap.add_argument("--parallel-mc", action="store_true",
+                    help="submit the per-process MC requests together (after det passes) instead of one at a time")
+    ap.add_argument("--resume-retries", type=int, default=0,
+                    help="batch split: re-run a request with `klt sim --resume` up to this many times while its "
+                         "report cannot be judged (lost or interrupted jobs); only the failed units run again")
     ap.add_argument("--measure-form", choices=("expr", "meas"), default="expr",
                     help="'meas' = `.meas dc` cards, for older klt clients without measurements[].expr")
     ap.add_argument("--resume-from", type=Path,
@@ -410,18 +431,27 @@ def main() -> int:
     # A resume re-attaches to jobs submitted unsplit, so it must not re-plan a split.
     max_units = args.max_units_per_job if args.backend == "batch" and not args.resume_from else 0
     timeout_s = unit_timeout_s(max_units)
+    batch_block = job_batch_block(max_units)
 
     def mc_request(processes: list[str] | None = None) -> dict:
         req = pvt.mc_request(matrix, "deck.cir", args.measure_form, processes)
         req["options"]["timeout_s"] = timeout_s
+        if batch_block:
+            req["batch"] = batch_block
         return req
 
     det_req = pvt.det_request(matrix, "deck.cir", args.measure_form)
     det_req["options"]["timeout_s"] = timeout_s
+    if batch_block:
+        det_req["batch"] = batch_block
     mcm = matrix["monte_carlo"]
     # MC goes out as one request per process section so each fleet job fits its time limit.
     requests = {"det": det_req, **{f"mc-{p}": mc_request([p]) for p in mcm["process"]}}
     attach_ids = {}
+    parallel = len(mcm["process"]) if args.parallel_mc and not args.resume_from else 1
+    if parallel > args.max_concurrent_jobs:
+        ap.error(f"--parallel-mc needs --max-concurrent-jobs of at least {parallel}")
+    job_cap = args.max_concurrent_jobs // parallel
     if args.resume_from:
         attach_ids = load_attach_ids(args.resume_from / "mc-jobs.json", mcm["process"])
         check_prior_requests(args.resume_from, requests)
@@ -432,7 +462,7 @@ def main() -> int:
     env["PDK_ROOT"] = str(args.pdk_root)
     klt_ver = "" if args.dry_run else sh([*shlex.split(args.klt), "--version"]).stdout.strip()
     if not args.dry_run and max_units and args.wait_for_capacity and not waits_per_job(klt_ver):
-        waves = max(-(-(-(-len(pvt.expected_units(r)) // max_units)) // args.max_concurrent_jobs)
+        waves = max(-(-(-(-len(pvt.expected_units(r)) // max_units)) // job_cap)
                     for r in requests.values())
         if waves > 1:
             raise SystemExit(f"{klt_ver or 'unknown klt'}: this split needs {waves} waves of jobs, and only klt >= "
@@ -486,20 +516,31 @@ def main() -> int:
             (out / "det.report.json").write_text(json.dumps(prior_det, indent=1))
             return stop("INVALID", f"det (reused from {args.resume_from.name}): {problem}", 1)
 
-    # One request at a time, so klt's per-request job cap is the cap for the
-    # whole run. det comes first (a cheap fail-fast), and a refused or failed
-    # request stops the run before the later ones are submitted.
-    for name, req in jobs:
+    def submit(name: str, req: Path) -> tuple[dict | None, str, int]:
         attach = attach_ids[name.removeprefix("mc-")] if args.resume_from else None
-        rep, msg, rc = run_sim(args.klt, req, args.backend, env, attach,
-                               args.wait_for_capacity, max_units, args.max_concurrent_jobs)
+        # det runs alone, so it may use the whole job cap
+        cap = args.max_concurrent_jobs if name == "det" else job_cap
+        for attempt in range(args.resume_retries + 1):
+            rep, msg, rc = run_sim(args.klt, req, args.backend, env, attach,
+                                   args.wait_for_capacity, max_units, cap, resume=attempt > 0)
+            if rep is None or not max_units:
+                break
+            problem = lost_shard_reason(rep) or report_problem(rep, requests[name])
+            if not problem:
+                break
+            print(f"{name}: attempt {attempt + 1}: {problem}", file=sys.stderr, flush=True)
+        return rep, msg, rc
+
+    def judge(name: str, result: tuple[dict | None, str, int]) -> tuple[str, str, int] | None:
+        """Keep the report as evidence; (status, reason, code) if it stops the run."""
+        rep, msg, rc = result
         lost = lost_shard_reason(rep) if rep is not None else ""
         if lost:
             # keep what did run as evidence, then record the refusal
             (out / f"{name}.report.json.gz").write_bytes(gzip.compress(json.dumps(rep, indent=1).encode()))
             rep, msg = None, lost
         if rep is None:
-            return stop("BLOCKED", f"{name}: klt sim --backend {args.backend} failed (rc {rc}): {msg}", 2)
+            return "BLOCKED", f"{name}: klt sim --backend {args.backend} failed (rc {rc}): {msg}", 2
         raw = json.dumps(rep, indent=1).encode()
         if name == "det":
             reports["det"] = rep
@@ -507,13 +548,29 @@ def main() -> int:
         else:
             shards.append(rep)
             (out / f"{name}.report.json.gz").write_bytes(gzip.compress(raw))
-        print(f"{name}: {rep['corner_count']} units, status {rep['status']}, env.remote={rep['environment'].get('remote')}")
+        print(f"{name}: {rep['corner_count']} units, status {rep['status']}, "
+              f"env.remote={rep['environment'].get('remote')}", flush=True)
         # judged here, so a failed request stops the run before the next is submitted
         problem = report_problem(rep, requests[name])
         if not problem and name == "det":
             problem = failed_controls(rep, matrix, tol)
-        if problem:
-            return stop("INVALID", f"{name} (rc {rc}): {problem}", 1)
+        return ("INVALID", f"{name} (rc {rc}): {problem}", 1) if problem else None
+
+    # det comes first (a cheap fail-fast); a refused or failed request stops the
+    # run before later ones are submitted. Under --parallel-mc the MC requests
+    # are all in flight together, so each one's report is kept before stopping.
+    head = [j for j in jobs if j[0] == "det"] if parallel > 1 else jobs
+    for name, req in head:
+        stopped = judge(name, submit(name, req))
+        if stopped:
+            return stop(*stopped)
+    tail = jobs[len(head):]
+    if tail:
+        with ThreadPoolExecutor(max_workers=parallel) as pool:
+            results = list(pool.map(lambda j: submit(*j), tail))
+        stops = [x for x in (judge(name, r) for (name, _), r in zip(tail, results)) if x]
+        if stops:
+            return stop(*stops[0])
     if prior_det is not None:
         reports["det"] = prior_det
         (out / "det.report.json").write_text(json.dumps(prior_det, indent=1))
