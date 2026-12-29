@@ -21,6 +21,7 @@ Standard library only, matching every `sim/bin/*.py` script's own convention.
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import batch_loop_gain as blg
@@ -244,12 +245,15 @@ def klt_binary() -> str:
     return _shared_klt_binary("run batch PVT grids", error_cls=HarnessError)
 
 
-def run_klt_batch(request_path: Path, outdir: Path, pdk_root: Path) -> tuple[dict, dict]:
+def run_klt_batch(
+    request_path: Path, outdir: Path, pdk_root: Path, launch_retries: int = 0
+) -> tuple[dict, dict]:
     """`klt sim --backend batch` via the shared helper, with fleet-cap retry
     (see `_klt_sim.run_klt_sim`); never replaced by a local run."""
     return run_klt_sim(
         request_path, outdir, "batch", pdk_root,
         klt_exe=klt_binary(), error_cls=HarnessError, retry_capacity=True,
+        launch_retries=launch_retries,
     )
 
 
@@ -271,8 +275,15 @@ def batch_remote_info(response: dict) -> dict:
 def run_batch(
     exp: Experiment, pdk: Pdk, pin: dict, prepared: list[tuple[BatchGroup, Path, dict]],
     matrix: list[Corner], run_dir: Path, timeout: int, allow_mismatch: bool,
+    *, concurrency: int = 1, launch_retries: int = 0,
 ) -> tuple[list[dict], dict[str, str], dict]:
-    """Submit each request in turn and reassemble results in matrix order."""
+    """Submit the requests and reassemble results in matrix order.
+
+    With `concurrency` 1 (default) each request is submitted only after the
+    previous one was accepted. Above 1, up to that many are in flight at once;
+    responses are still read and graded in request order. A failure cancels
+    the requests not yet started; those already in flight run to completion.
+    """
     by_id: dict[str, dict] = {}
     endpoint_parts: dict[str, list[dict]] = {}
     endpoint_mode = is_endpoint_adapter(exp)
@@ -282,10 +293,19 @@ def run_batch(
     traces: dict[str, list[tuple[str, Path]]] = {}
     requests_meta = []
     jobs: list[str] = []
-    for group, request_path, request in prepared:
+    def submit(item) -> tuple[dict, dict]:
+        group, request_path, _ = item
+        return run_klt_batch(
+            request_path, run_dir / "klt-out" / group.key, pdk.root, launch_retries
+        )
+
+    pool = ThreadPoolExecutor(max_workers=concurrency) if concurrency > 1 else None
+    pending = [pool.submit(submit, item) for item in prepared] if pool else []
+    for index, item in enumerate(prepared):
+        group, request_path, request = item
         outdir = run_dir / "klt-out" / group.key
         try:
-            response, meta = run_klt_batch(request_path, outdir, pdk.root)
+            response, meta = pending[index].result() if pool else submit(item)
             (outdir / "response.json").write_text(json.dumps(response, indent=2, sort_keys=True) + "\n")
             info = batch_remote_info(response)
             if info["job_id"]:
@@ -313,9 +333,16 @@ def run_batch(
                     if p:
                         traces.setdefault(r["corner_id"], []).append((tr["trace_file"], Path(p)))
         except HarnessError as exc:
+            if pool:
+                pool.shutdown(wait=True, cancel_futures=True)
+                jobs += [
+                    j for f in pending[index + 1:]
+                    if not f.cancelled() and f.exception() is None
+                    for j in f.result()[1]["job_ids_seen"] if j not in jobs
+                ]
             raise HarnessError(
                 f"{exc}\n  request {group.key} failed; no evidence record written, no local "
-                f"fallback, no resubmission\n  remote job id(s) from earlier requests: "
+                f"fallback\n  remote job id(s) from other requests: "
                 f"{', '.join(jobs) if jobs else 'none'}"
             ) from exc
         for r in res:
@@ -345,11 +372,14 @@ def run_batch(
             "supply_v": group.supply_v,
             "n_points": len(group.corners),
             "returncode": meta["returncode"],
+            **({"launch_retries": meta["launch_retries"]} if meta.get("launch_retries") else {}),
             "response_file": str((outdir / "response.json")),
             "request_file": str(request_path),
             **info,
             "klt_pdk_names_pin": pin["open_pdks_commit"] in (info["pdk_version"] or ""),
         })
+    if pool:
+        pool.shutdown()
     if endpoint_mode:
         results = finalize_endpoint_results(exp, matrix, endpoint_parts, timeout)
     elif ac_mode:

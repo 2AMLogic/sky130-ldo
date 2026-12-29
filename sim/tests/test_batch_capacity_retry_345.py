@@ -27,8 +27,11 @@ def done(rc, out="", err=""):
     return subprocess.CompletedProcess(["klt"], rc, stdout=out, stderr=err)
 
 
+TIMEOUT = "batch backend failed: batch-fleet-provision.sh launch timed out after 900.0s"
+
+
 class CapacityRetry(unittest.TestCase):
-    def run_with(self, results):
+    def run_with(self, results, **kwargs):
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: __import__("shutil").rmtree(tmp, True))
         req = tmp / "r.json"
@@ -39,7 +42,7 @@ class CapacityRetry(unittest.TestCase):
                 mock.patch.object(corner_run.subprocess, "run", run), \
                 mock.patch.object(corner_run.time, "sleep", sleep):
             try:
-                out = corner_run.run_klt_batch(req, tmp / "out", tmp)
+                out = corner_run.run_klt_batch(req, tmp / "out", tmp, **kwargs)
                 err = None
             except corner_run.HarnessError as exc:
                 out, err = None, str(exc)
@@ -73,6 +76,25 @@ class CapacityRetry(unittest.TestCase):
         self.assertIsNone(out)
         self.assertEqual(run.call_count, 1)
         sleep.assert_not_called()
+
+    def test_launch_timeout_is_not_retried_by_default(self):
+        out, err, run, sleep = self.run_with([done(1, "", TIMEOUT)])
+        self.assertIsNone(out)
+        self.assertEqual(run.call_count, 1)
+        sleep.assert_not_called()
+
+    def test_opted_in_launch_timeout_resubmits_and_is_reported(self):
+        out, err, run, _ = self.run_with(
+            [done(1, "", TIMEOUT), done(0, OK)], launch_retries=2
+        )
+        self.assertIsNone(err)
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(out[1]["launch_retries"], 1)
+
+    def test_launch_retries_are_bounded(self):
+        out, err, run, _ = self.run_with([done(1, "", TIMEOUT)] * 5, launch_retries=2)
+        self.assertIsNone(out)
+        self.assertEqual(run.call_count, 3)
 
 
 if __name__ == "__main__":

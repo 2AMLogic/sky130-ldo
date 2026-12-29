@@ -225,6 +225,19 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "refused (see sim/README.md, \"Batch backend\")",
     )
     p.add_argument(
+        "--batch-concurrency",
+        type=int,
+        default=1,
+        help="(batch only) number of klt sim requests in flight at once (default 1)",
+    )
+    p.add_argument(
+        "--batch-launch-retries",
+        type=int,
+        default=0,
+        help="(batch only) resubmit a request this many times after klt's 900 s launch "
+        "timeout (default 0; a timed-out launch may still have allocated a job)",
+    )
+    p.add_argument(
         "--allow-pdk-mismatch",
         action="store_true",
         help="run even if the installed PDK differs from the sim/pdk.json pin",
@@ -489,7 +502,8 @@ def main(argv: list[str]) -> int:
 
     if batch:
         results, batch_logs, execution = run_batch(
-            exp, pdk, pin, prepared, matrix, run_dir, args.timeout, args.allow_pdk_mismatch
+            exp, pdk, pin, prepared, matrix, run_dir, args.timeout, args.allow_pdk_mismatch,
+            concurrency=args.batch_concurrency, launch_retries=args.batch_launch_retries,
         )
         for i, (corner, res) in enumerate(zip(matrix, results), start=1):
             print(_format_corner_line(i, len(matrix), corner, res))

@@ -49,3 +49,40 @@ a 2 ms short at imposed temperature.
 No record exists yet for Stability (`loop-gain`), Startup or Load transient.
 Their batch launches hit klt's 900 s launch timeout under fleet vCPU
 congestion. The report still cites their November records, marked `STALE`.
+
+## How the two records were produced, and what the repo cannot show
+
+The records' "Execution backend" lines must be read with this caveat.
+
+- The five campaigns were launched with a scratch driver that was never
+  committed. The only account of it is PR #1079's description: it "submits a
+  bench's requests concurrently, resubmits failed launches, then hands the
+  responses to the unchanged `corner-run.py`".
+- `corner-run.py` at `eb246de5` has no input for a previously obtained
+  response; it builds and runs `klt sim` itself
+  (`sim/bin/_klt_sim.py`). So the driver must have interposed somewhere on
+  that path. **How it did so is not recorded, and the driver was not available
+  when this note was written.**
+- The "Execution backend" line is `corner-run.py`'s standard rendering of the
+  response metadata (job ids, backend, PDK stamps). Nothing in the repo shows
+  that `corner-run.py` itself issued those `klt sim` commands, or how many
+  launches of each request were made.
+- The records' "clean working tree" line means the driver was not inside the
+  tree as a tracked or untracked file.
+
+A `--no-write` re-run of both benches with the unmodified harness (`7575d589`,
+2026-12-29, about 19:28 to 19:47 UTC) was attempted as an independent check of
+the values. Neither got a response to its first request before it was stopped,
+so **the recorded values have not been reproduced through the committed
+launch path**.
+
+For later campaigns the two things the driver did are options of the committed
+harness, both off by default: `--batch-concurrency N` and
+`--batch-launch-retries N`. They were written after these records and are
+**not** the code that produced them. A record names each request that was
+resubmitted.
+
+The `IC_SEED` `.nodeset` narrative carried in the current-limit record
+(issue #647, "solve with zero diagnostics") was measured before the DR-013 bias
+adoption and the PDK move. It does not hold at the -40 degC failures above;
+re-measuring the seed on the current schematic is open follow-up work.

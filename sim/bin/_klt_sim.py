@@ -51,6 +51,12 @@ CAPACITY_REFUSAL_TEXT = "exceeds BATCH_MAX_CONCURRENT_INSTANCES"
 CAPACITY_RETRY_BACKOFF_S = 90
 CAPACITY_RETRY_BUDGET_S = 3 * 3600
 
+# klt's fixed 900 s limit on the fleet launch command (klayout-tools#11162).
+# Unlike a capacity refusal, the outcome is UNKNOWN: a job may have been
+# allocated, so a resubmit is opt-in (`launch_retries`) and can pay for a
+# second job. Only the response of the resubmitted request is ever read.
+LAUNCH_TIMEOUT_TEXT = "batch-fleet-provision.sh launch timed out after"
+
 
 def run_klt_sim(
     request_path: Path,
@@ -64,6 +70,7 @@ def run_klt_sim(
     extra_args: tuple[str, ...] = (),
     resolve_paths: bool = False,
     require_corners: bool = True,
+    launch_retries: int = 0,
 ) -> tuple[dict, dict]:
     """Invoke `klt sim` once (never replaced by a local run) and return
     `(response, meta)`; the one shared copy of what five scripts re-implemented.
@@ -77,11 +84,14 @@ def run_klt_sim(
 
     `retry_capacity` retries ONLY a fleet-cap refusal (`CAPACITY_REFUSAL_TEXT`
     with no job id seen) every `CAPACITY_RETRY_BACKOFF_S` for at most
-    `CAPACITY_RETRY_BUDGET_S`; any other failure is fatal and unretried.
+    `CAPACITY_RETRY_BUDGET_S`. `launch_retries` (default 0) also resubmits a
+    request that failed on klt's launch timeout (`LAUNCH_TIMEOUT_TEXT`, no
+    sim response) at most that many times. Any other failure is fatal and
+    unretried.
     `resolve_paths` makes `request_path`/`outdir` absolute (a relative `-o`
     breaks klt's per-corner cwd, klayout-tools#2892). Raises `error_cls`,
     keeping whatever stdout/stderr/job ids exist. `meta` is `returncode`,
-    `cmd` and `job_ids_seen`.
+    `cmd`, `job_ids_seen` and `launch_retries` (resubmissions used).
     """
     if resolve_paths:
         request_path, outdir = request_path.resolve(), outdir.resolve()
@@ -124,10 +134,33 @@ def run_klt_sim(
             and not JOB_ID_RE.search(text)
         )
 
+    def launch_timed_out(p: subprocess.CompletedProcess) -> bool:
+        if p.returncode == 0 or LAUNCH_TIMEOUT_TEXT not in (p.stdout or "") + (p.stderr or ""):
+            return False
+        try:
+            body = json.loads(p.stdout or "")
+        except json.JSONDecodeError:
+            return True
+        return not (isinstance(body, dict) and isinstance(body.get("corners"), list))
+
     try:
         proc = launch()
-        attempts, waited = 1, 0
-        while retry_capacity and capacity_refused(proc):
+        attempts, waited, relaunched = 1, 0, 0
+        while True:
+            if relaunched < launch_retries and launch_timed_out(proc):
+                relaunched += 1
+                ids = ", ".join(job_ids(proc.stdout, proc.stderr)) or "none"
+                print(
+                    f"WARNING: klt sim launch timed out for {request_path.name}; resubmission "
+                    f"{relaunched}/{launch_retries} in {CAPACITY_RETRY_BACKOFF_S} s. A job may "
+                    f"still have been allocated (job id(s) seen: {ids}).",
+                    file=sys.stderr,
+                )
+                time.sleep(CAPACITY_RETRY_BACKOFF_S)
+                proc = launch()
+                continue
+            if not (retry_capacity and capacity_refused(proc)):
+                break
             if waited + CAPACITY_RETRY_BACKOFF_S > CAPACITY_RETRY_BUDGET_S:
                 raise error_cls(
                     f"klt sim ({backend}) refused for fleet capacity on all {attempts} "
@@ -171,6 +204,7 @@ def run_klt_sim(
         "returncode": proc.returncode,
         "cmd": cmd,
         "job_ids_seen": job_ids(proc.stdout, proc.stderr),
+        "launch_retries": relaunched,
     }
 
 

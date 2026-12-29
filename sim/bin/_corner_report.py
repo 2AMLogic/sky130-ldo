@@ -103,6 +103,11 @@ def render_batch_execution(record: dict) -> list[str]:
             + " the pinned open_pdks commit"
         )
         lines.append(f"    - {WorkerPdkStamp(remote).describe()}")
+        if rq.get("launch_retries"):
+            lines.append(
+                f"    - resubmitted {rq['launch_retries']} time(s) after klt's launch timeout "
+                "(`--batch-launch-retries`); results are from the last submission only"
+            )
     if ex.get("adapter") and ex["adapter"].get("name") in (
         "line-regulation-endpoints", "load-regulation-endpoints", "iq-endpoints",
     ):
