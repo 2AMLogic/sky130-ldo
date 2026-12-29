@@ -759,5 +759,68 @@ class FoldedResPvtSimCmdTests(unittest.TestCase):
         self.assertNotIn("--max-units-per-job", local)
 
 
+class FoldedResPvtBatchTests(unittest.TestCase):
+    FAKE_KLT = """
+import fcntl, json, pathlib, sys, time
+req = pathlib.Path(sys.argv[2])
+out = pathlib.Path(sys.argv[sys.argv.index("--outdir") + 1])
+out.mkdir(parents=True, exist_ok=True)
+lock = open(out / "lock", "w")
+fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)  # raises if shared
+(req.parent / (req.name + ".locked")).touch()
+for _ in range(500):  # hold the lock until the peer holds its own
+    if len(list(req.parent.glob("*.locked"))) == 2:
+        print(json.dumps({"status": "pass", "corners": []}))
+        sys.exit(0)
+    time.sleep(0.02)
+sys.exit(1)
+"""
+
+    def test_overlapping_submissions_each_get_their_own_lock(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = Path(d) / "fake_klt.py"
+            fake.write_text(self.FAKE_KLT)
+            reqs = [Path(d) / f"mc-{p}.request.json" for p in ("tt_mm", "ss_mm")]
+            with fr_pvt.ThreadPoolExecutor(max_workers=2) as pool:
+                got = list(pool.map(
+                    lambda r: fr_pvt.run_sim(f"{sys.executable} {fake}", r, "batch", None), reqs))
+            self.assertEqual([rc for _, _, rc in got], [0, 0], got)
+
+    def test_split_fits_the_job_ceiling(self):
+        for n in (29, 500, 580):
+            self.assertLessEqual(n * fr_pvt.unit_timeout_s(n) + 120, 3600)
+        self.assertEqual(fr_pvt.unit_timeout_s(0), 120)
+        with self.assertRaises(SystemExit):
+            fr_pvt.unit_timeout_s(4000)
+
+    def test_refused_shard_in_mixed_report_mints_blocked_record(self):
+        lost = {"severity": "error", "code": "lost_shard", "cause_code": "batch_no_capacity", "message": "refused"}
+        report = {"status": "error", "corner_count": 2, "environment": {},
+                  "corners": [{"diagnostics": []}, {"diagnostics": [lost]}]}
+        matrix = LAYOUT / "folded-res-qual" / "pvt" / "matrix-n4000.json"
+        pin = json.loads((LAYOUT.parent / "sim" / "pdk.json").read_text())
+        with tempfile.TemporaryDirectory() as d:
+            variant = Path(d) / "pdk" / pin["variant"]
+            (variant / "libs.tech" / "combined" / "continuous").mkdir(parents=True)
+            (variant / "SOURCES").write_text(f"open_pdks {pin['open_pdks_commit']}\n")
+            (variant / "libs.tech" / "combined" / "sky130.lib.spice").write_text("")
+            (variant / "libs.tech" / "combined" / "continuous" / "models_global.spice").write_text("")
+            out = Path(d) / "out"
+            argv = ["x", "--backend", "batch", "--matrix", str(matrix), "--out-root", str(out),
+                    "--pdk-root", str(Path(d) / "pdk")]
+            with mock.patch.object(sys, "argv", argv), \
+                    mock.patch.object(fr_pvt.fra, "tolerance", return_value={"tolerance_frac": 0.01}), \
+                    mock.patch.object(fr_pvt, "sh", return_value=subprocess.CompletedProcess([], 0, "klt x", "")), \
+                    mock.patch.object(fr_pvt, "run_sim", return_value=(report, "", 1)), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(fr_pvt.main(), 2)
+            (rec,) = out.iterdir()
+            summary = json.loads((rec / "summary.json").read_text())
+            self.assertEqual(summary["status"], "BLOCKED")
+            self.assertIn("batch_no_capacity", summary["blocked_reason"])
+            self.assertIn("`layout/folded-res-qual/pvt/matrix-n4000.json`", (rec / "record.md").read_text())
+            self.assertFalse((out / "LATEST").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

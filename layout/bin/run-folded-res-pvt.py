@@ -41,6 +41,33 @@ from _layout_record_common import git as _repo_git  # noqa: E402
 LAYOUT_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = LAYOUT_DIR.parent
 QUAL_DIR = LAYOUT_DIR / "folded-res-qual"
+DEFAULT_MATRIX = "layout/folded-res-qual/pvt/matrix.json"
+
+# The pinned klt refuses a split whose jobs could exceed the fleet's whole-job
+# ceiling: units x options.timeout_s + overhead must be <= the ceiling.
+JOB_CEILING_S = 3600
+JOB_OVERHEAD_S = 120
+UNIT_TIMEOUT_S = 120
+
+
+def unit_timeout_s(max_units: int) -> int:
+    """Per-unit timeout that lets a job of `max_units` fit the job ceiling."""
+    if not max_units:
+        return UNIT_TIMEOUT_S
+    t = min(UNIT_TIMEOUT_S, (JOB_CEILING_S - JOB_OVERHEAD_S) // max_units)
+    if max_units < 0 or t < 1:
+        raise SystemExit(f"--max-units-per-job {max_units} cannot fit the {JOB_CEILING_S} s job ceiling")
+    return t
+
+
+def lost_shard_reason(rep: dict) -> str:
+    """The distinct `lost_shard` diagnostics of a report ('' if none): a split
+    job the fleet refused or lost comes back inside a report, not as an error."""
+    diags = [d for c in rep.get("corners", []) for d in c.get("diagnostics", []) if d.get("code") == "lost_shard"]
+    if not diags:
+        return ""
+    distinct = list(dict.fromkeys(json.dumps(d, sort_keys=True) for d in diags))
+    return f"{len(diags)} of {len(rep['corners'])} units in lost shards: " + "; ".join(distinct)
 
 
 def sh(cmd: list[str], **kw) -> subprocess.CompletedProcess:
@@ -52,13 +79,18 @@ def pct(x: float, d: int = 4) -> str:
 
 
 def sim_cmd(klt: str, req: Path, backend: str, attach: str | None = None,
-            wait_s: int = 0, max_units: int = 0) -> list[str]:
+            wait_s: int = 0, max_units: int = 0, max_jobs: int = 0) -> list[str]:
     """`klt sim` argv. Capacity wait and job splitting are batch-only; the
-    wait is not sent with `--attach`, which launches nothing."""
-    cmd = [*shlex.split(klt), "sim", str(req), "--backend", backend, "--format", "json"]
+    wait is not sent with `--attach`, which launches nothing. Each request gets
+    its own `--outdir`: the requests share a directory, and klt's default
+    output directory there admits only one run at a time."""
+    outdir = req.parent / ".klt" / "sim" / req.name.removesuffix(".request.json")
+    cmd = [*shlex.split(klt), "sim", str(req), "--backend", backend, "--format", "json", "--outdir", str(outdir)]
     if backend == "batch":
         if max_units:
             cmd += ["--max-units-per-job", str(max_units)]
+            if max_jobs:
+                cmd += ["--max-concurrent-jobs", str(max_jobs)]
         if wait_s and not attach:
             cmd += ["--wait-for-capacity", str(wait_s)]
     if attach:
@@ -67,8 +99,8 @@ def sim_cmd(klt: str, req: Path, backend: str, attach: str | None = None,
 
 
 def run_sim(klt: str, req: Path, backend: str, env: dict, attach: str | None = None,
-            wait_s: int = 0, max_units: int = 0) -> tuple[dict | None, str, int]:
-    proc = sh(sim_cmd(klt, req, backend, attach, wait_s, max_units), env=env)
+            wait_s: int = 0, max_units: int = 0, max_jobs: int = 0) -> tuple[dict | None, str, int]:
+    proc = sh(sim_cmd(klt, req, backend, attach, wait_s, max_units, max_jobs), env=env)
     try:
         rep = json.loads(proc.stdout) if proc.stdout.strip() else None
     except json.JSONDecodeError:
@@ -112,7 +144,7 @@ def render(summary: dict) -> str:
     a("Issue #263. Isolated passive devices only (PDK resistor model chains plus the measured li1 joint "
       "resistance). **Not** a full-core compliance claim and not a layout record. The matrix, the "
       "equivalence criterion (unchanged from #253) and the mismatch gates M1/M2 were committed in "
-      "`layout/folded-res-qual/pvt/matrix.json` before any run.\n")
+      f"`{summary.get('matrix', DEFAULT_MATRIX)}` before any run.\n")
     if summary["status"] != "COMPLETE":
         a(f"## Status: {summary['status']}\n")
         a(f"```\n{summary.get('blocked_reason', '')}\n```\n")
@@ -221,9 +253,12 @@ def main() -> int:
     ap.add_argument("--pdk-root", type=Path, default=Path(os.environ.get("PDK_ROOT", Path.home() / ".ciel")))
     ap.add_argument("--wait-for-capacity", type=int, default=600,
                     help="batch: seconds each launch waits out a fleet capacity refusal")
-    ap.add_argument("--max-units-per-job", type=int, default=1500,
-                    help="batch: split each request so a job fits the fleet's whole-job ceiling (0 = no split; "
-                         "must be 0 with --resume-from of jobs that were submitted unsplit)")
+    ap.add_argument("--max-units-per-job", type=int, default=500,
+                    help="batch: split each request into jobs of at most this many units, lowering the per-unit "
+                         "timeout so a job fits the fleet's whole-job ceiling (0 = no split; ignored with "
+                         "--resume-from, which re-attaches to unsplit jobs)")
+    ap.add_argument("--max-concurrent-jobs", type=int, default=8,
+                    help="batch: split jobs in flight per request (0 = all at once)")
     ap.add_argument("--measure-form", choices=("expr", "meas"), default="expr",
                     help="'meas' = `.meas dc` cards, for older klt clients without measurements[].expr")
     ap.add_argument("--resume-from", type=Path,
@@ -260,10 +295,23 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=False)  # append-only: never reuse an id
     print(f"run-folded-res-pvt: record {record_id} -> {out}")
 
+    matrix_path = args.matrix.resolve()
+    matrix_name = (matrix_path.relative_to(REPO_ROOT).as_posix() if matrix_path.is_relative_to(REPO_ROOT)
+                   else str(matrix_path))
+    # A resume re-attaches to jobs submitted unsplit, so it must not re-plan a split.
+    max_units = args.max_units_per_job if args.backend == "batch" and not args.resume_from else 0
+    timeout_s = unit_timeout_s(max_units)
+
+    def mc_request(processes: list[str] | None = None) -> dict:
+        req = pvt.mc_request(matrix, "deck.cir", args.measure_form, processes)
+        req["options"]["timeout_s"] = timeout_s
+        return req
+
     (out / "matrix.json").write_text(args.matrix.read_text())
     (out / "deck.cir").write_text(pvt.build_deck(matrix, args.measure_form))
     det_req = pvt.det_request(matrix, "deck.cir", args.measure_form)
-    mc_req = pvt.mc_request(matrix, "deck.cir", args.measure_form)
+    det_req["options"]["timeout_s"] = timeout_s
+    mc_req = mc_request()
     (out / "det.request.json").write_text(json.dumps(det_req, indent=2) + "\n")
     (out / "mc.request.json").write_text(json.dumps(mc_req, indent=2) + "\n")
     if args.dry_run:
@@ -272,14 +320,14 @@ def main() -> int:
     env = dict(os.environ)
     env["PDK_ROOT"] = str(args.pdk_root)
     klt_ver = sh([*shlex.split(args.klt), "--version"]).stdout.strip()
-    summary: dict = {"record_id": record_id, "status": "COMPLETE"}
+    summary: dict = {"record_id": record_id, "status": "COMPLETE", "matrix": matrix_name}
     reports = {}
     # MC goes out as one request per process section so each fleet job fits its time limit.
     jobs = [("det", out / "det.request.json")]
     attach_ids: dict[str, str] = {}
     for p in matrix["monte_carlo"]["process"]:
         req = out / f"mc-{p}.request.json"
-        req.write_text(json.dumps(pvt.mc_request(matrix, "deck.cir", args.measure_form, [p]), indent=2) + "\n")
+        req.write_text(json.dumps(mc_request([p]), indent=2) + "\n")
         jobs.append((f"mc-{p}", req))
     prior_det = None
     if args.resume_from:
@@ -292,13 +340,11 @@ def main() -> int:
         (out / "RESUMED_FROM").write_text(f"{prior.name}\n")
         jobs = [j for j in jobs if j[0] != "det"]
     shards: list[dict] = []
-    # A resume re-attaches to jobs submitted unsplit, so it must not re-plan a split.
-    max_units = 0 if args.resume_from else args.max_units_per_job
 
     def submit(job: tuple[str, Path]) -> tuple[dict | None, str, int]:
         name, req = job
         return run_sim(args.klt, req, args.backend, env, attach_ids.get(name.removeprefix("mc-")),
-                       args.wait_for_capacity, max_units)
+                       args.wait_for_capacity, max_units, args.max_concurrent_jobs)
 
     # det first (a cheap fail-fast), then the MC process shards side by side on
     # the batch fleet (a local backend stays one at a time).
@@ -313,6 +359,11 @@ def main() -> int:
             yield from zip(tail, pool.map(submit, tail))
 
     for (name, req), (rep, msg, rc) in results():
+        lost = lost_shard_reason(rep) if rep is not None else ""
+        if lost:
+            # keep what did run as evidence, then record the refusal
+            (out / f"{name}.report.json.gz").write_bytes(gzip.compress(json.dumps(rep, indent=1).encode()))
+            rep, msg = None, lost
         if rep is None:
             summary.update(status="BLOCKED", blocked_reason=f"{name}: klt sim --backend {args.backend} failed (rc {rc}): {msg}",
                            provenance={"klt": klt_ver, "backend": args.backend, "git_sha": git_sha})
