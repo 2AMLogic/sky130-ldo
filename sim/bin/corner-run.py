@@ -225,6 +225,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "refused (see sim/README.md, \"Batch backend\")",
     )
     p.add_argument(
+        "--resume-from",
+        metavar="RUN_DIR",
+        help="batch only: finish an earlier failed run, given its `scratch run dir`. "
+        "Requests with a usable saved response are reused, the rest run under "
+        "`klt sim --resume`; refused if any request no longer matches",
+    )
+    p.add_argument(
         "--allow-pdk-mismatch",
         action="store_true",
         help="run even if the installed PDK differs from the sim/pdk.json pin",
@@ -402,6 +409,12 @@ def main(argv: list[str]) -> int:
             )
         if not args.dry_run:
             klt_binary()  # fail fast if klt is missing
+    resume_dir = Path(args.resume_from) if args.resume_from else None
+    if resume_dir is not None:
+        if not batch:
+            raise HarnessError("--resume-from needs --backend batch")
+        if not (resume_dir / "klt-requests").is_dir():
+            raise HarnessError(f"--resume-from {resume_dir}: no klt-requests/ directory there")
     matrix, is_subset = build_matrix(exp, args, pin)
     if not matrix:
         raise HarnessError("empty corner matrix")
@@ -489,7 +502,8 @@ def main(argv: list[str]) -> int:
 
     if batch:
         results, batch_logs, execution = run_batch(
-            exp, pdk, pin, prepared, matrix, run_dir, args.timeout, args.allow_pdk_mismatch
+            exp, pdk, pin, prepared, matrix, run_dir, args.timeout, args.allow_pdk_mismatch,
+            resume_dir=resume_dir,
         )
         for i, (corner, res) in enumerate(zip(matrix, results), start=1):
             print(_format_corner_line(i, len(matrix), corner, res))

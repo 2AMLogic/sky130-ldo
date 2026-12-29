@@ -89,6 +89,12 @@ from _klt_sim import (
 )
 
 
+# How long klt lets ONE paid launch command run (`batch.launch_timeout_s`,
+# klayout-tools#11162; klt's own default is 900 s, which a busy fleet exceeds).
+# A submission knob: not part of klt's request identity, nor of ours below.
+LAUNCH_TIMEOUT_S = 3600
+
+
 def spiceinit_lines() -> list[str]:
     """`sim/spiceinit` as request `ngspice_init` lines: empty lines dropped,
     comments, order and command text retained."""
@@ -215,7 +221,10 @@ def build_batch_request(
         "options": options,
         # A klt that classifies the fleet-cap refusal waits on its own (issue #345);
         # run_klt_batch's caller-side retry covers a klt that does not.
-        "batch": {"capacity_wait_s": CAPACITY_RETRY_BUDGET_S},
+        "batch": {
+            "capacity_wait_s": CAPACITY_RETRY_BUDGET_S,
+            "launch_timeout_s": LAUNCH_TIMEOUT_S,
+        },
     }
 
 
@@ -244,13 +253,95 @@ def klt_binary() -> str:
     return _shared_klt_binary("run batch PVT grids", error_cls=HarnessError)
 
 
-def run_klt_batch(request_path: Path, outdir: Path, pdk_root: Path) -> tuple[dict, dict]:
+def run_klt_batch(
+    request_path: Path, outdir: Path, pdk_root: Path, resume: bool = False
+) -> tuple[dict, dict]:
     """`klt sim --backend batch` via the shared helper, with fleet-cap retry
     (see `_klt_sim.run_klt_sim`); never replaced by a local run."""
     return run_klt_sim(
         request_path, outdir, "batch", pdk_root,
         klt_exe=klt_binary(), error_cls=HarnessError, retry_capacity=True,
+        extra_args=("--resume",) if resume else (),
     )
+
+
+# --------------------------------------------------------------------------
+# Resume (issue #1067): finish an earlier run's requests
+# --------------------------------------------------------------------------
+
+
+def _simulation_identity(request: dict) -> dict:
+    """What a request computes: all of it but the netlist's location (the
+    netlist bytes are compared separately) and the `batch` submission knobs."""
+    return {k: v for k, v in request.items() if k not in ("netlist", "batch")}
+
+
+def resume_requests(
+    prepared: list[tuple[BatchGroup, Path, dict]], resume_dir: Path
+) -> list[tuple[BatchGroup, Path, dict]]:
+    """Point the freshly prepared requests at an earlier run's scratch dir.
+
+    Every request is compared with what that run wrote BEFORE anything is
+    reused or submitted: a differing netlist or request (schematic, manifest,
+    grid, spiceinit or PDK changed) refuses the whole resume. On a match the
+    earlier netlist path is kept, so klt's own `--resume` recognises the job.
+    """
+    req_dir = resume_dir.resolve() / "klt-requests"
+    out = []
+    for group, request_path, request in prepared:
+        old_path = req_dir / f"{group.key}.json"
+        old_netlist = old_path.with_suffix(".spice")
+        try:
+            old = json.loads(old_path.read_text())
+            same = (
+                _simulation_identity(old) == _simulation_identity(request)
+                and old_netlist.read_bytes() == Path(request["netlist"]).read_bytes()
+            )
+        except (OSError, ValueError, AttributeError) as exc:
+            raise HarnessError(
+                f"--resume-from {resume_dir}: cannot read request {group.key}: {exc}"
+            ) from exc
+        if not same:
+            raise HarnessError(
+                f"--resume-from {resume_dir}: request {group.key} no longer matches the "
+                "current request (netlist, manifest, grid or solver inputs changed); "
+                "nothing reused or submitted -- start a fresh run"
+            )
+        out.append((group, old_path, {**request, "netlist": str(old_netlist)}))
+    # Only after all of them matched: refresh the submission knobs on disk.
+    for _, old_path, request in out:
+        old_path.write_text(json.dumps(request, indent=2, sort_keys=True) + "\n")
+    return out
+
+
+def unfinished_units(response: dict) -> list[str]:
+    """Corners the fleet never delivered (lost shard, poll timeout, interrupted
+    job, unconfirmed launch): `<corner>: <code>`. A simulation error is a
+    result and is not listed."""
+    out = []
+    for rc in response.get("corners") or []:
+        if not isinstance(rc, dict):
+            continue
+        for d in rc.get("diagnostics") or []:
+            code = str(d.get("code", "")) if isinstance(d, dict) else ""
+            if code == "lost_shard" or code.startswith("batch_"):
+                out.append(f"{rc.get('corner_id')}: {code}")
+                break
+    return out
+
+
+def saved_response(outdir: Path) -> tuple[dict, dict] | None:
+    """The usable (response, meta) an earlier run left in `outdir`, else None."""
+    try:
+        response = json.loads((outdir / "response.json").read_text())
+        meta = json.loads((outdir / "meta.json").read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(response, dict) or not isinstance(response.get("corners"), list):
+        return None
+    if not isinstance(meta, dict) or "returncode" not in meta or unfinished_units(response):
+        return None
+    return response, meta
 
 
 def batch_remote_info(response: dict) -> dict:
@@ -271,8 +362,18 @@ def batch_remote_info(response: dict) -> dict:
 def run_batch(
     exp: Experiment, pdk: Pdk, pin: dict, prepared: list[tuple[BatchGroup, Path, dict]],
     matrix: list[Corner], run_dir: Path, timeout: int, allow_mismatch: bool,
+    resume_dir: Path | None = None,
 ) -> tuple[list[dict], dict[str, str], dict]:
-    """Submit each request in turn and reassemble results in matrix order."""
+    """Submit each request in turn and reassemble results in matrix order.
+
+    With `resume_dir` (an earlier run's scratch dir), requests with a usable
+    saved response are not resubmitted and the rest run under `klt sim
+    --resume` in their earlier outdir, which collects an already launched job
+    instead of launching a second one.
+    """
+    if resume_dir is not None:
+        prepared = resume_requests(prepared, resume_dir)
+        run_dir = resume_dir.resolve()
     by_id: dict[str, dict] = {}
     endpoint_parts: dict[str, list[dict]] = {}
     endpoint_mode = is_endpoint_adapter(exp)
@@ -284,13 +385,30 @@ def run_batch(
     jobs: list[str] = []
     for group, request_path, request in prepared:
         outdir = run_dir / "klt-out" / group.key
+        saved = saved_response(outdir) if resume_dir is not None else None
         try:
-            response, meta = run_klt_batch(request_path, outdir, pdk.root)
-            (outdir / "response.json").write_text(json.dumps(response, indent=2, sort_keys=True) + "\n")
+            if saved is not None:
+                response, meta = saved
+            else:
+                response, meta = run_klt_batch(
+                    request_path, outdir, pdk.root, resume=resume_dir is not None
+                )
+                (outdir / "response.json").write_text(
+                    json.dumps(response, indent=2, sort_keys=True) + "\n"
+                )
+                (outdir / "meta.json").write_text(
+                    json.dumps({"returncode": meta["returncode"]}) + "\n"
+                )
             info = batch_remote_info(response)
             if info["job_id"]:
                 jobs.append(str(info["job_id"]))
             _shared_assert_pdk(response, pdk, pin, allow_mismatch, error_cls=HarnessError, backend="batch")
+            missing = unfinished_units(response)
+            if missing:
+                raise HarnessError(
+                    f"request {group.key}: the fleet did not deliver {len(missing)} corner(s): "
+                    + "; ".join(missing[:5])
+                )
             if is_chained_steps(exp):
                 # The chained legs are ONE klt request, so one response
                 # covers all three steps of a corner and
@@ -316,7 +434,8 @@ def run_batch(
             raise HarnessError(
                 f"{exc}\n  request {group.key} failed; no evidence record written, no local "
                 f"fallback, no resubmission\n  remote job id(s) from earlier requests: "
-                f"{', '.join(jobs) if jobs else 'none'}"
+                f"{', '.join(jobs) if jobs else 'none'}\n  to finish this run, repeat the "
+                f"command with --resume-from {run_dir}"
             ) from exc
         for r in res:
             if endpoint_mode or ac_mode:
@@ -345,6 +464,7 @@ def run_batch(
             "supply_v": group.supply_v,
             "n_points": len(group.corners),
             "returncode": meta["returncode"],
+            **({"reused_response": True} if saved is not None else {}),
             "response_file": str((outdir / "response.json")),
             "request_file": str(request_path),
             **info,
