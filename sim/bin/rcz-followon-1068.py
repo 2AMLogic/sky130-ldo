@@ -220,6 +220,29 @@ def disposition(base, cand, complete_pass, missing=()):
     return "REVISE" if net > 0 else "REJECT"
 
 
+def summarize(base, cand):
+    """One AC stage's counts, paired changes, baseline blocks and controlling rows.
+
+    `controlling` lists what holds the stage gate shut: an invalid baseline row, or a
+    candidate row that is invalid or fails.
+    """
+    controlling = []
+    for b, c in zip(base, cand, strict=True):
+        where = report691.condition(b)
+        if b["reason"]:
+            controlling.append(f"{where}: baseline invalid")
+        if c["reason"]:
+            controlling.append(f"{where}: candidate invalid")
+        elif not passes(c):
+            controlling.append(f"{where}: candidate fails")
+    return {
+        "counts": {"baseline": counts(base), "candidate": counts(cand)},
+        **compare(base, cand),
+        "blocking_baseline_rows": report691.blocking_baseline(base),
+        "controlling": controlling,
+    }
+
+
 def cell(row):
     pm, gm = report691.fmt(row["pm"]), report691.fmt(row["gm"])
     if row["reason"]:
@@ -267,13 +290,15 @@ def render(out):
     lines.append("")
     report691.blocking_table(lines, "tt", verdict["blocking_baseline_rows"])
     for cand in CANDIDATES:
-        pair = compare(rows["baseline"], rows[cand])
+        reached = {"tt": (rows["baseline"], rows[cand])}
+        survivor = {}
         complete_pass = False
         gaps = [k for k in missing if k == "preflight"]
         for d in ("baseline", cand):
             gaps += unreturned(out, meta, "tt", d)
         if screen.advance(rows["baseline"] + rows[cand], "tt"):
             pvt = pair_rows(out, "pvt", meta, cand)
+            reached["pvt"] = (pvt[: len(pvt) // 2], pvt[len(pvt) // 2 :])
             lines += [f"## {cand} ss/ff", "", f"In the tables below, the column headed Shelf is {cand}.", ""]
             report691.ac_table(lines, f"{cand} pvt", pvt)
             for d in ("baseline", cand):
@@ -284,30 +309,67 @@ def render(out):
                 lines += [f"## {cand} Iq and load steps", ""]
                 iq, tran = report691.survivor_tables(out, lines, cand)
                 complete_pass = all(r["passed"] for r in iq + tran)
-                pair.update(iq=iq, transients=tran)
+                survivor = {"iq": iq, "transients": tran}
             else:
                 verdict["not_run"].append(f"{cand}: Iq and load steps (ss/ff AC gate not cleared)")
         else:
             verdict["not_run"].append(
                 f"{cand}: ss/ff AC, Iq and load steps (tt paired AC gate not cleared)"
             )
-        pair["disposition"] = disposition(
-            rows["baseline"], rows[cand], complete_pass, gaps
-        )
+        stages = {name: summarize(*r) for name, r in reached.items()}
+        # Net gain and the lists below span every AC stage this candidate reached.
+        base_all = [r for b, _ in reached.values() for r in b]
+        cand_all = [r for _, c in reached.values() for r in c]
+        pair = {**compare(base_all, cand_all), **survivor, "stages": stages}
+        state = disposition(base_all, cand_all, complete_pass, gaps)
+        # A reached stage with no valid candidate row has measured nothing about it.
+        if any(counts(c)["invalid"] == len(c) for _, c in reached.values()):
+            state = "INCOMPLETE"
+        pair["disposition"] = state
         pair["missing_requests"] = gaps
         missing += [k for k in gaps if k not in missing]
         verdict["candidates"][cand] = pair
-        lines += [f"## {cand} paired against baseline: {pair['disposition']}", ""]
+        if "pvt" in stages:
+            blocks = stages["pvt"]["blocking_baseline_rows"]
+            verdict["blocking_baseline_rows"] += [
+                b for b in blocks if b not in verdict["blocking_baseline_rows"]
+            ]
+            report691.blocking_table(lines, "pvt", blocks)
+        lines += [f"## {cand} paired against baseline: {state}", ""]
+        lines += [
+            "| AC stage | Design | Pass | Fail | Invalid | Improvements | Regressions | Unpaired | Baseline blocks |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+        for name, st in stages.items():
+            changes = " | ".join(
+                str(len(st[k]))
+                for k in ("improvements", "regressions", "unpaired", "blocking_baseline_rows")
+            )
+            for role, design in (("baseline", "baseline"), ("candidate", cand)):
+                n = st["counts"][role]
+                lines.append(
+                    f"| {name} | {design} | {n['pass']} | {n['fail']} | {n['invalid']} | {changes} |"
+                )
+        lines.append("")
+        last = list(stages)[-1]
+        lines += [f"### {cand} rows controlling the {last} gate", ""]
+        lines += [f"- {w}" for w in stages[last]["controlling"]] or ["- none"]
+        lines.append("")
         for kind in ("improvements", "regressions", "unpaired"):
             lines.append(f"### {cand} {kind} ({len(pair[kind])})")
             lines.append("")
             lines += [f"- {where}" for where in pair[kind]] or ["- none"]
             lines.append("")
     verdict["missing_requests"] = missing
-    verdict["measurement_complete"] = not missing
+    ungraded = [
+        c for c, v in verdict["candidates"].items() if v["disposition"] == "INCOMPLETE"
+    ]
+    verdict["measurement_complete"] = not missing and not ungraded
     if missing:
         lines += ["## INCOMPLETE: refused or unanswered requests", ""]
         lines += [f"- {k}" for k in missing] + [""]
+    if ungraded:
+        lines += ["## INCOMPLETE candidates", "", *[f"- {c}" for c in ungraded], ""]
     lines += ["## NOT run", "", *[f"- {s}" for s in verdict["not_run"]], ""]
     (out / "tables.md").write_text("\n".join(lines))
     (out / "verdict.json").write_text(json.dumps(verdict, indent=2) + "\n")

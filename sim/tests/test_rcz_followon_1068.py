@@ -108,6 +108,56 @@ class Followon(unittest.TestCase):
             self.assertFalse(verdict["measurement_complete"])
             self.assertIn(screen.screen.op_key("pvt", "c143"), verdict["missing_requests"])
 
+    def test_pvt_baseline_block_reaches_the_summary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            write_tt(out, {"preflight": {"exit": 0, "job_id": "j"}, "errors": {}}, pm=60)
+            key = screen.screen.key_for("pvt", "baseline", "4.7u", "10m", "100uA")
+            corners = [
+                {
+                    "process": process,
+                    "temperature_c": temp,
+                    "status": "pass",
+                    "measurements": [{"name": "pm", "value": 60, "status": "pass"}],
+                }
+                for process, temp in screen.screen.CORNERS["pvt"][:1]
+            ]
+            (out / "responses" / key).mkdir(parents=True)
+            (out / "responses" / key / "klt.stdout").write_text(
+                json.dumps(
+                    {"environment": {"remote": {"job_id": "j"}}, "corners": corners}
+                )
+            )
+            verdict = screen.render(out)
+            process, temp = screen.screen.CORNERS["pvt"][0]
+            where = f"4.7uF / 10mΩ / 100uA / {process} {temp:g} °C"
+            self.assertIn(
+                where, [b["condition"] for b in verdict["blocking_baseline_rows"]]
+            )
+            for cand in verdict["candidates"].values():
+                self.assertIn(where, cand["unpaired"])
+                stage = cand["stages"]["pvt"]
+                self.assertIn(f"{where}: baseline invalid", stage["controlling"])
+                self.assertEqual(stage["counts"]["candidate"]["invalid"], 56)
+
+    def test_all_invalid_candidate_leaves_report_incomplete(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            write_tt(out, {"preflight": {"exit": 0, "job_id": "j"}, "errors": {}})
+            path = out / "responses" / screen.screen.op_key("tt", "c143") / "klt.stdout"
+            resp = json.loads(path.read_text())
+            for m in resp["corners"][0]["measurements"]:
+                if m["name"].startswith("op_"):
+                    m["value"] = 1.5
+            path.write_text(json.dumps(resp))
+            verdict = screen.render(out)
+            self.assertEqual(verdict["missing_requests"], [])
+            self.assertEqual(verdict["counts"]["c143"]["invalid"], 42)
+            self.assertEqual(
+                verdict["candidates"]["c143"]["disposition"], "INCOMPLETE"
+            )
+            self.assertFalse(verdict["measurement_complete"])
+
     def test_report_refuses_completeness_without_responses(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
