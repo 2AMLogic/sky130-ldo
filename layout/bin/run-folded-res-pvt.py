@@ -29,7 +29,6 @@ import re
 import shlex
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
 
@@ -82,8 +81,8 @@ def sim_cmd(klt: str, req: Path, backend: str, attach: str | None = None,
             wait_s: int = 0, max_units: int = 0, max_jobs: int = 0) -> list[str]:
     """`klt sim` argv. Capacity wait and job splitting are batch-only; the
     wait is not sent with `--attach`, which launches nothing. Each request gets
-    its own `--outdir`: the requests share a directory, and klt's default
-    output directory there admits only one run at a time."""
+    its own `--outdir`, which keeps the requests' klt artifacts apart: they
+    share a directory, so klt's default output directory would be common."""
     outdir = req.parent / ".klt" / "sim" / req.name.removesuffix(".request.json")
     cmd = [*shlex.split(klt), "sim", str(req), "--backend", backend, "--format", "json", "--outdir", str(outdir)]
     if backend == "batch":
@@ -258,7 +257,8 @@ def main() -> int:
                          "timeout so a job fits the fleet's whole-job ceiling (0 = no split; ignored with "
                          "--resume-from, which re-attaches to unsplit jobs)")
     ap.add_argument("--max-concurrent-jobs", type=int, default=8,
-                    help="batch: split jobs in flight per request (0 = all at once)")
+                    help="batch: cap on split jobs in flight across the whole run (at least 1); requests "
+                         "are submitted one at a time, so this is also each request's klt cap")
     ap.add_argument("--measure-form", choices=("expr", "meas"), default="expr",
                     help="'meas' = `.meas dc` cards, for older klt clients without measurements[].expr")
     ap.add_argument("--resume-from", type=Path,
@@ -269,6 +269,8 @@ def main() -> int:
                     help="earlier record dir whose M2 verdicts are tabulated against this run's")
     ap.add_argument("--dry-run", action="store_true", help="write deck/requests and exit (no simulation)")
     args = ap.parse_args()
+    if args.max_concurrent_jobs < 1:
+        ap.error("--max-concurrent-jobs must be at least 1: klt launches every split job at once without a cap")
 
     matrix = json.loads(args.matrix.read_text())
     sim_pdk = json.loads((REPO_ROOT / "sim" / "pdk.json").read_text())
@@ -341,24 +343,12 @@ def main() -> int:
         jobs = [j for j in jobs if j[0] != "det"]
     shards: list[dict] = []
 
-    def submit(job: tuple[str, Path]) -> tuple[dict | None, str, int]:
-        name, req = job
-        return run_sim(args.klt, req, args.backend, env, attach_ids.get(name.removeprefix("mc-")),
-                       args.wait_for_capacity, max_units, args.max_concurrent_jobs)
-
-    # det first (a cheap fail-fast), then the MC process shards side by side on
-    # the batch fleet (a local backend stays one at a time).
-    head = [j for j in jobs if j[0] == "det"]
-    tail = [j for j in jobs if j[0] != "det"]
-    width = len(tail) if args.backend == "batch" and tail else 1
-
-    def results():
-        for job in head:
-            yield job, submit(job)
-        with ThreadPoolExecutor(max_workers=width) as pool:
-            yield from zip(tail, pool.map(submit, tail))
-
-    for (name, req), (rep, msg, rc) in results():
+    # One request at a time, so klt's per-request job cap is the cap for the
+    # whole run. det comes first (a cheap fail-fast), and a refused or failed
+    # request stops the run before the later ones are submitted.
+    for name, req in jobs:
+        rep, msg, rc = run_sim(args.klt, req, args.backend, env, attach_ids.get(name.removeprefix("mc-")),
+                               args.wait_for_capacity, max_units, args.max_concurrent_jobs)
         lost = lost_shard_reason(rep) if rep is not None else ""
         if lost:
             # keep what did run as evidence, then record the refusal

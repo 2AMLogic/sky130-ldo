@@ -229,9 +229,10 @@ older runner); it mints a new record and `pvt-reports/LATEST`.
 
 Issue #416 follow-up (`pvt/matrix-n4000.json`, 60000 MC units): the driver waits
 for fleet capacity (`--wait-for-capacity`, default 600 s per launch), splits
-each request into jobs of at most 500 units (`--max-units-per-job`), at most 8
-in flight per request (`--max-concurrent-jobs`), and runs the five MC process
-shards side by side, each with its own `--outdir` under the record's `.klt/`.
+each request into jobs of at most 500 units (`--max-units-per-job`), and keeps at
+most 8 jobs in flight across the whole run (`--max-concurrent-jobs`): requests
+are submitted one at a time, each with its own `--outdir` under the record's
+`.klt/`. A launch still refused when its wait runs out mints a BLOCKED record.
 The pinned klt requires units x per-unit timeout + 120 s to fit the 3600 s
 whole-job ceiling, so the driver lowers the per-unit timeout to 6 s (n=200 jobs
 took 1.4-1.9 s per unit). Neither the margin nor the split has been confirmed by

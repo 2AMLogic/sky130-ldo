@@ -25,6 +25,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from decimal import Decimal
 from pathlib import Path
@@ -760,43 +762,18 @@ class FoldedResPvtSimCmdTests(unittest.TestCase):
 
 
 class FoldedResPvtBatchTests(unittest.TestCase):
-    FAKE_KLT = """
-import fcntl, json, pathlib, sys, time
-req = pathlib.Path(sys.argv[2])
-out = pathlib.Path(sys.argv[sys.argv.index("--outdir") + 1])
-out.mkdir(parents=True, exist_ok=True)
-lock = open(out / "lock", "w")
-fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)  # raises if shared
-(req.parent / (req.name + ".locked")).touch()
-for _ in range(500):  # hold the lock until the peer holds its own
-    if len(list(req.parent.glob("*.locked"))) == 2:
-        print(json.dumps({"status": "pass", "corners": []}))
-        sys.exit(0)
-    time.sleep(0.02)
-sys.exit(1)
-"""
+    @contextlib.contextmanager
+    def driver(self, *extra, sim=None):
+        """argv, a stand-in PDK and a stubbed `sh` for running the n=4000 matrix
+        through main(). No test here may reach a real klt: it would submit to
+        the fleet. `sim(cmd)` answers `klt sim`; without it such a call fails."""
+        def fake_sh(cmd, **kw):
+            if "sim" not in cmd:
+                return subprocess.CompletedProcess(cmd, 0, "klt x", "")
+            if sim is None:
+                raise AssertionError(f"unexpected klt sim call: {cmd}")
+            return sim(cmd)
 
-    def test_overlapping_submissions_each_get_their_own_lock(self):
-        with tempfile.TemporaryDirectory() as d:
-            fake = Path(d) / "fake_klt.py"
-            fake.write_text(self.FAKE_KLT)
-            reqs = [Path(d) / f"mc-{p}.request.json" for p in ("tt_mm", "ss_mm")]
-            with fr_pvt.ThreadPoolExecutor(max_workers=2) as pool:
-                got = list(pool.map(
-                    lambda r: fr_pvt.run_sim(f"{sys.executable} {fake}", r, "batch", None), reqs))
-            self.assertEqual([rc for _, _, rc in got], [0, 0], got)
-
-    def test_split_fits_the_job_ceiling(self):
-        for n in (29, 500, 580):
-            self.assertLessEqual(n * fr_pvt.unit_timeout_s(n) + 120, 3600)
-        self.assertEqual(fr_pvt.unit_timeout_s(0), 120)
-        with self.assertRaises(SystemExit):
-            fr_pvt.unit_timeout_s(4000)
-
-    def test_refused_shard_in_mixed_report_mints_blocked_record(self):
-        lost = {"severity": "error", "code": "lost_shard", "cause_code": "batch_no_capacity", "message": "refused"}
-        report = {"status": "error", "corner_count": 2, "environment": {},
-                  "corners": [{"diagnostics": []}, {"diagnostics": [lost]}]}
         matrix = LAYOUT / "folded-res-qual" / "pvt" / "matrix-n4000.json"
         pin = json.loads((LAYOUT.parent / "sim" / "pdk.json").read_text())
         with tempfile.TemporaryDirectory() as d:
@@ -807,13 +784,59 @@ sys.exit(1)
             (variant / "libs.tech" / "combined" / "continuous" / "models_global.spice").write_text("")
             out = Path(d) / "out"
             argv = ["x", "--backend", "batch", "--matrix", str(matrix), "--out-root", str(out),
-                    "--pdk-root", str(Path(d) / "pdk")]
+                    "--pdk-root", str(Path(d) / "pdk"), *extra]
             with mock.patch.object(sys, "argv", argv), \
                     mock.patch.object(fr_pvt.fra, "tolerance", return_value={"tolerance_frac": 0.01}), \
-                    mock.patch.object(fr_pvt, "sh", return_value=subprocess.CompletedProcess([], 0, "klt x", "")), \
-                    mock.patch.object(fr_pvt, "run_sim", return_value=(report, "", 1)), \
+                    mock.patch.object(fr_pvt, "sh", side_effect=fake_sh), \
                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                self.assertEqual(fr_pvt.main(), 2)
+                yield out
+
+    def test_split_fits_the_job_ceiling(self):
+        for n in (29, 500, 580):
+            self.assertLessEqual(n * fr_pvt.unit_timeout_s(n) + 120, 3600)
+        self.assertEqual(fr_pvt.unit_timeout_s(0), 120)
+        with self.assertRaises(SystemExit):
+            fr_pvt.unit_timeout_s(4000)
+
+    def test_jobs_in_flight_are_capped_across_all_requests(self):
+        lock = threading.Lock()
+        live: list[int] = []
+        peaks, submits = [], []
+
+        def fake_sim(cmd):
+            cap = int(cmd[cmd.index("--max-concurrent-jobs") + 1])
+            with lock:
+                submits.append(cmd)
+                live.append(cap)
+                peaks.append(sum(live))
+            time.sleep(0.05)  # long enough for concurrent submissions to overlap
+            with lock:
+                live.remove(cap)
+            rep = {"status": "pass", "corner_count": 0, "environment": {}, "corners": []}
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(rep), "")
+
+        with self.driver(sim=fake_sim):
+            # the empty stand-in reports fail the unit count after every submit
+            with self.assertRaisesRegex(SystemExit, "unit counts"):
+                fr_pvt.main()
+        self.assertEqual(len(submits), 6)  # det + five MC process shards
+        self.assertEqual(max(peaks), 8)
+        for cmd in submits:
+            self.assertEqual(cmd[cmd.index("--wait-for-capacity") + 1], "600")
+
+    def test_uncapped_job_count_is_rejected(self):
+        with self.driver("--max-concurrent-jobs", "0"):
+            with self.assertRaises(SystemExit):
+                fr_pvt.main()
+
+    def test_refused_shard_in_mixed_report_mints_blocked_record(self):
+        lost = {"severity": "error", "code": "lost_shard", "cause_code": "batch_no_capacity", "message": "refused"}
+        report = {"status": "error", "corner_count": 2, "environment": {},
+                  "corners": [{"diagnostics": []}, {"diagnostics": [lost]}]}
+        with self.driver() as out, \
+                mock.patch.object(fr_pvt, "run_sim", return_value=(report, "", 1)) as run_sim:
+            self.assertEqual(fr_pvt.main(), 2)
+            self.assertEqual(run_sim.call_count, 1)  # nothing is submitted after a refusal
             (rec,) = out.iterdir()
             summary = json.loads((rec / "summary.json").read_text())
             self.assertEqual(summary["status"], "BLOCKED")
