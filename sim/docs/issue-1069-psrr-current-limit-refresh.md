@@ -22,7 +22,11 @@ the prior record at the new worst corner.
 | 1 kHz, 1 mA (> 50) | 20.15 | `fs_125c_2.97v` | 20.30 | -0.14 | 20.30, same |
 | 100 kHz, 1 mA (> 20) | 31.84 | `fs_-40c_3.63v` | 31.91 | -0.07 | 31.89, `ss_-40c_3.63v` |
 | 1 kHz, 50 mA (> 50) | 20.32 | `fs_125c_2.97v` | 20.46 | -0.14 | 20.46, same |
-| 100 kHz, 50 mA (> 20) | 10.23 | `fs_-40c_2.97v` | 10.49 | -0.26 | 10.49, same |
+| 100 kHz, 50 mA (> 20) | 10.23 | `fs_-40c_2.97v` | 10.49 (diagnostic) | -0.26 (diagnostic) | 10.52, `ff_-40c_2.97v` |
+
+"(diagnostic)": the November reading at `fs_-40c_2.97v` carries a failed gmin
+stepping diagnostic, so it and the delta from it are not valid comparisons.
+Worst valid to worst valid is 10.52 -> 10.23 dB (-0.29 dB), at different corners.
 
 ## Current limit: `20261122-220637-f1d875fa` -> `20261229-164230-eb246de5`
 
@@ -50,37 +54,58 @@ No record exists yet for Stability (`loop-gain`), Startup or Load transient.
 Their batch launches hit klt's 900 s launch timeout under fleet vCPU
 congestion. The report still cites their November records, marked `STALE`.
 
-## How the two records were produced, and what the repo cannot show
-
-The records' "Execution backend" lines must be read with this caveat.
+## How the two records were produced
 
 - The five campaigns were launched with a scratch driver that was never
   committed. The only account of it is PR #1079's description: it "submits a
   bench's requests concurrently, resubmits failed launches, then hands the
   responses to the unchanged `corner-run.py`".
 - `corner-run.py` at `eb246de5` has no input for a previously obtained
-  response; it builds and runs `klt sim` itself
-  (`sim/bin/_klt_sim.py`). So the driver must have interposed somewhere on
-  that path. **How it did so is not recorded, and the driver was not available
-  when this note was written.**
-- The "Execution backend" line is `corner-run.py`'s standard rendering of the
-  response metadata (job ids, backend, PDK stamps). Nothing in the repo shows
-  that `corner-run.py` itself issued those `klt sim` commands, or how many
-  launches of each request were made.
-- The records' "clean working tree" line means the driver was not inside the
-  tree as a tracked or untracked file.
+  response; it builds and runs `klt sim` itself. **How the driver interposed
+  is not recorded**, and it was not available when this note was written.
+- So the records' "Execution backend" lines do not show who issued the
+  `klt sim` commands, or how many launches of each request were made. The
+  pairing audit below does not depend on either.
 
-A `--no-write` re-run of both benches with the unmodified harness (`7575d589`,
-2026-12-29, about 19:28 to 19:47 UTC) was attempted as an independent check of
-the values. Neither got a response to its first request before it was stopped,
-so **the recorded values have not been reproduced through the committed
-launch path**.
+## Request-to-response pairing audit (2026-12-29)
 
-For later campaigns the two things the driver did are options of the committed
-harness, both off by default: `--batch-concurrency N` and
-`--batch-launch-retries N`. They were written after these records and are
-**not** the code that produced them. A record names each request that was
-resubmitted.
+`issue-1069-pairing-audit.py` checks the six responses behind the two records
+against what the fleet itself holds for each job
+(`s3://<batch job bucket>/jobs/<job_id>/`) and against the stored evidence
+(`klt artifact get` of the two manifests).
+
+| Bench | `vsup` 2.97 V | 3.30 V | 3.63 V |
+| --- | --- | --- | --- |
+| `psrr-dc` | `klt-sim-4ac47ca7ec87` | `klt-sim-6f25f9b22b70` | `klt-sim-13cd997b6159` |
+| `current-limit` | `klt-sim-3a5f9b36e381` | `klt-sim-c8309d6b196d` | `klt-sim-45f1ff875d69` |
+
+For each job: the netlist the fleet received is byte-identical (sha256) to the
+committed manifest's netlist for that supply; the request's analyses,
+measurements and corners match the stored request; and each of the 15 corner
+decks includes that netlist at the stated process and temperature. For all 90
+corners: response values equal the worker's `report.json`; the stored log holds
+the worker's `ngspice.log`; each bounded value and verdict in the signoff
+envelope is that worker's reading; and every non-passing corner has an
+out-of-limit value or a solver diagnostic in the worker log.
+
+Result: **6 jobs, 0 failures**. As a negative control, exchanging the 2.97 V
+and 3.63 V PSRR responses in a copy made the audit fail.
+
+The fleet bucket expires job objects (30 days at the time of writing), so the
+netlist and deck checks can be repeated only until then.
+
+No campaign has been run through the committed launch path. A `--no-write`
+re-run at `7575d589` got no response before it was stopped.
+
+## Launch options added for later campaigns
+
+Both are off by default, were written after these records, are **not** the code
+that produced them, and have not been run against the fleet.
+
+- `--batch-concurrency N`: at most N requests in flight. The first failure
+  stops further submission.
+- `--batch-launch-attaches N`: when klt reports `batch_launch_unknown`, try up
+  to N `klt sim --attach <original job id>` calls. Nothing is ever relaunched.
 
 The `IC_SEED` `.nodeset` narrative carried in the current-limit record
 (issue #647, "solve with zero diagnostics") was measured before the DR-013 bias

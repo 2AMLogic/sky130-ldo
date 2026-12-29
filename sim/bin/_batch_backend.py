@@ -21,7 +21,9 @@ Standard library only, matching every `sim/bin/*.py` script's own convention.
 from __future__ import annotations
 
 import json
-from concurrent.futures import ThreadPoolExecutor
+import threading
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from itertools import islice
 from pathlib import Path
 
 import batch_loop_gain as blg
@@ -246,14 +248,15 @@ def klt_binary() -> str:
 
 
 def run_klt_batch(
-    request_path: Path, outdir: Path, pdk_root: Path, launch_retries: int = 0
+    request_path: Path, outdir: Path, pdk_root: Path, launch_attaches: int = 0,
+    stop: threading.Event | None = None,
 ) -> tuple[dict, dict]:
     """`klt sim --backend batch` via the shared helper, with fleet-cap retry
     (see `_klt_sim.run_klt_sim`); never replaced by a local run."""
     return run_klt_sim(
         request_path, outdir, "batch", pdk_root,
         klt_exe=klt_binary(), error_cls=HarnessError, retry_capacity=True,
-        launch_retries=launch_retries,
+        launch_attaches=launch_attaches, stop=stop,
     )
 
 
@@ -275,14 +278,15 @@ def batch_remote_info(response: dict) -> dict:
 def run_batch(
     exp: Experiment, pdk: Pdk, pin: dict, prepared: list[tuple[BatchGroup, Path, dict]],
     matrix: list[Corner], run_dir: Path, timeout: int, allow_mismatch: bool,
-    *, concurrency: int = 1, launch_retries: int = 0,
+    *, concurrency: int = 1, launch_attaches: int = 0,
 ) -> tuple[list[dict], dict[str, str], dict]:
     """Submit the requests and reassemble results in matrix order.
 
     With `concurrency` 1 (default) each request is submitted only after the
-    previous one was accepted. Above 1, up to that many are in flight at once;
-    responses are still read and graded in request order. A failure cancels
-    the requests not yet started; those already in flight run to completion.
+    previous one was accepted. Above 1, at most that many are in flight and
+    each response is validated as it arrives. The first failure stops any
+    further submission; requests already in flight are waited for so their job
+    ids are reported. Results are assembled in matrix order.
     """
     by_id: dict[str, dict] = {}
     endpoint_parts: dict[str, list[dict]] = {}
@@ -293,58 +297,91 @@ def run_batch(
     traces: dict[str, list[tuple[str, Path]]] = {}
     requests_meta = []
     jobs: list[str] = []
+    stop = threading.Event()
+
     def submit(item) -> tuple[dict, dict]:
         group, request_path, _ = item
         return run_klt_batch(
-            request_path, run_dir / "klt-out" / group.key, pdk.root, launch_retries
+            request_path, run_dir / "klt-out" / group.key, pdk.root, launch_attaches, stop
         )
 
-    pool = ThreadPoolExecutor(max_workers=concurrency) if concurrency > 1 else None
-    pending = [pool.submit(submit, item) for item in prepared] if pool else []
-    for index, item in enumerate(prepared):
-        group, request_path, request = item
+    accepted: dict[int, tuple] = {}
+
+    def accept(index: int, response: dict, meta: dict) -> None:
+        group = prepared[index][0]
         outdir = run_dir / "klt-out" / group.key
-        try:
-            response, meta = pending[index].result() if pool else submit(item)
-            (outdir / "response.json").write_text(json.dumps(response, indent=2, sort_keys=True) + "\n")
-            info = batch_remote_info(response)
-            if info["job_id"]:
-                jobs.append(str(info["job_id"]))
-            _shared_assert_pdk(response, pdk, pin, allow_mismatch, error_cls=HarnessError, backend="batch")
-            if is_chained_steps(exp):
-                # The chained legs are ONE klt request, so one response
-                # covers all three steps of a corner and
-                # normalize_chained_response -- completion gate at entry like
-                # the other batch normalizers, then the shared per-corner
-                # grading over that gate's corner index -- is the right
-                # reader for it.
-                res, lg = normalize_chained_response(exp, group, response, outdir, timeout)
-            elif endpoint_mode:
-                res, lg = normalize_endpoint_response(exp, group, response, outdir)
-            elif ac_mode:
-                res, lg = normalize_ac_grid_response(exp, group, response, outdir)
-            elif startup_mode:
-                res, lg = normalize_startup_response(exp, group, response, outdir, timeout)
-            else:
-                res, lg = normalize_batch_response(exp, group, response, outdir, timeout)
-            for r in res:
-                for tr in r.get("ramp_monotonicity") or []:
-                    p = tr.pop("_trace_path", None)  # harness-internal; never recorded
-                    if p:
-                        traces.setdefault(r["corner_id"], []).append((tr["trace_file"], Path(p)))
-        except HarnessError as exc:
-            if pool:
-                pool.shutdown(wait=True, cancel_futures=True)
-                jobs += [
-                    j for f in pending[index + 1:]
-                    if not f.cancelled() and f.exception() is None
-                    for j in f.result()[1]["job_ids_seen"] if j not in jobs
-                ]
-            raise HarnessError(
-                f"{exc}\n  request {group.key} failed; no evidence record written, no local "
-                f"fallback\n  remote job id(s) from other requests: "
-                f"{', '.join(jobs) if jobs else 'none'}"
-            ) from exc
+        (outdir / "response.json").write_text(json.dumps(response, indent=2, sort_keys=True) + "\n")
+        info = batch_remote_info(response)
+        if info["job_id"]:
+            jobs.append(str(info["job_id"]))
+        _shared_assert_pdk(response, pdk, pin, allow_mismatch, error_cls=HarnessError, backend="batch")
+        if is_chained_steps(exp):
+            # The chained legs are ONE klt request, so one response
+            # covers all three steps of a corner and
+            # normalize_chained_response -- completion gate at entry like
+            # the other batch normalizers, then the shared per-corner
+            # grading over that gate's corner index -- is the right
+            # reader for it.
+            res, lg = normalize_chained_response(exp, group, response, outdir, timeout)
+        elif endpoint_mode:
+            res, lg = normalize_endpoint_response(exp, group, response, outdir)
+        elif ac_mode:
+            res, lg = normalize_ac_grid_response(exp, group, response, outdir)
+        elif startup_mode:
+            res, lg = normalize_startup_response(exp, group, response, outdir, timeout)
+        else:
+            res, lg = normalize_batch_response(exp, group, response, outdir, timeout)
+        for r in res:
+            for tr in r.get("ramp_monotonicity") or []:
+                p = tr.pop("_trace_path", None)  # harness-internal; never recorded
+                if p:
+                    traces.setdefault(r["corner_id"], []).append((tr["trace_file"], Path(p)))
+        accepted[index] = (meta, info, res, lg)
+
+    def failed(index: int, exc: HarnessError) -> HarnessError:
+        return HarnessError(
+            f"{exc}\n  request {prepared[index][0].key} failed; no evidence record written, "
+            f"no local fallback\n  remote job id(s) from other requests: "
+            f"{', '.join(jobs) if jobs else 'none'}"
+        )
+
+    if concurrency <= 1:
+        for index, item in enumerate(prepared):
+            try:
+                accept(index, *submit(item))
+            except HarnessError as exc:
+                raise failed(index, exc) from exc
+    else:
+        waiting = iter(enumerate(prepared))
+        first: tuple[int, HarnessError] | None = None
+        with ThreadPoolExecutor(max_workers=concurrency) as pool:
+            in_flight = {pool.submit(submit, item): i for i, item in islice(waiting, concurrency)}
+            try:
+                while in_flight:
+                    finished, _ = wait(in_flight, return_when=FIRST_COMPLETED)
+                    for future in sorted(finished, key=in_flight.get):
+                        index = in_flight.pop(future)
+                        try:
+                            response, meta = future.result()
+                            if first is None:
+                                accept(index, response, meta)
+                            else:
+                                jobs.extend(j for j in meta["job_ids_seen"] if j not in jobs)
+                        except HarnessError as exc:
+                            if first is None:
+                                first = (index, exc)
+                                stop.set()
+                    if first is None:
+                        for i, item in islice(waiting, concurrency - len(in_flight)):
+                            in_flight[pool.submit(submit, item)] = i
+            finally:
+                stop.set()
+        if first is not None:
+            raise failed(*first) from first[1]
+
+    for index, (group, request_path, request) in enumerate(prepared):
+        outdir = run_dir / "klt-out" / group.key
+        meta, info, res, lg = accepted[index]
         for r in res:
             if endpoint_mode or ac_mode:
                 endpoint_parts.setdefault(r["corner"].id, []).append(r)
@@ -372,14 +409,12 @@ def run_batch(
             "supply_v": group.supply_v,
             "n_points": len(group.corners),
             "returncode": meta["returncode"],
-            **({"launch_retries": meta["launch_retries"]} if meta.get("launch_retries") else {}),
+            **({"launch_attaches": meta["launch_attaches"]} if meta.get("launch_attaches") else {}),
             "response_file": str((outdir / "response.json")),
             "request_file": str(request_path),
             **info,
             "klt_pdk_names_pin": pin["open_pdks_commit"] in (info["pdk_version"] or ""),
         })
-    if pool:
-        pool.shutdown()
     if endpoint_mode:
         results = finalize_endpoint_results(exp, matrix, endpoint_parts, timeout)
     elif ac_mode:

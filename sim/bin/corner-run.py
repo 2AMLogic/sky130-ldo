@@ -231,11 +231,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         help="(batch only) number of klt sim requests in flight at once (default 1)",
     )
     p.add_argument(
-        "--batch-launch-retries",
+        "--batch-launch-attaches",
         type=int,
         default=0,
-        help="(batch only) resubmit a request this many times after klt's 900 s launch "
-        "timeout (default 0; a timed-out launch may still have allocated a job)",
+        help="(batch only) when klt reports a launch of unknown outcome, try to collect that "
+        "job with `klt sim --attach` up to this many times; never relaunches (default 0)",
     )
     p.add_argument(
         "--allow-pdk-mismatch",
@@ -503,7 +503,7 @@ def main(argv: list[str]) -> int:
     if batch:
         results, batch_logs, execution = run_batch(
             exp, pdk, pin, prepared, matrix, run_dir, args.timeout, args.allow_pdk_mismatch,
-            concurrency=args.batch_concurrency, launch_retries=args.batch_launch_retries,
+            concurrency=args.batch_concurrency, launch_attaches=args.batch_launch_attaches,
         )
         for i, (corner, res) in enumerate(zip(matrix, results), start=1):
             print(_format_corner_line(i, len(matrix), corner, res))
