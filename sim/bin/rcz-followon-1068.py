@@ -176,13 +176,48 @@ def compare(base, cand):
     return out
 
 
-def disposition(base, cand, complete_pass):
-    """ADOPT needs every gate. REJECT: no net gain in passing points, else REVISE."""
+def required_requests(stage, design):
+    """Each request a stage submits for one design, with the corners it must return."""
+    if stage == "survivor":
+        keys = (f"{c}__{design}" for c in ("iq", "r1to50mA", "f50to1mA"))
+        return {k: screen.adaptive.OP_CORNERS for k in keys}
+    keys = [screen.key_for(stage, design, *p) for p in screen.grid(stage)]
+    return {k: screen.CORNERS[stage] for k in (*keys, screen.op_key(stage, design))}
+
+
+def unreturned(out, meta, stage, design):
+    """Request keys that are refused or not fully answered by the fleet.
+
+    A returned corner counts as an attempt even when its measurement is invalid
+    (e.g. no phase crossing); a submit refusal or a batch runner fault does not.
+    """
+    missing = []
+    for key, corners in required_requests(stage, design).items():
+        resp = screen.response(out, key)
+        for process, temp in corners:
+            c, job, _ = screen.corner_data(resp, process, temp)
+            refused = any(
+                str(d.get(k, "")).startswith("batch_")
+                for d in c.get("diagnostics", [])
+                for k in ("code", "runner_code")
+            )
+            if key in meta["errors"] or not c or not job or refused:
+                missing.append(key)
+                break
+    return missing
+
+
+def disposition(base, cand, complete_pass, missing=()):
+    """ADOPT needs every gate. REJECT: no net gain over matched valid pairs, else REVISE."""
+    if missing:
+        return "INCOMPLETE"
     if complete_pass:
         return "ADOPT for full qualification"
     if len(cand) != len(base) or counts(cand)["invalid"] == len(cand):
         return "INCOMPLETE"
-    return "REVISE" if counts(cand)["pass"] > counts(base)["pass"] else "REJECT"
+    pair = compare(base, cand)
+    net = len(pair["improvements"]) - len(pair["regressions"])
+    return "REVISE" if net > 0 else "REJECT"
 
 
 def cell(row):
@@ -198,13 +233,10 @@ def render(out):
     rows = {
         d: [r for r in screen.ac_rows(out, "tt", meta, (d,))] for d in DESIGNS
     }
-    measured = all(
-        (out / "responses" / screen.key_for("tt", d, *p) / "klt.stdout").is_file()
-        for d in DESIGNS
-        for p in screen.grid("tt")
-    )
+    preflight = meta["preflight"]
+    missing = [] if not preflight["exit"] and preflight.get("job_id") else ["preflight"]
+    missing += [k for d in DESIGNS for k in unreturned(out, meta, "tt", d)]
     verdict = {
-        "measurement_complete": measured,
         "counts": {d: counts(rows[d]) for d in DESIGNS},
         "blocking_baseline_rows": report691.blocking_baseline(rows["baseline"]),
         "network": {d: poles_zeros(d) for d in DESIGNS},
@@ -237,11 +269,18 @@ def render(out):
     for cand in CANDIDATES:
         pair = compare(rows["baseline"], rows[cand])
         complete_pass = False
+        gaps = [k for k in missing if k == "preflight"]
+        for d in ("baseline", cand):
+            gaps += unreturned(out, meta, "tt", d)
         if screen.advance(rows["baseline"] + rows[cand], "tt"):
             pvt = pair_rows(out, "pvt", meta, cand)
             lines += [f"## {cand} ss/ff", "", f"In the tables below, the column headed Shelf is {cand}.", ""]
             report691.ac_table(lines, f"{cand} pvt", pvt)
+            for d in ("baseline", cand):
+                gaps += unreturned(out, meta, "pvt", d)
             if screen.advance(pvt, "pvt"):
+                for d in ("baseline", cand):
+                    gaps += unreturned(out, meta, "survivor", d)
                 lines += [f"## {cand} Iq and load steps", ""]
                 iq, tran = report691.survivor_tables(out, lines, cand)
                 complete_pass = all(r["passed"] for r in iq + tran)
@@ -252,7 +291,11 @@ def render(out):
             verdict["not_run"].append(
                 f"{cand}: ss/ff AC, Iq and load steps (tt paired AC gate not cleared)"
             )
-        pair["disposition"] = disposition(rows["baseline"], rows[cand], complete_pass)
+        pair["disposition"] = disposition(
+            rows["baseline"], rows[cand], complete_pass, gaps
+        )
+        pair["missing_requests"] = gaps
+        missing += [k for k in gaps if k not in missing]
         verdict["candidates"][cand] = pair
         lines += [f"## {cand} paired against baseline: {pair['disposition']}", ""]
         for kind in ("improvements", "regressions", "unpaired"):
@@ -260,6 +303,11 @@ def render(out):
             lines.append("")
             lines += [f"- {where}" for where in pair[kind]] or ["- none"]
             lines.append("")
+    verdict["missing_requests"] = missing
+    verdict["measurement_complete"] = not missing
+    if missing:
+        lines += ["## INCOMPLETE: refused or unanswered requests", ""]
+        lines += [f"- {k}" for k in missing] + [""]
     lines += ["## NOT run", "", *[f"- {s}" for s in verdict["not_run"]], ""]
     (out / "tables.md").write_text("\n".join(lines))
     (out / "verdict.json").write_text(json.dumps(verdict, indent=2) + "\n")

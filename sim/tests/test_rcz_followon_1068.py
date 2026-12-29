@@ -1,5 +1,6 @@
 """Follow-on R_CZ screen (#1068): deck edits, corner frequencies and grading."""
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,6 +17,30 @@ def row(pm, gm=20.0, reason=None):
         cap="4.7u", esr="0", load="0mA", process="tt", temp=27.0,
         pm=pm, gm=gm, reason=reason,
     )
+
+
+def write_tt(out, meta, pm=30):
+    """A fully answered typical stage in which every point has the same margins."""
+    (out / "campaign.json").write_text(json.dumps(meta))
+    values = [("pm", pm), ("gm", 20.0)]
+    values += [(f"op_{load}.vout", 1.8) for load in screen.screen.LOADS]
+    resp = {
+        "environment": {"remote": {"job_id": "j"}},
+        "corners": [
+            {
+                "process": "tt",
+                "temperature_c": 27.0,
+                "status": "pass",
+                "measurements": [
+                    {"name": n, "value": v, "status": "pass"} for n, v in values
+                ],
+            }
+        ],
+    }
+    for design in screen.DESIGNS:
+        for key in screen.required_requests("tt", design):
+            (out / "responses" / key).mkdir(parents=True)
+            (out / "responses" / key / "klt.stdout").write_text(json.dumps(resp))
 
 
 class Followon(unittest.TestCase):
@@ -50,6 +75,38 @@ class Followon(unittest.TestCase):
         self.assertEqual(screen.disposition(base, base, False), "REJECT")
         gone = [row(None, None, "no batch response")] * 2
         self.assertEqual(screen.disposition(base, gone, False), "INCOMPLETE")
+
+    def test_unpaired_points_do_not_decide_disposition(self):
+        base = [row(60), row(30, None, "no crossing")]
+        cand = [row(60), row(60)]
+        self.assertEqual(screen.disposition(base, cand, False), "REJECT")
+
+    def test_missing_or_refused_requests_leave_report_incomplete(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            meta = {"preflight": {"exit": 0, "job_id": "j"}, "errors": {}}
+            write_tt(out, meta)
+            verdict = screen.render(out)
+            self.assertTrue(verdict["measurement_complete"], verdict["missing_requests"])
+
+            refused = screen.screen.key_for("tt", "c143", *next(screen.screen.grid("tt")))
+            op = screen.screen.op_key("tt", "c286")
+            meta["errors"][refused] = "batch_no_capacity"
+            (out / "campaign.json").write_text(json.dumps(meta))
+            (out / "responses" / op / "klt.stdout").unlink()
+            verdict = screen.render(out)
+            self.assertFalse(verdict["measurement_complete"])
+            self.assertEqual(verdict["missing_requests"], [refused, op])
+            for cand in verdict["candidates"].values():
+                self.assertEqual(cand["disposition"], "INCOMPLETE")
+
+    def test_open_gate_requires_the_next_stage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            write_tt(out, {"preflight": {"exit": 0, "job_id": "j"}, "errors": {}}, pm=60)
+            verdict = screen.render(out)
+            self.assertFalse(verdict["measurement_complete"])
+            self.assertIn(screen.screen.op_key("pvt", "c143"), verdict["missing_requests"])
 
     def test_report_refuses_completeness_without_responses(self):
         with tempfile.TemporaryDirectory() as tmp:
