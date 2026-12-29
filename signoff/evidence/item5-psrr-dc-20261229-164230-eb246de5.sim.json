@@ -1,0 +1,3390 @@
+{
+  "schema_version": 1,
+  "netlist": "sim/psrr-dc/netlist-snapshots/20261229-164230-eb246de5.spice",
+  "status": "fail",
+  "corner_count": 45,
+  "passed": 0,
+  "failed": 45,
+  "errored": 0,
+  "wrapper": "NOT a `klt sim` run. Hand-wrapped by signoff/make_item5_envelope.py from the committed harness-format record named in `source_record`; every value, limit and verdict is copied verbatim and nothing was re-simulated. Measurements tagged with a `spec_row` carry that row's RATIFIED bound (spec/target-spec.md, DR-006), which the script checked against the record's own limit before writing. The input pin is the netlist snapshot the record simulated, not necessarily the current schematic: see measurements/characterization.md for per-record freshness.",
+  "source_record": {
+    "bench": "psrr-dc",
+    "record_id": "20261229-164230-eb246de5",
+    "path": "sim/psrr-dc/records/20261229-164230-eb246de5.json",
+    "sha256": "sha256:c17b3d4b4546fa7259eef537b99e259ed176dea51a2147ca04867e074a3e61b5",
+    "overall_pass": false,
+    "matrix_is_subset": false
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "ngspice-47 (remote executor, reported by klt sim)",
+    "pdk": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "platform": "Linux 7.0.0-1021-aws x86_64"
+  },
+  "provenance": {
+    "input": {
+      "path": "sim/psrr-dc/netlist-snapshots/20261229-164230-eb246de5.spice",
+      "role": "netlist",
+      "content_hash": "sha256:7ad442b26ea2d16e92268f64a089696045d6548a38945c5ce1cb15853257de5a"
+    }
+  },
+  "metrics": {
+    "sim__corner__count": 45,
+    "sim__corner__passed_count": 0,
+    "sim__corner__failed_count": 45,
+    "sim__corner__errored_count": 0
+  },
+  "coverage": {
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "psrr-dc:ff_-40c_2.97v:psrr_100khz_1ma_db",
+      "psrr-dc:ff_-40c_2.97v:psrr_100khz_50ma_db",
+      "psrr-dc:ff_-40c_2.97v:psrr_1khz_1ma_db",
+      "psrr-dc:ff_-40c_2.97v:psrr_1khz_50ma_db",
+      "psrr-dc:ff_-40c_3.30v:psrr_100khz_1ma_db",
+      "psrr-dc:ff_-40c_3.30v:psrr_100khz_50ma_db",
+      "psrr-dc:ff_-40c_3.30v:psrr_1khz_1ma_db",
+      "psrr-dc:ff_-40c_3.30v:psrr_1khz_50ma_db",
+      "psrr-dc:ff_-40c_3.63v:psrr_100khz_1ma_db",
+      "psrr-dc:ff_-40c_3.63v:psrr_100khz_50ma_db",
+      "psrr-dc:ff_-40c_3.63v:psrr_1khz_1ma_db",
+      "psrr-dc:ff_-40c_3.63v:psrr_1khz_50ma_db",
+      "psrr-dc:ff_125c_2.97v:psrr_100khz_1ma_db",
+      "psrr-dc:ff_125c_2.97v:psrr_100khz_50ma_db",
+      "psrr-dc:ff_125c_2.97v:psrr_1khz_1ma_db",
+      "psrr-dc:ff_125c_2.97v:psrr_1khz_50ma_db",
+      "psrr-dc:ff_125c_3.30v:psrr_100khz_1ma_db",
+      "psrr-dc:ff_125c_3.30v:psrr_100khz_50ma_db",
+      "psrr-dc:ff_125c_3.30v:psrr_1khz_1ma_db",
+      "psrr-dc:ff_125c_3.30v:psrr_1khz_50ma_db",
+      "psrr-dc:ff_125c_3.63v:psrr_100khz_1ma_db",
+      "psrr-dc:ff_125c_3.63v:psrr_100khz_50ma_db",
+      "psrr-dc:ff_125c_3.63v:psrr_1khz_1ma_db",
+      "psrr-dc:ff_125c_3.63v:psrr_1khz_50ma_db",
+      "psrr-dc:ff_27c_2.97v:psrr_100khz_1ma_db",
+      "psrr-dc:ff_27c_2.97v:psrr_100khz_50ma_db",
+      "psrr-dc:ff_27c_2.97v:psrr_1khz_1ma_db",
+      "psrr-dc:ff_27c_2.97v:psrr_1khz_50ma_db",
+      "psrr-dc:ff_27c_3.30v:psrr_100khz_1ma_db",
+      "psrr-dc:ff_27c_3.30v:psrr_100khz_50ma_db",
+      "psrr-dc:ff_27c_3.30v:psrr_1khz_1ma_db",
+      "psrr-dc:ff_27c_3.30v:psrr_1khz_50ma_db",
+      "psrr-dc:ff_27c_3.63v:psrr_100khz_1ma_db",
+      "psrr-dc:ff_27c_3.63v:psrr_100khz_50ma_db",
+      "psrr-dc:ff_27c_3.63v:psrr_1khz_1ma_db",
+      "psrr-dc:ff_27c_3.63v:psrr_1khz_50ma_db",
+      "psrr-dc:fs_-40c_2.97v:psrr_100khz_1ma_db",
+      "psrr-dc:fs_-40c_2.97v:psrr_100khz_50ma_db",
+      "psrr-dc:fs_-40c_2.97v:psrr_1khz_1ma_db",
+      "psrr-dc:fs_-40c_2.97v:psrr_1khz_50ma_db",
+      "psrr-dc:fs_-40c_3.30v:psrr_100khz_1ma_db",
+      "psrr-dc:fs_-40c_3.30v:psrr_100khz_50ma_db",
+      "psrr-dc:fs_-40c_3.30v:psrr_1khz_1ma_db",
+      "psrr-dc:fs_-40c_3.30v:psrr_1khz_50ma_db",
+      "psrr-dc:fs_-40c_3.63v:psrr_100khz_1ma_db",
+      "psrr-dc:fs_-40c_3.63v:psrr_100khz_50ma_db",
+      "psrr-dc:fs_-40c_3.63v:psrr_1khz_1ma_db",
+      "psrr-dc:fs_-40c_3.63v:psrr_1khz_50ma_db",
+      "psrr-dc:fs_125c_2.97v:psrr_100khz_1ma_db",
+      "psrr-dc:fs_125c_2.97v:psrr_100khz_50ma_db",
+      "psrr-dc:fs_125c_2.97v:psrr_1khz_1ma_db",
+      "psrr-dc:fs_125c_2.97v:psrr_1khz_50ma_db",
+      "psrr-dc:fs_125c_3.30v:psrr_100khz_1ma_db",
+      "psrr-dc:fs_125c_3.30v:psrr_100khz_50ma_db",
+      "psrr-dc:fs_125c_3.30v:psrr_1khz_1ma_db",
+      "psrr-dc:fs_125c_3.30v:psrr_1khz_50ma_db",
+      "psrr-dc:fs_125c_3.63v:psrr_100khz_1ma_db",
+      "psrr-dc:fs_125c_3.63v:psrr_100khz_50ma_db",
+      "psrr-dc:fs_125c_3.63v:psrr_1khz_1ma_db",
+      "psrr-dc:fs_125c_3.63v:psrr_1khz_50ma_db",
+      "psrr-dc:fs_27c_2.97v:psrr_100khz_1ma_db",
+      "psrr-dc:fs_27c_2.97v:psrr_100khz_50ma_db",
+      "psrr-dc:fs_27c_2.97v:psrr_1khz_1ma_db",
+      "psrr-dc:fs_27c_2.97v:psrr_1khz_50ma_db",
+      "psrr-dc:fs_27c_3.30v:psrr_100khz_1ma_db",
+      "psrr-dc:fs_27c_3.30v:psrr_100khz_50ma_db",
+      "psrr-dc:fs_27c_3.30v:psrr_1khz_1ma_db",
+      "psrr-dc:fs_27c_3.30v:psrr_1khz_50ma_db",
+      "psrr-dc:fs_27c_3.63v:psrr_100khz_1ma_db",
+      "psrr-dc:fs_27c_3.63v:psrr_100khz_50ma_db",
+      "psrr-dc:fs_27c_3.63v:psrr_1khz_1ma_db",
+      "psrr-dc:fs_27c_3.63v:psrr_1khz_50ma_db",
+      "psrr-dc:sf_-40c_2.97v:psrr_100khz_1ma_db",
+      "psrr-dc:sf_-40c_2.97v:psrr_100khz_50ma_db",
+      "psrr-dc:sf_-40c_2.97v:psrr_1khz_1ma_db",
+      "psrr-dc:sf_-40c_2.97v:psrr_1khz_50ma_db",
+      "psrr-dc:sf_-40c_3.30v:psrr_100khz_1ma_db",
+      "psrr-dc:sf_-40c_3.30v:psrr_100khz_50ma_db",
+      "psrr-dc:sf_-40c_3.30v:psrr_1khz_1ma_db",
+      "psrr-dc:sf_-40c_3.30v:psrr_1khz_50ma_db",
+      "psrr-dc:sf_-40c_3.63v:psrr_100khz_1ma_db",
+      "psrr-dc:sf_-40c_3.63v:psrr_100khz_50ma_db",
+      "psrr-dc:sf_-40c_3.63v:psrr_1khz_1ma_db",
+      "psrr-dc:sf_-40c_3.63v:psrr_1khz_50ma_db",
+      "psrr-dc:sf_125c_2.97v:psrr_100khz_1ma_db",
+      "psrr-dc:sf_125c_2.97v:psrr_100khz_50ma_db",
+      "psrr-dc:sf_125c_2.97v:psrr_1khz_1ma_db",
+      "psrr-dc:sf_125c_2.97v:psrr_1khz_50ma_db",
+      "psrr-dc:sf_125c_3.30v:psrr_100khz_1ma_db",
+      "psrr-dc:sf_125c_3.30v:psrr_100khz_50ma_db",
+      "psrr-dc:sf_125c_3.30v:psrr_1khz_1ma_db",
+      "psrr-dc:sf_125c_3.30v:psrr_1khz_50ma_db",
+      "psrr-dc:sf_125c_3.63v:psrr_100khz_1ma_db",
+      "psrr-dc:sf_125c_3.63v:psrr_100khz_50ma_db",
+      "psrr-dc:sf_125c_3.63v:psrr_1khz_1ma_db",
+      "psrr-dc:sf_125c_3.63v:psrr_1khz_50ma_db",
+      "psrr-dc:sf_27c_2.97v:psrr_100khz_1ma_db",
+      "psrr-dc:sf_27c_2.97v:psrr_100khz_50ma_db",
+      "psrr-dc:sf_27c_2.97v:psrr_1khz_1ma_db",
+      "psrr-dc:sf_27c_2.97v:psrr_1khz_50ma_db",
+      "psrr-dc:sf_27c_3.30v:psrr_100khz_1ma_db",
+      "psrr-dc:sf_27c_3.30v:psrr_100khz_50ma_db",
+      "psrr-dc:sf_27c_3.30v:psrr_1khz_1ma_db",
+      "psrr-dc:sf_27c_3.30v:psrr_1khz_50ma_db",
+      "psrr-dc:sf_27c_3.63v:psrr_100khz_1ma_db",
+      "psrr-dc:sf_27c_3.63v:psrr_100khz_50ma_db",
+      "psrr-dc:sf_27c_3.63v:psrr_1khz_1ma_db",
+      "psrr-dc:sf_27c_3.63v:psrr_1khz_50ma_db",
+      "psrr-dc:ss_-40c_2.97v:psrr_100khz_1ma_db",
+      "psrr-dc:ss_-40c_2.97v:psrr_100khz_50ma_db",
+      "psrr-dc:ss_-40c_2.97v:psrr_1khz_1ma_db",
+      "psrr-dc:ss_-40c_2.97v:psrr_1khz_50ma_db",
+      "psrr-dc:ss_-40c_3.30v:psrr_100khz_1ma_db",
+      "psrr-dc:ss_-40c_3.30v:psrr_100khz_50ma_db",
+      "psrr-dc:ss_-40c_3.30v:psrr_1khz_1ma_db",
+      "psrr-dc:ss_-40c_3.30v:psrr_1khz_50ma_db",
+      "psrr-dc:ss_-40c_3.63v:psrr_100khz_1ma_db",
+      "psrr-dc:ss_-40c_3.63v:psrr_100khz_50ma_db",
+      "psrr-dc:ss_-40c_3.63v:psrr_1khz_1ma_db",
+      "psrr-dc:ss_-40c_3.63v:psrr_1khz_50ma_db",
+      "psrr-dc:ss_125c_2.97v:psrr_100khz_1ma_db",
+      "psrr-dc:ss_125c_2.97v:psrr_100khz_50ma_db",
+      "psrr-dc:ss_125c_2.97v:psrr_1khz_1ma_db",
+      "psrr-dc:ss_125c_2.97v:psrr_1khz_50ma_db",
+      "psrr-dc:ss_125c_3.30v:psrr_100khz_1ma_db",
+      "psrr-dc:ss_125c_3.30v:psrr_100khz_50ma_db",
+      "psrr-dc:ss_125c_3.30v:psrr_1khz_1ma_db",
+      "psrr-dc:ss_125c_3.30v:psrr_1khz_50ma_db",
+      "psrr-dc:ss_125c_3.63v:psrr_100khz_1ma_db",
+      "psrr-dc:ss_125c_3.63v:psrr_100khz_50ma_db",
+      "psrr-dc:ss_125c_3.63v:psrr_1khz_1ma_db",
+      "psrr-dc:ss_125c_3.63v:psrr_1khz_50ma_db",
+      "psrr-dc:ss_27c_2.97v:psrr_100khz_1ma_db",
+      "psrr-dc:ss_27c_2.97v:psrr_100khz_50ma_db",
+      "psrr-dc:ss_27c_2.97v:psrr_1khz_1ma_db",
+      "psrr-dc:ss_27c_2.97v:psrr_1khz_50ma_db",
+      "psrr-dc:ss_27c_3.30v:psrr_100khz_1ma_db",
+      "psrr-dc:ss_27c_3.30v:psrr_100khz_50ma_db",
+      "psrr-dc:ss_27c_3.30v:psrr_1khz_1ma_db",
+      "psrr-dc:ss_27c_3.30v:psrr_1khz_50ma_db",
+      "psrr-dc:ss_27c_3.63v:psrr_100khz_1ma_db",
+      "psrr-dc:ss_27c_3.63v:psrr_100khz_50ma_db",
+      "psrr-dc:ss_27c_3.63v:psrr_1khz_1ma_db",
+      "psrr-dc:ss_27c_3.63v:psrr_1khz_50ma_db",
+      "psrr-dc:tt_-40c_2.97v:psrr_100khz_1ma_db",
+      "psrr-dc:tt_-40c_2.97v:psrr_100khz_50ma_db",
+      "psrr-dc:tt_-40c_2.97v:psrr_1khz_1ma_db",
+      "psrr-dc:tt_-40c_2.97v:psrr_1khz_50ma_db",
+      "psrr-dc:tt_-40c_3.30v:psrr_100khz_1ma_db",
+      "psrr-dc:tt_-40c_3.30v:psrr_100khz_50ma_db",
+      "psrr-dc:tt_-40c_3.30v:psrr_1khz_1ma_db",
+      "psrr-dc:tt_-40c_3.30v:psrr_1khz_50ma_db",
+      "psrr-dc:tt_-40c_3.63v:psrr_100khz_1ma_db",
+      "psrr-dc:tt_-40c_3.63v:psrr_100khz_50ma_db",
+      "psrr-dc:tt_-40c_3.63v:psrr_1khz_1ma_db",
+      "psrr-dc:tt_-40c_3.63v:psrr_1khz_50ma_db",
+      "psrr-dc:tt_125c_2.97v:psrr_100khz_1ma_db",
+      "psrr-dc:tt_125c_2.97v:psrr_100khz_50ma_db",
+      "psrr-dc:tt_125c_2.97v:psrr_1khz_1ma_db",
+      "psrr-dc:tt_125c_2.97v:psrr_1khz_50ma_db",
+      "psrr-dc:tt_125c_3.30v:psrr_100khz_1ma_db",
+      "psrr-dc:tt_125c_3.30v:psrr_100khz_50ma_db",
+      "psrr-dc:tt_125c_3.30v:psrr_1khz_1ma_db",
+      "psrr-dc:tt_125c_3.30v:psrr_1khz_50ma_db",
+      "psrr-dc:tt_125c_3.63v:psrr_100khz_1ma_db",
+      "psrr-dc:tt_125c_3.63v:psrr_100khz_50ma_db",
+      "psrr-dc:tt_125c_3.63v:psrr_1khz_1ma_db",
+      "psrr-dc:tt_125c_3.63v:psrr_1khz_50ma_db",
+      "psrr-dc:tt_27c_2.97v:psrr_100khz_1ma_db",
+      "psrr-dc:tt_27c_2.97v:psrr_100khz_50ma_db",
+      "psrr-dc:tt_27c_2.97v:psrr_1khz_1ma_db",
+      "psrr-dc:tt_27c_2.97v:psrr_1khz_50ma_db",
+      "psrr-dc:tt_27c_3.30v:psrr_100khz_1ma_db",
+      "psrr-dc:tt_27c_3.30v:psrr_100khz_50ma_db",
+      "psrr-dc:tt_27c_3.30v:psrr_1khz_1ma_db",
+      "psrr-dc:tt_27c_3.30v:psrr_1khz_50ma_db",
+      "psrr-dc:tt_27c_3.63v:psrr_100khz_1ma_db",
+      "psrr-dc:tt_27c_3.63v:psrr_100khz_50ma_db",
+      "psrr-dc:tt_27c_3.63v:psrr_1khz_1ma_db",
+      "psrr-dc:tt_27c_3.63v:psrr_1khz_50ma_db"
+    ],
+    "skipped": [],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": [],
+    "measurements_declared": 6,
+    "measurements_with_limits": 4
+  },
+  "measurements": [
+    {
+      "name": "psrr_1khz_1ma_db",
+      "unit": "dB",
+      "limits": {
+        "min": 50
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "fs_125c_2.97v",
+        "value": 20.15451,
+        "margin": -29.84549
+      },
+      "spec_row": "psrr"
+    },
+    {
+      "name": "psrr_100khz_1ma_db",
+      "unit": "dB",
+      "limits": {
+        "min": 20
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "fs_-40c_3.63v",
+        "value": 31.84483,
+        "margin": 11.844830000000002
+      },
+      "spec_row": "psrr"
+    },
+    {
+      "name": "psrr_1khz_50ma_db",
+      "unit": "dB",
+      "limits": {
+        "min": 50
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "fs_125c_2.97v",
+        "value": 20.32364,
+        "margin": -29.67636
+      },
+      "spec_row": "psrr"
+    },
+    {
+      "name": "psrr_100khz_50ma_db",
+      "unit": "dB",
+      "limits": {
+        "min": 20
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "fs_-40c_2.97v",
+        "value": 10.22899,
+        "margin": -9.77101
+      },
+      "spec_row": "psrr"
+    },
+    {
+      "name": "vout_seed_1ma_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt_-40c_2.97v",
+        "value": 1.800318,
+        "margin": null
+      }
+    },
+    {
+      "name": "vout_seed_50ma_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt_-40c_2.97v",
+        "value": 1.798859,
+        "margin": null
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt_-40c_2.97v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 22.50968,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.49032
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 32.06735,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 12.067349999999998
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 22.55826,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.44174
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 10.46522,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -9.53478
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800318,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798859,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_-40c_3.30v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 23.66975,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.33025
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 32.01094,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 12.010939999999998
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 23.74753,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.25247
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 10.99604,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -9.00396
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800384,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798963,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_-40c_3.63v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 24.64061,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -25.35939
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 31.96382,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 11.963819999999998
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 24.73395,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -25.26605
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.64637,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.35363
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800461,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.799043,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_27c_2.97v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 21.68679,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.31321
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 33.56932,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 13.569319999999998
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 21.75841,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.24159
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.0848,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.9152
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800475,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798703,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_27c_3.30v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 22.74121,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.25879
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 33.53645,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 13.536450000000002
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 22.85008,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.14992
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.17567,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.82433
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800564,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798814,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_27c_3.63v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 23.62856,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.37144
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 33.51024,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 13.510240000000003
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 23.75767,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.24233
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.42772,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.57228
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800674,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798898,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_125c_2.97v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 20.55939,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -29.44061
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 35.54282,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 15.542819999999999
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 20.70349,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -29.29651
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 12.27895,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -7.72105
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800788,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798412,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_125c_3.30v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 21.56748,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.43252
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 35.53414,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 15.53414
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 21.75483,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.24517
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 12.06208,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -7.93792
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800932,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798542,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "tt_125c_3.63v",
+      "process": "tt",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 22.41345,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.58655
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 35.52901,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 15.52901
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 22.62477,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.37523
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.98477,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.01523
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.801119,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798634,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_-40c_2.97v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 22.71025,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.28975
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 32.0286,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 12.028599999999997
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 22.74805,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.25195
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 10.69626,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -9.30374
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800269,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798794,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_-40c_3.30v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 23.89153,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.10847
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 31.97426,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 11.974260000000001
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 23.96012,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.03988
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.22641,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.77359
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800334,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.7989,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_-40c_3.63v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 24.88707,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -25.11293
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 31.92856,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 11.928560000000001
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 24.97166,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -25.02834
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.88866,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.11134
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800407,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798981,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_27c_2.97v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 21.83366,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.16634
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 33.55196,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 13.551960000000001
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 21.89362,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.10638
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.34454,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.65546
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800418,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798631,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_27c_3.30v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 22.90728,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.09272
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 33.54033,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 13.540329999999997
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 23.00701,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.99299
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.42,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.58
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800505,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798744,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_27c_3.63v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 23.82092,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.17908
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 33.51789,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 13.517890000000001
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 23.94134,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.05866
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.6654,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.3346
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800608,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798828,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_125c_2.97v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 20.65628,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -29.34372
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 35.56731,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 15.567309999999999
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 20.7876,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -29.2124
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 12.59275,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -7.4072499999999994
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800713,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798344,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_125c_3.30v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 21.68509,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.31491
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 35.56321,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 15.563209999999998
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 21.86238,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.13762
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 12.36118,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -7.638820000000001
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800848,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798472,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ss_125c_3.63v",
+      "process": "ss",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 22.56119,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.43881
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 35.56233,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 15.562330000000003
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 22.76287,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.23713
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 12.26906,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -7.73094
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.801021,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798564,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_-40c_2.97v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 22.44133,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.55867
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 32.10524,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 12.105240000000002
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 22.49524,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.50476
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 10.28168,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -9.71832
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800375,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798932,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_-40c_3.30v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 23.60109,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.39891
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 32.0436,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 12.043599999999998
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 23.68273,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.31727
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 10.85212,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -9.14788
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800444,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.799036,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_-40c_3.63v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 24.57495,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -25.42505
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 31.99027,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 11.990269999999999
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 24.67177,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -25.32823
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.53387,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.46613
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800528,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.799117,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_27c_2.97v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 21.65513,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.34487
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 33.5714,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 13.571399999999997
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 21.73212,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.26788
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 10.83464,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -9.16536
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800543,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798782,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_27c_3.30v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 22.70875,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.29125
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 33.53215,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 13.532150000000001
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 22.82113,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.17887
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 10.96519,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -9.03481
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800639,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798894,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_27c_3.63v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 23.59773,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.40227
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 33.49842,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 13.498420000000003
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 23.73011,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.26989
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.25618,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.74382
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.80076,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798979,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_125c_2.97v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 20.5569,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -29.4431
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 35.52051,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 15.520510000000002
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 20.70691,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -29.29309
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.95722,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.04278
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.80088,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798461,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_125c_3.30v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 21.56232,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.43768
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 35.50637,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 15.506369999999997
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 21.7536,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.2464
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.76258,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.23742
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.80104,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798603,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "ff_125c_3.63v",
+      "process": "ff",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 22.40804,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.59196
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 35.49392,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 15.493920000000003
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 22.62343,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.37657
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.71457,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.28543
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.801251,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798703,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_-40c_2.97v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 22.99902,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.00098
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 32.09037,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 12.09037
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 23.0308,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.9692
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 10.7073,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -9.2927
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800284,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798819,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_-40c_3.30v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 24.10889,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -25.89111
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 32.03152,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 12.03152
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 24.17322,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -25.82678
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.27405,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.72595
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800348,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798926,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "solver_diagnostic",
+          "message": "Warning: Dynamic gmin stepping failed"
+        }
+      ]
+    },
+    {
+      "corner_id": "sf_-40c_3.63v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 25.0348,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -24.9652
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 31.9833,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 11.9833
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 25.11671,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -24.88329
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.93667,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.06333
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.80042,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.799009,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_27c_2.97v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 22.11923,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.88077
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 33.57186,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 13.571860000000001
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 22.17128,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.82872
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.22847,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.77153
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800433,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798663,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_27c_3.30v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 23.12619,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.87381
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 33.55733,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 13.55733
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 23.21948,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.78052
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.34769,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.65231
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800518,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798778,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_27c_3.63v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 23.97293,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.02707
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 33.52997,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 13.529969999999999
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 24.0885,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -25.9115
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.61707,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.38293
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800617,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798865,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_125c_2.97v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 20.95248,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -29.04752
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 35.56088,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 15.560879999999997
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 21.07217,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.92783
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 12.38036,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -7.61964
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800722,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798396,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_125c_3.30v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 21.91771,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.08229
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 35.55002,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 15.550020000000004
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 22.08438,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.91562
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 12.1796,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -7.820399999999999
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800851,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798526,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "sf_125c_3.63v",
+      "process": "sf",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 22.72664,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.27336
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 35.54342,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 15.543419999999998
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 22.91937,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.08063
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 12.1138,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -7.8862000000000005
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.801013,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798621,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_-40c_2.97v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 21.99046,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.00954
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 32.01468,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 12.014679999999998
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 22.05647,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.94353
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 10.22899,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -9.77101
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800355,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798895,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_-40c_3.30v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 23.20559,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.79441
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 31.99121,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 11.991209999999999
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 23.29799,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.70201
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 10.71829,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -9.28171
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800425,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798997,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "solver_diagnostic",
+          "message": "Warning: Dynamic gmin stepping failed"
+        }
+      ]
+    },
+    {
+      "corner_id": "fs_-40c_3.63v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 24.22673,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -25.77327
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 31.84483,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 11.844830000000002
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 24.33057,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -25.66943
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.35072,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.64928
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800507,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.799075,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_27c_2.97v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 21.23196,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.76804
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 33.54676,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 13.546759999999999
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 21.32415,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.67585
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 10.94473,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -9.05527
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800523,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798738,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_27c_3.30v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 22.33765,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.66235
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 33.51609,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 13.516089999999998
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 22.46336,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.53664
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.00503,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.99497
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800619,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798847,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_27c_3.63v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 23.26868,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.73132
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 33.49098,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 13.49098
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 23.41232,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -26.58768
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.23763,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.76237
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800743,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798927,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_125c_2.97v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 20.15451,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -29.84549
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 35.48844,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 15.488439999999997
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 20.32364,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -29.67636
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 12.17827,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -7.8217300000000005
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.800848,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798374,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_125c_3.30v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 21.20705,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.79295
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 35.52003,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 15.520029999999998
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 21.41708,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -28.58292
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.94525,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.05475
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.801016,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798513,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "corner_id": "fs_125c_3.63v",
+      "process": "fs",
+      "supply_v": {
+        "vvin": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "measurements": [
+        {
+          "name": "psrr_1khz_1ma_db",
+          "value": 22.09242,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.90758
+        },
+        {
+          "name": "psrr_100khz_1ma_db",
+          "value": 35.5176,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "pass",
+          "margin": 15.517600000000002
+        },
+        {
+          "name": "psrr_1khz_50ma_db",
+          "value": 22.3243,
+          "unit": "dB",
+          "limits": {
+            "min": 50
+          },
+          "status": "fail",
+          "margin": -27.6757
+        },
+        {
+          "name": "psrr_100khz_50ma_db",
+          "value": 11.8567,
+          "unit": "dB",
+          "limits": {
+            "min": 20
+          },
+          "status": "fail",
+          "margin": -8.1433
+        },
+        {
+          "name": "vout_seed_1ma_v",
+          "value": 1.801237,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vout_seed_50ma_v",
+          "value": 1.798608,
+          "unit": "V",
+          "limits": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "solver_diagnostic",
+          "message": "Warning: Dynamic gmin stepping failed"
+        }
+      ]
+    }
+  ]
+}

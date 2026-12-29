@@ -191,8 +191,13 @@ class Item5Envelopes(unittest.TestCase):
             for citation in item["citations_graded"] if citation["status"] == "met"
             for row in citation["rows"]
         }
-        self.assertIn("current-limit-electrical", met)
-        self.assertIn("output", met)
+        # #1069: the cited record fails on solver diagnostics at 6 of 45
+        # corners, so neither mapped row is credited; the mapping is unchanged.
+        cited = [c for c in item["citations_graded"] if "current-limit-electrical" in c["rows"]]
+        self.assertEqual([set(c["rows"]) for c in cited], [{"current-limit-electrical", "output"}])
+        self.assertEqual([c["status"] for c in cited], ["unmet"])
+        self.assertNotIn("current-limit-electrical", met)
+        self.assertNotIn("output", met)
         self.assertNotIn("current-limit", met)
         gaps = {gap["id"] for gap in item["detail"]["declared_gaps"]}
         self.assertIn("current-limit", gaps)
