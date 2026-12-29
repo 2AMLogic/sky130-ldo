@@ -88,6 +88,7 @@ from _klt_sim import (
     assert_klt_read_the_pinned_pdk as _shared_assert_pdk,
     CAPACITY_RETRY_BUDGET_S,
     klt_binary as _shared_klt_binary,
+    nonterminal_job,
     run_klt_sim,
 )
 
@@ -249,7 +250,7 @@ def klt_binary() -> str:
 
 def run_klt_batch(
     request_path: Path, outdir: Path, pdk_root: Path, launch_attaches: int = 0,
-    stop: threading.Event | None = None,
+    stop: threading.Event | None = None, caller_owns_capacity_wait: bool = False,
 ) -> tuple[dict, dict]:
     """`klt sim --backend batch` via the shared helper, with fleet-cap retry
     (see `_klt_sim.run_klt_sim`); never replaced by a local run."""
@@ -257,6 +258,7 @@ def run_klt_batch(
         request_path, outdir, "batch", pdk_root,
         klt_exe=klt_binary(), error_cls=HarnessError, retry_capacity=True,
         launch_attaches=launch_attaches, stop=stop,
+        caller_owns_capacity_wait=caller_owns_capacity_wait,
     )
 
 
@@ -283,10 +285,12 @@ def run_batch(
     """Submit the requests and reassemble results in matrix order.
 
     With `concurrency` 1 (default) each request is submitted only after the
-    previous one was accepted. Above 1, at most that many are in flight and
-    each response is validated as it arrives. The first failure stops any
-    further submission; requests already in flight are waited for so their job
-    ids are reported. Results are assembled in matrix order.
+    previous one was accepted. Above 1, at most that many are in flight, each
+    validated by its own worker, and capacity waiting moves from klt
+    (`capacity_wait_s` 0 in the request) to the caller so it can be stopped.
+    The first failure stops any further launch; requests already in flight are
+    waited for, and every failure and outstanding job is reported. Results are
+    assembled in matrix order.
     """
     by_id: dict[str, dict] = {}
     endpoint_parts: dict[str, list[dict]] = {}
@@ -302,7 +306,8 @@ def run_batch(
     def submit(item) -> tuple[dict, dict]:
         group, request_path, _ = item
         return run_klt_batch(
-            request_path, run_dir / "klt-out" / group.key, pdk.root, launch_attaches, stop
+            request_path, run_dir / "klt-out" / group.key, pdk.root, launch_attaches, stop,
+            caller_owns_capacity_wait=concurrency > 1,
         )
 
     accepted: dict[int, tuple] = {}
@@ -331,58 +336,81 @@ def run_batch(
             res, lg = normalize_startup_response(exp, group, response, outdir, timeout)
         else:
             res, lg = normalize_batch_response(exp, group, response, outdir, timeout)
-        for r in res:
-            for tr in r.get("ramp_monotonicity") or []:
-                p = tr.pop("_trace_path", None)  # harness-internal; never recorded
-                if p:
-                    traces.setdefault(r["corner_id"], []).append((tr["trace_file"], Path(p)))
         accepted[index] = (meta, info, res, lg)
 
-    def failed(index: int, exc: HarnessError) -> HarnessError:
-        return HarnessError(
-            f"{exc}\n  request {prepared[index][0].key} failed; no evidence record written, "
-            f"no local fallback\n  remote job id(s) from other requests: "
-            f"{', '.join(jobs) if jobs else 'none'}"
+    # (request index, error, job ids of its response), in the order they happened.
+    failures: list[tuple[int, Exception, list[str]]] = []
+    record_lock = threading.Lock()
+
+    def run_one(index: int, item) -> None:
+        """Submit and validate one request. A failure sets `stop` here, in the
+        worker, so it is visible before anything else can be launched."""
+        meta: dict = {}
+        response: dict = {}
+        try:
+            response, meta = submit(item)
+            accept(index, response, meta)
+        except Exception as exc:
+            if getattr(exc, "not_submitted", False) and stop.is_set():
+                return
+            still_running = nonterminal_job(response)
+            if still_running:
+                exc.outstanding_jobs = [still_running]
+            with record_lock:
+                failures.append((index, exc, list(meta.get("job_ids_seen") or [])))
+                stop.set()
+
+    def failure_report() -> HarnessError:
+        index, exc, _ = failures[0]
+        lines = [f"{exc}\n  request {prepared[index][0].key} failed; no evidence record written, "
+                 "no local fallback"]
+        lines += [f"  request {prepared[i][0].key} also failed: {e}" for i, e, _ in failures[1:]]
+        lines += [
+            f"  MAY STILL BE RUNNING: request {prepared[i][0].key}, job {job} "
+            f"(collect with: klt sim {prepared[i][1]} --backend batch --attach {job})"
+            for i, e, _ in failures for job in getattr(e, "outstanding_jobs", [])
+        ]
+        others = list(dict.fromkeys(jobs + [j for _, _, ids in failures for j in ids]))
+        lines.append(
+            f"  remote job id(s) from other requests: {', '.join(others) if others else 'none'}"
         )
+        return HarnessError("\n".join(lines))
 
     if concurrency <= 1:
         for index, item in enumerate(prepared):
-            try:
-                accept(index, *submit(item))
-            except HarnessError as exc:
-                raise failed(index, exc) from exc
+            run_one(index, item)
+            if failures:
+                break
     else:
+        for _, request_path, request in prepared:
+            request["batch"] = {**request.get("batch", {}), "capacity_wait_s": 0}
+            request_path.write_text(json.dumps(request, indent=2, sort_keys=True) + "\n")
         waiting = iter(enumerate(prepared))
-        first: tuple[int, HarnessError] | None = None
         with ThreadPoolExecutor(max_workers=concurrency) as pool:
-            in_flight = {pool.submit(submit, item): i for i, item in islice(waiting, concurrency)}
+            in_flight = {pool.submit(run_one, i, item) for i, item in islice(waiting, concurrency)}
             try:
                 while in_flight:
-                    finished, _ = wait(in_flight, return_when=FIRST_COMPLETED)
-                    for future in sorted(finished, key=in_flight.get):
-                        index = in_flight.pop(future)
-                        try:
-                            response, meta = future.result()
-                            if first is None:
-                                accept(index, response, meta)
-                            else:
-                                jobs.extend(j for j in meta["job_ids_seen"] if j not in jobs)
-                        except HarnessError as exc:
-                            if first is None:
-                                first = (index, exc)
-                                stop.set()
-                    if first is None:
-                        for i, item in islice(waiting, concurrency - len(in_flight)):
-                            in_flight[pool.submit(submit, item)] = i
+                    finished, in_flight = wait(in_flight, return_when=FIRST_COMPLETED)
+                    for future in finished:
+                        future.result()
+                    if not stop.is_set():
+                        in_flight |= {
+                            pool.submit(run_one, i, item)
+                            for i, item in islice(waiting, concurrency - len(in_flight))
+                        }
             finally:
                 stop.set()
-        if first is not None:
-            raise failed(*first) from first[1]
+    if failures:
+        raise failure_report() from failures[0][1]
 
     for index, (group, request_path, request) in enumerate(prepared):
         outdir = run_dir / "klt-out" / group.key
         meta, info, res, lg = accepted[index]
         for r in res:
+            for tr in r.get("ramp_monotonicity") or []:
+                p = tr.pop("_trace_path", None)  # harness-internal; never recorded
+                if p:
+                    traces.setdefault(r["corner_id"], []).append((tr["trace_file"], Path(p)))
             if endpoint_mode or ac_mode:
                 endpoint_parts.setdefault(r["corner"].id, []).append(r)
                 continue

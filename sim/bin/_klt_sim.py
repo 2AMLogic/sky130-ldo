@@ -59,8 +59,16 @@ CAPACITY_RETRY_BUDGET_S = 3 * 3600
 LAUNCH_UNKNOWN_CODE = "batch_launch_unknown"
 
 
-def _unknown_launch_job(proc: subprocess.CompletedProcess) -> str | None:
-    """The job id of klt's `batch_launch_unknown` error envelope, else None."""
+# klt's structured codes for a launch the fleet refused for capacity: the job
+# was not launched. Retried here only when the caller owns the capacity wait.
+CAPACITY_REFUSAL_CODES = ("batch_no_capacity", "batch_concurrency_cap")
+
+# Per-corner codes of a response klt returned while its job may still be running.
+NONTERMINAL_CODES = ("batch_poll_timeout", "batch_job_interrupted")
+
+
+def _error_envelope(proc: subprocess.CompletedProcess) -> dict:
+    """The `error` object of klt's JSON error envelope, else `{}`."""
     for text in (proc.stderr or "", proc.stdout or ""):
         start = text.find("{")
         if start < 0:
@@ -70,10 +78,29 @@ def _unknown_launch_job(proc: subprocess.CompletedProcess) -> str | None:
         except json.JSONDecodeError:
             continue
         error = body.get("error") if isinstance(body, dict) else None
-        if isinstance(error, dict) and error.get("code") == LAUNCH_UNKNOWN_CODE:
-            job = error.get("job_id")
-            if isinstance(job, str) and JOB_ID_RE.fullmatch(job):
-                return job
+        if isinstance(error, dict):
+            return error
+    return {}
+
+
+def _unknown_launch_job(proc: subprocess.CompletedProcess) -> str | None:
+    """The job id of klt's `batch_launch_unknown` error envelope, else None."""
+    error = _error_envelope(proc)
+    job = error.get("job_id")
+    if error.get("code") == LAUNCH_UNKNOWN_CODE and isinstance(job, str) and JOB_ID_RE.fullmatch(job):
+        return job
+    return None
+
+
+def nonterminal_job(response: dict) -> str | None:
+    """The job id of a response reporting a job that may still be running
+    (klt's poll timeout or interruption, returned as per-corner errors)."""
+    corners = response.get("corners")
+    for corner in corners if isinstance(corners, list) else []:
+        for diagnostic in _as_dict(corner).get("diagnostics") or []:
+            if _as_dict(diagnostic).get("code") in NONTERMINAL_CODES:
+                remote = _as_dict(_as_dict(response.get("environment")).get("remote"))
+                return str(remote.get("job_id") or "(no job id reported)")
     return None
 
 
@@ -100,6 +127,7 @@ def run_klt_sim(
     require_corners: bool = True,
     launch_attaches: int = 0,
     stop: threading.Event | None = None,
+    caller_owns_capacity_wait: bool = False,
 ) -> tuple[dict, dict]:
     """Invoke `klt sim` once (never replaced by a local run) and return
     `(response, meta)`; the one shared copy of what five scripts re-implemented.
@@ -113,12 +141,16 @@ def run_klt_sim(
 
     `retry_capacity` retries ONLY a fleet-cap refusal (`CAPACITY_REFUSAL_TEXT`
     with no job id seen) every `CAPACITY_RETRY_BACKOFF_S` for at most
-    `CAPACITY_RETRY_BUDGET_S`. `launch_attaches` (default 0) recovers a
+    `CAPACITY_RETRY_BUDGET_S`. `caller_owns_capacity_wait` (the request asks klt
+    not to wait) also retries klt's structured `CAPACITY_REFUSAL_CODES`, so
+    that `stop` can end the wait. `launch_attaches` (default 0) recovers a
     request klt reported as `batch_launch_unknown`: up to that many
     `--attach <original job id>` calls, never a second launch. Each call's
     stdout/stderr and `launch-attempts.json` are kept in `outdir`. Once `stop`
-    is set, nothing further is launched or attached. Any other failure is
-    fatal and unretried.
+    is set, nothing further is launched or attached; an error raised for that
+    reason has `not_submitted` set. A response for a job that may still be
+    running does not count as collected by `--attach`, and the error then has
+    `outstanding_jobs`. Any other failure is fatal and unretried.
     `resolve_paths` makes `request_path`/`outdir` absolute (a relative `-o`
     breaks klt's per-corner cwd, klayout-tools#2892). Raises `error_cls`,
     keeping whatever stdout/stderr/job ids exist. `meta` is `returncode`,
@@ -159,11 +191,20 @@ def run_klt_sim(
 
     def capacity_refused(p: subprocess.CompletedProcess) -> bool:
         text = (p.stdout or "") + "\n" + (p.stderr or "")
-        return (
-            p.returncode != 0
-            and CAPACITY_REFUSAL_TEXT in text
-            and not JOB_ID_RE.search(text)
-        )
+        if p.returncode == 0:
+            return False
+        if caller_owns_capacity_wait and _error_envelope(p).get("code") in CAPACITY_REFUSAL_CODES:
+            return True
+        return CAPACITY_REFUSAL_TEXT in text and not JOB_ID_RE.search(text)
+
+    def collected(p: subprocess.CompletedProcess) -> bool:
+        body = _sim_response(p)
+        return body is not None and nonterminal_job(body) is None
+
+    def withheld(message: str) -> Exception:
+        error = error_cls(message)
+        error.not_submitted = True
+        return error
 
     history: list[dict] = []
 
@@ -184,7 +225,7 @@ def run_klt_sim(
     attaches = 0
     try:
         if stopped():
-            raise error_cls("not submitted: another request in this run already failed")
+            raise withheld("not submitted: another request in this run already failed")
         proc = launch()
         attempts, waited = 1, 0
         while True:
@@ -192,11 +233,11 @@ def run_klt_sim(
                 unknown_job = _unknown_launch_job(proc)
                 if unknown_job:
                     note(proc, "launch", "launch outcome unknown", unknown_job)
-            elif _sim_response(proc) is None:
+            elif not collected(proc):
                 note(proc, "attach", "not collected", unknown_job)
             if unknown_job:
                 # From here on only `--attach`: never a second launch.
-                if _sim_response(proc) is not None or attaches >= launch_attaches or stopped():
+                if collected(proc) or attaches >= launch_attaches or stopped():
                     break
                 print(
                     f"WARNING: klt sim launch outcome unknown for {request_path.name}; job "
@@ -210,8 +251,10 @@ def run_klt_sim(
                 attaches += 1
                 proc = launch(("--attach", unknown_job))
                 continue
-            if not (retry_capacity and capacity_refused(proc)) or stopped():
+            if not (retry_capacity and capacity_refused(proc)):
                 break
+            if stopped():
+                raise withheld("refused for fleet capacity; not resubmitted after another failure")
             if waited + CAPACITY_RETRY_BACKOFF_S > CAPACITY_RETRY_BUDGET_S:
                 raise error_cls(
                     f"klt sim ({backend}) refused for fleet capacity on all {attempts} "
@@ -220,7 +263,7 @@ def run_klt_sim(
                 )
             time.sleep(CAPACITY_RETRY_BACKOFF_S)
             if stopped():
-                break
+                raise withheld("refused for fleet capacity; not resubmitted after another failure")
             waited += CAPACITY_RETRY_BACKOFF_S
             attempts += 1
             proc = launch()
@@ -235,17 +278,19 @@ def run_klt_sim(
     except OSError as exc:
         raise error_cls(f"could not launch klt sim: {exc}") from exc
     if unknown_job:
-        collected = _sim_response(proc)
-        remote = _as_dict(_as_dict(_as_dict(collected).get("environment")).get("remote"))
-        if collected is None or remote.get("job_id") != unknown_job:
-            if collected is not None:
+        body = _sim_response(proc)
+        remote = _as_dict(_as_dict(_as_dict(body).get("environment")).get("remote"))
+        if not collected(proc) or remote.get("job_id") != unknown_job:
+            if collected(proc):
                 note(proc, "attach", "response names a different job", unknown_job)
-            raise error_cls(
+            error = error_cls(
                 f"klt sim ({backend}) launch outcome unknown: job {unknown_job} was not collected "
                 f"after {attaches} --attach call(s) and may still start. It was NOT relaunched. "
                 f"Collect it with: {' '.join(cmd)} --attach {unknown_job}\n"
                 + diag(proc.stdout, proc.stderr)
             )
+            error.outstanding_jobs = [unknown_job]
+            raise error
         if attaches:
             note(proc, "attach", "collected", unknown_job)
     if not proc.stdout.strip():

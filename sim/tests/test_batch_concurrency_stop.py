@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -17,7 +19,7 @@ class FirstFailureStopsSubmission(unittest.TestCase):
         started: list[str] = []
         stop_seen = threading.Event()
 
-        def fake(request_path, outdir, pdk_root, launch_attaches=0, stop=None):
+        def fake(request_path, outdir, pdk_root, launch_attaches=0, stop=None, **_):
             started.append(request_path.name)
             if request_path.name == "r0":
                 # Released only by the stop signal, so the order is fixed.
@@ -41,6 +43,109 @@ class FirstFailureStopsSubmission(unittest.TestCase):
         self.assertEqual(sorted(started), ["r0", "r1"])
         self.assertIn("request k1 failed", str(caught.exception))
         self.assertIn("klt-sim-aaaa", str(caught.exception))
+
+
+def _envelope(code, job):
+    error = {"error": {"code": code, "job_id": job, "message": f"Job {job}"}}
+    return subprocess.CompletedProcess(["klt"], 1, stdout="", stderr=json.dumps(error))
+
+
+class ConcurrentFailurePaths(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.tmp, True))
+        self.exp = corner_run.Experiment(dir=self.tmp / "startup", raw={"slug": "startup"})
+
+    def prepared(self, n):
+        return [(mock.Mock(key=f"k{i}"), self.tmp / f"r{i}", {}) for i in range(n)]
+
+    def run_batch(self, prepared, **kwargs):
+        with self.assertRaises(corner_run.HarnessError) as caught:
+            _batch_backend.run_batch(
+                self.exp, mock.Mock(root=self.tmp), {}, prepared, [], self.tmp, 1, False,
+                concurrency=2, **kwargs
+            )
+        return str(caught.exception)
+
+    def test_sibling_fails_while_a_response_is_being_validated(self):
+        started: list[str] = []
+        validating = threading.Event()
+        stops: list[threading.Event] = []
+
+        def fake(request_path, outdir, pdk_root, launch_attaches=0, stop=None, **_):
+            started.append(request_path.name)
+            outdir.mkdir(parents=True, exist_ok=True)
+            stops.append(stop)
+            if request_path.name == "r0":
+                return {}, {"job_ids_seen": []}
+            validating.wait(10)
+            raise corner_run.HarnessError("boom")
+
+        def validate(*args, **kwargs):
+            validating.set()
+            stops[0].wait(10)
+            raise corner_run.HarnessError("bad response")
+
+        with mock.patch.object(_batch_backend, "run_klt_batch", fake), \
+                mock.patch.object(_batch_backend, "_shared_assert_pdk", validate):
+            message = self.run_batch(self.prepared(6))
+        self.assertEqual(sorted(started), ["r0", "r1"])
+        self.assertIn("request k1 failed", message)
+        self.assertIn("request k0 also failed: bad response", message)
+
+    def test_capacity_wait_stops_when_a_sibling_fails(self):
+        launches: list[str] = []
+        sleeping = threading.Event()
+        stops: list[threading.Event] = []
+        real = _batch_backend.run_klt_batch
+
+        def spy(request_path, outdir, pdk_root, launch_attaches=0, stop=None, **kwargs):
+            stops.append(stop)
+            return real(request_path, outdir, pdk_root, launch_attaches, stop, **kwargs)
+
+        def run(cmd, **kwargs):
+            name = Path(cmd[2]).name
+            launches.append(name)
+            if name == "r0":
+                return _envelope("batch_no_capacity", "klt-sim-aaaa")
+            sleeping.wait(10)
+            return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="boom")
+
+        def sleep(_seconds):
+            sleeping.set()
+            stops[0].wait(10)
+
+        with mock.patch.object(_batch_backend, "run_klt_batch", spy), \
+                mock.patch.object(_batch_backend, "klt_binary", return_value="/fake/klt"), \
+                mock.patch.object(corner_run.subprocess, "run", run), \
+                mock.patch.object(corner_run.time, "sleep", sleep):
+            message = self.run_batch(self.prepared(4))
+        self.assertEqual(sorted(launches), ["r0", "r1"])
+        self.assertIn("request k1 failed", message)
+        request = json.loads((self.tmp / "r0").read_text())
+        self.assertEqual(request["batch"]["capacity_wait_s"], 0)
+
+    def test_every_outstanding_job_is_reported(self):
+        both = threading.Barrier(2, timeout=10)
+
+        def run(cmd, **kwargs):
+            both.wait()
+            job = "klt-sim-aaaa" if Path(cmd[2]).name == "r0" else "klt-sim-bbbb"
+            return _envelope("batch_launch_unknown", job)
+
+        with mock.patch.object(_batch_backend, "klt_binary", return_value="/fake/klt"), \
+                mock.patch.object(corner_run.subprocess, "run", run):
+            message = self.run_batch(self.prepared(2))
+        self.assertIn("request k0, job klt-sim-aaaa", message)
+        self.assertIn("request k1, job klt-sim-bbbb", message)
+
+
+class LaunchArgumentValidation(unittest.TestCase):
+    def test_out_of_range_values_are_refused(self):
+        for argv in (["--batch-concurrency", "0"], ["--batch-launch-attaches", "-1"]):
+            with self.subTest(argv=argv), mock.patch("sys.stderr"):
+                with self.assertRaises(SystemExit):
+                    corner_run.parse_args(argv)
 
 
 if __name__ == "__main__":

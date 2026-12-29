@@ -102,10 +102,13 @@ re-run at `7575d589` got no response before it was stopped.
 Both are off by default, were written after these records, are **not** the code
 that produced them, and have not been run against the fleet.
 
-- `--batch-concurrency N`: at most N requests in flight. The first failure
-  stops further submission.
+- `--batch-concurrency N` (N >= 1): at most N requests in flight. The first
+  failure stops further launches. Above 1, capacity waiting is done by the
+  runner rather than inside `klt` (`capacity_wait_s` 0 in the request, same
+  3 h budget) so that a failure can end it.
 - `--batch-launch-attaches N`: when klt reports `batch_launch_unknown`, try up
   to N `klt sim --attach <original job id>` calls. Nothing is ever relaunched.
+  A poll-timeout response does not count as collected.
 
 The `IC_SEED` `.nodeset` narrative carried in the current-limit record
 (issue #647, "solve with zero diagnostics") was measured before the DR-013 bias

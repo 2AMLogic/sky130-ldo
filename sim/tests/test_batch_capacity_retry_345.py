@@ -116,6 +116,21 @@ class CapacityRetry(unittest.TestCase):
         self.assertEqual(run.call_count, 3)
         self.assertIn(JOB, err)
 
+    def test_poll_timeout_response_is_not_collected(self):
+        running = done(2, json.dumps({
+            "corners": [{"diagnostics": [{"code": "batch_poll_timeout"}]}],
+            "environment": {"remote": {"job_id": JOB}},
+        }))
+        out, err, run, _ = self.run_with(
+            [done(1, "", UNKNOWN), running, done(0, COLLECTED)], launch_attaches=2
+        )
+        self.assertIsNone(err)
+        self.assertEqual(run.call_count, 3)
+
+        out, err, run, _ = self.run_with([done(1, "", UNKNOWN), running], launch_attaches=1)
+        self.assertIsNone(out)
+        self.assertIn(f"job {JOB} was not collected", err)
+
 
 if __name__ == "__main__":
     unittest.main()
