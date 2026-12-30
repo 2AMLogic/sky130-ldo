@@ -178,6 +178,17 @@ def csv_floats(value: str) -> list[float]:
     return [float(v) for v in csv_list(value)]
 
 
+def _int_at_least(minimum: int):
+    def parse(value: str) -> int:
+        number = int(value)
+        if number < minimum:
+            raise argparse.ArgumentTypeError(f"must be at least {minimum}, got {number}")
+        return number
+
+    parse.__name__ = "int"
+    return parse
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(
         description="PVT corner runner for sky130-ldo (see sim/README.md)"
@@ -223,6 +234,19 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "sim/pdk-smoke shape, the sim/load-transient window grid and the validated "
         "sim/dropout-vs-load cold-start crossing -- every other experiment is "
         "refused (see sim/README.md, \"Batch backend\")",
+    )
+    p.add_argument(
+        "--batch-concurrency",
+        type=_int_at_least(1),
+        default=1,
+        help="(batch only) number of klt sim requests in flight at once (default 1)",
+    )
+    p.add_argument(
+        "--batch-launch-attaches",
+        type=_int_at_least(0),
+        default=0,
+        help="(batch only) when klt reports a launch of unknown outcome, try to collect that "
+        "job with `klt sim --attach` up to this many times; never relaunches (default 0)",
     )
     p.add_argument(
         "--resume-from",
@@ -503,6 +527,7 @@ def main(argv: list[str]) -> int:
     if batch:
         results, batch_logs, execution = run_batch(
             exp, pdk, pin, prepared, matrix, run_dir, args.timeout, args.allow_pdk_mismatch,
+            concurrency=args.batch_concurrency, launch_attaches=args.batch_launch_attaches,
             resume_dir=resume_dir,
         )
         for i, (corner, res) in enumerate(zip(matrix, results), start=1):

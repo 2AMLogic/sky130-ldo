@@ -296,7 +296,7 @@
           "reason": "check_failed"
         },
         {
-          "citation": "signoff/evidence/item5-psrr-dc-20261125-113226-f6089144.sim.json",
+          "citation": "signoff/evidence/item5-psrr-dc-20261229-164230-eb246de5.sim.json",
           "rows": [
             "psrr"
           ],
@@ -312,13 +312,13 @@
           "reason": "check_failed"
         },
         {
-          "citation": "signoff/evidence/item5-current-limit-20261122-220637-f1d875fa-electrical.sim.json",
+          "citation": "signoff/evidence/item5-current-limit-20261229-164230-eb246de5-electrical.sim.json",
           "rows": [
             "current-limit-electrical",
             "output"
           ],
-          "status": "met",
-          "reason": null
+          "status": "unmet",
+          "reason": "check_failed"
         },
         {
           "citation": "signoff/evidence/item5-startup-20261117-221657-efb6bd6b.sim.json",
@@ -365,17 +365,20 @@
           "signoff/evidence/item5-dropout-vs-load-20261112-110230-820ba8b3.sim.json",
           "signoff/evidence/item5-load-regulation-20261112-112631-820ba8b3.sim.json",
           "signoff/evidence/item5-load-transient-20261121-173321-7fd5183b.sim.json",
-          "signoff/evidence/item5-psrr-dc-20261125-113226-f6089144.sim.json",
+          "signoff/evidence/item5-psrr-dc-20261229-164230-eb246de5.sim.json",
           "signoff/evidence/item5-iq-20261105-052332-05df7a01.sim.json",
+          "signoff/evidence/item5-current-limit-20261229-164230-eb246de5-electrical.sim.json",
           "signoff/evidence/item5-startup-20261117-221657-efb6bd6b.sim.json",
           "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp-comparator.sim.json",
           "signoff/evidence/item5-loop-gain-20261124-152314-4ddb44da.sim.json"
         ],
         "failed_rows": [
+          "current-limit-electrical",
           "dropout",
           "iq",
           "load-regulation",
           "load-transient",
+          "output",
           "psrr",
           "stability",
           "startup",
@@ -404,10 +407,8 @@
           "iq"
         ],
         "row_sources": {
-          "current-limit-electrical": "derived",
           "enable-shutdown": "derived",
-          "line-regulation": "derived",
-          "output": "derived"
+          "line-regulation": "derived"
         }
       }
     },
@@ -471,7 +472,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:88a0de064a23cee25129d553170124b2c083e1237593707686439d5f654e1189",
+        "content_hash": "sha256:b637702209d3f4ab280faf95a4b22d5978134855fe7b5080ed4c721ea5ee91bb",
         "input_verified": null,
         "exit_status": 0,
         "attestation": {

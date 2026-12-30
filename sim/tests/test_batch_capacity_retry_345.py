@@ -27,10 +27,19 @@ def done(rc, out="", err=""):
     return subprocess.CompletedProcess(["klt"], rc, stdout=out, stderr=err)
 
 
+JOB = "klt-sim-0123456789ab"
+UNKNOWN = json.dumps({"schema_version": 1, "error": {
+    "command": "sim", "code": "batch_launch_unknown", "job_id": JOB,
+    "message": f"launch timed out. Job {JOB} may still start.",
+}}, indent=2)
+COLLECTED = json.dumps({"corners": [], "environment": {"remote": {"job_id": JOB}}})
+
+
 class CapacityRetry(unittest.TestCase):
-    def run_with(self, results):
+    def run_with(self, results, **kwargs):
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: __import__("shutil").rmtree(tmp, True))
+        self.tmp = tmp
         req = tmp / "r.json"
         req.write_text("{}")
         run = mock.Mock(side_effect=results)
@@ -39,7 +48,7 @@ class CapacityRetry(unittest.TestCase):
                 mock.patch.object(corner_run.subprocess, "run", run), \
                 mock.patch.object(corner_run.time, "sleep", sleep):
             try:
-                out = corner_run.run_klt_batch(req, tmp / "out", tmp)
+                out = corner_run.run_klt_batch(req, tmp / "out", tmp, **kwargs)
                 err = None
             except corner_run.HarnessError as exc:
                 out, err = None, str(exc)
@@ -73,6 +82,54 @@ class CapacityRetry(unittest.TestCase):
         self.assertIsNone(out)
         self.assertEqual(run.call_count, 1)
         sleep.assert_not_called()
+
+    def test_unknown_launch_is_not_recovered_by_default(self):
+        out, err, run, sleep = self.run_with([done(1, "", UNKNOWN)])
+        self.assertIsNone(out)
+        self.assertEqual(run.call_count, 1)
+        self.assertIn(f"--attach {JOB}", err)
+        sleep.assert_not_called()
+
+    def test_unknown_launch_attaches_to_the_original_job_only(self):
+        out, err, run, _ = self.run_with(
+            [done(1, "", UNKNOWN), done(1, "", "not yet"), done(0, COLLECTED)], launch_attaches=3
+        )
+        self.assertIsNone(err)
+        cmds = [c.args[0] for c in run.call_args_list]
+        self.assertNotIn("--attach", cmds[0])
+        self.assertEqual([c[-2:] for c in cmds[1:]], [["--attach", JOB]] * 2)
+        self.assertEqual(out[1]["job_ids_seen"], [JOB])
+        self.assertEqual(out[1]["launch_attaches"], 2)
+        history = json.loads((self.tmp / "out" / "launch-attempts.json").read_text())
+        self.assertEqual(
+            [(h["job_id"], h["disposition"]) for h in history],
+            [(JOB, "launch outcome unknown"), (JOB, "not collected"), (JOB, "collected")],
+        )
+        self.assertTrue((self.tmp / "out" / "klt.attempt-1.stderr").read_text())
+
+    def test_attaches_are_bounded_and_never_relaunch(self):
+        refused = done(1, "", "exceeds BATCH_MAX_CONCURRENT_INSTANCES")
+        out, err, run, _ = self.run_with(
+            [done(1, "", UNKNOWN), refused, refused, done(0, OK)], launch_attaches=2
+        )
+        self.assertIsNone(out)
+        self.assertEqual(run.call_count, 3)
+        self.assertIn(JOB, err)
+
+    def test_poll_timeout_response_is_not_collected(self):
+        running = done(2, json.dumps({
+            "corners": [{"diagnostics": [{"code": "batch_poll_timeout"}]}],
+            "environment": {"remote": {"job_id": JOB}},
+        }))
+        out, err, run, _ = self.run_with(
+            [done(1, "", UNKNOWN), running, done(0, COLLECTED)], launch_attaches=2
+        )
+        self.assertIsNone(err)
+        self.assertEqual(run.call_count, 3)
+
+        out, err, run, _ = self.run_with([done(1, "", UNKNOWN), running], launch_attaches=1)
+        self.assertIsNone(out)
+        self.assertIn(f"job {JOB} was not collected", err)
 
 
 if __name__ == "__main__":
