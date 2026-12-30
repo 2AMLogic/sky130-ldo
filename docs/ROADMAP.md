@@ -27,17 +27,18 @@ report, 9 testbenches, 10 repo hygiene, 11 power delivery. Unmet, both
 has the per-item reading.
 
 **Spec rows.** The [characterization report](../measurements/characterization.md#per-spec-row-characterization)
-reads 8 FAIL, 4 PASS, 1 PARTIAL, 3 N/A. PASS: Output, Line regulation,
-Enable/shutdown, Area.
-PARTIAL: Current limit (the electrical clamp passes; continuous-short survival
-is unqualified). FAIL: Dropout, Load regulation, Load transient, PSRR, Iq,
+reads 9 FAIL, 4 PASS, 3 N/A. PASS: Output, Line regulation,
+Enable/shutdown, Area. FAIL: Dropout, Load regulation, Load transient, PSRR, Iq,
+Current limit (39/45 corners; continuous-short survival is also unqualified),
 Startup, Thermal (DR-005 nominal) and Stability.
 
 **Most electrical rows still read `STALE`.** The schematic last changed on
 2026-12-13, when the DR-013 bias was adopted in the schematic of record (#1001).
-Two rows have since been re-run on it: Enable/shutdown (2026-12-26, #1050) and
-Output (2026-12-29, #1067). The other electrical rows, passing or failing, are
-not yet qualified on the current schematic.
+Six rows have since been re-run on it: Enable/shutdown (2026-12-26, #1050),
+Output (2026-12-29, #1067), and PSRR, Current limit, Load transient and
+Stability (2026-12-29 and -30, #1069). The other electrical rows, passing or
+failing, are not yet qualified on the current schematic. Startup is the one row
+#1069 has still to re-run.
 
 **One newer campaign exists, and the report does not count it.** On 2026-12-07,
 [`sim/bias-retopo/20261207-highvin-iq-968`](../sim/bias-retopo/20261207-highvin-iq-968/record.md)
