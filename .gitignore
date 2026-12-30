@@ -120,3 +120,6 @@ layout/.venv/
 
 # Repo Skills Codex-side machine-local install metadata (never committed)
 .agents/skills/repo/.install-local.json
+
+# klt sim per-request output directories of the folded-resistor PVT study
+layout/folded-res-qual/pvt-reports/*/.klt/

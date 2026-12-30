@@ -226,3 +226,26 @@ To complete the study once the fleet accepts the client (runner updated, or
 capacity available): run `python3 layout/bin/run-folded-res-pvt.py` (add
 `--measure-form meas --klt "uvx --from klayout-tools==<runner version> klt"` for an
 older runner); it mints a new record and `pvt-reports/LATEST`.
+
+Issue #416 follow-up (`pvt/matrix-n4000.json`, 60000 MC units): the driver
+splits each request into jobs of at most 58 units (`--max-units-per-job`) and
+keeps at most 8 jobs in flight across the whole run (`--max-concurrent-jobs`):
+requests are submitted one at a time, each with its own `--outdir` under the
+record's `.klt/`, and each report must be complete before the next is submitted.
+The pinned klt requires units x per-unit timeout + 120 s to fit the 3600 s
+whole-job ceiling, which gives 60 s per unit (the n=200 record's corners ran
+10.7-16.6 s each) and 1037 jobs in all, so expect a run of many hours. Each
+launch waits for fleet capacity for at least `--wait-for-capacity` (default
+600 s). That per-launch count needs klt 0.10.0 or later: the layout flow's pin
+in `layout/requirements.txt` counts one budget from the start of a request, so
+the driver refuses to submit a multi-wave split with it (the fleet workers' klt
+is new enough). A launch still refused when its wait runs out mints a BLOCKED
+record, and nothing more is submitted. A report with any unit that did not
+pass, or that is not the requested one (measurement names, units and, for MC,
+the per-sample seeds klt derives from the base seed), mints an INVALID record
+and stops the run; so does a deterministic report in which a nonequivalent
+control passes. An INVALID record leaves `pvt-reports/LATEST` alone.
+`--resume-from` also requires the prior record's `det` and `mc-<process>`
+request files to match what this run generates. No n=4000 run has completed, so the
+split is unconfirmed on the fleet. `--pdk-root` defaults to `$PDK_ROOT`,
+else `~/.ciel`, the store holding the `sim/pdk.json` pin.

@@ -15,7 +15,7 @@ append-only record under ``layout/folded-res-qual/pvt-reports/<id>/``:
 
 Standard library + a ``klt`` on PATH. Exit 0 = study complete (any mix of
 QUALIFIED / not qualified is a finding); 1 = invalid study (control passed,
-missing data); 2 = backend blocked.
+missing or mismatched data; ``LATEST`` is not moved); 2 = backend blocked.
 """
 
 from __future__ import annotations
@@ -40,6 +40,148 @@ from _layout_record_common import git as _repo_git  # noqa: E402
 LAYOUT_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = LAYOUT_DIR.parent
 QUAL_DIR = LAYOUT_DIR / "folded-res-qual"
+DEFAULT_MATRIX = "layout/folded-res-qual/pvt/matrix.json"
+
+# The pinned klt refuses a split whose jobs could exceed the fleet's whole-job
+# ceiling: units x options.timeout_s + overhead must be <= the ceiling.
+JOB_CEILING_S = 3600
+JOB_OVERHEAD_S = 120
+UNIT_TIMEOUT_S = 120
+# A split may not lower the per-unit timeout below this. The corners of record
+# 20261017-031511-76e0ba72 ran 10.7-16.6 s each (the report's runtime_s, which
+# times the same ngspice process the timeout applies to).
+MIN_UNIT_TIMEOUT_S = 60
+DEFAULT_MAX_UNITS = (JOB_CEILING_S - JOB_OVERHEAD_S) // MIN_UNIT_TIMEOUT_S
+
+
+def unit_timeout_s(max_units: int) -> int:
+    """Per-unit timeout that lets a job of `max_units` fit the job ceiling."""
+    if not max_units:
+        return UNIT_TIMEOUT_S
+    t = min(UNIT_TIMEOUT_S, (JOB_CEILING_S - JOB_OVERHEAD_S) // max_units)
+    if max_units < 0 or t < MIN_UNIT_TIMEOUT_S:
+        raise SystemExit(f"--max-units-per-job {max_units} cannot give each unit {MIN_UNIT_TIMEOUT_S} s within the "
+                         f"{JOB_CEILING_S} s job ceiling (at most {DEFAULT_MAX_UNITS})")
+    return t
+
+
+# First release that gives every job of a capped split its own capacity wait
+# (klayout-tools 05d0949da). Older clients, including the layout flow's pin,
+# count one budget from the start of a request, so later waves get none.
+PER_JOB_WAIT_KLT = (0, 10, 0)
+
+
+def waits_per_job(version_line: str) -> bool:
+    """Whether `klt --version` output names such a client."""
+    m = re.search(r"(\d+)\.(\d+)\.(\d+)(\.dev\d+)?", version_line)
+    if not m:
+        return False
+    release = tuple(int(x) for x in m.group(1, 2, 3))
+    return release > PER_JOB_WAIT_KLT or (release == PER_JOB_WAIT_KLT and not m.group(4))
+
+
+def report_problem(rep: dict, request: dict) -> str:
+    """Why a report cannot be judged ('' if it can): every requested unit, and
+    no other, must be there with every measurement, from a simulation klt
+    graded as passing. An errored corner can still carry numbers."""
+    points = pvt.corner_values(rep)
+    names = {m["name"] for m in request["measurements"]}
+    bad = [(c, v) for c, v in points if set(v) != names]
+    if bad:
+        cid, got = bad[0]
+        return (f"{len(bad)} units lack a full measurement set (first: {cid}; missing "
+                f"{sorted(names - set(got))[:3]}, undeclared {sorted(set(got) - names)[:3]})")
+    failed = [c for c in rep["corners"] if c.get("status") != "pass"]
+    if failed:
+        codes = sorted({d.get("code", "?") for c in failed for d in c.get("diagnostics", [])})
+        return (f"{len(failed)} units did not pass (first: {failed[0]['corner_id']} "
+                f"{failed[0].get('status')}, diagnostics {codes})")
+    if rep.get("status") != "pass":
+        return f"report status {rep.get('status')!r}, expected 'pass'"
+    expected = pvt.expected_units(request)
+    if len(points) != len(expected):
+        return f"unit count {len(points)}, expected {len(expected)}"
+    missing = set(expected) - {pvt.unit_key(c) for c in rep["corners"]}
+    if missing:
+        return (f"{len(missing)} requested units are absent (other units were returned in their place; "
+                f"first missing: {sorted(missing, key=repr)[0]})")
+    if request.get("monte_carlo"):
+        draws = pvt.expected_draws(request)
+        wrong = [c["corner_id"] for c in rep["corners"]
+                 if {k: (c.get("monte_carlo") or {}).get(k) for k in draws[pvt.unit_key(c)]} != draws[pvt.unit_key(c)]]
+        if wrong:
+            return (f"{len(wrong)} units were not drawn with the seeds of this request's base seed "
+                    f"{request['monte_carlo']['seed']} (first: {wrong[0]})")
+    return ""
+
+
+def check_prior_requests(prior: Path, requests: dict[str, dict]) -> None:
+    """The results a resume reuses must have been asked for by the same requests
+    this run records (the per-unit timeout, which changes no result, aside)."""
+    def asked(req: dict) -> dict:
+        return {**req, "options": {k: v for k, v in req.get("options", {}).items() if k != "timeout_s"}}
+
+    for name, req in requests.items():
+        path = prior / f"{name}.request.json"
+        if not path.exists() or asked(json.loads(path.read_text())) != asked(req):
+            raise SystemExit(f"--resume-from {prior}: {path.name} is missing or differs from the request this "
+                             "matrix and tooling generate; refusing to mix")
+
+
+def failed_controls(det_report: dict, matrix: dict, tol: dict) -> str:
+    """Why the deterministic report invalidates the study ('' if it does not):
+    a known nonequivalent control passed. Needs no Monte Carlo result."""
+    det = pvt.det_shifts(pvt.corner_values(det_report), matrix, tol)
+    controls = {d["schematic_device"]: d["control_segments"] for d in matrix["devices"]}
+    decision = control_decision(pvt.qualification(det, {}, matrix), controls)
+    return "" if decision.ok else decision.message
+
+
+def load_attach_ids(path: Path, processes: list[str]) -> dict[str, str]:
+    """The resume manifest: exactly one distinct job id per MC process. Checked
+    before anything runs, since a missing id would be an ordinary submit."""
+    ids = json.loads(path.read_text())
+    if not (isinstance(ids, dict) and sorted(ids) == sorted(processes)
+            and all(isinstance(v, str) and v.strip() for v in ids.values())
+            and len(set(ids.values())) == len(ids)):
+        raise SystemExit(f"{path}: need one distinct job id for each of {', '.join(processes)} "
+                         f"and nothing else, got {json.dumps(ids)}")
+    return ids
+
+
+def worker_pdk(remote, pin: str) -> str:
+    """The PDK the fleet workers report having run, as opposed to the
+    submitter's install. `remote` is one report's `environment.remote`, or a
+    list of them; a split run's holds one entry per job under `fleet`."""
+    def workers(r):
+        if isinstance(r, list):
+            return [w for x in r for w in workers(x)]
+        return workers(r["fleet"]) if r and "fleet" in r else [r]
+
+    seen = []
+    for r in workers(remote):
+        env = (r or {}).get("worker_environment") or {}
+        pdk = env.get("pdk") or {}
+        stamp = pdk.get("stamp_text")
+        if not stamp:
+            text = "no worker PDK stamp reported"
+        else:
+            text = f"{stamp} ({'matches' if pin in stamp else 'DIFFERS from'} pin)"
+            if pdk.get("models_staged"):
+                text += ", models staged from the submitter so the stamp describes the image tree"
+        status = (env.get("pdk_stamp_comparison") or {}).get("status", "not reported")
+        seen.append(f"{text}; klt worker/submitter comparison: {status}")
+    return " | ".join(dict.fromkeys(seen))
+
+
+def lost_shard_reason(rep: dict) -> str:
+    """The distinct `lost_shard` diagnostics of a report ('' if none): a split
+    job the fleet refused or lost comes back inside a report, not as an error."""
+    diags = [d for c in rep.get("corners", []) for d in c.get("diagnostics", []) if d.get("code") == "lost_shard"]
+    if not diags:
+        return ""
+    distinct = list(dict.fromkeys(json.dumps(d, sort_keys=True) for d in diags))
+    return f"{len(diags)} of {len(rep['corners'])} units in lost shards: " + "; ".join(distinct)
 
 
 def sh(cmd: list[str], **kw) -> subprocess.CompletedProcess:
@@ -50,11 +192,29 @@ def pct(x: float, d: int = 4) -> str:
     return f"{x * 100:+.{d}f} %"
 
 
-def run_sim(klt: str, req: Path, backend: str, env: dict, attach: str | None = None) -> tuple[dict | None, str, int]:
-    cmd = [*shlex.split(klt), "sim", str(req), "--backend", backend, "--format", "json"]
+def sim_cmd(klt: str, req: Path, backend: str, attach: str | None = None,
+            wait_s: int = 0, max_units: int = 0, max_jobs: int = 0) -> list[str]:
+    """`klt sim` argv. Capacity wait and job splitting are batch-only; the
+    wait is not sent with `--attach`, which launches nothing. Each request gets
+    its own `--outdir`, which keeps the requests' klt artifacts apart: they
+    share a directory, so klt's default output directory would be common."""
+    outdir = req.parent / ".klt" / "sim" / req.name.removesuffix(".request.json")
+    cmd = [*shlex.split(klt), "sim", str(req), "--backend", backend, "--format", "json", "--outdir", str(outdir)]
+    if backend == "batch":
+        if max_units:
+            cmd += ["--max-units-per-job", str(max_units)]
+            if max_jobs:
+                cmd += ["--max-concurrent-jobs", str(max_jobs)]
+        if wait_s and not attach:
+            cmd += ["--wait-for-capacity", str(wait_s)]
     if attach:
         cmd += ["--attach", attach]
-    proc = sh(cmd, env=env)
+    return cmd
+
+
+def run_sim(klt: str, req: Path, backend: str, env: dict, attach: str | None = None,
+            wait_s: int = 0, max_units: int = 0, max_jobs: int = 0) -> tuple[dict | None, str, int]:
+    proc = sh(sim_cmd(klt, req, backend, attach, wait_s, max_units, max_jobs), env=env)
     try:
         rep = json.loads(proc.stdout) if proc.stdout.strip() else None
     except json.JSONDecodeError:
@@ -98,7 +258,7 @@ def render(summary: dict) -> str:
     a("Issue #263. Isolated passive devices only (PDK resistor model chains plus the measured li1 joint "
       "resistance). **Not** a full-core compliance claim and not a layout record. The matrix, the "
       "equivalence criterion (unchanged from #253) and the mismatch gates M1/M2 were committed in "
-      "`layout/folded-res-qual/pvt/matrix.json` before any run.\n")
+      f"`{summary.get('matrix', DEFAULT_MATRIX)}` before any run.\n")
     if summary["status"] != "COMPLETE":
         a(f"## Status: {summary['status']}\n")
         a(f"```\n{summary.get('blocked_reason', '')}\n```\n")
@@ -164,6 +324,8 @@ def render(summary: dict) -> str:
         cmpd = summary["comparison"]
         a(f"### Comparison with record {cmpd['against']} (M2 verdicts, old vs new)\n")
         a("Ratios are the worst over all MC points. `old` = that record, `new` = this one.\n")
+        if cmpd.get("pdk"):
+            a(cmpd["pdk"] + "\n")
         a("| resistor | N | old ratio | old M2 | new ratio | new M2 | new resolution | verdict flipped |\n|---|---|---|---|---|---|---|---|")
         fm = lambda v: "-" if v is None else f"{v:.4f}"
         fv = lambda v: "-" if v is None else ("pass" if v else "FAIL")
@@ -204,7 +366,17 @@ def main() -> int:
     ap.add_argument("--out-root", type=Path, default=QUAL_DIR / "pvt-reports")
     ap.add_argument("--backend", default=os.environ.get("KLT_SIM_BACKEND", "batch"))
     ap.add_argument("--klt", default="klt")
-    ap.add_argument("--pdk-root", type=Path, default=Path(os.environ.get("PDK_ROOT", Path.home() / ".volare")))
+    ap.add_argument("--pdk-root", type=Path, default=Path(os.environ.get("PDK_ROOT", Path.home() / ".ciel")))
+    ap.add_argument("--wait-for-capacity", type=int, default=600,
+                    help="batch: seconds each launch waits out a fleet capacity refusal (a split of more than "
+                         "--max-concurrent-jobs jobs needs a klt that counts this per job)")
+    ap.add_argument("--max-units-per-job", type=int, default=DEFAULT_MAX_UNITS,
+                    help="batch: split each request into jobs of at most this many units, lowering the per-unit "
+                         "timeout so a job fits the fleet's whole-job ceiling (0 = no split; ignored with "
+                         "--resume-from, which re-attaches to unsplit jobs)")
+    ap.add_argument("--max-concurrent-jobs", type=int, default=8,
+                    help="batch: cap on split jobs in flight across the whole run (at least 1); requests "
+                         "are submitted one at a time, so this is also each request's klt cap")
     ap.add_argument("--measure-form", choices=("expr", "meas"), default="expr",
                     help="'meas' = `.meas dc` cards, for older klt clients without measurements[].expr")
     ap.add_argument("--resume-from", type=Path,
@@ -215,6 +387,8 @@ def main() -> int:
                     help="earlier record dir whose M2 verdicts are tabulated against this run's")
     ap.add_argument("--dry-run", action="store_true", help="write deck/requests and exit (no simulation)")
     args = ap.parse_args()
+    if args.max_concurrent_jobs < 1:
+        ap.error("--max-concurrent-jobs must be at least 1: klt launches every split job at once without a cap")
 
     matrix = json.loads(args.matrix.read_text())
     sim_pdk = json.loads((REPO_ROOT / "sim" / "pdk.json").read_text())
@@ -233,6 +407,38 @@ def main() -> int:
     }
     tol = {k: v["tolerance_frac"] for k, v in tol_info.items()}
 
+    # A resume re-attaches to jobs submitted unsplit, so it must not re-plan a split.
+    max_units = args.max_units_per_job if args.backend == "batch" and not args.resume_from else 0
+    timeout_s = unit_timeout_s(max_units)
+
+    def mc_request(processes: list[str] | None = None) -> dict:
+        req = pvt.mc_request(matrix, "deck.cir", args.measure_form, processes)
+        req["options"]["timeout_s"] = timeout_s
+        return req
+
+    det_req = pvt.det_request(matrix, "deck.cir", args.measure_form)
+    det_req["options"]["timeout_s"] = timeout_s
+    mcm = matrix["monte_carlo"]
+    # MC goes out as one request per process section so each fleet job fits its time limit.
+    requests = {"det": det_req, **{f"mc-{p}": mc_request([p]) for p in mcm["process"]}}
+    attach_ids = {}
+    if args.resume_from:
+        attach_ids = load_attach_ids(args.resume_from / "mc-jobs.json", mcm["process"])
+        check_prior_requests(args.resume_from, requests)
+        if (args.resume_from / "deck.cir").read_text() != pvt.build_deck(matrix, args.measure_form):
+            raise SystemExit(f"--resume-from {args.resume_from}: deck.cir differs from the one this tooling generates; "
+                             "refusing to mix")
+    env = dict(os.environ)
+    env["PDK_ROOT"] = str(args.pdk_root)
+    klt_ver = "" if args.dry_run else sh([*shlex.split(args.klt), "--version"]).stdout.strip()
+    if not args.dry_run and max_units and args.wait_for_capacity and not waits_per_job(klt_ver):
+        waves = max(-(-(-(-len(pvt.expected_units(r)) // max_units)) // args.max_concurrent_jobs)
+                    for r in requests.values())
+        if waves > 1:
+            raise SystemExit(f"{klt_ver or 'unknown klt'}: this split needs {waves} waves of jobs, and only klt >= "
+                             f"{'.'.join(map(str, PER_JOB_WAIT_KLT))} gives each job its own "
+                             "--wait-for-capacity; pass such a client with --klt")
+
     git_sha = _repo_git(REPO_ROOT, "rev-parse", "HEAD")
     git_dirty = bool(_repo_git(REPO_ROOT, "status", "--porcelain", "--", "layout/bin", "layout/folded-res-qual/pvt"))
     ts = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
@@ -241,47 +447,59 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=False)  # append-only: never reuse an id
     print(f"run-folded-res-pvt: record {record_id} -> {out}")
 
+    matrix_path = args.matrix.resolve()
+    matrix_name = (matrix_path.relative_to(REPO_ROOT).as_posix() if matrix_path.is_relative_to(REPO_ROOT)
+                   else str(matrix_path))
     (out / "matrix.json").write_text(args.matrix.read_text())
     (out / "deck.cir").write_text(pvt.build_deck(matrix, args.measure_form))
-    det_req = pvt.det_request(matrix, "deck.cir", args.measure_form)
-    mc_req = pvt.mc_request(matrix, "deck.cir", args.measure_form)
+    mc_req = mc_request()
     (out / "det.request.json").write_text(json.dumps(det_req, indent=2) + "\n")
     (out / "mc.request.json").write_text(json.dumps(mc_req, indent=2) + "\n")
     if args.dry_run:
         return 0
 
-    env = dict(os.environ)
-    env["PDK_ROOT"] = str(args.pdk_root)
-    klt_ver = sh([*shlex.split(args.klt), "--version"]).stdout.strip()
-    summary: dict = {"record_id": record_id, "status": "COMPLETE"}
+    summary: dict = {"record_id": record_id, "status": "COMPLETE", "matrix": matrix_name}
     reports = {}
-    # MC goes out as one request per process section so each fleet job fits its time limit.
-    jobs = [("det", out / "det.request.json")]
-    attach_ids: dict[str, str] = {}
-    for p in matrix["monte_carlo"]["process"]:
-        req = out / f"mc-{p}.request.json"
-        req.write_text(json.dumps(pvt.mc_request(matrix, "deck.cir", args.measure_form, [p]), indent=2) + "\n")
-        jobs.append((f"mc-{p}", req))
+    jobs = [(name, out / f"{name}.request.json") for name in requests]
+    for name, req in jobs[1:]:
+        req.write_text(json.dumps(requests[name], indent=2) + "\n")
     prior_det = None
     if args.resume_from:
         prior = args.resume_from
-        if (prior / "deck.cir").read_text() != (out / "deck.cir").read_text():
-            raise SystemExit(f"--resume-from {prior}: deck.cir differs from the one this tooling generates; refusing to mix")
-        attach_ids = json.loads((prior / "mc-jobs.json").read_text())
         prior_det = json.loads((prior / "det.report.json").read_text())
         (out / "mc-jobs.json").write_text(json.dumps(attach_ids, indent=2) + "\n")
         (out / "RESUMED_FROM").write_text(f"{prior.name}\n")
         jobs = [j for j in jobs if j[0] != "det"]
     shards: list[dict] = []
+
+    def stop(status: str, reason: str, code: int) -> int:
+        summary.update(status=status, blocked_reason=reason,
+                       provenance={"klt": klt_ver, "backend": args.backend, "git_sha": git_sha})
+        (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+        (out / "record.md").write_text(render(summary))
+        print(reason, file=sys.stderr)
+        return code
+
+    if prior_det is not None:
+        problem = report_problem(prior_det, det_req) or failed_controls(prior_det, matrix, tol)
+        if problem:
+            (out / "det.report.json").write_text(json.dumps(prior_det, indent=1))
+            return stop("INVALID", f"det (reused from {args.resume_from.name}): {problem}", 1)
+
+    # One request at a time, so klt's per-request job cap is the cap for the
+    # whole run. det comes first (a cheap fail-fast), and a refused or failed
+    # request stops the run before the later ones are submitted.
     for name, req in jobs:
-        rep, msg, rc = run_sim(args.klt, req, args.backend, env, attach_ids.get(name.removeprefix("mc-")))
+        attach = attach_ids[name.removeprefix("mc-")] if args.resume_from else None
+        rep, msg, rc = run_sim(args.klt, req, args.backend, env, attach,
+                               args.wait_for_capacity, max_units, args.max_concurrent_jobs)
+        lost = lost_shard_reason(rep) if rep is not None else ""
+        if lost:
+            # keep what did run as evidence, then record the refusal
+            (out / f"{name}.report.json.gz").write_bytes(gzip.compress(json.dumps(rep, indent=1).encode()))
+            rep, msg = None, lost
         if rep is None:
-            summary.update(status="BLOCKED", blocked_reason=f"{name}: klt sim --backend {args.backend} failed (rc {rc}): {msg}",
-                           provenance={"klt": klt_ver, "backend": args.backend, "git_sha": git_sha})
-            (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
-            (out / "record.md").write_text(render(summary))
-            print(summary["blocked_reason"], file=sys.stderr)
-            return 2
+            return stop("BLOCKED", f"{name}: klt sim --backend {args.backend} failed (rc {rc}): {msg}", 2)
         raw = json.dumps(rep, indent=1).encode()
         if name == "det":
             reports["det"] = rep
@@ -290,6 +508,12 @@ def main() -> int:
             shards.append(rep)
             (out / f"{name}.report.json.gz").write_bytes(gzip.compress(raw))
         print(f"{name}: {rep['corner_count']} units, status {rep['status']}, env.remote={rep['environment'].get('remote')}")
+        # judged here, so a failed request stops the run before the next is submitted
+        problem = report_problem(rep, requests[name])
+        if not problem and name == "det":
+            problem = failed_controls(rep, matrix, tol)
+        if problem:
+            return stop("INVALID", f"{name} (rc {rc}): {problem}", 1)
     if prior_det is not None:
         reports["det"] = prior_det
         (out / "det.report.json").write_text(json.dumps(prior_det, indent=1))
@@ -300,16 +524,6 @@ def main() -> int:
 
     det_pts = pvt.corner_values(reports["det"])
     mc_pts = pvt.corner_values(reports["mc"])
-    nvar = len(pvt.variants(matrix))
-    for label, pts in (("det", det_pts), ("mc", mc_pts)):
-        bad = [c for c, v in pts if len(v) != nvar]
-        if bad:
-            raise SystemExit(f"{label}: {len(bad)} units lack a full measurement set (first: {bad[0]})")
-    exp_det = len(matrix["deterministic"]["process"]) * len(matrix["deterministic"]["temperature_c"]) * len(matrix["devices"][0]["op_v"])
-    mcm = matrix["monte_carlo"]
-    exp_mc = len(mcm["process"]) * len(mcm["temperature_c"]) * mcm["n"]
-    if len(det_pts) != exp_det or len(mc_pts) != exp_mc:
-        raise SystemExit(f"unit counts det {len(det_pts)}/{exp_det} mc {len(mc_pts)}/{exp_mc}")
 
     det = pvt.det_shifts(det_pts, matrix, tol)
     groups = pvt.mc_groups(mc_pts)
@@ -334,6 +548,12 @@ def main() -> int:
                       "rows": pvt.compare_m2(old["mc_rollup"],
                                              [{"device": k[0], "segments": k[1], **v} for k, v in agg.items() if k[2] == "j1"])}
     envs = {k: v["environment"] for k, v in reports.items()}
+    pin = sim_pdk["open_pdks_commit"]
+    pdk_worker = {k: worker_pdk(v.get("remote"), pin) for k, v in envs.items()}
+    if comparison:
+        comparison["pdk"] = (f"PDK reported by this run's workers -- det: {pdk_worker['det']}. MC: {pdk_worker['mc']}. "
+                             "A record's `pdk` / `pdk_submitter` provenance names the submitter's install, not the "
+                             "workers'.")
     summary.update(
         tolerance=tol_info, devices=[d["schematic_device"] for d in matrix["devices"]], controls=controls,
         det=det, det_points=len(det_pts), mc={"n": mcm["n"], "seed": mcm["seed"], "sigma_ratio_max": mcm["sigma_ratio_max"]},
@@ -352,7 +572,8 @@ def main() -> int:
             "ngspice_det": f"{envs['det'].get('engine')} {envs['det'].get('engine_version')}",
             "ngspice_mc": f"{envs['mc'].get('engine')} {envs['mc'].get('engine_version')}",
             "remote_det": envs["det"].get("remote"), "remote_mc": envs["mc"].get("remote"),
-            "pdk": f"sky130A open_pdks {pdk_commit} (pin {sim_pdk['open_pdks_commit']})",
+            "pdk_submitter": f"sky130A open_pdks {pdk_commit} (pin {pin})",
+            "pdk_worker_det": pdk_worker["det"], "pdk_worker_mc": pdk_worker["mc"],
             "models_lib_sha256_det": envs["det"].get("models_lib_sha256"),
             "models_lib_sha256_mc": envs["mc"].get("models_lib_sha256"),
             "joint_source": matrix["tool_pins"]["joint_source_record"],

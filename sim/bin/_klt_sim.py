@@ -184,8 +184,10 @@ def run_klt_sim(
         )
 
     def launch(extra: tuple[str, ...] = ()) -> subprocess.CompletedProcess:
+        # `--attach` only collects; it does not take the launch's `--resume`.
+        base = [a for a in cmd if a != "--resume"] if "--attach" in extra else cmd
         return subprocess.run(
-            [*cmd, *extra], capture_output=True, text=True, timeout=None, env=env,
+            [*base, *extra], capture_output=True, text=True, timeout=None, env=env,
             stdin=subprocess.DEVNULL,
         )
 

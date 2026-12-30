@@ -21,11 +21,12 @@ class FirstFailureStopsSubmission(unittest.TestCase):
 
         def fake(request_path, outdir, pdk_root, launch_attaches=0, stop=None, **_):
             started.append(request_path.name)
+            outdir.mkdir(parents=True, exist_ok=True)
             if request_path.name == "r0":
                 # Released only by the stop signal, so the order is fixed.
                 if stop.wait(10):
                     stop_seen.set()
-                return {}, {"job_ids_seen": ["klt-sim-aaaa"]}
+                return {}, {"returncode": 0, "job_ids_seen": ["klt-sim-aaaa"]}
             raise corner_run.HarnessError("boom")
 
         tmp = Path(tempfile.mkdtemp())
@@ -77,7 +78,7 @@ class ConcurrentFailurePaths(unittest.TestCase):
             outdir.mkdir(parents=True, exist_ok=True)
             stops.append(stop)
             if request_path.name == "r0":
-                return {}, {"job_ids_seen": []}
+                return {}, {"returncode": 0, "job_ids_seen": []}
             validating.wait(10)
             raise corner_run.HarnessError("boom")
 
@@ -138,6 +139,28 @@ class ConcurrentFailurePaths(unittest.TestCase):
             message = self.run_batch(self.prepared(2))
         self.assertIn("request k0, job klt-sim-aaaa", message)
         self.assertIn("request k1, job klt-sim-bbbb", message)
+
+    def test_attach_after_a_resumed_launch_drops_resume(self):
+        """`--resume-from` and `--batch-launch-attaches` together: the launch
+        resumes, the recovery call only attaches."""
+        calls: list[list[str]] = []
+
+        def run(cmd, **kwargs):
+            calls.append(cmd)
+            if len(calls) == 1:
+                return _envelope("batch_launch_unknown", "klt-sim-aaaa")
+            body = {"corners": [], "environment": {"remote": {"job_id": "klt-sim-aaaa"}}}
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(body), stderr="")
+
+        with mock.patch.object(_batch_backend, "klt_binary", return_value="/fake/klt"), \
+                mock.patch.object(corner_run.subprocess, "run", run), \
+                mock.patch.object(corner_run.time, "sleep"), mock.patch("sys.stderr"):
+            _batch_backend.run_klt_batch(
+                self.tmp / "r0", self.tmp / "out", self.tmp, 1, resume=True
+            )
+        self.assertIn("--resume", calls[0])
+        self.assertNotIn("--resume", calls[1])
+        self.assertEqual(calls[1][-2:], ["--attach", "klt-sim-aaaa"])
 
 
 class LaunchArgumentValidation(unittest.TestCase):
