@@ -12,6 +12,7 @@ abort, cross-leg merging and the staged trace files in the record.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -269,6 +270,29 @@ class TestStartupTraceGrading(StartupBatchHarness):
         self.assertTrue(grid["complete"] and grid["pass"], grid)
         self.assertEqual(grid["conditions_passing"], grid["conditions_expected"])
         self.assertEqual(grid["conditions_expected"], 12 * (3 + 1))
+
+    def test_grading_does_not_reparse_the_rebuilt_trace(self):
+        # issue #1078: the decoded samples are graded directly; the staged
+        # bytes, digest and verdict are those of the written trace
+        import hashlib
+
+        import ramp_monotonicity
+
+        with mock.patch.object(
+            ramp_monotonicity, "parse_trace", side_effect=AssertionError("reparsed")
+        ):
+            rc, _, _ = self.run_batch_subset()
+        self.assertEqual(rc, 0)
+        rec, rec_path = self.record_json()
+        corners_dir = rec_path.parent.parent / f"corners/{rec['record_id']}"
+        expected = "".join(f"{t!r} {v!r}\n" for t, v in ramp_waveform()["points"])
+        expected = expected.replace("\n", os.linesep).encode()
+        ramp = rec["corners"][0]["ramp_monotonicity"]
+        self.assertEqual(len(ramp), 12)
+        for leg in ramp:
+            self.assertEqual(leg["status"], "PASS")
+            self.assertEqual((corners_dir / leg["trace_file"]).read_bytes(), expected)
+            self.assertEqual(leg["trace_sha256"], hashlib.sha256(expected).hexdigest())
 
     def test_merged_corner_has_36_measurement_checks_plus_12_ramp(self):
         self.run_batch_subset()

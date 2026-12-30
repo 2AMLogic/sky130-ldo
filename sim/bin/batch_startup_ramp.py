@@ -31,7 +31,9 @@ verdict, never qualify it.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
@@ -221,9 +223,15 @@ def leg_ramp_condition(
     path = trace_dir / f"{corner_id}.{leg_id}.trace.dat"
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [f"{t!r} {v!r}" for t, v in zip(times, volts)]
-    path.write_text("\n".join(lines) + "\n")
-    one_leg = {**cfg, "legs": [{"id": leg_id}]}
-    (result,) = rm.evaluate_legs(one_leg, trace_dir, corner_id)
+    data = ("\n".join(lines) + "\n").replace("\n", os.linesep).encode("ascii")
+    path.write_bytes(data)
+    # Grade the decoded samples: `repr` round-trips floats exactly, so reading
+    # the file back would only recover the same values.
+    common = {k: v for k, v in cfg.items() if k not in ("legs", "signal")}
+    result = rm.check_ramp_monotonicity(times, volts, common)
+    result.update(
+        {"leg": leg_id, "trace_file": path.name, "trace_sha256": hashlib.sha256(data).hexdigest()}
+    )
     return result, path, []
 
 
