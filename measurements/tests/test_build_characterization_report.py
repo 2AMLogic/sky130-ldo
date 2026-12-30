@@ -201,7 +201,7 @@ class TestLatestSimRecordStoreOnly(unittest.TestCase):
 
     def test_store_only_record_is_selected_over_older_committed(self):
         self._manifest("20260202-new")
-        bcr._fetch_store_record = lambda slug, rid: {"record_id": rid}
+        bcr._fetch_store_record = lambda manifest, name: {"record_id": Path(name).stem}
         data, md = bcr.latest_sim_record("s")
         self.assertEqual(data["record_id"], "20260202-new")
         self.assertEqual(md.name, "20260202-new.md")
@@ -209,8 +209,8 @@ class TestLatestSimRecordStoreOnly(unittest.TestCase):
     def test_fetch_failure_fails_loud_without_fallback(self):
         self._manifest("20260202-new")
 
-        def boom(slug, rid):
-            raise RuntimeError(f"sim/{slug}/records/{rid}.json: store unreachable")
+        def boom(manifest, name):
+            raise RuntimeError(f"{name}: store unreachable")
 
         bcr._fetch_store_record = boom
         with self.assertRaisesRegex(RuntimeError, "20260202-new"):
@@ -222,9 +222,28 @@ class TestLatestSimRecordStoreOnly(unittest.TestCase):
 
     def test_store_only_derived_record_is_skipped(self):
         self._manifest("20260202-new")
-        bcr._fetch_store_record = lambda slug, rid: {"evidence_kind": "yield"}
+        bcr._fetch_store_record = lambda manifest, name: {"evidence_kind": "yield"}
         data, _ = bcr.latest_sim_record("s")
         self.assertEqual(data["record_id"], "20260101-old")
+
+    def test_manifest_is_looked_up_once_and_only_for_records_reached(self):
+        """Issue #1077: an older `.md`-only record is never probed, and the
+        selected store-only twin is probed once, not again by the fetch."""
+        import unittest.mock as m
+
+        (bcr.SIM_DIR / "s" / "records" / "20250101-older.md").write_text("# older\n")
+        self._manifest("20250101-older")
+        self._manifest("20260202-new")
+        with (
+            m.patch.object(bcr, "manifest_entries", wraps=bcr.manifest_entries) as probes,
+            m.patch.object(bcr, "fetch_entry_bytes", return_value=b"{}"),
+        ):
+            _data, md = bcr.latest_sim_record("s")
+        self.assertEqual(md.name, "20260202-new.md")
+        self.assertEqual(
+            probes.call_args_list,
+            [m.call(bcr.ARTIFACT_MANIFEST_DIR / "s-20260202-new.manifest.json")],
+        )
 
     def test_real_fetch_reports_missing_klt(self):
         self._manifest("20260202-new")
@@ -303,7 +322,7 @@ class TestRecordOverrides(unittest.TestCase):
         (d / "20260202-new.md").write_text("# new\n")
         self._manifest("s", "20260202-new")
         bcr.RECORD_OVERRIDES["s"] = "20260202-new"
-        bcr._fetch_store_record = lambda slug, rid: {"record_id": rid}
+        bcr._fetch_store_record = lambda manifest, name: {"record_id": Path(name).stem}
         data, md = bcr.latest_sim_record("s")
         self.assertEqual(data["record_id"], "20260202-new")
         self.assertEqual(md.name, "20260202-new.md")
@@ -352,8 +371,8 @@ class TestRecordOverrides(unittest.TestCase):
         self._manifest("s", "20260202-new")
         bcr.RECORD_OVERRIDES["s"] = "20260202-new"
 
-        def boom(slug, rid):
-            raise RuntimeError(f"sim/{slug}/records/{rid}.json: store unreachable")
+        def boom(manifest, name):
+            raise RuntimeError(f"{name}: store unreachable")
 
         bcr._fetch_store_record = boom
         with self.assertRaisesRegex(RuntimeError, "20260202-new"):
@@ -825,7 +844,7 @@ class TestOfflineCheck(unittest.TestCase):
         bcr.SIM_DIR, bcr.ARTIFACT_MANIFEST_DIR, bcr.REPO_ROOT = root / "sim", root / "manifests", root
         bcr.ARTIFACT_MANIFEST_DIR.mkdir()
 
-        def no_fetch(slug, rid):
+        def no_fetch(manifest, name):
             raise AssertionError("offline mode must never fetch from the store")
 
         bcr._fetch_store_record = no_fetch
@@ -891,7 +910,7 @@ def _stub_store_fetch(testcase: unittest.TestCase) -> None:
     itself is covered by `TestLatestSimRecordStoreOnly`. The stub returns a
     campaign-shaped record (no `evidence_kind`), so selection is unchanged."""
     orig = bcr._fetch_store_record
-    bcr._fetch_store_record = lambda slug, record_id: {"record_id": record_id, "overall_pass": True}
+    bcr._fetch_store_record = lambda manifest, name: {"record_id": Path(name).stem, "overall_pass": True}
     testcase.addCleanup(setattr, bcr, "_fetch_store_record", orig)
 
 
