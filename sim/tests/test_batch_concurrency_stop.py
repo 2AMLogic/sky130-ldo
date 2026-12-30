@@ -140,6 +140,27 @@ class ConcurrentFailurePaths(unittest.TestCase):
         self.assertIn("request k0, job klt-sim-aaaa", message)
         self.assertIn("request k1, job klt-sim-bbbb", message)
 
+    def test_attach_that_cannot_start_keeps_the_paid_job(self):
+        def run(cmd, **kwargs):
+            if "--attach" in cmd:
+                raise OSError("Cannot allocate memory")
+            return _envelope("batch_launch_unknown", "klt-sim-aaaa")
+
+        with mock.patch.object(_batch_backend, "klt_binary", return_value="/fake/klt"), \
+                mock.patch.object(corner_run.subprocess, "run", run), \
+                mock.patch.object(corner_run.time, "sleep"), mock.patch("sys.stderr"), \
+                self.assertRaises(corner_run.HarnessError) as caught:
+            _batch_backend.run_batch(
+                self.exp, mock.Mock(root=self.tmp), {}, self.prepared(1), [], self.tmp, 1,
+                False, launch_attaches=1,
+            )
+        message = str(caught.exception)
+        self.assertIn("Cannot allocate memory", message)
+        self.assertIn("MAY STILL BE RUNNING: request k0, job klt-sim-aaaa", message)
+        hint = message.split("(collect with: ")[1].split(")")[0]
+        self.assertIn(f"-o {self.tmp / 'klt-out' / 'k0'}", hint)
+        self.assertTrue(hint.endswith("--attach klt-sim-aaaa"))
+
     def test_attach_after_a_resumed_launch_drops_resume(self):
         """`--resume-from` and `--batch-launch-attaches` together: the launch
         resumes, the recovery call only attaches."""
@@ -161,6 +182,21 @@ class ConcurrentFailurePaths(unittest.TestCase):
         self.assertIn("--resume", calls[0])
         self.assertNotIn("--resume", calls[1])
         self.assertEqual(calls[1][-2:], ["--attach", "klt-sim-aaaa"])
+
+    def test_printed_recovery_command_drops_resume(self):
+        """The hint for an uncollected job is the command the code itself runs."""
+        def run(cmd, **kwargs):
+            return _envelope("batch_launch_unknown", "klt-sim-aaaa")
+
+        with mock.patch.object(_batch_backend, "klt_binary", return_value="/fake/klt"), \
+                mock.patch.object(corner_run.subprocess, "run", run), \
+                self.assertRaises(corner_run.HarnessError) as caught:
+            _batch_backend.run_klt_batch(
+                self.tmp / "r0", self.tmp / "out", self.tmp, 0, resume=True
+            )
+        hint = str(caught.exception).split("Collect it with: ")[1].splitlines()[0]
+        self.assertNotIn("--resume", hint)
+        self.assertTrue(hint.endswith("--attach klt-sim-aaaa"))
 
 
 class LaunchArgumentValidation(unittest.TestCase):

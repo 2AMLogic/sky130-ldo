@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -184,10 +185,8 @@ def run_klt_sim(
         )
 
     def launch(extra: tuple[str, ...] = ()) -> subprocess.CompletedProcess:
-        # `--attach` only collects; it does not take the launch's `--resume`.
-        base = [a for a in cmd if a != "--resume"] if "--attach" in extra else cmd
         return subprocess.run(
-            [*base, *extra], capture_output=True, text=True, timeout=None, env=env,
+            attach_argv(cmd, extra[1]) if extra else cmd, capture_output=True, text=True, timeout=None, env=env,
             stdin=subprocess.DEVNULL,
         )
 
@@ -278,7 +277,19 @@ def run_klt_sim(
             + diag(_s(exc.stdout), _s(exc.stderr))
         ) from exc
     except OSError as exc:
-        raise error_cls(f"could not launch klt sim: {exc}") from exc
+        message = f"could not launch klt sim: {exc}"
+        if unknown_job:
+            # An `--attach` that never started says nothing about the job.
+            # No `diag()` here: it writes files, which may be what failed.
+            message += (
+                f"\n  job {unknown_job} was launched earlier and may still run; it was NOT "
+                f"relaunched. Collect it with: {shlex.join(attach_argv(cmd, unknown_job))}\n"
+                f"  diagnostics kept in {outdir}"
+            )
+        error = error_cls(message)
+        if unknown_job:
+            error.outstanding_jobs, error.cmd = [unknown_job], cmd
+        raise error from exc
     if unknown_job:
         body = _sim_response(proc)
         remote = _as_dict(_as_dict(_as_dict(body).get("environment")).get("remote"))
@@ -288,10 +299,10 @@ def run_klt_sim(
             error = error_cls(
                 f"klt sim ({backend}) launch outcome unknown: job {unknown_job} was not collected "
                 f"after {attaches} --attach call(s) and may still start. It was NOT relaunched. "
-                f"Collect it with: {' '.join(cmd)} --attach {unknown_job}\n"
+                f"Collect it with: {shlex.join(attach_argv(cmd, unknown_job))}\n"
                 + diag(proc.stdout, proc.stderr)
             )
-            error.outstanding_jobs = [unknown_job]
+            error.outstanding_jobs, error.cmd = [unknown_job], cmd
             raise error
         if attaches:
             note(proc, "attach", "collected", unknown_job)
@@ -322,6 +333,12 @@ def run_klt_sim(
         )),
         "launch_attaches": attaches,
     }
+
+
+def attach_argv(cmd: list[str], job: str) -> list[str]:
+    """The command that collects `job`, launched by `cmd`. `--attach` only
+    collects; it does not take the launch's `--resume`."""
+    return [*(a for a in cmd if a != "--resume"), "--attach", job]
 
 
 def _as_dict(value) -> dict:

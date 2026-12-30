@@ -21,6 +21,7 @@ Standard library only, matching every `sim/bin/*.py` script's own convention.
 from __future__ import annotations
 
 import json
+import shlex
 import threading
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from itertools import islice
@@ -85,6 +86,7 @@ from _corner_model import (
     unique_in_order,
 )
 from _klt_sim import (
+    attach_argv,
     assert_klt_read_the_pinned_pdk as _shared_assert_pdk,
     CAPACITY_RETRY_BUDGET_S,
     klt_binary as _shared_klt_binary,
@@ -488,6 +490,7 @@ def run_batch(
             still_running = nonterminal_job(response)
             if still_running:
                 exc.outstanding_jobs = [still_running]
+                exc.cmd = meta.get("cmd")
             with record_lock:
                 failures.append((index, exc, list(meta.get("job_ids_seen") or [])))
                 stop.set()
@@ -497,11 +500,18 @@ def run_batch(
         lines = [f"{exc}\n  request {prepared[index][0].key} failed; no evidence record written, "
                  "no local fallback, no resubmission"]
         lines += [f"  request {prepared[i][0].key} also failed: {e}" for i, e, _ in failures[1:]]
-        lines += [
-            f"  MAY STILL BE RUNNING: request {prepared[i][0].key}, job {job} "
-            f"(collect with: klt sim {prepared[i][1]} --backend batch --attach {job})"
-            for i, e, _ in failures for job in getattr(e, "outstanding_jobs", [])
-        ]
+        for i, e, _ in failures:
+            group, request_path, _ = prepared[i]
+            # The command that launched it, when the failure carries one.
+            cmd = getattr(e, "cmd", None) or [
+                "klt", "sim", str(request_path), "-o", str(run_dir / "klt-out" / group.key),
+                "--backend", "batch", "--format", "json",
+            ]
+            lines += [
+                f"  MAY STILL BE RUNNING: request {group.key}, job {job} "
+                f"(collect with: {shlex.join(attach_argv(cmd, job))})"
+                for job in getattr(e, "outstanding_jobs", [])
+            ]
         others = list(dict.fromkeys(jobs + [j for _, _, ids in failures for j in ids]))
         lines.append(
             f"  remote job id(s) from other requests: {', '.join(others) if others else 'none'}"
