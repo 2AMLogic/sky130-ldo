@@ -65,7 +65,12 @@ import _self_heating_short as shs  # noqa: E402
 import batch_dropout  # noqa: E402
 from _batch_backend import spiceinit_lines  # noqa: E402
 from _corner_model import XSCHEMRC_FILE, detect_solver_diagnostic  # noqa: E402
-from _klt_sim import WorkerPdkStamp, assert_klt_read_the_pinned_pdk, klt_binary  # noqa: E402
+from _klt_sim import (  # noqa: E402
+    WorkerPdkStamp,
+    assert_klt_read_the_pinned_pdk,
+    klt_binary,
+    saved_remote_metadata,
+)
 from _pdk_env import git_state, load_pin, netlist_body, resolve_pdk, tool_versions  # noqa: E402
 from _record_common import write_new_text  # noqa: E402
 from _thermal_staircase import THERMAL_EXTRA_MARKERS, THERMAL_PROGRESS_RE  # noqa: E402
@@ -273,21 +278,6 @@ def append_jsonl(path: Path, obj: dict) -> None:
         fh.write(json.dumps(obj, sort_keys=True) + "\n")
 
 
-def worker_pdk_evidence(remote: dict) -> dict:
-    """The executed worker's PDK stamp, verbatim from klt's
-    `environment.remote.worker_environment` (issue #795)."""
-    worker = remote.get("worker_environment")
-    worker = worker if isinstance(worker, dict) else {}
-    stamp = worker.get("pdk")
-    stamp = stamp if isinstance(stamp, dict) else {}
-    comparison = worker.get("pdk_stamp_comparison")
-    comparison = comparison if isinstance(comparison, dict) else {}
-    return {
-        "pdk": {"stamp_scope": stamp.get("stamp_scope"), "stamp_text": stamp.get("stamp_text")},
-        "pdk_stamp_comparison": {"status": comparison.get("status")},
-    }
-
-
 def log_diagnostic(log_ref, report_dir: Path) -> str | None:
     """The #171 solver-diagnostic gate over a corner's engine log, with the
     staircase's wider net (`THERMAL_EXTRA_MARKERS`) as the fallback."""
@@ -344,10 +334,7 @@ def ingest_report(out: Path, report_dir: Path, report: dict, job: dict, nodes: l
             "seed_point": seed_id or None, "seed": shs.seed_from_values(vals, nodes), "values": vals,
             "derived": shs.summarize(job["kind"], vals), "solver_diagnostic": None,
             "klt_request": job["name"], "klt_corner_id": rc.get("corner_id"),
-            "remote": {
-                **{k: remote.get(k) for k in ("provider", "job_id", "state", "runner_compatibility")},
-                "worker_environment": worker_pdk_evidence(remote),
-            },
+            "remote": saved_remote_metadata(remote),
         }
         (out / "points").mkdir(exist_ok=True)
         write_new_text(point_path(out, job["proc"], pid), json.dumps(rec, indent=2) + "\n")

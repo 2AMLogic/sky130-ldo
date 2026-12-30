@@ -62,7 +62,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
-from _klt_sim import WorkerPdkStamp, assert_klt_read_the_pinned_pdk, klt_binary  # noqa: E402
+from _klt_sim import (  # noqa: E402
+    WorkerPdkStamp,
+    assert_klt_read_the_pinned_pdk,
+    klt_binary,
+    saved_remote_metadata,
+)
 from _record_common import canonical_digest, write_new_text  # noqa: E402
 from _thermal_staircase import (  # noqa: E402
     ThermalRunner, at, single_corner_campaign, thermal_deck_frame, tripped,
@@ -224,24 +229,6 @@ def append_jsonl(path: Path, obj: dict) -> None:
 
 def _sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def worker_pdk_evidence(remote: dict) -> dict:
-    """The executed worker's PDK stamp, copied verbatim from klt's
-    `environment.remote.worker_environment` (issue #795): `pdk.stamp_scope` /
-    `pdk.stamp_text` and `pdk_stamp_comparison.status`, so a stored staircase
-    point names the open_pdks build behind it.  A missing block yields None
-    fields, not a crash; the guard has already refused such a report."""
-    worker = remote.get("worker_environment")
-    worker = worker if isinstance(worker, dict) else {}
-    stamp = worker.get("pdk")
-    stamp = stamp if isinstance(stamp, dict) else {}
-    comparison = worker.get("pdk_stamp_comparison")
-    comparison = comparison if isinstance(comparison, dict) else {}
-    return {
-        "pdk": {"stamp_scope": stamp.get("stamp_scope"), "stamp_text": stamp.get("stamp_text")},
-        "pdk_stamp_comparison": {"status": comparison.get("status")},
-    }
 
 
 def summarize_worker_pdk(points_iter, pinned_commit: str) -> dict:
@@ -474,10 +461,7 @@ def ingest_report(out, report_dir: Path, report: dict, proc, vsup, scen, temps, 
             if reasons:
                 fails.append(f"{req_name} {p_name} {T:g}C: " + "; ".join(reasons))
                 continue
-            remote_meta = {
-                **{k: remote.get(k) for k in ("provider", "job_id", "state", "runner_compatibility")},
-                "worker_environment": worker_pdk_evidence(remote),
-            }
+            remote_meta = saved_remote_metadata(remote)
             if grading_mode == "vout":
                 prof = bts.load_profile(load_label)
                 timing = bts.vout_timing(load_label, scen)

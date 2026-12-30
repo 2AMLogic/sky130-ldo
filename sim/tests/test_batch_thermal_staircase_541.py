@@ -164,6 +164,14 @@ class TestWorkerPdkStampRetention(unittest.TestCase):
                          {"pdk": {"stamp_scope": None, "stamp_text": None},
                           "pdk_stamp_comparison": {"status": None}})
 
+    def test_raw_stamp_text_and_missing_comparison_are_saved_as_received(self):
+        text = "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7  \n"
+        rec, _ = self.ingest({"remote": {"job_id": "j1", "worker_environment": {
+            "pdk": {"stamp_scope": "executed", "stamp_text": text}}}})
+        self.assertEqual(rec["remote"]["worker_environment"],
+                         {"pdk": {"stamp_scope": "executed", "stamp_text": text},
+                          "pdk_stamp_comparison": {"status": None}})
+
     def test_guard_refusal_raises_before_any_record_is_minted(self):
         from unittest import mock
         d = self.enterContext(tempfile.TemporaryDirectory())
