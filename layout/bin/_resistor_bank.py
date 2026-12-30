@@ -20,8 +20,8 @@ not fit the bank is a hard error, never a silent fold.
 What is planned here
 --------------------
 * ``plan_fold`` -- the segment count per resistor, with the grid check
-  ``gen-folded-res-qual.py`` applies (the drawn lengths must sum to the
-  schematic ``L`` exactly).
+  ``segment_length_um`` (the drawn lengths must sum to the schematic ``L``
+  exactly), which ``gen-folded-res-qual.py`` imports from here.
 * ``oriented_report`` -- a ``klt gen res_array`` report reflected through a
   ``gen-compose`` block ``orientation``, so the planner and the router read
   the same port positions the composed stream will have.
@@ -92,9 +92,10 @@ class GenError(RuntimeError):
 def segment_length_um(total_l_um: float, segments: int) -> float:
     """Equal-segment body length, exact on the manufacturing grid.
 
-    Same contract as ``gen-folded-res-qual.py``: the drawn lengths must sum
-    to the schematic ``L`` rather than drift by a rounding residue, so a
-    split that is not exact is refused.
+    Shared by production and the ``gen-folded-res-qual.py`` qualification:
+    the drawn lengths must sum to the schematic ``L`` rather than drift by a
+    rounding residue, so a split that is not exact on the 0.005 um grid is
+    refused.
     """
     if segments < 1:
         raise GenError(f"segments must be >= 1, got {segments}")

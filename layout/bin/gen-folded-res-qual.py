@@ -51,6 +51,7 @@ from pathlib import Path
 from typing import Any
 
 from _layout_record_common import run_klt_json
+from _resistor_bank import GenError, segment_length_um
 
 #: li1 drawing / label, licon, tap -- sky130 GDS layer numbers, the same ones
 #: `gen-ldo-blocks.py` draws its routing and body ties on.
@@ -72,26 +73,6 @@ TIE_GAP_UM = 1.0
 #: row-pitch slot between adjacent bodies that the PDK's own signoff deck
 #: flags (rpm/urpm minimum width and spacing) -- see `fill_bank_markers`.
 BANK_MARKER_LAYERS = [(94, 20), (86, 20), (79, 20)]
-
-
-class GenError(RuntimeError):
-    pass
-
-
-def segment_length_um(total_l_um: float, segments: int) -> float:
-    """Equal-segment body length. Rejects a split that is not exact on the
-    0.005 um manufacturing grid, so the drawn sum always equals the
-    schematic ``L`` rather than drifting by a rounding residue per segment."""
-    if segments < 1:
-        raise GenError(f"segments must be >= 1, got {segments}")
-    seg = total_l_um / segments
-    grid = 0.005
-    if abs(round(seg / grid) * grid - seg) > 1e-9:
-        raise GenError(
-            f"L={total_l_um} um / N={segments} = {seg} um is not on the "
-            f"{grid} um grid -- pick an N that divides L exactly"
-        )
-    return round(seg / grid) * grid
 
 
 def plan_series_straps(ports: list[dict[str, Any]], segments: int) -> list[dict[str, Any]]:
