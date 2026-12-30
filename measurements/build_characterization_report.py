@@ -341,22 +341,25 @@ def latest_sim_record(slug: str) -> tuple[dict, Path] | None:
         return None
     # Candidates are every committed `.json` twin plus every `.md` record whose
     # twin lives only in the artifact store (issue #503; the twin stopped being
-    # committed in #436). Ordering is by record id across both kinds.
-    candidates: dict[str, Path | None] = {f.stem: f for f in records_dir.glob("*.json")}
-    for md in records_dir.glob("*.md"):
-        if md.stem not in candidates and _store_manifest_entry(slug, md.stem) is not None:
-            candidates[md.stem] = None
-    if pinned is not None and pinned not in candidates:
-        raise RuntimeError(
-            f"sim/{slug}/records/{pinned}: pinned by RECORD_OVERRIDES but no record exists "
-            "there (neither a committed JSON twin nor a .md with an artifact manifest entry)"
-        )
-    for record_id in ([pinned] if pinned is not None else sorted(candidates, reverse=True)):
-        json_path = candidates[record_id]
+    # committed in #436). Ordering is by record id across both kinds. A `.md`
+    # record's manifest is read only when the walk reaches it.
+    twins = {f.stem: f for f in records_dir.glob("*.json")}
+    record_ids = set(twins) | {f.stem for f in records_dir.glob("*.md")}
+    for record_id in [pinned] if pinned is not None else sorted(record_ids, reverse=True):
+        json_path = twins.get(record_id)
         if json_path is None:
+            ref = _store_manifest_entry(slug, record_id) if record_id in record_ids else None
+            if ref is None:
+                if pinned is not None:
+                    raise RuntimeError(
+                        f"sim/{slug}/records/{pinned}: pinned by RECORD_OVERRIDES but no record "
+                        "exists there (neither a committed JSON twin nor a .md with an artifact "
+                        "manifest entry)"
+                    )
+                continue
             # Fail loud (no fallback to an older committed record): an
             # unreachable store must not silently reproduce this bug.
-            data = _fetch_store_record(slug, record_id)
+            data = _fetch_store_record(*ref)
         else:
             try:
                 data = json.loads(json_path.read_text())
@@ -397,25 +400,21 @@ def _store_manifest_entry(
     return None
 
 
-def _fetch_store_record(slug: str, record_id: str) -> dict:
-    """Fetch a store-only record's JSON twin via `klt artifact get`, which
-    emits bytes only if their sha256 matches the manifest entry. Any failure
-    raises RuntimeError naming the record."""
-    ref = _store_manifest_entry(slug, record_id)
-    where = f"sim/{slug}/records/{record_id}.json"
-    if ref is None:
-        raise RuntimeError(f"{where}: no artifact manifest entry")
-    manifest, name = ref
+def _fetch_store_record(manifest: Path, name: str) -> dict:
+    """Fetch a store-only record's JSON twin, as resolved by
+    `_store_manifest_entry`, via `klt artifact get`, which emits bytes only if
+    their sha256 matches the manifest entry. Any failure raises RuntimeError
+    naming the record."""
     try:
         raw = fetch_entry_bytes(manifest, name)
     except StoreFetchError as exc:
-        raise RuntimeError(f"{where}: {exc}") from exc
+        raise RuntimeError(f"{name}: {exc}") from exc
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise RuntimeError(f"{where}: fetched twin is not valid JSON: {exc}") from exc
+        raise RuntimeError(f"{name}: fetched twin is not valid JSON: {exc}") from exc
     if not isinstance(data, dict):
-        raise RuntimeError(f"{where}: fetched twin is not a JSON object")
+        raise RuntimeError(f"{name}: fetched twin is not a JSON object")
     return data
 
 
