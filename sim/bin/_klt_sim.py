@@ -22,6 +22,7 @@ __all__ = [
     "assert_klt_read_the_pinned_pdk",
     "klt_binary",
     "run_klt_sim",
+    "saved_remote_metadata",
 ]
 
 
@@ -343,6 +344,26 @@ def attach_argv(cmd: list[str], job: str) -> list[str]:
 
 def _as_dict(value) -> dict:
     return value if isinstance(value, dict) else {}
+
+
+def saved_remote_metadata(remote: dict) -> dict:
+    """The `remote` block a saved point record keeps, from klt's
+    `environment.remote`: the job fields and the executed worker's PDK stamp
+    (issue #795), so a stored point names the open_pdks build behind it.
+
+    Stamp values are copied verbatim -- `WorkerPdkStamp` normalizes them for
+    validation and is deliberately not used here. A missing block yields None
+    fields, not a crash; the guard has already refused such a report."""
+    worker = _as_dict(remote.get("worker_environment"))
+    stamp = _as_dict(worker.get("pdk"))
+    comparison = _as_dict(worker.get("pdk_stamp_comparison"))
+    return {
+        **{k: remote.get(k) for k in ("provider", "job_id", "state", "runner_compatibility")},
+        "worker_environment": {
+            "pdk": {"stamp_scope": stamp.get("stamp_scope"), "stamp_text": stamp.get("stamp_text")},
+            "pdk_stamp_comparison": {"status": comparison.get("status")},
+        },
+    }
 
 
 class WorkerPdkStamp:

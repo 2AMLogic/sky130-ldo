@@ -52,6 +52,7 @@ from _klt_sim import (  # noqa: F401
     assert_klt_read_the_pinned_pdk,
     klt_binary,
     run_klt_sim,
+    saved_remote_metadata,
 )
 from _thermal_staircase import (  # noqa: F401
     COARSE_GRID_C,
