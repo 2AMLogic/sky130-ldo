@@ -29,7 +29,7 @@ import re
 import shlex
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import NamedTuple
 
@@ -98,6 +98,9 @@ def report_problem(rep: dict, request: dict) -> str:
     """Why a report cannot be judged ('' if it can): every requested unit, and
     no other, must be there with every measurement, from a simulation klt
     graded as passing. An errored corner can still carry numbers."""
+    mixed = mixed_library_reason(rep)
+    if mixed:
+        return mixed
     points = pvt.corner_values(rep)
     names = {m["name"] for m in request["measurements"]}
     bad = [(c, v) for c, v in points if set(v) != names]
@@ -188,14 +191,34 @@ def worker_pdk(remote, pin: str) -> str:
     return " | ".join(dict.fromkeys(seen))
 
 
-def lost_shard_reason(rep: dict) -> str:
-    """The distinct `lost_shard` diagnostics of a report ('' if none): a split
-    job the fleet refused or lost comes back inside a report, not as an error."""
-    diags = [d for c in rep.get("corners", []) for d in c.get("diagnostics", []) if d.get("code") == "lost_shard"]
-    if not diags:
+# klt's codes for a batch unit that never ran (sim_batch_resume.UNRUN_BATCH_CODES);
+# `klt sim --resume` dispatches such units again.
+UNRUN_CODES = frozenset({"lost_shard", "batch_launch_credentials", "batch_job_failed", "batch_job_timeout",
+                         "batch_poll_timeout", "batch_job_interrupted"})
+
+
+def unrun_reason(rep: dict) -> str:
+    """The distinct diagnostics of a report's units that never ran ('' if none):
+    a job the fleet refused, lost or failed comes back inside a report, not as
+    an error."""
+    per_unit = [[d for d in c.get("diagnostics", []) if d.get("code") in UNRUN_CODES] for c in rep.get("corners", [])]
+    unrun = [d for d in per_unit if d]
+    if not unrun:
         return ""
-    distinct = list(dict.fromkeys(json.dumps(d, sort_keys=True) for d in diags))
-    return f"{len(diags)} of {len(rep['corners'])} units in lost shards: " + "; ".join(distinct)
+    distinct = list(dict.fromkeys(json.dumps(d, sort_keys=True) for u in unrun for d in u))
+    return f"{len(unrun)} of {len(per_unit)} units never ran: " + "; ".join(distinct)
+
+
+def mixed_library_reason(rep: dict) -> str:
+    """klt's finding that a resumed report combines units run under different
+    model libraries ('' if it made none). klt grades such units as passing, but
+    they are not one sample population, and another resume reuses them."""
+    reuse = ((rep.get("environment") or {}).get("resume") or {}).get("models_lib_reuse") or {}
+    found = [d for d in rep.get("diagnostics", []) if d.get("code") == "resume_models_lib_mixed"]
+    if reuse.get("status") != "mismatch" and not found:
+        return ""
+    detail = reuse.get("warning") or " ".join(d.get("message", "") for d in found)
+    return f"resume_models_lib_mixed: {detail}".strip()
 
 
 def sh(cmd: list[str], **kw) -> subprocess.CompletedProcess:
@@ -236,13 +259,10 @@ def run_sim(klt: str, req: Path, backend: str, env: dict, attach: str | None = N
     except json.JSONDecodeError:
         rep = None
     if rep is not None and "error" in rep:
-        return None, json.dumps(rep["error"]), proc.returncode
+        # stderr names the submitted jobs, which the error object may not
+        return None, "\n".join(filter(None, [json.dumps(rep["error"]), proc.stderr.strip()])), proc.returncode
     if rep is None:
-        return None, (proc.stderr.strip() or "no stdout") , proc.returncode
-    diags = [d for c in rep.get("corners", []) for d in c.get("diagnostics", [])]
-    if rep.get("status") == "error" and diags and all(d.get("code") == "batch_job_failed" for d in diags) \
-            and len(diags) == len(rep.get("corners", [])):
-        return None, f"{len(diags)} units failed: {diags[0]['message']}", proc.returncode
+        return None, (proc.stderr.strip() or "no stdout"), proc.returncode
     return rep, proc.stderr.strip(), proc.returncode
 
 
@@ -397,7 +417,8 @@ def main() -> int:
                     help="submit the per-process MC requests together (after det passes) instead of one at a time")
     ap.add_argument("--resume-retries", type=int, default=0,
                     help="batch split: re-run a request with `klt sim --resume` up to this many times while its "
-                         "report cannot be judged (lost or interrupted jobs); only the failed units run again")
+                         "report cannot be judged (lost or interrupted jobs); only the failed units run again. "
+                         "Each report retried from is kept as <request>.attempt-<n>.report.json.gz")
     ap.add_argument("--measure-form", choices=("expr", "meas"), default="expr",
                     help="'meas' = `.meas dc` cards, for older klt clients without measurements[].expr")
     ap.add_argument("--resume-from", type=Path,
@@ -410,6 +431,8 @@ def main() -> int:
     args = ap.parse_args()
     if args.max_concurrent_jobs < 1:
         ap.error("--max-concurrent-jobs must be at least 1: klt launches every split job at once without a cap")
+    if args.resume_retries < 0:
+        ap.error("--resume-retries must not be negative")
 
     matrix = json.loads(args.matrix.read_text())
     sim_pdk = json.loads((REPO_ROOT / "sim" / "pdk.json").read_text())
@@ -500,7 +523,7 @@ def main() -> int:
         (out / "mc-jobs.json").write_text(json.dumps(attach_ids, indent=2) + "\n")
         (out / "RESUMED_FROM").write_text(f"{prior.name}\n")
         jobs = [j for j in jobs if j[0] != "det"]
-    shards: list[dict] = []
+    shards: dict[str, dict] = {}
 
     def stop(status: str, reason: str, code: int) -> int:
         summary.update(status=status, blocked_reason=reason,
@@ -516,6 +539,9 @@ def main() -> int:
             (out / "det.report.json").write_text(json.dumps(prior_det, indent=1))
             return stop("INVALID", f"det (reused from {args.resume_from.name}): {problem}", 1)
 
+    def keep(stem: str, rep: dict) -> None:
+        (out / f"{stem}.report.json.gz").write_bytes(gzip.compress(json.dumps(rep, indent=1).encode()))
+
     def submit(name: str, req: Path) -> tuple[dict | None, str, int]:
         attach = attach_ids[name.removeprefix("mc-")] if args.resume_from else None
         # det runs alone, so it may use the whole job cap
@@ -525,29 +551,32 @@ def main() -> int:
                                    args.wait_for_capacity, max_units, cap, resume=attempt > 0)
             if rep is None or not max_units:
                 break
-            problem = lost_shard_reason(rep) or report_problem(rep, requests[name])
-            if not problem:
+            problem = unrun_reason(rep) or report_problem(rep, requests[name])
+            if not problem or mixed_library_reason(rep) or attempt == args.resume_retries:
                 break
+            # the retry may fail outright, so keep what this attempt measured first
+            keep(f"{name}.attempt-{attempt + 1}", rep)
             print(f"{name}: attempt {attempt + 1}: {problem}", file=sys.stderr, flush=True)
         return rep, msg, rc
 
     def judge(name: str, result: tuple[dict | None, str, int]) -> tuple[str, str, int] | None:
         """Keep the report as evidence; (status, reason, code) if it stops the run."""
         rep, msg, rc = result
-        lost = lost_shard_reason(rep) if rep is not None else ""
-        if lost:
+        unrun = unrun_reason(rep) if rep is not None and not mixed_library_reason(rep) else ""
+        if unrun:
             # keep what did run as evidence, then record the refusal
-            (out / f"{name}.report.json.gz").write_bytes(gzip.compress(json.dumps(rep, indent=1).encode()))
-            rep, msg = None, lost
+            keep(name, rep)
+            rep, msg = None, "\n".join(filter(None, [unrun, msg]))  # stderr names the jobs
         if rep is None:
-            return "BLOCKED", f"{name}: klt sim --backend {args.backend} failed (rc {rc}): {msg}", 2
-        raw = json.dumps(rep, indent=1).encode()
+            kept = sorted(p.name for p in out.glob(f"{name}.*report.json.gz"))
+            partial = f"\npartial reports kept: {', '.join(kept)}" if kept else ""
+            return "BLOCKED", f"{name}: klt sim --backend {args.backend} failed (rc {rc}): {msg}{partial}", 2
         if name == "det":
             reports["det"] = rep
-            (out / "det.report.json").write_bytes(raw)
+            (out / "det.report.json").write_bytes(json.dumps(rep, indent=1).encode())
         else:
-            shards.append(rep)
-            (out / f"{name}.report.json.gz").write_bytes(gzip.compress(raw))
+            shards[name] = rep
+            keep(name, rep)
         print(f"{name}: {rep['corner_count']} units, status {rep['status']}, "
               f"env.remote={rep['environment'].get('remote')}", flush=True)
         # judged here, so a failed request stops the run before the next is submitted
@@ -558,7 +587,8 @@ def main() -> int:
 
     # det comes first (a cheap fail-fast); a refused or failed request stops the
     # run before later ones are submitted. Under --parallel-mc the MC requests
-    # are all in flight together, so each one's report is kept before stopping.
+    # are all in flight together, so each one's outcome is written as it
+    # finishes and the record names every one that failed.
     head = [j for j in jobs if j[0] == "det"] if parallel > 1 else jobs
     for name, req in head:
         stopped = judge(name, submit(name, req))
@@ -566,18 +596,29 @@ def main() -> int:
             return stop(*stopped)
     tail = jobs[len(head):]
     if tail:
+        stops = {}
         with ThreadPoolExecutor(max_workers=parallel) as pool:
-            results = list(pool.map(lambda j: submit(*j), tail))
-        stops = [x for x in (judge(name, r) for (name, _), r in zip(tail, results)) if x]
+            futures = {pool.submit(submit, name, req): name for name, req in tail}
+            for future in as_completed(futures):
+                name = futures[future]
+                stopped = judge(name, future.result())
+                if stopped:
+                    stops[name] = stopped
+                    (out / f"{name}.failure.txt").write_text(stopped[1] + "\n")
         if stops:
-            return stop(*stops[0])
+            failed = [stops[name] for name, _ in tail if name in stops]
+            # INVALID (exit 1) outranks BLOCKED (exit 2): bad data is the stronger finding
+            status, _, code = min(failed, key=lambda x: x[2])
+            return stop(status, "\n\n".join(reason for _, reason, _ in failed), code)
     if prior_det is not None:
         reports["det"] = prior_det
         (out / "det.report.json").write_text(json.dumps(prior_det, indent=1))
         print(f"det: reused raw report from {args.resume_from.name}")
-    reports["mc"] = {**shards[0], "corners": [c for r in shards for c in r["corners"]],
-                     "corner_count": sum(r["corner_count"] for r in shards)}
-    reports["mc"]["environment"] = {**shards[0]["environment"], "remote": [r["environment"].get("remote") for r in shards]}
+    mc_reports = [shards[name] for name, _ in jobs if name in shards]  # request order, not finish order
+    reports["mc"] = {**mc_reports[0], "corners": [c for r in mc_reports for c in r["corners"]],
+                     "corner_count": sum(r["corner_count"] for r in mc_reports)}
+    reports["mc"]["environment"] = {**mc_reports[0]["environment"],
+                                    "remote": [r["environment"].get("remote") for r in mc_reports]}
 
     det_pts = pvt.corner_values(reports["det"])
     mc_pts = pvt.corner_values(reports["mc"])

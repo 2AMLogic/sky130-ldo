@@ -1085,6 +1085,94 @@ class FoldedResPvtBatchTests(unittest.TestCase):
             self.assertIn("`layout/folded-res-qual/pvt/matrix-n4000.json`", (rec / "record.md").read_text())
             self.assertFalse((out / "LATEST").exists())
 
+    LOST = {"severity": "error", "code": "lost_shard", "message": "interrupted"}
+
+    @staticmethod
+    def stub_report(*diagnostics, **extra):
+        """A two-unit report whose second unit carries `diagnostics`."""
+        return {"status": "error" if diagnostics else "pass", "corner_count": 2, "environment": {},
+                "corners": [{"status": "pass"}, {"diagnostics": list(diagnostics)}], **extra}
+
+    def test_resume_that_mixes_model_libraries_is_invalid_and_keeps_latest(self):
+        baseline = LAYOUT / "folded-res-qual" / "pvt-reports" / "20261017-031511-76e0ba72"
+        req = json.loads((baseline / "det.request.json").read_text())
+        clean = json.loads((baseline / "det.report.json").read_text())
+        by_status = dict(clean, environment={"resume": {"models_lib_reuse": {"status": "mismatch"}}})
+        by_code = dict(clean, diagnostics=[{"code": "resume_models_lib_mixed", "message": "two"}])
+        for rep in (by_status, by_code):
+            self.assertIn("resume_models_lib_mixed", fr_pvt.report_problem(rep, req))
+
+        mixed = self.stub_report(environment={"resume": {"models_lib_reuse": {"status": "mismatch"}}})
+        with self.driver("--resume-retries", "3") as out, \
+                mock.patch.object(fr_pvt, "run_sim",
+                                  side_effect=[(self.stub_report(self.LOST), "", 4), (mixed, "", 0)]) as run_sim:
+            out.mkdir()
+            (out / "LATEST").write_text("previous\n")
+            self.assertEqual(fr_pvt.main(), 1)
+            self.assertEqual(run_sim.call_count, 2)  # another resume would reuse the same units
+            (rec,) = [p for p in out.iterdir() if p.is_dir()]
+            summary = json.loads((rec / "summary.json").read_text())
+            self.assertEqual(summary["status"], "INVALID")
+            self.assertIn("resume_models_lib_mixed", summary["blocked_reason"])
+            self.assertTrue((rec / "det.report.json").exists())
+            self.assertEqual((out / "LATEST").read_text(), "previous\n")
+
+    def test_failed_retry_keeps_the_partial_report(self):
+        partial = self.stub_report(self.LOST)
+        replies = [subprocess.CompletedProcess([], 4, json.dumps(partial), ""),
+                   subprocess.CompletedProcess([], 1, json.dumps({"error": {"code": "batch_no_capacity"}}),
+                                               "submitted klt-sim-retry")]
+        with self.driver("--resume-retries", "1", sim=lambda cmd: replies.pop(0)) as out:
+            self.assertEqual(fr_pvt.main(), 2)
+            (rec,) = out.iterdir()
+            kept = json.loads(gzip.decompress((rec / "det.attempt-1.report.json.gz").read_bytes()))
+            self.assertEqual(kept, partial)
+            reason = json.loads((rec / "summary.json").read_text())["blocked_reason"]
+            for part in ("batch_no_capacity", "klt-sim-retry", "det.attempt-1.report.json.gz"):
+                self.assertIn(part, reason)
+
+    def test_every_failed_parallel_request_is_recorded(self):
+        def fake_sim(cmd):
+            name = Path(cmd[cmd.index("sim") + 1]).name.removesuffix(".request.json")
+            if name == "det":
+                return subprocess.CompletedProcess(cmd, 0, json.dumps(self.stub_report()), "")
+            return subprocess.CompletedProcess(cmd, -15, "", f"submitted klt-sim-{name}")
+
+        with self.driver("--parallel-mc", sim=fake_sim) as out, \
+                mock.patch.object(fr_pvt, "report_problem", return_value=""), \
+                mock.patch.object(fr_pvt, "failed_controls", return_value=""):
+            self.assertEqual(fr_pvt.main(), 2)
+            (rec,) = out.iterdir()
+            reason = json.loads((rec / "summary.json").read_text())["blocked_reason"]
+            for process in ("tt_mm", "ss_mm", "ff_mm", "ll_mm", "hh_mm"):
+                self.assertIn(f"klt-sim-mc-{process}", reason)
+                self.assertIn(f"klt-sim-mc-{process}", (rec / f"mc-{process}.failure.txt").read_text())
+
+    def test_whole_job_failure_gets_the_configured_resume(self):
+        failed = {"severity": "error", "code": "batch_job_failed", "message": "job died"}
+        report = {"status": "error", "corner_count": 2, "environment": {},
+                  "corners": [{"diagnostics": [failed]}, {"diagnostics": [failed]}]}
+        submits = []
+
+        def fake_sim(cmd):
+            submits.append("--resume" in cmd)
+            return subprocess.CompletedProcess(cmd, 4, json.dumps(report), "")
+
+        with self.driver("--resume-retries", "1", sim=fake_sim) as out:
+            self.assertEqual(fr_pvt.main(), 2)
+            self.assertEqual(submits, [False, True])
+            (rec,) = out.iterdir()
+            summary = json.loads((rec / "summary.json").read_text())
+            self.assertEqual(summary["status"], "BLOCKED")
+            self.assertIn("job died", summary["blocked_reason"])
+            self.assertTrue((rec / "det.report.json.gz").exists())
+
+    def test_negative_resume_retries_is_rejected_before_any_record(self):
+        with self.driver("--resume-retries", "-1") as out:
+            with self.assertRaises(SystemExit):
+                fr_pvt.main()
+            self.assertFalse(out.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
