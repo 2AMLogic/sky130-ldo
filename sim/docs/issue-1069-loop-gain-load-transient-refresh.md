@@ -103,6 +103,6 @@ Both records came from the committed `corner-run.py --backend batch
 - The load-transient run was stopped on purpose at about 06:50 UTC to give
   loop-gain the capacity, then finished with `--resume-from`. Delivered
   responses were reused.
-- The startup campaign (36 requests) was also started. No request had returned
-  when it was stopped, and its jobs were cancelled. It wrote no record. The
+- The startup campaign (36 requests) was also started. No response had been collected
+  when it was stopped, and its unfinished jobs were cancelled. It wrote no record. The
   Startup row still cites `20261117-221657-efb6bd6b`, marked `STALE`.
