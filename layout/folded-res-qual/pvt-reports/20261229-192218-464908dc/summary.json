@@ -1,0 +1,11 @@
+{
+  "record_id": "20261229-192218-464908dc",
+  "status": "BLOCKED",
+  "matrix": "layout/folded-res-qual/pvt/matrix-n4000.json",
+  "blocked_reason": "mc-tt_mm: klt sim --backend batch failed (rc -15): klt sim: notice: splitting 12000 units into 8 batch jobs of at most 1500 units each (request.batch.job_ceiling_check / max_units_per_job)\nklt: batch job klt-sim-8065bb67d208 submitting to s3://<bucket>/jobs/klt-sim-8065bb67d208\nklt: batch job klt-sim-4cb5a87d081b submitting to s3://<bucket>/jobs/klt-sim-4cb5a87d081b\nklt: batch job klt-sim-b79b8d545a03 submitting to s3://<bucket>/jobs/klt-sim-b79b8d545a03\nklt: batch job klt-sim-2f927a318895 submitting to s3://<bucket>/jobs/klt-sim-2f927a318895\nklt sim: batch job klt-sim-4cb5a87d081b: submitted\nklt sim: shards 0/8 launched, 1 launching, 7 pending, 0 collected; launch rate unknown, ETA unknown\nklt sim: batch job klt-sim-b79b8d545a03: submitted\nklt sim: batch job klt-sim-8065bb67d208: submitted\nklt sim: batch job klt-sim-2f927a318895: submitted\nklt: batch job klt-sim-fde52d040dbf submitting to s3://<bucket>/jobs/klt-sim-fde52d040dbf\nklt: batch job klt-sim-6ac8a9fa59ae submitting to s3://<bucket>/jobs/klt-sim-6ac8a9fa59ae\nklt: batch job klt-sim-4ccf90fae034 submitting to s3://<bucket>/jobs/klt-sim-4ccf90fae034\nklt: batch job klt-sim-b9e48aa0f735 submitting to s3://<bucket>/jobs/klt-sim-b9e48aa0f735\nklt sim: shards 0/8 launched, 4 launching, 4 pending, 0 collected; launch rate unknown, ETA unknown\nklt sim: batch job klt-sim-fde52d040dbf: submitted\nklt sim: batch job klt-sim-4ccf90fae034: submitted\nklt sim: batch job klt-sim-6ac8a9fa59ae: submitted\nklt sim: batch job klt-sim-b9e48aa0f735: submitted",
+  "provenance": {
+    "klt": "klt 0.10.16.dev285+gf591fef18ab6",
+    "backend": "batch",
+    "git_sha": "464908dca1ff2d5c48b708d83bcc5d4d6a40132a"
+  }
+}
