@@ -233,21 +233,26 @@ def endpoint_module(exp: Experiment):
     return bld if kind == "load-regulation" else blr
 
 
+def _endpoint_translation(exp: Experiment) -> tuple[list[blr.Endpoint], dict[str, str]]:
+    """The parsed endpoints of the deck and the card -> unit map, from one
+    validation pass over the graded expressions."""
+    endpoints = endpoint_module(exp).parse_deck(
+        (exp.raw.get("deck") or {}).get("analyses") or [], BATCH_ALLOWLIST[exp.slug]["baseline_iload"]
+    )
+    units = blr.check_measurements(endpoints, [(m.name, m.expr, m.unit) for m in exp.measurements])
+    return endpoints, units
+
+
 def endpoint_deck(exp: Experiment) -> list[blr.Endpoint]:
     """The endpoints of the deck (four line-regulation, two load-regulation),
     parsed and with every graded expression checked against them (raises
     EndpointTranslationError)."""
-    endpoints = endpoint_module(exp).parse_deck(
-        (exp.raw.get("deck") or {}).get("analyses") or [], BATCH_ALLOWLIST[exp.slug]["baseline_iload"]
-    )
-    blr.check_measurements(endpoints, [(m.name, m.expr, m.unit) for m in exp.measurements])
-    return endpoints
+    return _endpoint_translation(exp)[0]
 
 
 def endpoint_step(exp: Experiment, endpoint_id: str) -> dict:
     """The klt `analysis_steps[]` entry for one endpoint request."""
-    endpoints = endpoint_deck(exp)
-    units = blr.check_measurements(endpoints, [(m.name, m.expr, m.unit) for m in exp.measurements])
+    endpoints, units = _endpoint_translation(exp)
     ep = next(e for e in endpoints if e.step_name == endpoint_id)
     return blr.endpoint_step(ep, units)
 

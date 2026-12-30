@@ -22,6 +22,7 @@ from _batch_test_harness import SIM_DIR, corner_run, _batch_backend
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_current_limit as bcl  # noqa: E402
 import batch_enable_shutdown as bes  # noqa: E402
+import batch_line_regulation as blr  # noqa: E402
 import batch_loop_gain as blg  # noqa: E402
 import batch_psrr_dc as bpd  # noqa: E402
 import _batch_allowlist  # noqa: E402
@@ -460,6 +461,27 @@ class TestChainedAdapterConsolidation(unittest.TestCase):
                     self.assertEqual(step_exprs, [])
                 else:
                     self.assertTrue(step_exprs)
+
+    def test_endpoint_step_validates_measurements_once(self):
+        for slug in ("line-regulation", "load-regulation", "iq"):
+            exp = corner_run.load_experiment(SIM_DIR / slug)
+            for ep in _batch_adapters.endpoint_deck(exp):
+                with self.subTest(slug=slug, endpoint=ep.step_name):
+                    calls = 0
+
+                    def count_checks(frame, event, arg):
+                        nonlocal calls
+                        if event == "call" and frame.f_code is blr.check_measurements.__code__:
+                            calls += 1
+
+                    prev = sys.getprofile()
+                    sys.setprofile(count_checks)
+                    try:
+                        _batch_adapters.endpoint_step(exp, ep.step_name)
+                    finally:
+                        sys.setprofile(prev)
+
+                    self.assertEqual(calls, 1)
 
     def test_chained_request_shape_raises_same_error_on_invalid_measurement(self):
         for slug in ("current-limit", "enable-shutdown", "psrr-dc"):
