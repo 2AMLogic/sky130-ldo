@@ -9,8 +9,20 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #1079**: sim: refresh PSRR and current-limit records on the current schematic (partial #1069)
+- **PR #1080**: feat(layout): larger split jobs for the folded-res n=4000 run; BLOCKED record (MC jobs never launched)
+
 ### 2026-12-29
 
+- **PR #1081**: feat(sim): resume a partly failed corner-run batch (part of #1067)
+- **PR #1047**: fix(layout): let the folded-res driver run the n=4000 matrix; BLOCKED record (fleet capacity)
+- **PR #1076**: chore(loom): resync installed Loom to v0.20.203
+- **PR #1071**: sim: follow-on R_CZ screen driver and candidate selection model (#1068)
+- **PR #1072**: sim: refresh the Output (mismatch MC) record on the current schematic (partial #1067)
+- **Issue #1067** (closed): Refresh the DC, Iq and output-accuracy records on the current schematic
+- **Issue #1068** (closed): Screen the next loop-compensation candidate after the resistor-shelf trial
 - **PR #1065**: chore(loom): resync installed Loom to v0.20.200
 - **PR #1064**: chore(loom): resync installed Loom to v0.20.199
 - **Issue #919** (closed): Finish the 15-corner staircase of the re-centred thermal comparator (ratio 1.85, M_TSPR 11 um)
