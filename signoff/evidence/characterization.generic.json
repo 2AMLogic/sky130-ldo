@@ -2,12 +2,12 @@
   "kind": "generic",
   "provenance": {
     "input": {
-      "content_hash": "sha256:b637702209d3f4ab280faf95a4b22d5978134855fe7b5080ed4c721ea5ee91bb",
+      "content_hash": "sha256:0d9ae83bf0888a48d630467c6e5ce3e3d460b06d36a5fb1937e2d6569920b415",
       "role": "source"
     }
   },
   "schema_version": 1,
   "source": "measurements/characterization.md",
   "status": "pass",
-  "summary": "Item 8 is met. The pinned report cites the November campaigns for Load transient and Stability and the December PSRR campaign (record 20261229-164230-eb246de5, issue #1069), which all fail, and the December Enable / shutdown campaign (record 20261226-145358-33c32880, issue #1050), which passes: 45 of 45 corners, no solver-diagnostic gate hit in any stored log, every bounded shutdown current and leakage measurement inside its limit. The report grades 9 FAIL, 4 PASS and 3 N/A. Area passes: the compact core measures 0.084136 mm2 against the ratified < 0.1 mm2 with all four capacitors drawn. Thermal grades DR-005 nominal FAIL, comparator bounds PARTIAL (29/30 resolved). Current limit is FAIL: in record 20261229-164230-eb246de5 (issue #1069) 39 of 45 corners pass and 6 are non-passing on ngspice solver diagnostics, with no measurement outside its bound. Continuous-short survival across assemblies remains unqualified."
+  "summary": "Item 8 is met. The pinned report cites the December campaigns for Load transient (record 20261230-065849-bbc009b2), Stability (record 20261230-053118-671ea42b) and PSRR (record 20261229-164230-eb246de5), all issue #1069, which all fail, and the December Enable / shutdown campaign (record 20261226-145358-33c32880, issue #1050), which passes: 45 of 45 corners, no solver-diagnostic gate hit in any stored log, every bounded shutdown current and leakage measurement inside its limit. The report grades 9 FAIL, 4 PASS and 3 N/A. Area passes: the compact core measures 0.084136 mm2 against the ratified < 0.1 mm2 with all four capacitors drawn. Thermal grades DR-005 nominal FAIL, comparator bounds PARTIAL (29/30 resolved). Current limit is FAIL: in record 20261229-164230-eb246de5 (issue #1069) 39 of 45 corners pass and 6 are non-passing on ngspice solver diagnostics, with no measurement outside its bound. Continuous-short survival across assemblies remains unqualified."
 }
