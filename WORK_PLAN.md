@@ -3,12 +3,12 @@
 The Loom Guide maintains this backlog snapshot from GitHub lifecycle labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-30T07:43:32Z (snapshot; compare against live labels)_
+_Generated: 2026-12-31T10:15:14Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#1091**: Refresh the Startup / soft-start baseline on the schematic of record (#1069) *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -52,7 +52,7 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-_None._
+- **#1091**: Refresh the Startup / soft-start baseline on the schematic of record (#1069) — closes #1069 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -66,11 +66,8 @@ Issues carrying `loom:curated`.
 
 ## Proposed (Architect / Hermit)
 
-- **#1070**: Share the saved worker metadata projection in the two thermal point writers *(hermit)*
-- **#1074**: Reuse the endpoint measurement validation result when building batch steps *(hermit)*
-- **#1075**: Use one grid check for qualification and production resistor folds *(hermit)*
-- **#1077**: Resolve each characterization record’s store manifest once *(hermit)*
-- **#1078**: Grade batch startup ramps without reparsing rebuilt traces *(hermit)*
+- **#1089**: Use loop-gain request cards to validate batch responses *(hermit)*
+- **#1090**: Share the batch preflight reader between the two R_CZ stability screens *(hermit)*
 
 ## Epics
 
@@ -80,15 +77,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 0 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 1 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 0 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 5 |
-| Architect / Hermit proposals | 5 |
+| Architect / Hermit proposals | 2 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
