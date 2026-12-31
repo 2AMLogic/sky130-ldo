@@ -9,8 +9,22 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Entries
 
+### 2026-12-31
+
+- **PR #1083**: sim: refresh Stability and Load transient records on the current schematic (partial #1069)
+
 ### 2026-12-30
 
+- **PR #1085**: refactor(sim): validate endpoint measurements once per batch step
+- **PR #1088**: Grade batch startup ramps without reparsing rebuilt traces
+- **PR #1084**: refactor(sim): share the saved worker metadata projection in the thermal point writers
+- **PR #1087**: refactor(measurements): resolve each characterization record's store manifest once
+- **PR #1086**: refactor(layout): use one grid check for qualification and production resistor folds
+- **Issue #1074** (closed): Reuse the endpoint measurement validation result when building batch steps
+- **Issue #1078** (closed): Grade batch startup ramps without reparsing rebuilt traces
+- **Issue #1070** (closed): Share the saved worker metadata projection in the two thermal point writers
+- **Issue #1077** (closed): Resolve each characterization record’s store manifest once
+- **Issue #1075** (closed): Use one grid check for qualification and production resistor folds
 - **PR #1079**: sim: refresh PSRR and current-limit records on the current schematic (partial #1069)
 - **PR #1080**: feat(layout): larger split jobs for the folded-res n=4000 run; BLOCKED record (MC jobs never launched)
 
@@ -610,8 +624,4 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 - **PR #470**: docs(spec): propose DR-013 bias re-topology (straight res_xhigh_po R_BIAS) with area and PVT evidence
 - **PR #474**: chore: remove superseded #246 area-budget generator
 - **Issue #472** (closed): Remove superseded ldo-area-budget.py (#246 generator); keep study record
-
-### 2026-10-31
-
-- **PR #473**: Bump Repo Skills 0.24.7 -> 0.25.1
 
