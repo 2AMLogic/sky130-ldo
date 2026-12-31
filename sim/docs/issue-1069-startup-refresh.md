@@ -6,9 +6,23 @@ Record `20261231-033720-abf339a4` supersedes `20261117-221657-efb6bd6b`. It runs
 all 540 cold enables (45 corners x 12 legs) on `design/ldo_3v3in_1v8out.sch`
 with open_pdks `f6eeac7d`, ngspice 47 and xschem 3.4.7, through the committed
 `corner-run.py --backend batch --batch-concurrency 8 --batch-launch-attaches 2`
-(36 requests, all delivered). Bounds and grading rules are unchanged. The prior
-record used open_pdks `c6d73a35`, so **every change below mixes the schematic
-change with the PDK change**.
+(36 requests, all delivered). Bounds and grading rules are unchanged. All 36
+December requests carry an executed-worker PDK stamp of `f6eeac7d`.
+
+**The November worker's PDK revision is unknown.** The prior record names
+open_pdks `c6d73a35`, but that is the repository pin and the submitter's PDK
+(`provenance.pdk.version`), not a stamp from the worker that ran ngspice. The
+record has no executed-worker stamp, and `klt sim --job-status` no longer finds
+the two November jobs tried (`klt-sim-9d8e6e02bf48`, `klt-sim-ebcb4c7376b2`).
+The changes below therefore include the schematic change, and whether any of
+them also includes a PDK change is not established by the records.
+
+The [PR #1091 review](https://github.com/2AMLogic/sky130-ldo/pull/1091#issuecomment-8247380655)
+reports replaying six matching conditions from each campaign on one PDK
+(`f6eeac7d`) and reproducing all 12 published trace hashes, including the
+drawdown at `ss_-40c_2.97v` / `c330n_0ma_esr500m`. The differences at those
+conditions therefore do not need a PDK difference to explain them. The other
+conditions were not replayed.
 
 ## Verdict: FAIL, 0/45 corners PASS
 

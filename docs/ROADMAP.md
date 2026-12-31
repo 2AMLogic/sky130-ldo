@@ -32,11 +32,12 @@ Enable/shutdown, Area. FAIL: Dropout, Load regulation, Load transient, PSRR, Iq,
 Current limit (39/45 corners; continuous-short survival is also unqualified),
 Startup, Thermal (DR-005 nominal) and Stability.
 
-**Most electrical rows still read `STALE`.** The schematic last changed on
-2026-12-13, when the DR-013 bias was adopted in the schematic of record (#1001).
-Seven rows have since been re-run on it: Enable/shutdown (2026-12-26, #1050),
-Output (2026-12-29, #1067), and PSRR, Current limit, Load transient, Stability
-and Startup (2026-12-29 to -31, #1069). The other electrical rows, passing or
+**Five electrical rows still read `STALE`:** Dropout, Line regulation, Load
+regulation, Iq and Thermal. The schematic last changed on 2026-12-13, when the
+DR-013 bias was adopted in the schematic of record (#1001). The other seven
+electrical rows have since been re-run on it: Enable/shutdown (2026-12-26,
+#1050), Output (2026-12-29, #1067), and PSRR, Current limit, Load transient,
+Stability and Startup (2026-12-29 to -31, #1069). The five stale rows, passing or
 failing, are not yet qualified on the current schematic.
 
 **One newer campaign exists, and the report does not count it.** On 2026-12-07,
@@ -71,46 +72,28 @@ fresh ratification under the #301 ruling.
 
 ## Now
 
-- **Stability: screen a compensation candidate** that closes the 10-300 µA band
-  at both C_out endpoints and the 0.33 µF / 50 mA shortfall. Issue #691, released
-  to the build queue on 2026-12-21 and in progress. It is the one failing row
-  with design work under way.
-- **Qualify the Output row's verdict.** It reads PASS on a single-point Monte
-  Carlo record while a full-load record fails the same window at 3 of 45
-  corners. Issue #629; its fix, PR #633, is red in CI and held for an operator
-  ruling on which evidence the item-5 rows cite (see Blocked).
+- **Stability: a next compensation candidate.** The #691 screen closed on
+  2026-12-25 with verdict REVISE and the row still fails. The next candidate
+  needs its own issue.
 
 ## Next
 
-- **Fresh records on the current schematic.** #550 already owns five of them:
-  its acceptance criteria require new Dropout, Line regulation, Load
-  regulation, Load transient and Iq records whose netlist matches a live
-  netlist of the current DUT. The runs it has are in PR #561, dated 2026-11-12,
-  so they predate the 2026-12-13 schematic change (see Blocked and the first
-  open question). The other six signoff-graded benches got graded fleet records
-  under #554 (closed 2026-12-21). Those also predate the change, and with #554
-  closed only the parent tracker #548 still names those benches. Reconciling
-  the report stays with #548 and #550.
-- **Finish the 15-corner staircase of the re-centred thermal comparator**
-  (ratio 1.85, `M_TSPR` 11 µm). Provisional bounds exist at all 15 corners.
-  Issue #919; needs an enrolled batch submitter.
-- **Reconcile the load-transient window grid** (C_out/ESR x 45 PVT). The grid
-  has run; what is left of issue #345 is landing its record and pins, which
-  waits on PR #561 (see Blocked).
+- **Fresh records for the five stale rows.** #550 last re-ran Dropout, Line
+  regulation, Load regulation and Iq (PR #561, merged 2026-12-25). The records
+  the report cites for those four are dated 2026-11-05 to -12, and Thermal's is
+  dated 2026-12-03. All five predate the 2026-12-13 schematic change or no
+  longer match its hashes. #550 and its parent #548 are closed, so these reruns
+  need a new owner (first open question).
 
 ## Later
 
 - **Close the failing electrical rows.** Item 5 is "a design program, not a
   manifest problem" ([`signoff/README.md`](../signoff/README.md#what-would-move-the-needle)).
-  The original design issues (#115 to #121) are all closed. Open issues aimed
-  at a circuit change exist for two rows only: Stability (#691, a compensation
-  candidate) and Thermal (#919, the re-centred comparator). Open issues that
-  track measurements cover four more failing rows: #550 owns fresh Dropout,
-  Load regulation, Load transient and Iq records, and #345 owns the
-  load-transient C_out/ESR window grid. Both are parked on PR #561. PSRR,
-  Startup and Enable/shutdown have no open issue of their own; only the parent
-  tracker #548 still names their benches. #114 suggests stability first; that
-  coupling is unconfirmed.
+  The original design issues (#115 to #121) are all closed, as are #691
+  (Stability compensation screen) and #919 (re-centred thermal comparator).
+  PSRR, Current limit, Startup and Stability have current records and still
+  fail; closing them is design work, not another rerun. #114 suggests stability
+  first; that coupling is unconfirmed.
 - **PSRR and Stability topology** (DR-007, proposed 2026-09-14), pending its own
   ratification through the two-key market-comparison mechanism.
 
@@ -126,30 +109,8 @@ On the tool:
 On an operator decision:
 
 - #301: fresh ratification of DR-008 to DR-012 (labelled important).
-- PR #561 (closes #550): has carried an operator hold since 2026-11-12, placed
-  when the item-5 envelope generator could not wrap its store-held records.
-  That limitation is historical. The operator chose the store-backed record
-  format in #565 (closed 2026-11-23), and #652 delivered the generator. The
-  hold label is still on the PR. What remains is integration, recorded on #550
-  and in #565's closing note: bring the PR up to current `main`, generate the
-  five envelopes on a broker-connected host, and verify the pins. Its records
-  now also predate the schematic change (first open question).
-- PR #633 (#629): held since 2026-11-16 for a ruling on which evidence the
-  item-5 rows should cite. Its regenerated report moves PSRR, Iq and Stability
-  from 45-corner campaigns to newer subset records. The hold also named the
-  generator limitation above, which #652 removed; the evidence question is
-  separate, and no ruling on it is recorded on the PR.
 - #416: the n=4000 folded-resistor Monte Carlo job failed at startup and its
   log is not readable by an agent.
-
-On PR #561:
-
-- #550: the five reruns under Next.
-- #345: the load-transient window grid. The fleet-runner decision block still
-  in its body was resolved by the operator on 2026-10-16. The grid then ran:
-  the 2026-11-12 record in PR #561 has 18 fleet jobs covering all 45 corners
-  and six C_out/ESR legs, and grades FAIL. The issue is parked on the PR so
-  that record and its signoff pins can be reconciled there.
 
 On another repository:
 
@@ -170,23 +131,16 @@ on 2026-09-27 and still reads "6 of 12 rows FAIL".
 
 ## Open direction questions
 
-1. #550 already requires fresh Dropout, Line regulation, Load regulation, Load
-   transient and Iq records that match the current DUT, but the runs it has, in
-   PR #561, are dated 2026-11-12 and predate the 2026-12-13 schematic change.
-   Should PR #561 be rebuilt on fresh runs, or landed as it stands with the
-   reruns to follow? And who takes the other six benches (PSRR, Stability,
-   Startup, Enable/shutdown, Current limit, Output), whose #554 records also
-   predate the change?
-2. Seven failing rows have no open issue aimed at a circuit change (Dropout,
-   Load regulation, Load transient, PSRR, Iq, Startup, Enable/shutdown). Four
-   of them do have open measurement issues: #550 for Dropout, Load regulation,
-   Load transient and Iq, and #345 for the load-transient window grid. Iq also
-   differs in kind: the report's row is FAIL and `STALE` on a 2026-11-05 record
-   that predates the adopted bias, while the 2026-12-07 candidate campaign
-   measured that bias at 0 of 63 full-load points above 30 µA. That is
-   candidate evidence and not a graded record, so whether Iq needs more than
-   #550's fresh record is open. In what order should the other six be taken up,
-   and does any wait on #691's stability result?
+1. Who takes the fresh records for the five rows that still read `STALE`
+   (Dropout, Line regulation, Load regulation, Iq and Thermal), now that #550 is
+   closed?
+2. Which of the failing rows gets circuit-change work first (Dropout, Load
+   regulation, Load transient, PSRR, Iq, Current limit, Startup, Thermal,
+   Stability)? For the stale ones among them, the fresh record should come
+   first: Iq's row is FAIL on a 2026-11-05 record that predates the adopted
+   bias, while the 2026-12-07 candidate campaign measured that bias at 0 of 63
+   full-load points above 30 µA. That is candidate evidence and not a graded
+   record.
 3. Should item 7's wait on klayout-tools#11173 get a tracking issue in this
    repository, or stay recorded only here and in `signoff/README.md`?
 4. Is DR-007's recommendation still the one to ratify after DR-013 and DR-014?
