@@ -5,7 +5,7 @@ Both records run the full 45-corner matrix on `design/ldo_3v3in_1v8out.sch` with
 open_pdks `f6eeac7d`, ngspice 47 and xschem 3.4.7. Bounds and grading rules are
 unchanged. Both rows stay **FAIL**, 0/45 corners PASS.
 
-**Startup has no new record.** See "How the runs went".
+**Startup** was refreshed later; see [its comparison](issue-1069-startup-refresh.md).
 
 ## Stability: `20261124-152314-4ddb44da` -> `20261230-053118-671ea42b`
 
