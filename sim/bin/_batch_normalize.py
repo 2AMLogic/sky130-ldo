@@ -532,11 +532,13 @@ def normalize_ac_grid_response(
     absent log, solver diagnostic) become reasons. A `not_reached` crossing
     card is a missing value, never an error and never a PASS.
     """
-    legs = ac_grid_deck(exp)
+    # What this group's request asked for, from the steps it sends: built once
+    # per response, then read for every corner in it.
+    cards = blg.response_cards(blg.group_steps(ac_grid_deck(exp), group.leg))
     tag = f"[{group.leg}] "
 
     def extract(rc: dict) -> tuple[dict[str, float | None], list[str]]:
-        values, vreasons = blg.extract_values(legs, group.leg, rc["measurements"])
+        values, vreasons = blg.extract_values(cards, rc["measurements"])
         return values, [f"{tag}{r}" for r in vreasons]
 
     return _collect_corner_parts(group, response, outdir, tag, extract, "group", group.leg)

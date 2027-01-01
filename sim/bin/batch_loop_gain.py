@@ -28,7 +28,10 @@ derived measurements: a leg whose loop never crosses -180 degrees has no `gmdb`
 and a derived row over it would raise a corner-level `derived_input_unavailable`
 error instead of the local deck's plain FAIL for that measurement. All 56
 manifest expressions are therefore evaluated LOCALLY over the returned step
-card values (`evaluate`), exactly as the local backend grades them.
+card values (`evaluate`), exactly as the local backend grades them. Which
+results a response must carry, and which of them may be null, is read from the
+emitted steps themselves (`response_cards`, issue #1089), so the grader cannot
+come to expect something other than what the request asked for.
 
 Solver continuation: the local deck solves all 18 legs in one ngspice process,
 so legs 7 and 13 start from the previous ESR group's solution; each batch
@@ -91,9 +94,12 @@ LEG_BODY = (
     *(card for _name, card in CARDS),
 )
 LEG1_EXTRA = "let dcg = lgdb[0]"
-# Cards a step may legitimately not reach (no crossing): value null,
-# status `not_reached`; the manifest then grades the measurement FAIL.
-UNREACHABLE = ("fc", "phc", "gmdb")
+# The crossing cards by name: the ones a leg may legitimately not reach (no
+# crossing; value null, status `not_reached`, graded FAIL by the manifest
+# bound). The issue-#757 paired reader keys its saved responses and local
+# values by this tuple. The batch decoder does not read it: it takes each
+# result's null policy from the steps actually emitted (`response_cards`).
+UNREACHABLE = tuple(name for name, _card in CARDS)
 
 
 class LoopGainTranslationError(ValueError):
@@ -195,11 +201,9 @@ _EXPR = _meas_expr.MeasExprEvaluator(r"(?:op|ac)\d+\.[A-Za-z_][A-Za-z0-9_]*", Lo
 
 
 def card_refs(legs: list[Leg]) -> set[str]:
-    refs = {f"{l.op_step}.vseed" for l in legs}
-    for l in legs:
-        refs |= {f"{l.ac_step}.{n}" for n, _ in CARDS}
-    refs.add("ac1.dcg")
-    return {r.lower() for r in refs}
+    """Every result the three ESR-group requests report: what a graded
+    expression may reference."""
+    return {name.lower() for key in GROUP_KEYS for name in response_cards(group_steps(legs, key))}
 
 
 def evaluate(expr: str, values: dict[str, float | None], refs_ok: set[str]) -> float | None:
@@ -266,15 +270,18 @@ def group_steps(legs: list[Leg], key: str) -> list[dict]:
     return steps
 
 
-def expected_results(legs: list[Leg], key: str) -> list[str]:
-    """The `<step>.<name>` results a group's response must carry, once each."""
-    out: list[str] = []
-    for leg in group_legs(legs, key):
-        out.append(f"{leg.op_step}.vseed")
-        out += [f"{leg.ac_step}.{n}" for n, _ in CARDS]
-        if leg.index == 1:
-            out.append("ac1.dcg")
-    return out
+def response_cards(steps: list[dict]) -> dict[str, bool]:
+    """The `<step>.<name>` results a response to `steps` must carry, once each
+    and in step order, mapped to whether that result may come back null (its
+    card was sent with `on_unreached: "null"`). `intermediate` vectors are
+    never reported, so they are not results. Read from the emitted steps
+    themselves, so a response is checked against what its request asked for."""
+    return {
+        f"{step['name']}.{m['name']}": m.get("on_unreached") == "null"
+        for step in steps
+        for m in step["measurements"]
+        if not m.get("intermediate")
+    }
 
 
 def hesr_literal(key: str) -> str:
@@ -289,15 +296,15 @@ def hesr_body(body: list[str], key: str) -> list[str]:
 
 
 def extract_values(
-    legs: list[Leg], key: str, measurements: list,
+    cards: dict[str, bool], measurements: list,
 ) -> tuple[dict[str, float | None], list[str]]:
-    """Read one corner's step-card results for a group: raw values keyed
-    `<step>.<card>` plus the reasons the corner cannot PASS. Every expected
-    result must be present exactly once; a result the request never asked for,
-    an errored one or a non-finite value is a reason. A `not_reached`
-    crossing card is a legitimate missing value (graded FAIL, never PASS)."""
-    want = expected_results(legs, key)
-    wanted = {w.lower(): w for w in want}
+    """Read one corner's step-card results against `cards` (its request's
+    `response_cards`): raw values keyed `<step>.<card>` plus the reasons the
+    corner cannot PASS. Every expected result must be present exactly once; a
+    result the request never asked for, an errored one or a non-finite value
+    is a reason. A `not_reached` null is a legitimate missing value (graded
+    FAIL, never PASS) only for a card the request sent as nullable."""
+    wanted = {name.lower(): name for name in cards}
     found: dict[str, list[dict]] = {}
     reasons: list[str] = []
     for rm in measurements:
@@ -317,10 +324,9 @@ def extract_values(
             reasons.append(f"result {name!r} reported {len(entries)} time(s) in klt sim response (expected once)")
             continue
         e = entries[0]
-        card = name.split(".", 1)[1]
         if e.get("status") == "error":
             reasons.append(f"result {name!r} is errored in klt sim response")
-        elif e.get("status") == "not_reached" and card in UNREACHABLE and e.get("value") is None:
+        elif e.get("status") == "not_reached" and cards[name] and e.get("value") is None:
             continue  # no crossing: a missing value, graded FAIL by the manifest bound
         elif isinstance(e.get("value"), bool) or not isinstance(e.get("value"), (int, float)) \
                 or not math.isfinite(e["value"]):
