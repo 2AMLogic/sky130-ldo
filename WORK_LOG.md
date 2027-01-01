@@ -4,6 +4,7 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ## Archives
 
+- [2026-11](work_log/WORK_LOG_2026-11.md)
 - [2026-10](work_log/WORK_LOG_2026-10.md)
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
@@ -11,6 +12,8 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 
 ### 2026-12-31
 
+- **PR #1091**: Refresh the Startup / soft-start baseline on the schematic of record (#1069)
+- **Issue #1069** (closed): Refresh the AC, transient, startup and current-limit records on the current schematic
 - **PR #1083**: sim: refresh Stability and Load transient records on the current schematic (partial #1069)
 
 ### 2026-12-30
@@ -614,14 +617,4 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 - **Issue #489** (closed): DR-010/DR-013 record hygiene from the #486/#482 key reviews
 - **Issue #478** (closed): DR-013 follow-ups: ll/hh resistor-skew corners missing from the full-loop sweep
 - **Issue #384** (closed): Line regulation: complete the unperformed numerical-equivalence handoff
-
-### 2026-11-01
-
-- **PR #483**: feat: PVT PSRR/stability grid and minted Iq record for the DR-013 R_BIAS candidate
-- **PR #481**: refactor: share one two-endpoint deck parser between iq and load-regulation adapters
-- **Issue #479** (closed): Consolidate duplicated parse_deck in batch_iq and batch_load_regulation
-- **Issue #475** (closed): Remove superseded ldo-area-budget.py (#246): replaced by 4cap budget (#459), helpers duplicated
-- **PR #470**: docs(spec): propose DR-013 bias re-topology (straight res_xhigh_po R_BIAS) with area and PVT evidence
-- **PR #474**: chore: remove superseded #246 area-budget generator
-- **Issue #472** (closed): Remove superseded ldo-area-budget.py (#246 generator); keep study record
 
