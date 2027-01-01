@@ -14,9 +14,11 @@ of local/fleet equivalence.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from _batch_test_harness import QUICK, SIM_DIR, BatchHarness, FakeKlt, corner_run
 from _endpoint_adapter_contract import (
@@ -194,6 +196,39 @@ class TestLoopGainAdapter(
                 seen.add(leg)
         self.assertEqual(seen, set(range(1, blg.N_LEGS + 1)))
 
+    def test_expected_results_are_read_from_the_steps_that_were_sent(self):
+        # #1089: which results a response must carry, which of them may be
+        # null, and what a graded expression may reference all come from the
+        # emitted steps. The references are the request JSON the fake received,
+        # spelled-out card names and the manifest's own expressions -- never
+        # the adapter's constants.
+        rc, _, _ = self.quick()
+        self.assertEqual(rc, 0)
+        reported: set[str] = set()
+        starts = []
+        for req in self.requests():
+            start = int(req["analysis_steps"][0]["name"].removeprefix("op"))
+            starts.append(start)
+            want: dict[str, bool] = {}
+            for i in range(start, start + blg.LEGS_PER_GROUP):
+                want[f"op{i}.vseed"] = False
+                want.update({f"ac{i}.fc": True, f"ac{i}.phc": True, f"ac{i}.gmdb": True})
+                if i == 1:
+                    want["ac1.dcg"] = False
+            cards = blg.response_cards(req["analysis_steps"])
+            self.assertEqual(list(cards.items()), list(want.items()), start)  # ordered
+            reported |= set(cards)
+        self.assertEqual(sorted(starts), [1] * 3 + [7] * 3 + [13] * 3)  # 3 quick points x 3 groups
+        raw = manifest(SLUG)
+        legs = blg.parse_deck(raw["deck"]["analyses"], raw["ac_leg_grid"])
+        self.assertEqual(blg.card_refs(legs), reported)
+        self.assertEqual(len(reported), 4 * blg.N_LEGS + 1)
+        graded = {ref for m in raw["measurements"] for ref in re.findall(r"(?:op|ac)\d+\.\w+", m["expr"])}
+        self.assertEqual(len(graded), 56)
+        self.assertLessEqual(graded, reported)
+        # the #757 paired reader's crossing-card names are the deck's own three
+        self.assertEqual(blg.UNREACHABLE, ("fc", "phc", "gmdb"))
+
     def test_full_matrix_is_nine_requests_covering_45_points(self):
         self.fake = self.make_fake()
         rc, _, _ = self.run_main("--backend", "batch", "--no-write")
@@ -260,6 +295,90 @@ class TestLoopGainAdapter(
         self.assertTrue(by["pm_c033_esr500m_1ma_deg"]["pass"])  # the rest still graded
         self.assertEqual(c["batch_reasons"], [])  # a missing crossing is not a corner error
         self.assertEqual(sum(1 for m in c["measurements"] if not m["pass"]), 1)
+
+    def test_null_result_is_accepted_only_where_the_emitted_card_allows_it(self):
+        # #1089: the decoder takes each result's null policy from the steps it
+        # is given, card by card; it keeps no list of its own.
+        raw = manifest(SLUG)
+        legs = blg.parse_deck(raw["deck"]["analyses"], raw["ac_leg_grid"])
+        steps = blg.group_steps(legs, "esr10m")
+
+        def decode(steps, unreached):
+            cards = blg.response_cards(steps)
+            response = [
+                {"name": n, "value": None, "status": "not_reached", "severity": "info"}
+                if n == unreached else {"name": n, "value": 1.0, "status": "pass"}
+                for n in cards
+            ]
+            values, reasons = blg.extract_values(cards, response)
+            self.assertIsNone(values[unreached])  # never a value, whatever the policy
+            self.assertEqual(sum(v is None for v in values.values()), 1)
+            return reasons
+
+        def gmdb_of(steps):
+            (card,) = [m for m in steps[1]["measurements"] if m["name"] == "gmdb"]
+            return card
+
+        self.assertEqual(steps[1]["name"], "ac1")
+        self.assertEqual(decode(steps, "ac1.gmdb"), [])
+        refused = ["result 'ac1.gmdb' value is missing or non-finite (None)"]
+        for policy in (None, "error"):
+            with self.subTest(on_unreached=policy):
+                strict = json.loads(json.dumps(steps))
+                if policy is None:
+                    del gmdb_of(strict)["on_unreached"]
+                else:
+                    gmdb_of(strict)["on_unreached"] = policy
+                self.assertEqual(decode(strict, "ac1.gmdb"), refused)
+                self.assertEqual(decode(strict, "ac1.phc"), [])  # the step's other cards keep theirs
+                self.assertEqual(decode(strict, "ac2.gmdb"), [])  # and so does the next leg's gmdb
+        # a required result is never nullable
+        for name in ("op1.vseed", "ac1.dcg"):
+            with self.subTest(name):
+                self.assertEqual(
+                    decode(steps, name), [f"result {name!r} value is missing or non-finite (None)"])
+
+    def test_required_result_reported_not_reached_is_a_missing_value_reason(self):
+        for name, group in (("op8.vseed", "esr500m"), ("ac1.dcg", "esr10m")):
+            with self.subTest(name):
+                self.setUp_fresh()
+                rc, rec = self.run_values(self.boundary({name: None}))
+                self.assertEqual(rc, 2)
+                c = rec["corners"][0]
+                self.assertFalse(c["pass"])
+                self.assertEqual(
+                    c["batch_reasons"],
+                    [f"[{group}] result {name!r} value is missing or non-finite (None)"])
+
+    def test_unreached_crossing_is_a_reason_once_its_card_is_not_sent_nullable(self):
+        # The same `not_reached` null that is a plain measurement FAIL above
+        # becomes a corner reason when the request stops asking for it as
+        # nullable: the grader follows what was sent.
+        real = blg.group_steps
+
+        def gmdb8_required(legs, key):
+            steps = real(legs, key)
+            for step in steps:
+                if step["name"] == "ac8":
+                    for m in step["measurements"]:
+                        if m["name"] == "gmdb":
+                            del m["on_unreached"]
+            return steps
+
+        with mock.patch.object(blg, "group_steps", side_effect=gmdb8_required):
+            rc, rec = self.run_values(self.boundary({"ac8.gmdb": None}))
+        self.assertEqual(rc, 2)
+        sent = [m for req in self.requests() for s in req["analysis_steps"] if s["name"] == "ac8"
+                for m in s["measurements"] if "spice" in m]
+        self.assertEqual([(m["name"], m.get("on_unreached")) for m in sent],
+                         [("fc", "null"), ("phc", "null"), ("gmdb", None)] * 3)
+        c = rec["corners"][0]
+        self.assertFalse(c["pass"])
+        self.assertEqual(
+            c["batch_reasons"], ["[esr500m] result 'ac8.gmdb' value is missing or non-finite (None)"])
+        by = {m["name"]: m for m in c["measurements"]}
+        self.assertIsNone(by["gm_c033_esr500m_1ma_db"]["value"])
+        self.assertTrue(by["pm_c033_esr500m_1ma_deg"]["pass"])  # the rest still graded
 
     def test_missing_result_and_unrequested_result_cannot_pass(self):
         def drop_leg(resp, req):
