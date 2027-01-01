@@ -331,6 +331,38 @@ def submit(jobs, out, env, workers):
     return {e["key"]: e["error"] for e in errors}
 
 
+def run_preflight(scratch, env, *, absent=None):
+    """Run the batch probe with `scratch` as its TMPDIR; return (process, report).
+
+    The transcript is saved to `scratch/probe.txt` before the report is decoded.
+    The report is the first JSON line of stdout. When there is none it is the process
+    exit (or 1), the reason "missing preflight report" and the caller's `absent` fields.
+    """
+    probe = subprocess.run(
+        [sys.executable, str(HERE / "batch-preflight.py"), "--keep", "--json"],
+        env={**env, "TMPDIR": str(scratch)},
+        capture_output=True,
+        text=True,
+    )
+    text = probe.stdout + probe.stderr
+    (scratch / "probe.txt").write_text(
+        "\n".join(line.rstrip() for line in text.splitlines()) + "\n"
+    )
+    info = next(
+        (
+            json.loads(s)
+            for s in probe.stdout.splitlines()
+            if s.startswith("{") and s.endswith("}")
+        ),
+        {
+            "exit": probe.returncode or 1,
+            "reason": "missing preflight report",
+            **(absent or {}),
+        },
+    )
+    return probe, info
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--outdir", type=Path, required=True)
@@ -362,28 +394,7 @@ def main():
     scratch = out / "preflight"
     scratch.mkdir()
     tool = subprocess.check_output(["klt", "--version"], text=True).strip()
-    probe = subprocess.run(
-        [sys.executable, str(HERE / "batch-preflight.py"), "--keep", "--json"],
-        env={**env, "TMPDIR": str(scratch)},
-        capture_output=True,
-        text=True,
-    )
-    probe_text = probe.stdout + probe.stderr
-    (scratch / "probe.txt").write_text(
-        "\n".join(line.rstrip() for line in probe_text.splitlines()) + "\n"
-    )
-    info = next(
-        (
-            json.loads(s)
-            for s in probe.stdout.splitlines()
-            if s.startswith("{") and s.endswith("}")
-        ),
-        {
-            "exit": probe.returncode or 1,
-            "reason": "missing preflight report",
-            "job_id": None,
-        },
-    )
+    probe, info = run_preflight(scratch, env, absent={"job_id": None})
     submission_ids = list(dict.fromkeys(JOB_ID_RE.findall(probe.stdout)))
     meta = {
         "preflight_submission_ids": submission_ids,
