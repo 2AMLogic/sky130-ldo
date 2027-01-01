@@ -3,12 +3,12 @@
 The Loom Guide maintains this backlog snapshot from GitHub lifecycle labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-31T10:15:14Z (snapshot; compare against live labels)_
+_Generated: 2027-01-01T12:09:45Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#1091**: Refresh the Startup / soft-start baseline on the schematic of record (#1069) *(held: champion merge-risk hold)*
+_None._
 
 ## Very Important
 
@@ -21,7 +21,7 @@ _None._
 `loom:important`; taken before unlabelled work.
 
 - **#301**: spec: decide whether DR-008 through DR-012 ratified on merge
-- **#1069**: Refresh the AC, transient, startup and current-limit records on the current schematic
+- **#1093**: Cut a tagged release with layout renders and signoff files (Bronze requirement) *(held)*
 
 ## Ready
 
@@ -40,7 +40,6 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#301**: spec: decide whether DR-008 through DR-012 ratified on merge
-- **#1069**: Refresh the AC, transient, startup and current-limit records on the current schematic
 
 ## PRs Awaiting Review
 
@@ -52,17 +51,17 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-- **#1091**: Refresh the Startup / soft-start baseline on the schematic of record (#1069) — closes #1069 *(held: champion merge-risk hold)*
+_None._
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
+- **#57**: Champion: Merge-Risk Hold Digest *(curated)*
 - **#114**: Gap to T1: 6 of 12 ratified rows FAIL — replacement tracker (#58 closed on child-completion, not on verdict) *(curated)* *(held)*
 - **#301**: spec: decide whether DR-008 through DR-012 ratified on merge *(curated)*
 - **#416**: Re-run folded-resistor MC at n>=1000 to firm up M2 sigma-ratio gate *(curated)* *(held)*
 - **#986**: ci(pdk-smoke): characterization --check cannot run on a GitHub-hosted runner: the artifact broker admits tailnet peers only *(curated)* *(held)*
-- **#1069**: Refresh the AC, transient, startup and current-limit records on the current schematic *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -77,14 +76,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 0 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 1 |
+| In Progress (`loom:building`) | 1 |
+| Held, no other bucket | 0 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 5 |
 | Architect / Hermit proposals | 2 |
 | Active epics | 0 |
