@@ -815,3 +815,88 @@ head. [EE review](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7
 
 DR-008 requires fresh EE, market and Judge reviews of the revised head
 and operator release under #301.
+
+---
+
+## Append (2026-12-25, #301): fresh ratification request
+
+Status stays `proposed`. This section changes no decision text, target value or
+status word, and reports no new simulation.
+
+**What is asked.** This is the fresh ratification PR that the "Ratification
+path" bullet names. Merging this PR, after the EE key, the market key and
+rjwalters' approval, ratifies DR-008 under the standing process
+(2AMLogic/2am#357, #372). The receipt and any status change are recorded
+afterwards, separately. The subject is the Decision above (the delegated θJA
+constraint) as read with the 2026-11-26 append.
+
+**Earlier approval.** #810 appended the evidence reconciliation and was released
+by operator approval at head `7949191d` on 2026-12-10, with a market escalation
+override ([approval](https://github.com/2AMLogic/sky130-ldo/pull/810#issuecomment-7579334989)). The
+record still read `proposed` there, and #301 has since asked for this PR. This
+section does not count that approval as the ratification receipt.
+
+### The DUT has changed since that approval
+
+The k2h bias was adopted in `design/ldo_3v3in_1v8out.sch` on 2026-12-13
+(commit `34e49b924`, #1001; [DR-013](DR-013-bias-retopology.md) 2026-12-07
+addendum): `R_BIAS` changed and `M_BIASN2` is now a 1:2 mirror. The thermal and
+current-limit figures in the 2026-11-26 append predate it.
+
+Bias-current shifts below are k2h against the previous design of record, from
+the [branch ledger](../../sim/bias-retopo/20261207-iq-ledger-968/record.md). It
+samples 27 °C and 125 °C points only, with no `ss` corner and nothing above
+125 °C.
+
+- **Comparator trip and reset.** Not re-run on this DUT. The sense and reference
+  currents (`M_TSPS`, `M_TSPR`) are BIASP-gated and move little: +0.3 to −2.5 %
+  at the sampled 125 °C points and −6 to −8 % at 27 °C. The comparator tail
+  (`M_RCTAIL`) and offset branch (`M_RCOS`) are NB-gated and roughly halve. How
+  far trip and reset move is not established, so treat every trip, reset and
+  interval figure above as evidence about the earlier DUT.
+- **Short-circuit current, Decision (B).** Not re-run on this DUT, so the
+  Consequences requirement to re-derive this term from fresh records after a
+  current-limit change is **not met**. The held-short study (#909) also predates
+  the change. The expected effect is small when hot, but it is an inference and
+  not a current-limit measurement: the limit reference `M_CLP` is a copy of the
+  `M_BIASP1` unit, whose current moves +0.2 to −2.5 % at the sampled 125 °C
+  points, −8 % at 27 °C and about −12 % at −40 °C
+  ([record](../../sim/bias-retopo/20261207-highvin-iq-968/record.md)). The
+  corner behind the 718 mW figure, `ss`/125 °C/3.63 V, was not sampled.
+- **Rated-load Iq, Decision (A).** The k2h campaign measured at most 29.4 µA at
+  full load over 63 points on PDK `f6eeac7d`
+  ([record](../../sim/bias-retopo/20261207-highvin-iq-968/record.md)), against
+  31.3 µA used in the 2026-11-26 append. By arithmetic,
+  `P_rated` = 93.3 mW + 3.63 V × 29.4 µA = 93.41 mW, so θJA ≤ about
+  1070.6 °C/W at 25 °C and 428.2 °C/W at 85 °C. The rounded 93.4 mW in
+  `spec/target-spec.md` is unaffected. That record notes that its resistor
+  model's temperature coefficient does not take effect as executed. The campaign
+  ran `candidate-k2h.patch` rather than a committed schematic; applying that
+  patch to the parent of `34e49b924` reproduces the adopted schematic byte for
+  byte. Later edits to that file (`cf790e5e`) change annotation text only.
+
+### Question for the approver: what does the 25 °C guard band bind?
+
+Is the 25 °C margin above the 125 °C rated ceiling a **nominal** figure
+(150 °C trip at the nominal corner) or a **worst-corner floor** (trip ≥ 150 °C
+at every corner)? This record does not answer it. All figures below are from
+the pre-k2h DUT and extrapolate the device models above 125 °C.
+
+| Comparator | Nominal trip / reset | Smallest trip margin above 125 °C | Read as worst-corner floor | Read as nominal |
+|---|---|---|---|---|
+| Production, 1.8 kΩ | 172.34 / 159.22 °C | 36.875 °C | clears 150 °C at all 15 corners | misses 150 / 135 °C |
+| Production, 36 Ω | 172.97 / 159.22 °C | 37.5 °C over 14 resolved corners | clears at 14; `ff/2.97 V` did not trip through 180 °C | misses 150 / 135 °C |
+| [Re-centred candidate](../../sim/thermal/records/20261204-062747-760aeee8-i907-sizing-compare.md) (#907, partial sweep, #919 open) | 146.09 / 131.72 °C | 6.25 °C | misses 150 °C | closer to 150 / 135 °C |
+
+### Gaps that ratification would leave open
+
+- Trip, reset, interval and short current on the k2h DUT; Decision (B)'s
+  short-current term is therefore not re-derived as Consequences requires.
+- Turn-off at `ff/2.97 V`, 36 Ω; restart after a thermally reached trip.
+- Continuous-short survival: one ss/3.63 V electrothermal model, earlier DUT.
+- A safe maximum fault temperature, pass-to-sensor coupling and paired
+  trip/reset mismatch margins. Five light-load trip midpoints exceed the 175 °C
+  upper end of DR-005's as-built window.
+
+Ratifying DR-008 records the package constraint. It does not turn the Thermal
+row's nominal FAIL into a pass or accept these gaps as qualified.
