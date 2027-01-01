@@ -1,8 +1,13 @@
 """Bounded stability-screen coverage. No simulator or fleet needed."""
 
+import contextlib
+import io
 import itertools
 import json
+import subprocess
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -252,6 +257,94 @@ class Submit(unittest.TestCase):
             with mock.patch.object(screen.fc, "submit", fake_submit):
                 errors = screen.submit(jobs, Path(tmp), {}, 2)
         self.assertEqual(errors, {"bad": "batch_no_capacity"})
+
+
+class Preflight(unittest.TestCase):
+    """`run_preflight`, the batch-probe reader this screen shares with the #1068 follow-on."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.scratch = Path(tmp.name)
+
+    def read(self, code, stdout, stderr="", **kw):
+        """The report read from a probe that exited `code` after writing `stdout`."""
+        done = subprocess.CompletedProcess([], code, stdout, stderr)
+        with mock.patch.object(subprocess, "run", return_value=done) as self.launched:
+            probe, info = screen.run_preflight(self.scratch, {"PDK_ROOT": "/pdk"}, **kw)
+        self.assertIs(probe, done)
+        return info
+
+    def transcript(self):
+        return (self.scratch / "probe.txt").read_text()
+
+    def test_reads_back_what_the_probe_prints(self):
+        # The producer's own `--keep --json` output, accepted and refused, so a change
+        # to what batch-preflight.py prints is caught here, in the one reader.
+        bp = load_script("batch_preflight_691", BIN / "batch-preflight.py")
+        accepted = {
+            "status": "pass",
+            "environment": {
+                "remote": {"job_id": "klt-sim-aaa111", "state": "done", "exit_code": "0"}
+            },
+            "corners": [{"process": "tt", "temperature_c": 27.0, "status": "pass"}],
+        }
+
+        def refuse(cr, scratch):
+            raise OSError("klt not found")
+
+        fake_cr = types.SimpleNamespace(HarnessError=RuntimeError)
+        for submit, want in (
+            (lambda cr, scratch: accepted, (0, "klt-sim-aaa111", "")),
+            (refuse, (1, None, "klt not found")),
+        ):
+            printed = io.StringIO()
+            with (
+                mock.patch.object(tempfile, "tempdir", str(self.scratch)),
+                contextlib.redirect_stdout(printed),
+            ):
+                code = bp.main(["--keep", "--json"], cr=fake_cr, submit=submit)
+            info = self.read(code, printed.getvalue(), absent={"job_id": "stand-in"})
+            self.assertEqual((code, info["exit"]), (want[0], want[0]))
+            self.assertEqual((info["job_id"], info["reason"]), want[1:])
+
+    def test_runs_the_probe_in_scratch_and_reads_the_first_report_line(self):
+        first = '{"exit": 0, "job_id": "klt-sim-aaa111"}'
+        info = self.read(
+            0,
+            f"job id : klt-sim-aaa111  \n{first}\n" + '{"exit": 9}\n',
+            "klt: warning \t\n",
+            absent={"job_id": None},
+        )
+        self.assertEqual(info, json.loads(first))
+        self.assertEqual(
+            self.transcript(),
+            f"job id : klt-sim-aaa111\n{first}\n" + '{"exit": 9}\nklt: warning\n',
+        )
+        self.launched.assert_called_once_with(
+            [sys.executable, str(BIN / "batch-preflight.py"), "--keep", "--json"],
+            env={"PDK_ROOT": "/pdk", "TMPDIR": str(self.scratch)},
+            capture_output=True,
+            text=True,
+        )
+
+    def test_missing_report_is_the_process_exit_or_1(self):
+        # A pretty-printed error envelope is not a report line.
+        for code, want in ((0, 1), (7, 7)):
+            self.assertEqual(
+                self.read(code, '{\n  "error": 1\n}\n'),
+                {"exit": want, "reason": "missing preflight report"},
+            )
+        info = self.read(7, "", absent={"job_id": None})
+        self.assertEqual(
+            list(info.items()),
+            [("exit", 7), ("reason", "missing preflight report"), ("job_id", None)],
+        )
+
+    def test_malformed_report_raises_after_the_transcript_is_saved(self):
+        with self.assertRaises(json.JSONDecodeError):
+            self.read(0, '{"exit": 0, "job_id": }\n')
+        self.assertEqual(self.transcript(), '{"exit": 0, "job_id": }\n')
 
 
 report = load_script("rcz_shelf_report_691", BIN / "rcz-shelf-691-report.py")

@@ -1,9 +1,15 @@
 """Follow-on R_CZ screen (#1068): deck edits, corner frequencies and grading."""
 
+import contextlib
+import io
+import itertools
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from _sim_script_loader import load_script
 
@@ -170,6 +176,131 @@ class Followon(unittest.TestCase):
                 {v["disposition"] for v in verdict["candidates"].values()},
                 {"INCOMPLETE"},
             )
+
+
+class Netlisted(Exception):
+    """Raised by the mocked netlister: the probe was accepted and the run went on."""
+
+
+class Preflight(unittest.TestCase):
+    """Both screens through one mocked batch probe, stopped at netlisting.
+
+    They share #691's `run_preflight`. DRIVERS lists every way they differ around it.
+    """
+
+    # entry point, argv, order of the version lookup and the probe, fields of the
+    # stand-in report beyond exit and reason, campaign keys filled from the probe.
+    DRIVERS = {
+        "shelf": (
+            screen.screen.main,
+            ["--outdir"],
+            ["klt", "probe"],
+            {"job_id": None},
+            {"preflight_submission_ids", "preflight"},
+        ),
+        "followon": (screen.main, ["run", "--outdir"], ["probe", "klt"], {}, {"preflight"}),
+    }
+    REPORT = {"exit": 0, "job_id": "klt-sim-aaa111", "reason": ""}
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.records = (Path(tmp.name) / str(n) for n in itertools.count())
+
+    def drive(self, name, code, stdout, stderr=""):
+        """Run driver `name` into a new record `self.out` against a probe that exits `code`.
+
+        Returns (result, external calls in order, campaign.json, stderr).
+        """
+        self.out = next(self.records)
+        calls = []
+
+        def check_output(cmd, **kw):
+            calls.append(cmd[0])
+            return "abc123\n" if cmd[0] == "git" else "klt 9.9.9\n"
+
+        def run(cmd, **kw):
+            if cmd[0] == "git":
+                return subprocess.CompletedProcess(cmd, 0)
+            calls.append("probe")
+            return subprocess.CompletedProcess(cmd, code, stdout, stderr)
+
+        def netlist(*a, **kw):
+            calls.append("netlist")
+            raise Netlisted
+
+        entry, argv = self.DRIVERS[name][:2]
+        err = io.StringIO()
+        with (
+            mock.patch.object(subprocess, "check_output", check_output),
+            mock.patch.object(subprocess, "run", run),
+            mock.patch.object(screen.fc, "preamble", lambda *a: ({}, "/pdk", {})),
+            mock.patch.object(screen.fc, "netlist", netlist),
+            mock.patch.object(sys, "argv", [name, *argv, str(self.out)]),
+            contextlib.redirect_stderr(err),
+        ):
+            try:
+                result = entry()
+            except Netlisted:
+                result = "netlisted"
+        campaign = json.loads((self.out / "campaign.json").read_text())
+        return result, calls, campaign, err.getvalue()
+
+    def test_only_an_accepted_probe_reaches_netlisting(self):
+        stdout = (
+            "klt: batch job klt-sim-bbb222 submitting\n"
+            "job id : klt-sim-aaa111, retried klt-sim-bbb222\n"
+            f"{json.dumps(self.REPORT)}\n"
+        )
+        for name, (_, _, order, _, keys) in self.DRIVERS.items():
+            with self.subTest(driver=name):
+                result, calls, meta, err = self.drive(name, 0, stdout, "klt-sim-ccc333\n")
+                self.assertEqual((result, err), ("netlisted", ""))
+                self.assertEqual(calls, ["git", *order, "netlist"])
+                self.assertEqual(meta["preflight"], self.REPORT)
+                self.assertEqual({k for k in meta if k.startswith("preflight")}, keys)
+                if "preflight_submission_ids" in keys:
+                    # Ordered and deduplicated, from stdout only.
+                    self.assertEqual(
+                        meta["preflight_submission_ids"],
+                        ["klt-sim-bbb222", "klt-sim-aaa111"],
+                    )
+
+    def test_a_refused_probe_is_checkpointed_and_stops_the_run(self):
+        refusals = {
+            "explicit refusal": (3, {"exit": 3, "reason": "runner 0.5.0 vs client 0.7.0"}),
+            "process passed, report refused": (0, {"exit": 1, "reason": "spot interrupted"}),
+            "process failed, report passed": (2, {"reason": "late failure"}),
+            "no job id": (0, {"job_id": None, "reason": "not a batch run"}),
+        }
+        for name, (_, _, order, _, _) in self.DRIVERS.items():
+            for label, (code, over) in refusals.items():
+                with self.subTest(driver=name, refusal=label):
+                    report = {**self.REPORT, **over}
+                    result, calls, meta, err = self.drive(name, code, json.dumps(report) + "\n")
+                    self.assertEqual((result, err), (1, report["reason"] + "\n"))
+                    self.assertEqual(calls, ["git", *order])
+                    self.assertEqual(meta["preflight"], report)
+
+    def test_a_missing_report_is_checkpointed_as_each_screens_stand_in(self):
+        for name, (_, _, order, absent, _) in self.DRIVERS.items():
+            for code, want in ((0, 1), (7, 7)):
+                with self.subTest(driver=name, code=code):
+                    result, calls, meta, err = self.drive(name, code, "usage: probe\n")
+                    self.assertEqual((result, err), (1, "missing preflight report\n"))
+                    self.assertEqual(calls, ["git", *order])
+                    self.assertEqual(
+                        list(meta["preflight"].items()),
+                        [("exit", want), ("reason", "missing preflight report"), *absent.items()],
+                    )
+
+    def test_a_malformed_report_raises_before_any_checkpoint(self):
+        for name in self.DRIVERS:
+            with self.subTest(driver=name):
+                with self.assertRaises(json.JSONDecodeError):
+                    self.drive(name, 0, '{"exit": 0, "job_id": }\n')
+                self.assertTrue((self.out / "preflight" / "probe.txt").is_file())
+                self.assertFalse((self.out / "campaign.json").exists())
 
 
 if __name__ == "__main__":

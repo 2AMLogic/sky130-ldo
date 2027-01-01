@@ -92,24 +92,7 @@ def run(args):
     )
     scratch = out / "preflight"
     scratch.mkdir(parents=True)
-    probe = subprocess.run(
-        [sys.executable, str(HERE / "batch-preflight.py"), "--keep", "--json"],
-        env={**env, "TMPDIR": str(scratch)},
-        capture_output=True,
-        text=True,
-    )
-    text = probe.stdout + probe.stderr
-    (scratch / "probe.txt").write_text(
-        "\n".join(line.rstrip() for line in text.splitlines()) + "\n"
-    )
-    info = next(
-        (
-            json.loads(s)
-            for s in probe.stdout.splitlines()
-            if s.startswith("{") and s.endswith("}")
-        ),
-        {"exit": probe.returncode or 1, "reason": "missing preflight report"},
-    )
+    probe, info = screen.run_preflight(scratch, env)
     meta = {
         "dut_sha": sha,
         "klt": subprocess.check_output(["klt", "--version"], text=True).strip(),
