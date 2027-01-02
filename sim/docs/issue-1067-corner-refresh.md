@@ -9,7 +9,7 @@ existing grid, bounds and grading rules.
 | --- | --- | --- | --- | --- |
 | Dropout @ 50 mA | `sim/dropout-vs-load` | `20270101-225147-6c1bb17b` | FAIL, 0/45 | `20261112-110230-820ba8b3` (FAIL, 0/45) |
 | Iq | `sim/iq` | not yet landed | | `20261105-052332-05df7a01` still cited |
-| Load regulation | `sim/load-regulation` | not yet landed | | `20261112-112631-820ba8b3` still cited |
+| Load regulation | `sim/load-regulation` | `20270101-225147-6c1bb17b` | FAIL, 44/45 | `20261112-112631-820ba8b3` (FAIL, 44/45) |
 | Line regulation | `sim/line-regulation` | not yet landed | | `20261112-110736-820ba8b3` still cited |
 
 ## How the runs were made
@@ -67,10 +67,32 @@ Record `20270101-225147-6c1bb17b` supersedes `20261112-110230-820ba8b3`
 The largest increases are at -40 degC (+0.001 to +0.127 V); at 125 degC the
 change is -0.012 to +0.013 V.
 
+## Load regulation: FAIL, 44/45 corners PASS
+
+Record `20270101-225147-6c1bb17b` supersedes `20261112-112631-820ba8b3`
+(6 requests, all delivered, no solver diagnostic at any corner in either record).
+The same single corner fails, by a smaller amount. No corner changed verdict.
+
+| Metric | Bound | Old range | New range | Worst new corner | Old, same corner |
+| --- | --- | --- | --- | --- | --- |
+| `load_reg_v` (mV) | <= 18 | 2.62 to 19.94 | 2.60 to 19.40 | 19.40 at `fs_125c_3.63v` | 19.94 |
+| `load_reg_pct` (%) | <= 1 | 0.146 to 1.108 | 0.144 to 1.078 | 1.078 at `fs_125c_3.63v` | 1.108 |
+| `vout_0ma_v` (V) | 1.764 to 1.836 | 1.80149 to 1.81856 | 1.80144 to 1.81801 | inside the bound at all 45 | |
+| `vout_50ma_v` (V) | 1.764 to 1.836 | 1.79835 to 1.79913 | 1.79834 to 1.79912 | inside the bound at all 45 | |
+
+- `fs_125c_3.63v` is the only failing corner in both records: 19.40 mV and
+  1.078 %, against 18 mV and 1 %.
+- The next largest is `fs_125c_3.30v` at 14.18 mV (was 14.51 mV).
+- `load_reg_v` is lower at 42 corners and higher at 3. Per-corner change:
+  -0.543 mV (`fs_125c_3.63v`) to +0.014 mV (`ff_125c_3.30v`), median -0.029 mV.
+- The tail minimum and maximum of each endpoint (`*_min_v`, `*_max_v`) are inside
+  1.764 to 1.836 V at all 45 corners.
+
 ## Signoff
 
-- Item 5 cites `signoff/evidence/item5-dropout-vs-load-20270101-225147-6c1bb17b.sim.json`.
-  The `dropout` row stays `unmet`.
+- Item 5 cites `signoff/evidence/item5-dropout-vs-load-20270101-225147-6c1bb17b.sim.json`
+  and `signoff/evidence/item5-load-regulation-20270101-225147-6c1bb17b.sim.json`.
+  The `dropout` and `load-regulation` rows stay `unmet`.
 - Item 8 is re-pinned to the regenerated `measurements/characterization.md`, where
-  the Dropout row reads Inputs `fresh`, Freshness `fresh`.
+  both rows read Inputs `fresh`, Freshness `fresh`.
 - T1 stays 9/11. The report still grades 9 FAIL, 4 PASS, 3 N/A.
