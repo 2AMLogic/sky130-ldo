@@ -32,13 +32,15 @@ Enable/shutdown, Area. FAIL: Dropout, Load regulation, Load transient, PSRR, Iq,
 Current limit (39/45 corners; continuous-short survival is also unqualified),
 Startup, Thermal (DR-005 nominal) and Stability.
 
-**Five electrical rows still read `STALE`:** Dropout, Line regulation, Load
+**Four electrical rows still read `STALE`:** Line regulation, Load
 regulation, Iq and Thermal. The schematic last changed on 2026-12-13, when the
-DR-013 bias was adopted in the schematic of record (#1001). The other seven
+DR-013 bias was adopted in the schematic of record (#1001). The other eight
 electrical rows have since been re-run on it: Enable/shutdown (2026-12-26,
-#1050), Output (2026-12-29, #1067), and PSRR, Current limit, Load transient,
-Stability and Startup (2026-12-29 to -31, #1069). The five stale rows, passing or
-failing, are not yet qualified on the current schematic.
+#1050), Output (2026-12-29, #1067), PSRR, Current limit, Load transient,
+Stability and Startup (2026-12-29 to -31, #1069), and Dropout (2027-01-01,
+#1067). Dropout still fails at all 45 corners: 0.343 to 0.786 V against 0.3 V
+([comparison](../sim/docs/issue-1067-corner-refresh.md)). The four stale rows,
+passing or failing, are not yet qualified on the current schematic.
 
 **One newer campaign exists, and the report does not count it.** On 2026-12-07,
 [`sim/bias-retopo/20261207-highvin-iq-968`](../sim/bias-retopo/20261207-highvin-iq-968/record.md)
@@ -78,12 +80,12 @@ fresh ratification under the #301 ruling.
 
 ## Next
 
-- **Fresh records for the five stale rows.** #550 last re-ran Dropout, Line
-  regulation, Load regulation and Iq (PR #561, merged 2026-12-25). The records
-  the report cites for those four are dated 2026-11-05 to -12, and Thermal's is
-  dated 2026-12-03. All five predate the 2026-12-13 schematic change or no
-  longer match its hashes. #550 and its parent #548 are closed, so these reruns
-  need a new owner (first open question).
+- **Fresh records for the four stale rows.** Dropout was re-run on 2027-01-01
+  (#1067). Line regulation, Load regulation and Iq still cite records dated
+  2026-11-05 to -12, and Thermal's is dated 2026-12-03. All four predate the
+  2026-12-13 schematic change or no longer match its hashes. #1067 stays open
+  for Line regulation, Load regulation and Iq. Thermal's rerun needs an owner
+  (first open question).
 
 ## Later
 
@@ -131,9 +133,9 @@ on 2026-09-27 and still reads "6 of 12 rows FAIL".
 
 ## Open direction questions
 
-1. Who takes the fresh records for the five rows that still read `STALE`
-   (Dropout, Line regulation, Load regulation, Iq and Thermal), now that #550 is
-   closed?
+1. Who takes the fresh Thermal record, now that #550 is closed? Of the other
+   rows that still read `STALE`, Line regulation, Load regulation and Iq are
+   open under #1067.
 2. Which of the failing rows gets circuit-change work first (Dropout, Load
    regulation, Load transient, PSRR, Iq, Current limit, Startup, Thermal,
    Stability)? For the stale ones among them, the fresh record should come
