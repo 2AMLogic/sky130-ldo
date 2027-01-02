@@ -304,12 +304,12 @@
           "reason": "check_failed"
         },
         {
-          "citation": "signoff/evidence/item5-iq-20261105-052332-05df7a01.sim.json",
+          "citation": "signoff/evidence/item5-iq-20270102-005859-9e952efb.sim.json",
           "rows": [
             "iq"
           ],
-          "status": "unmet",
-          "reason": "check_failed"
+          "status": "met",
+          "reason": null
         },
         {
           "citation": "signoff/evidence/item5-current-limit-20261229-164230-eb246de5-electrical.sim.json",
@@ -366,7 +366,6 @@
           "signoff/evidence/item5-load-regulation-20270101-225147-6c1bb17b.sim.json",
           "signoff/evidence/item5-load-transient-20261230-065849-bbc009b2.sim.json",
           "signoff/evidence/item5-psrr-dc-20261229-164230-eb246de5.sim.json",
-          "signoff/evidence/item5-iq-20261105-052332-05df7a01.sim.json",
           "signoff/evidence/item5-current-limit-20261229-164230-eb246de5-electrical.sim.json",
           "signoff/evidence/item5-startup-20261231-033720-abf339a4.sim.json",
           "signoff/evidence/item5-thermal-20261203-230838-a15b6033-vout-30case-ts-cmp-comparator.sim.json",
@@ -375,7 +374,6 @@
         "failed_rows": [
           "current-limit-electrical",
           "dropout",
-          "iq",
           "load-regulation",
           "load-transient",
           "output",
@@ -408,6 +406,7 @@
         ],
         "row_sources": {
           "enable-shutdown": "derived",
+          "iq": "derived",
           "line-regulation": "derived"
         }
       }
@@ -472,7 +471,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:9f872baf7425f2e09eaa3ff402851b27937a12c2b6faa731fa16312ae9c59f81",
+        "content_hash": "sha256:47220962cf86ce166e46a05b73cae6f28e4e928a6600c1eb80b3792594c2ca8e",
         "input_verified": null,
         "exit_status": 0,
         "attestation": {

@@ -288,20 +288,24 @@ EVIDENCE_ERRORS: list[str] = []
 # everywhere else; a pin here is an operator decision, never a generator
 # preference, so each entry names its ruling.
 #
-#   iq -> 20261105-052332-05df7a01, the full 45-corner PVT matrix record
-#     (Overall: FAIL). Operator ruling 2026-12-06 on issue #503
-#     (`/fleet:decide` round 20261206-r27, slate H, option a): re-pin Iq only;
-#     keep PSRR/Stability on their records. Newest-first would instead cite
-#     20261110-223334-f66373a0, an 18-corner ll/hh PVT subset whose own stated
-#     reason points at the pinned record for the 45 tt/ss/ff/sf/fs points. A
-#     global "prefer the newest full-matrix record" rule was rejected there:
-#     it would also move the Stability row.
+#   iq -> 20270102-005859-9e952efb, the full 45-corner PVT matrix record on
+#     the current schematic (issue #1067, Overall: PASS). The pin is the
+#     operator ruling 2026-12-06 on issue #503 (`/fleet:decide` round
+#     20261206-r27, slate H, option a): the Iq row cites a full 45-corner
+#     record, not a newer subset; keep PSRR/Stability on their records. It
+#     first named 20261105-052332-05df7a01 (Overall: FAIL), and #1046 kept
+#     that until a full Iq run on the current schematic existed. Newest-first
+#     would cite this same record today. The pin stays so that a later subset
+#     run cannot take the row, which is the case the ruling was made for
+#     (20261110-223334-f66373a0, an 18-corner ll/hh subset). A global "prefer
+#     the newest full-matrix record" rule was rejected there: it would also
+#     move the Stability row.
 #
 # A pin that cannot be honoured (record absent, unreadable, or a derived
 # record kind) fails loud. It never falls back to newest-first, which would
 # silently undo the ruling.
 RECORD_OVERRIDES: dict[str, str] = {
-    "iq": "20261105-052332-05df7a01",
+    "iq": "20270102-005859-9e952efb",
 }
 
 

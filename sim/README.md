@@ -1395,6 +1395,26 @@ The record's JSON twin lives in the artifact store (issue #436), so
 `measurements/characterization.md` and the signoff item 8 pins were **not**
 regenerated here and still cite `20260910-034648-6c0436d`.
 
+**Status (2027-01-02): record `20270102-005859-9e952efb`, PASS, 45/45 corners
+PASS.** The full 45-point matrix on the current schematic (DR-013 bias, #1001)
+ran as 6 `klt sim` requests (`--supersedes 20261105-052332-05df7a01`, issue
+#1067) on ngspice 47 and open_pdks `f6eeac7d`. The first invocation was stopped
+after 5 of the 6 requests had come back, and the run was finished with
+`--resume-from`.
+
+- **Solver-diagnostic gate (#171): 0/45** corners tripped it.
+- **Regulation gate (#133): 45/45** within the 1.764-1.836 V Output window,
+  every `iq_*` value > 0.
+- **Iq budget (< 30 uA): 0 FAIL.** Full-load Iq is 21.6 to 29.3 uA, worst at
+  `ff_125c_3.63v`. The five corners that failed in the 2026-11-05 record are
+  now at 27.7 to 29.3 uA. No-load Iq peaks at 14.5 uA. Gates and bounds were
+  not changed.
+
+`measurements/characterization.md` cites this record for the Iq row: the
+`RECORD_OVERRIDES` pin in `measurements/build_characterization_report.py` names
+it. Comparison with the 2026-11-05 record:
+[`docs/issue-1067-corner-refresh.md`](docs/issue-1067-corner-refresh.md).
+
 #### Current limit's chained legs on the batch backend (issue #177)
 
 `python3 sim/bin/corner-run.py sim/current-limit --backend batch` runs the

@@ -27,30 +27,33 @@ report, 9 testbenches, 10 repo hygiene, 11 power delivery. Unmet, both
 has the per-item reading.
 
 **Spec rows.** The [characterization report](../measurements/characterization.md#per-spec-row-characterization)
-reads 9 FAIL, 4 PASS, 3 N/A. PASS: Output, Line regulation,
-Enable/shutdown, Area. FAIL: Dropout, Load regulation, Load transient, PSRR, Iq,
+reads 8 FAIL, 5 PASS, 3 N/A. PASS: Output, Line regulation, Iq,
+Enable/shutdown, Area. FAIL: Dropout, Load regulation, Load transient, PSRR,
 Current limit (39/45 corners; continuous-short survival is also unqualified),
 Startup, Thermal (DR-005 nominal) and Stability.
 
-**Three electrical rows still read `STALE`:** Line regulation, Iq and
-Thermal. The schematic last changed on 2026-12-13, when the DR-013 bias was
-adopted in the schematic of record (#1001). The other nine electrical rows have
-since been re-run on it: Enable/shutdown (2026-12-26, #1050), Output
-(2026-12-29, #1067), PSRR, Current limit, Load transient, Stability and Startup
-(2026-12-29 to -31, #1069), and Dropout and Load regulation (2027-01-01, #1067).
-Dropout still fails at all 45 corners (0.343 to 0.786 V against 0.3 V) and Load
-regulation at one, `fs_125c_3.63v` (19.40 mV against 18 mV)
-([comparison](../sim/docs/issue-1067-corner-refresh.md)). The three stale rows,
+**Two electrical rows still read `STALE`:** Line regulation and Thermal. The
+schematic last changed on 2026-12-13, when the DR-013 bias was adopted in the
+schematic of record (#1001). The other ten electrical rows have since been
+re-run on it: Enable/shutdown (2026-12-26, #1050), Output (2026-12-29, #1067),
+PSRR, Current limit, Load transient, Stability and Startup (2026-12-29 to -31,
+#1069), and Dropout, Load regulation and Iq (2027-01-01 to -02, #1067). Dropout
+still fails at all 45 corners (0.343 to 0.786 V against 0.3 V) and Load
+regulation at one, `fs_125c_3.63v` (19.40 mV against 18 mV). **Iq now passes at
+all 45 corners:** full-load Iq is 21.6 to 29.3 µA against 30 µA, where the
+November record had five corners at 30.2 to 31.3 µA
+([comparison](../sim/docs/issue-1067-corner-refresh.md)). The two stale rows,
 passing or failing, are not yet qualified on the current schematic.
 
-**One newer campaign exists, and the report does not count it.** On 2026-12-07,
+**The 2026-12-07 candidate campaign now has a graded record beside it.** On
+2026-12-07,
 [`sim/bias-retopo/20261207-highvin-iq-968`](../sim/bias-retopo/20261207-highvin-iq-968/record.md)
 measured the bias that #1001 later adopted, as a candidate patch on the
 schematic of that date: 0 of 63 full-load Iq points above 30 µA, worst case
-29.4 µA. It was run with `--no-write`, so it minted no `sim/iq/records/` entry.
-It is candidate evidence, and the Iq row stays FAIL and `STALE` on its
-2026-11-05 record. The campaign's PSRR and loop-gain legs still fail their
-bounds.
+29.4 µA. It was run with `--no-write`, so it minted no `sim/iq/records/` entry
+and stays candidate evidence. The graded Iq record of 2027-01-02, on the
+schematic of record, reads 0 of 45 corners above 30 µA, worst case 29.3 µA. The
+campaign's PSRR and loop-gain legs still fail their bounds.
 
 **Layout is current.** The compact core landed on 2026-12-15 (#461): DRC clean
 on both decks, LVS match, and Area passes at 0.0841 mm² against < 0.1 mm² with
@@ -81,12 +84,11 @@ fresh ratification under the #301 ruling.
 
 ## Next
 
-- **Fresh records for the three stale rows.** Dropout and Load regulation were
-  re-run on 2027-01-01 (#1067). Line regulation and Iq still cite records dated
-  2026-11-05 to -12, and Thermal's is dated 2026-12-03. All three predate the
+- **Fresh records for the two stale rows.** Dropout, Load regulation and Iq
+  were re-run on 2027-01-01 and -02 (#1067). Line regulation still cites a
+  record dated 2026-11-12, and Thermal's is dated 2026-12-03. Both predate the
   2026-12-13 schematic change or no longer match its hashes. #1067 stays open
-  for Line regulation and Iq. Thermal's rerun needs an owner (first open
-  question).
+  for Line regulation. Thermal's rerun needs an owner (first open question).
 
 ## Later
 
@@ -134,15 +136,13 @@ on 2026-09-27 and still reads "6 of 12 rows FAIL".
 
 ## Open direction questions
 
-1. Who takes the fresh Thermal record, now that #550 is closed? The other two
-   rows that still read `STALE`, Line regulation and Iq, are open under #1067.
+1. Who takes the fresh Thermal record, now that #550 is closed? The other row
+   that still reads `STALE`, Line regulation, is open under #1067.
 2. Which of the failing rows gets circuit-change work first (Dropout, Load
-   regulation, Load transient, PSRR, Iq, Current limit, Startup, Thermal,
-   Stability)? For the stale ones among them, the fresh record should come
-   first: Iq's row is FAIL on a 2026-11-05 record that predates the adopted
-   bias, while the 2026-12-07 candidate campaign measured that bias at 0 of 63
-   full-load points above 30 µA. That is candidate evidence and not a graded
-   record.
+   regulation, Load transient, PSRR, Current limit, Startup, Thermal,
+   Stability)? Iq is no longer among them: its 2027-01-02 record passes at all
+   45 corners, with 0.7 µA of margin at the worst one. Thermal is the only
+   failing row that is still stale, and its fresh record should come first.
 3. Should item 7's wait on klayout-tools#11173 get a tracking issue in this
    repository, or stay recorded only here and in `signoff/README.md`?
 4. Is DR-007's recommendation still the one to ratify after DR-013 and DR-014?
