@@ -1344,3 +1344,5 @@ Issue #1069 re-cites PSRR and Current limit on `20261229-164230-eb246de5` (curre
 Issue #1069 then re-cites Load transient on `20261230-065849-bbc009b2` and Stability on `20261230-053118-671ea42b` (same schematic and PDK). Both stay FAIL over all 45 corners, so no item status or row count moves. Startup was not refreshed in that increment. See [the comparison](../sim/docs/issue-1069-loop-gain-load-transient-refresh.md).
 
 Issue #1069 last re-cites Startup on `20261231-033720-abf339a4` (same schematic and PDK). It stays FAIL, 0/45 corners, so no item status or row count moves, and the row reads `fresh`. See [the comparison](../sim/docs/issue-1069-startup-refresh.md).
+
+Issue #1067 then re-cites Dropout on `20270101-225147-6c1bb17b` (same schematic and PDK), a full 45-corner run. It stays FAIL, 0/45 corners (0.343 to 0.786 V against 0.3 V), so no item status or row count moves, and the row reads `fresh`. Line regulation, Load regulation and Iq were not refreshed in that increment: they still cite their November records, and the Iq `RECORD_OVERRIDES` pin is unchanged. See [the comparison](../sim/docs/issue-1067-corner-refresh.md).
